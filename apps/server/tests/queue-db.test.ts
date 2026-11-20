@@ -423,10 +423,14 @@ describe("job_queue store", () => {
         for (const mode of ["absent", "scan", "change"] as const) await queue("avatar", ids, mode);
         expect(await db.$count(JobQueue, eq(JobQueue.library_id, libraryId))).toBe(ids.length);
 
+        // afterEach only cleans the test library, so rows moved out of it are removed here even if the test fails.
         const otherLibrary = crypto.randomUUID();
-        await relocate(db, ids, otherLibrary);
-        expect(await db.$count(JobQueue, eq(JobQueue.library_id, otherLibrary))).toBe(ids.length);
-        await db.delete(JobQueue).where(eq(JobQueue.library_id, otherLibrary));
+        try {
+            await relocate(db, ids, otherLibrary);
+            expect(await db.$count(JobQueue, eq(JobQueue.library_id, otherLibrary))).toBe(ids.length);
+        } finally {
+            await db.delete(JobQueue).where(eq(JobQueue.library_id, otherLibrary));
+        }
 
         // None of these exist, so this only proves the lookup of their libraries runs.
         await requeue(db, ["avatar", "preview"], ids);

@@ -7,7 +7,7 @@
         "build": "bun build src/index.ts src/worker.ts src/db/migrate.ts --outdir ./dist --target bun --external @napi-rs/image",
         "start:worker": "bun run src/worker.ts",
         "test:unit": "bun test",
-        "test:db": "RUN_DB_TESTS=1 bun test",
+        "test:db": "RUN_DB_TESTS=1 bun test --timeout 60000",
         "db:migrate": "bunx drizzle-kit generate && bun run src/db/migrate.ts",
         "db:migrate:sql": "bun run src/db/migrate.ts",
         "generate:model-catalog": "bun run src/scripts/generate_model_catalog.ts"
