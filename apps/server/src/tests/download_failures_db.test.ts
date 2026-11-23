@@ -298,6 +298,7 @@ describe("download failures", () => {
                 time: expect.anything(),
                 kind: SourceErrorKind.SOURCE_UNAVAILABLE,
                 error: expect.stringContaining(": 404"),
+                media: { type: MediaType.IMAGE, position: expect.any(Number) },
                 post: null,
             },
         ]);
@@ -367,7 +368,7 @@ describe("download failures", () => {
         );
         await reconcile(gone);
 
-        const retried = await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [retryable, gone]));
+        const retried = await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [retryable, gone], false));
 
         expect(retried).toEqual([retryable]);
         expect(await originalOf(retryable)).toMatchObject({
@@ -429,7 +430,31 @@ describe("download failures", () => {
         const [listedGone] = (await listFailureGroups(libraryId, "download", 2))[0]!.failures.filter(
             (failure) => failure.subjectId === gone,
         );
-        expect(listedGone).toMatchObject({ error: "SOURCE_UNAVAILABLE error", post: { id: postId, url: "https://platform.example/post" } });
+        expect(listedGone).toMatchObject({
+            error: "SOURCE_UNAVAILABLE error",
+            media: { type: MediaType.IMAGE },
+            post: { id: postId, url: "https://platform.example/post" },
+        });
+        expect(groups[0]).toMatchObject({ retryable: false, itemRetryable: true });
+        expect(groups[1]).toMatchObject({ retryable: false, itemRetryable: false });
+
+        const pages = await Promise.all(
+            [0, 1].map((offset) => listFailureGroups(libraryId, "download", 1, { kind: SourceErrorKind.SOURCE_UNAVAILABLE, offset })),
+        );
+        expect(pages.map((page) => page.map(({ kind, count }) => ({ kind, count })))).toEqual([
+            [{ kind: SourceErrorKind.SOURCE_UNAVAILABLE, count: 2 }],
+            [{ kind: SourceErrorKind.SOURCE_UNAVAILABLE, count: 2 }],
+        ]);
+        expect(pages.map((page) => page[0]!.failures[0]!.subjectId).sort()).toEqual([gone, goneToo].sort());
+    });
+
+    databaseTest("only a targeted reset retries a source that was unavailable", async () => {
+        const gone = await imageMedia(url(404));
+        await failOriginal(gone, SourceErrorKind.SOURCE_UNAVAILABLE);
+
+        expect(await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [gone], false))).toEqual([]);
+        expect(await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [gone], true))).toEqual([gone]);
+        expect(await originalOf(gone)).toMatchObject({ status: SyncStatus.PENDING, error_kind: null });
     });
 
     databaseTest("retrying sync counts only the media that had a retryable failure", async () => {

@@ -307,6 +307,8 @@ const MediaDetailResponseSchema = v.object({
     id: v.pipe(v.string(), v.uuid()),
     eid: v.string(),
     post_id: v.nullable(v.pipe(v.string(), v.uuid())),
+    /** The platform page of its post, where a source the platform no longer serves can be checked. */
+    post_url: v.nullable(v.string()),
     source: v.enum(PostSource),
     title: v.string(),
     description: v.string(),
@@ -1305,6 +1307,11 @@ const routes: RouteItem[] = [
         summary: "List the current failures of a pipeline, grouped by kind, the largest group first",
         tags: ["Jobs"],
         paramSchema: v.object({ library_id: v.pipe(v.string(), v.uuid()), pipeline: v.string() }),
+        querySchema: v.object({
+            limit: v.optional(v.string()),
+            offset: v.optional(v.string()),
+            kind: v.optional(v.string()),
+        }),
         requiresAuth: true,
         responseSchema: makeUnifiedSuccessResponse({
             type: "object",
@@ -1316,6 +1323,8 @@ const routes: RouteItem[] = [
                         properties: {
                             kind: { type: "string", nullable: true },
                             count: { type: "integer" },
+                            retryable: { type: "boolean" },
+                            item_retryable: { type: "boolean" },
                             items: {
                                 type: "array",
                                 items: {
@@ -1325,10 +1334,19 @@ const routes: RouteItem[] = [
                                         label: { type: "string", nullable: true },
                                         error: { type: "string" },
                                         time: { type: "string", nullable: true },
+                                        media: {
+                                            type: "object",
+                                            nullable: true,
+                                            properties: { type: { type: "string" }, position: { type: "integer" } },
+                                        },
                                         post: {
                                             type: "object",
                                             nullable: true,
-                                            properties: { id: { type: "string" }, url: { type: "string", nullable: true } },
+                                            properties: {
+                                                id: { type: "string" },
+                                                url: { type: "string", nullable: true },
+                                                title: { type: "string", nullable: true },
+                                            },
                                         },
                                     },
                                 },
@@ -1342,11 +1360,15 @@ const routes: RouteItem[] = [
     {
         path: "/api/jobs/pipelines/:library_id/:pipeline/retry-failed",
         method: "post",
-        summary: "Queue every current failure of a pipeline again",
+        summary: "Queue the current failures of a pipeline a retry may get past again: all, one group, or chosen subjects",
         tags: ["Jobs"],
         paramSchema: v.object({ library_id: v.pipe(v.string(), v.uuid()), pipeline: v.string() }),
+        bodySchema: v.strictObject({
+            kind: v.optional(v.nullable(v.string())),
+            subject_ids: v.optional(v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1))),
+        }),
         requiresAuth: true,
-        responseSchema: makeUnifiedSuccessResponse({ type: "object" }),
+        responseSchema: makeUnifiedSuccessResponse({ type: "object", properties: { retried: { type: "integer" } } }),
     },
     // Better Auth (Standard Endpoints mounted under /api/auth)
     {

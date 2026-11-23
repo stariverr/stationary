@@ -23,13 +23,30 @@ export function refreshSource(current: { status: SyncStatus; source_url: string 
     return { values: { source_url: url, status: SyncStatus.PENDING, ...NO_SOURCE_ERROR }, pending: true };
 }
 
-/** Error kinds a retry may get past; the others need a new URL or a fix to the source (5). */
+/** Error kinds any retry may get past; the others need a new URL or a fix to the source (5). */
 const RETRYABLE_KINDS = [SourceErrorKind.NETWORK, SourceErrorKind.INTERNAL];
 
+/**
+ * A retry the user aims at chosen sources also tries a link the platform refused once more: a 403 is only a guess at an
+ * expired link, and one more request costs little (9.1). Bulk retries leave such links to the post being shared again.
+ */
+const TARGETED_RETRYABLE_KINDS = [...RETRYABLE_KINDS, SourceErrorKind.SOURCE_UNAVAILABLE];
+
+/** The error kinds a retry may get past; `targeted` when the user aims it at chosen sources rather than all of them. */
+export function retryableKinds(targeted: boolean): readonly SourceErrorKind[] {
+    return targeted ? TARGETED_RETRYABLE_KINDS : RETRYABLE_KINDS;
+}
+
 /** Whether a retry may get an imported source past its failure: it failed, for a retryable reason. */
-export function isRetryable(row: { source_url: string | null; status: SyncStatus; error_kind: SourceErrorKind | null }): boolean {
+export function isRetryable(
+    row: { source_url: string | null; status: SyncStatus; error_kind: SourceErrorKind | null },
+    targeted: boolean,
+): boolean {
     return (
-        row.source_url !== null && row.status === SyncStatus.FAILED && row.error_kind !== null && RETRYABLE_KINDS.includes(row.error_kind)
+        row.source_url !== null &&
+        row.status === SyncStatus.FAILED &&
+        row.error_kind !== null &&
+        retryableKinds(targeted).includes(row.error_kind)
     );
 }
 
@@ -37,7 +54,7 @@ export function isRetryable(row: { source_url: string | null; status: SyncStatus
  * Puts the imported sources of `mediaIds` that failed for a retryable reason back to PENDING, for the next download.
  * Returns the media that had one.
  */
-export async function resetRetryableSources(client: DbClient, mediaIds: readonly string[]): Promise<string[]> {
+export async function resetRetryableSources(client: DbClient, mediaIds: readonly string[], targeted: boolean): Promise<string[]> {
     if (mediaIds.length === 0) return [];
     const reset = new Set<string>();
     for (const table of [MediaOriginal, MediaCaption, MediaCover]) {
@@ -49,7 +66,7 @@ export async function resetRetryableSources(client: DbClient, mediaIds: readonly
                     inArray(table.media_id, [...mediaIds]),
                     isNotNull(table.source_url),
                     eq(table.status, SyncStatus.FAILED),
-                    inArray(table.error_kind, RETRYABLE_KINDS),
+                    inArray(table.error_kind, [...retryableKinds(targeted)]),
                 ),
             )
             .returning({ mediaId: table.media_id });

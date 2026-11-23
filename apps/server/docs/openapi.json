@@ -2279,6 +2279,10 @@
                                 "format": "uuid",
                                 "nullable": true
                               },
+                              "post_url": {
+                                "type": "string",
+                                "nullable": true
+                              },
                               "source": {
                                 "enum": [
                                   "UNKNOWN",
@@ -2890,6 +2894,7 @@
                               "id",
                               "eid",
                               "post_id",
+                              "post_url",
                               "source",
                               "title",
                               "description",
@@ -3977,6 +3982,10 @@
                           "format": "uuid",
                           "nullable": true
                         },
+                        "post_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
                         "source": {
                           "enum": [
                             "UNKNOWN",
@@ -4588,6 +4597,7 @@
                         "id",
                         "eid",
                         "post_id",
+                        "post_url",
                         "source",
                         "title",
                         "description",
@@ -7969,6 +7979,12 @@
                               "count": {
                                 "type": "integer"
                               },
+                              "retryable": {
+                                "type": "boolean"
+                              },
+                              "item_retryable": {
+                                "type": "boolean"
+                              },
                               "items": {
                                 "type": "array",
                                 "items": {
@@ -7988,6 +8004,18 @@
                                       "type": "string",
                                       "nullable": true
                                     },
+                                    "media": {
+                                      "type": "object",
+                                      "nullable": true,
+                                      "properties": {
+                                        "type": {
+                                          "type": "string"
+                                        },
+                                        "position": {
+                                          "type": "integer"
+                                        }
+                                      }
+                                    },
                                     "post": {
                                       "type": "object",
                                       "nullable": true,
@@ -7996,6 +8024,10 @@
                                           "type": "string"
                                         },
                                         "url": {
+                                          "type": "string",
+                                          "nullable": true
+                                        },
+                                        "title": {
                                           "type": "string",
                                           "nullable": true
                                         }
@@ -8063,13 +8095,37 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
     },
     "/api/jobs/pipelines/{library_id}/{pipeline}/retry-failed": {
       "post": {
-        "summary": "Queue every current failure of a pipeline again",
+        "summary": "Queue the current failures of a pipeline a retry may get past again: all, one group, or chosen subjects",
         "tags": [
           "Jobs"
         ],
@@ -8092,7 +8148,12 @@
                       "description": "Status description"
                     },
                     "data": {
-                      "type": "object"
+                      "type": "object",
+                      "properties": {
+                        "retried": {
+                          "type": "integer"
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -8149,7 +8210,33 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "subject_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/auth/sign-up/email": {

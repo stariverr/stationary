@@ -8,11 +8,13 @@ import {
     LibraryEmbeddingSpaceStatus,
     Media,
     ModalityType,
+    Post,
 } from "@/db/schema";
+import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
 import { db, type DbClient, type Transaction } from "@/global/db";
 import { LeaseLostError } from "@/infra/queue/store";
 import type { BatchPipelineHandler, ReconcileResult } from "@/infra/queue/types";
-import { AiProviderError } from "./errors";
+import { AiProviderError, isRetryableAiFailure } from "./errors";
 import { dropExpiredRetiredSpaces, EMBEDDING_ROLE_FOR, promoteBuiltSpaces, promoteIfBuilt } from "./embedding-spaces";
 import { loadAiEmbeddingImage, loadAiImageSources, resolveAiImageSource, type AiImageSource } from "./image-source";
 import { aiErrorResult } from "./pipeline-result";
@@ -434,20 +436,30 @@ function embeddingPipeline(role: EmbeddingBindingRole): BatchPipelineHandler {
             const latest = db
                 .selectDistinctOn([AssetEmbedding.entity_id], {
                     subjectId: AssetEmbedding.entity_id,
-                    label: Media.title,
                     error: AssetEmbedding.last_error,
+                    kind: AssetEmbedding.error_kind,
                     time: AssetEmbedding.update_time,
+                    ...failedMediaColumns(),
                 })
                 .from(AssetEmbedding)
                 .innerJoin(Media, eq(Media.id, AssetEmbedding.entity_id))
+                .leftJoin(Post, eq(Post.id, Media.post_id))
                 .innerJoin(LibraryEmbeddingSpace, ofWrittenSpace(role))
                 .where(failedVectors(role, [libraryId]))
                 .orderBy(AssetEmbedding.entity_id, desc(AssetEmbedding.update_time))
                 .as("latest");
-            const query = db.select().from(latest).orderBy(desc(latest.time)).$dynamic();
+            const query = db.select().from(latest).orderBy(desc(latest.time), asc(latest.subjectId)).$dynamic();
             const rows = limit === undefined ? await query : await query.limit(limit);
-            return rows.map((row) => ({ ...row, error: row.error ?? "" }));
+            return rows.map((row) => ({
+                subjectId: row.subjectId,
+                kind: row.kind,
+                time: row.time,
+                error: row.error ?? "",
+                ...failedMediaSubject(row),
+            }));
         },
+
+        retryable: isRetryableAiFailure,
 
         async settled(_libraryId, spaceRowId) {
             await promoteIfBuilt(spaceRowId);

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/global/db";
-import { DeleteStatus, File as DbFile, Media, MediaCaption, MediaType } from "@/db/schema";
+import { DeleteStatus, File as DbFile, Media, MediaCaption, MediaType, Post } from "@/db/schema";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp } from "@/lib/utils/time";
 import { assemblePlayback } from "@/features/playback/assembly";
@@ -29,20 +29,24 @@ export const MediaService = {
     async getDetails(mediaList: Array<typeof Media.$inferSelect>, startPosition = 0) {
         if (!mediaList.length) return [];
         const mediaIds = mediaList.map((m) => m.id);
-        const [previewsByMedia, coversByMedia, coverSources, statesByMedia, playbackByMedia, captionRows, errorKinds] = await Promise.all([
-            loadPreviewImages(mediaIds),
-            CoverService.loadUrls(mediaIds),
-            CoverService.loadSources(mediaIds),
-            loadOriginalStates(db, mediaIds),
-            assemblePlayback(mediaIds),
-            db
-                .select({ caption: MediaCaption, file: DbFile })
-                .from(MediaCaption)
-                .leftJoin(DbFile, and(eq(DbFile.id, MediaCaption.vtt_file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
-                .where(inArray(MediaCaption.media_id, mediaIds))
-                .orderBy(asc(MediaCaption.create_time)),
-            loadMainErrorKinds(db, mediaIds),
-        ]);
+        const postIds = [...new Set(mediaList.flatMap((m) => (m.post_id ? [m.post_id] : [])))];
+        const [previewsByMedia, coversByMedia, coverSources, statesByMedia, playbackByMedia, captionRows, errorKinds, postRows] =
+            await Promise.all([
+                loadPreviewImages(mediaIds),
+                CoverService.loadUrls(mediaIds),
+                CoverService.loadSources(mediaIds),
+                loadOriginalStates(db, mediaIds),
+                assemblePlayback(mediaIds),
+                db
+                    .select({ caption: MediaCaption, file: DbFile })
+                    .from(MediaCaption)
+                    .leftJoin(DbFile, and(eq(DbFile.id, MediaCaption.vtt_file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+                    .where(inArray(MediaCaption.media_id, mediaIds))
+                    .orderBy(asc(MediaCaption.create_time)),
+                loadMainErrorKinds(db, mediaIds),
+                postIds.length > 0 ? db.select({ id: Post.id, url: Post.url }).from(Post).where(inArray(Post.id, postIds)) : [],
+            ]);
+        const postUrlById = new Map(postRows.map((post) => [post.id, post.url || null]));
 
         return mediaList.map((media, index) => {
             const states = statesByMedia.get(media.id) ?? [];
@@ -50,6 +54,7 @@ export const MediaService = {
                 id: media.id,
                 eid: media.eid,
                 post_id: media.post_id ?? null,
+                post_url: media.post_id ? (postUrlById.get(media.post_id) ?? null) : null,
                 source: media.source,
                 title: media.title,
                 description: media.description,

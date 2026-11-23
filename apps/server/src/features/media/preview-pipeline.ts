@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { DeleteStatus, Media, MediaPreview } from "@/db/schema";
+import { DeleteStatus, Media, MediaPreview, Post } from "@/db/schema";
 import { db } from "@/global/db";
 import { s3 } from "@/global/s3";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
 import { openPreviewSource, UndecodableSourceError, type PreparedPreviewSource } from "@/lib/utils/preview_renderer";
+import { failedMediaColumns, failedMediaSubject } from "./failure-subject";
 import { clearPreviews, loadPreviewStates, planPreviews, previewsNeedWork, renderAndStorePreview, storePreviewFailure } from "./preview";
 
 const failedPreviews = (libraryIds: readonly string[]) =>
@@ -116,17 +117,18 @@ export const previewPipeline: SubjectPipelineHandler = {
         const latest = db
             .selectDistinctOn([Media.id], {
                 subjectId: Media.id,
-                label: Media.title,
                 error: MediaPreview.last_error,
                 time: MediaPreview.update_time,
+                ...failedMediaColumns(),
             })
             .from(MediaPreview)
             .innerJoin(Media, eq(Media.id, MediaPreview.media_id))
+            .leftJoin(Post, eq(Post.id, Media.post_id))
             .where(failedPreviews([libraryId]))
             .orderBy(Media.id, desc(MediaPreview.update_time))
             .as("latest");
-        const query = db.select().from(latest).orderBy(desc(latest.time)).$dynamic();
+        const query = db.select().from(latest).orderBy(desc(latest.time), asc(latest.subjectId)).$dynamic();
         const rows = limit === undefined ? await query : await query.limit(limit);
-        return rows.map((row) => ({ ...row, error: row.error ?? "" }));
+        return rows.map((row) => ({ subjectId: row.subjectId, time: row.time, error: row.error ?? "", ...failedMediaSubject(row) }));
     },
 };

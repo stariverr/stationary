@@ -32,6 +32,7 @@ export async function retrySync(input: RetrySyncInput, auth: LibraryAuth) {
         const retried = await resetRetryableSources(
             tx,
             media.map((row) => row.id),
+            false,
         );
         await refreshMediaSyncStatus(tx, retried);
         await markChanged(tx, Aspect.MEDIA_SOURCE, retried, Priority.CHANGE);

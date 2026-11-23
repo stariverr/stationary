@@ -91,6 +91,14 @@ export function getFailureCategory(kind: string | null): AiFailureCategory {
     return FAILURE_CATEGORY[kind as AiErrorKind] ?? "unknown";
 }
 
+/**
+ * Whether a retry may get an AI failure of `kind` past. An "input" failure comes back on the same input, so a bulk retry
+ * leaves it; a retry the user aims at chosen media runs them all.
+ */
+export function isRetryableAiFailure(kind: string | null, targeted: boolean): boolean {
+    return targeted || getFailureCategory(kind) !== "input";
+}
+
 /** Parses a Retry-After header value (seconds or HTTP date) into milliseconds. */
 export function parseRetryAfterHeader(value: string | null | undefined, now = Date.now()): number | undefined {
     if (!value) return undefined;

@@ -7,7 +7,8 @@ import { convertToVtt, makeDefaultCaption, storeVtt } from "@/features/media/cap
 import { lockPosts, refreshMediaSyncStatus } from "@/features/media/composition";
 import { completeOriginal, kindOfProbe } from "@/features/media/originals";
 import { probeOriginal } from "@/features/media/probe";
-import { mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources } from "@/features/media/source-rows";
+import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
+import { mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources, retryableKinds } from "@/features/media/source-rows";
 import { mediaStoragePath } from "@/features/media/storage";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -372,10 +373,15 @@ export const downloadPipeline: SubjectPipelineHandler = {
         await refreshMediaSyncStatus(tx, [mediaId]);
     },
 
+    /** A media is retried by its main error kind, which is retryable only when every failure under it is (9.2). */
+    retryable(kind, targeted) {
+        return kind !== null && (retryableKinds(targeted) as readonly string[]).includes(kind);
+    },
+
     /** A media is retried when one of its sources failed for a retryable reason; the others fail it again anyway. */
-    async resetFailures(tx, mediaIds) {
+    async resetFailures(tx, mediaIds, targeted) {
         await lockPosts(tx, { mediaIds });
-        const retried = await resetRetryableSources(tx, mediaIds);
+        const retried = await resetRetryableSources(tx, mediaIds, targeted);
         await refreshMediaSyncStatus(tx, retried);
         return retried;
     },
@@ -437,17 +443,11 @@ export const downloadPipeline: SubjectPipelineHandler = {
      */
     async listFailures(libraryId, limit) {
         const query = db
-            .select({
-                subjectId: Media.id,
-                label: Media.title,
-                time: Media.update_time,
-                postId: Post.id,
-                postUrl: Post.url,
-            })
+            .select({ subjectId: Media.id, time: Media.update_time, ...failedMediaColumns() })
             .from(Media)
             .leftJoin(Post, eq(Post.id, Media.post_id))
             .where(failedMedia([libraryId]))
-            .orderBy(desc(Media.update_time))
+            .orderBy(desc(Media.update_time), asc(Media.id))
             .$dynamic();
         const medias = limit === undefined ? await query : await query.limit(limit);
         const ids = medias.map((media) => media.subjectId);
@@ -473,14 +473,15 @@ export const downloadPipeline: SubjectPipelineHandler = {
                   )
                       .flat()
                       .sort((a, b) => Temporal.Instant.compare(b.time, a.time));
-        return medias.map(({ postId, postUrl, ...media }) => {
+        return medias.map((media) => {
             const own = sources.filter((source) => source.mediaId === media.subjectId);
             const kind = mainErrorKind(own.map((source) => source.kind!));
             return {
-                ...media,
+                subjectId: media.subjectId,
+                time: media.time,
+                ...failedMediaSubject(media),
                 kind,
                 error: own.find((source) => source.kind === kind)?.error ?? "",
-                post: postId ? { id: postId, url: postUrl || null } : null,
             };
         });
     },

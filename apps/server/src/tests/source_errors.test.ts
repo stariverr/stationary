@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SourceErrorKind, SyncStatus } from "@/db/schema";
 import { classifySourceError, KindMismatchError, SourceTransferError } from "@/features/ingest/source-errors";
 import { ProbeRejectedError } from "@/features/media/probe";
-import { NO_SOURCE_ERROR, refreshSource } from "@/features/media/source-rows";
+import { isRetryable, NO_SOURCE_ERROR, refreshSource } from "@/features/media/source-rows";
 import { DownloadStatusError } from "@/lib/utils/media";
 
 describe("classifySourceError", () => {
@@ -69,5 +69,27 @@ describe("refreshSource", () => {
         expect(refreshSource({ status: SyncStatus.COMPLETED, source_url: url }, url)).toEqual({ values: {}, pending: false });
         expect(refreshSource({ status: SyncStatus.PENDING, source_url: url }, url)).toEqual({ values: {}, pending: true });
         expect(refreshSource({ status: SyncStatus.IN_PROGRESS, source_url: url }, url)).toEqual({ values: {}, pending: true });
+    });
+});
+
+describe("isRetryable", () => {
+    const url = "https://cdn.test/a.jpg";
+    const failed = (error_kind: SourceErrorKind) => ({ source_url: url, status: SyncStatus.FAILED, error_kind });
+
+    test("a bulk retry takes only network and internal failures", () => {
+        expect(isRetryable(failed(SourceErrorKind.NETWORK), false)).toBe(true);
+        expect(isRetryable(failed(SourceErrorKind.INTERNAL), false)).toBe(true);
+        expect(isRetryable(failed(SourceErrorKind.SOURCE_UNAVAILABLE), false)).toBe(false);
+    });
+
+    test("a targeted retry also takes a source that was unavailable", () => {
+        expect(isRetryable(failed(SourceErrorKind.SOURCE_UNAVAILABLE), true)).toBe(true);
+        expect(isRetryable(failed(SourceErrorKind.UNREADABLE), true)).toBe(false);
+        expect(isRetryable(failed(SourceErrorKind.KIND_MISMATCH), true)).toBe(false);
+    });
+
+    test("only a failed source with a URL is retried", () => {
+        expect(isRetryable({ source_url: url, status: SyncStatus.PENDING, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
+        expect(isRetryable({ source_url: null, status: SyncStatus.FAILED, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
     });
 });

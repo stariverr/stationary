@@ -76,33 +76,64 @@ export interface FailureGroup {
     /** The kind its failures share; null for a pipeline that does not classify its failures. */
     readonly kind: string | null;
     readonly count: number;
-    /** The most recent failures of the group, at most the limit asked for. */
+    /** Whether retrying the whole group, or all failures, gets past them. */
+    readonly retryable: boolean;
+    /** Whether a retry aimed at one of its failures may get past it. */
+    readonly itemRetryable: boolean;
+    /** The failures of the group from `offset`, most recent first, at most the limit asked for. */
     readonly failures: readonly PipelineFailure[];
 }
 
 /**
  * The current failures of a pipeline in a library, grouped by kind, the largest group first, so the page can tell what
- * most failures are and act on each kind (docs/failure_handling.zh-Hans.md, 9.2).
+ * most failures are and act on each kind (docs/failure_handling.zh-Hans.md, 9.2). With `kind`, only that group, so the
+ * page can load more of it from `offset`.
  */
-export async function listFailureGroups(libraryId: string, pipeline: PipelineName, limit: number): Promise<FailureGroup[]> {
+export async function listFailureGroups(
+    libraryId: string,
+    pipeline: PipelineName,
+    limit: number,
+    options: { kind?: string | null; offset?: number } = {},
+): Promise<FailureGroup[]> {
+    const handler = pipelineHandlers[pipeline];
     const groups = new Map<string | null, PipelineFailure[]>();
-    for (const failure of await pipelineHandlers[pipeline].listFailures(libraryId)) {
+    for (const failure of await handler.listFailures(libraryId)) {
         const kind = failure.kind ?? null;
         groups.set(kind, [...(groups.get(kind) ?? []), failure]);
     }
+    const offset = options.offset ?? 0;
     return [...groups]
-        .map(([kind, failures]) => ({ kind, count: failures.length, failures: failures.slice(0, limit) }))
+        .filter(([kind]) => options.kind === undefined || kind === options.kind)
+        .map(([kind, failures]) => ({
+            kind,
+            count: failures.length,
+            retryable: handler.retryable?.(kind, false) ?? true,
+            itemRetryable: handler.retryable?.(kind, true) ?? true,
+            failures: failures.slice(offset, offset + limit),
+        }))
         .sort((a, b) => b.count - a.count);
 }
 
-/** Queues every current failure of a pipeline in a library that a run may get past again; returns how many. */
-export async function retryFailures(libraryId: string, pipeline: PipelineName): Promise<number> {
+/**
+ * Queues current failures of a pipeline in a library again, the ones a retry may get past: all of them, those of one
+ * `kind`, or the `subjectIds` the user chose, which a pipeline may retry more of (`retryable`). Returns how many.
+ */
+export async function retryFailures(
+    libraryId: string,
+    pipeline: PipelineName,
+    options: { kind?: string | null; subjectIds?: readonly string[] } = {},
+): Promise<number> {
     const handler = pipelineHandlers[pipeline];
-    const failures = await handler.listFailures(libraryId);
-    if (failures.length === 0) return 0;
-    const subjectIds = failures.map((failure) => failure.subjectId);
+    const targeted = options.subjectIds !== undefined;
+    const chosen = new Set(options.subjectIds);
+    const subjectIds = (await handler.listFailures(libraryId))
+        .filter((failure) => options.kind === undefined || (failure.kind ?? null) === options.kind)
+        .filter((failure) => !targeted || chosen.has(failure.subjectId))
+        .filter((failure) => handler.retryable?.(failure.kind ?? null, targeted) ?? true)
+        .map((failure) => failure.subjectId);
+    if (subjectIds.length === 0) return 0;
     return db.transaction(async (tx) => {
-        const retried = handler.resetFailures ? await handler.resetFailures(tx, subjectIds) : subjectIds;
+        const retried = handler.resetFailures ? await handler.resetFailures(tx, subjectIds, targeted) : subjectIds;
         await requeue(tx, [pipeline], retried);
         return retried.length;
     });

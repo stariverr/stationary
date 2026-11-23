@@ -128,7 +128,7 @@
 | `error_kind` | 来源 | 处理 | 用户能做什么 |
 |---|---|---|---|
 | `NETWORK` | 超时、连接断开、5xx、429 | 退避重试，次数用完后记为 `FAILED` | 重试 |
-| `SOURCE_UNAVAILABLE` | 400、404、410；403 在同一次运行里隔几秒（等待要响应 `ctx.signal`）重试 1 次，还是 403 才算 | 直接 `FAILED` | 到采集端重新分享这个帖子，或者在编辑器里修 |
+| `SOURCE_UNAVAILABLE` | 400、404、410；403 在同一次运行里隔几秒（等待要响应 `ctx.signal`）重试 1 次，还是 403 才算 | 直接 `FAILED` | 到采集端重新分享这个帖子，或者在编辑器里修；平台恢复了也可以单个重试（第 9.2 节） |
 | `KIND_MISMATCH` | 探测出的内容和声明的 `kind` 不符（第 7 节） | 直接 `FAILED`，文件不入库 | 在编辑器里修；采集端修好后重新分享 |
 | `UNREADABLE` | 探测失败、格式不支持、字幕转换失败 | 直接 `FAILED` | 在编辑器里修 |
 | `INTERNAL` | 其他错误：存储失败、程序 bug、运行超时 | 退避重试，次数用完后记为 `FAILED` | 重试；反复出现说明是 bug |
@@ -203,8 +203,8 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 | 替换来源 | 上传文件替换原件、字幕或封面（第 8.1 节）。原件替换已有（`addOriginal` 的 `replaces`），要加上排除旧键 |
 | 删除来源 | 删除原件、字幕或封面，并排除它的键。原件删除仍然要求组合成立 |
 | 改类型 | **新增。** 一次请求带上新的类型和要删除的原件，作为整体校验，比如 LIVE_PHOTO → IMAGE，同时删掉坏的"视频"。类型记入 `user_edited_fields` |
-| 重试 | 只对 `NETWORK`、`INTERNAL` 显示，作用于单个来源 |
-| 删除媒体 | 已有 |
+| 重试 | 作用于单个来源，对 `NETWORK`、`INTERNAL`、`SOURCE_UNAVAILABLE` 显示（第 9.2 节） |
+| 移到回收站 | 在编辑器底部；之后打开编辑器的对话框或灯箱关闭 |
 
 不支持手动填写来源 URL：签名地址很快就会过期，上传已经能解决这类问题。
 
@@ -217,9 +217,10 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 | 替换封面 | `POST cover` |
 | 删除 | `POST originals/:originalId/delete`、`POST captions/:captionId/delete`、`POST cover/delete` |
 | 改类型 | `POST type`，`{ type, delete_original_ids }`；新类型不能有字幕或封面时，一并删掉 |
-| 重试 | `POST originals/:originalId/retry`、`POST captions/:captionId/retry`、`POST cover/retry`；不是 `NETWORK`、`INTERNAL` 的失败返回 400 |
+| 重试 | `POST originals/:originalId/retry`、`POST captions/:captionId/retry`、`POST cover/retry`；`NETWORK`、`INTERNAL`、`SOURCE_UNAVAILABLE` 以外的失败返回 400 |
+| 移到回收站 | `POST /api/media/trash/:id` |
 
-详情 DTO 里，原件的 `kind` 在下载完成前是声明的类型；导入封面的状态在 `cover_source` 里。
+详情 DTO 里，原件的 `kind` 在下载完成前是声明的类型；导入封面的状态在 `cover_source` 里；`post_url` 是帖子在平台上的页面，来源 `SOURCE_UNAVAILABLE` 时编辑器链接到它。
 
 ### 9.2 四个视图
 
@@ -230,22 +231,22 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 | 媒体编辑器 | 每个来源的 `status`、`error_kind`、`last_error` | 具体是哪个文件出了问题，为什么 | 第 9.1 节的全部操作 |
 | 媒体卡片、批量操作栏 | 媒体的摘要状态，加上最主要的那个 `error_kind` | 这个媒体有没有问题 | 显示一句原因，点开进编辑器；只有可以重试的失败才显示"重试" |
 | 帖子详情 | 帖子的摘要状态，以及里面每个媒体的状态 | 这个帖子完整吗 | 有 `SOURCE_UNAVAILABLE` 时显示平台链接，提示"在采集端重新分享这个帖子"；其他问题链接到对应的媒体 |
-| 任务页（`/jobs`） | download 流水线查来源行上当前的失败，按 `error_kind` 分组 | 整个库还有多少下载问题，主要是哪一类 | 按组处理：`NETWORK`、`INTERNAL` 可以批量重试；`SOURCE_UNAVAILABLE` 列出帖子和平台链接；`KIND_MISMATCH`、`UNREADABLE` 链接到编辑器 |
+| 任务页（`/jobs`） | 各流水线当前的失败，按 kind 分组：download 查来源行上的 `error_kind`，AI 流水线查 AI 错误的 kind | 整个库还有多少问题，主要是哪一类 | 按组处理：`NETWORK`、`INTERNAL` 可以批量重试；`SOURCE_UNAVAILABLE` 只能单条重试，列出帖子和平台链接；`KIND_MISMATCH`、`UNREADABLE` 链接到编辑器 |
 
 文案按 `error_kind` 写：
 
 | `error_kind` | 给用户看的原因 |
 |---|---|
 | `NETWORK` | 网络问题，下载没有完成 |
-| `SOURCE_UNAVAILABLE` | 平台的链接已经失效，需要重新分享这个帖子 |
+| `SOURCE_UNAVAILABLE` | 平台的链接已经失效 |
 | `KIND_MISMATCH` | 文件和声明的类型不符（显示声明的类型和实际的内容） |
 | `UNREADABLE` | 文件无法读取，或者格式不支持 |
 | `INTERNAL` | 服务器出错 |
 
-每种原因对应一个建议操作：`NETWORK`、`INTERNAL` 是"重试"，`SOURCE_UNAVAILABLE` 是"在采集端重新分享这个帖子"，`UNREADABLE` 是"上传文件替换"，`KIND_MISMATCH` 是"改类型，或者替换文件"。界面只按 `error_kind` 出文案，不解析 `last_error`；`last_error` 只在编辑器和任务页里作为技术细节显示。
+每种原因对应一个建议操作：`NETWORK`、`INTERNAL` 是"重试"，`SOURCE_UNAVAILABLE` 是"在采集端重新分享这个帖子"，`UNREADABLE` 是"上传文件替换"，`KIND_MISMATCH` 是"改类型，或者替换文件"。界面只按 `error_kind` 出文案，不解析 `last_error`；`last_error` 只在编辑器和任务页里作为可以展开的技术细节显示（`TechnicalErrorToggle.vue`）。不分类的流水线在任务页直接显示 `last_error`，因为没有别的原因可写。
 
-- **重试只做一件事：** 把可以重试的失败改回 `PENDING` 再入队。`retry-sync.ts` 和 `retryFailures` 都只处理 `NETWORK`、`INTERNAL`。`retry-sync` 返回的 `retriedCount` 是实际重置了来源的媒体数，为 0 时界面提示"没有可以重试的失败"。
-- **"同步中"和"重试中"：** 来源是 `PENDING` 或 `IN_PROGRESS` 并且带着错误时，显示"重试中"和原因，不放操作按钮。只有 `FAILED` 并且是可以重试的 kind，才显示"重试"。
+- **重试只做一件事：** 把可以重试的失败改回 `PENDING` 再入队。批量重试（`retry-sync.ts`，任务页的"全部重试"和"重试本组"）只处理 `NETWORK`、`INTERNAL`。用户点名的重试（编辑器里的单个来源，任务页的单条）还处理 `SOURCE_UNAVAILABLE`：签名过期了重试还是会失败，但平台恢复了重试就能过，这只有用户知道。规则在 `source-rows.ts` 的 `retryableKinds(targeted)`。`retry-sync` 返回的 `retriedCount` 是实际重置了来源的媒体数，为 0 时界面提示"没有可以重试的失败"。
+- **"同步中"和"重试中"：** 来源是 `PENDING` 或 `IN_PROGRESS` 并且带着错误时，显示"重试中"和原因，不放操作按钮。只有 `FAILED` 并且是可以重试的 kind，才显示"重试"；卡片和批量操作栏按批量的规则。
 
 **主要的 `error_kind`。** 媒体和帖子各带一个 `error_kind`，概括它的来源上的错误，读的时候现算，不落库（`source-rows.ts` 的 `mainErrorKind`、`loadMainErrorKinds`、`loadPostErrorKinds`）：
 
@@ -253,14 +254,22 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 - 按优先级取一个：`SOURCE_UNAVAILABLE` > `KIND_MISMATCH` > `UNREADABLE` > `INTERNAL` > `NETWORK`。重试修不了的排在前面，重新分享能刷新整个帖子的 URL，所以排第一。这样主要的 kind 可以重试，就等于它下面所有失败都可以重试，"重试"按钮不会误导人。
 - 出现在 `GET /media/list` 和 `GET /post/list` 的列表项、`GET /post/:id` 的帖子详情，以及 `MediaDetail`（`/media/detail/:id` 和 `/post/:id/media`）上。
 
-**任务页的分组。** `GET /jobs/pipelines/:library_id/:pipeline/failures` 返回 `{ groups: [{ kind, count, items }] }`，按数量从大到小排，`limit` 是每组的条数。每条失败带 `post: { id, url }`，指向主体所在的帖子。download 流水线的 `kind` 是这个媒体主要的 `error_kind`，`error` 是这个 kind 下最近一个来源的 `last_error`；其他流水线不分类，`kind` 为 null，只有一组。
+**任务页的分组。** `GET /jobs/pipelines/:library_id/:pipeline/failures` 返回 `{ groups: [{ kind, count, retryable, item_retryable, items }] }`，按数量从大到小排。查询参数 `limit` 是每组的条数，`kind` 和 `offset` 用来取一组的下一页。
+
+- `retryable` 是批量重试能不能让这组过去，`item_retryable` 是单条重试能不能。两者都由流水线的 `retryable(kind, targeted)` 决定，web 不自己判断。
+- 每条失败带 `media: { type, position }` 和 `post: { id, url, title }`。没有标题的媒体显示为"帖子标题 · #位置 类型"。
+- download 流水线的 `kind` 是这个媒体主要的 `error_kind`，`error` 是这个 kind 下最近一个来源的 `last_error`。
+- AI 流水线（describe、embed）按 AI 错误的 kind 分组（`ai/errors.ts`）。批量重试跳过输入类的失败（`UNSUPPORTED`、`NO_SOURCE`），换了输入才会好；单条重试都跑。
+- 其他流水线不分类，`kind` 为 null，只有一组。
+
+`POST /jobs/pipelines/:library_id/:pipeline/retry-failed` 的 body 可以为空（重试所有能批量重试的失败），也可以是 `{ kind }`（一组）或 `{ subject_ids }`（点名的主体，至少一个，按单条的规则）。返回 `{ retried }`。
 
 **web 上的位置。**
 
 - 卡片的状态行显示"状态 · 原因"，点它打开编辑器。
 - 帖子详情的信息页顶部有"同步问题"区块（`PostSyncProblems.vue`）。
-- 编辑器顶部是类型和"改类型"（`MediaChangeTypeDialog.vue`，默认勾上类型不符和新类型放不下的原件）。每个来源行显示原因和 `last_error`，可以重试时在"替换"前面放"重试"；`UNREADABLE` 的"替换"加强调色，`KIND_MISMATCH` 的原件旁边有"改类型"，打开时预先勾上它。
-- 任务页按组列出：可以重试的组用页头的"全部重试"；`SOURCE_UNAVAILABLE` 的每条链接到帖子和平台；`UNREADABLE`、`KIND_MISMATCH` 的每条可以在任务页打开编辑器。
+- 编辑器顶部是类型和"改类型"（`MediaChangeTypeDialog.vue`，默认勾上类型不符和新类型放不下的原件）。每个来源行显示原因，`last_error` 折叠成技术细节，可以重试时在"替换"前面放"重试"。`SOURCE_UNAVAILABLE` 也有"重试"，但强调色在"替换"上，旁边是平台链接；`UNREADABLE` 的"替换"加强调色，`KIND_MISMATCH` 的原件旁边有"改类型"，打开时预先勾上它。
+- 任务页按组列出。页头的"全部重试"和每组的"重试本组"只对 `retryable` 的组显示，每条的"重试"按 `item_retryable` 显示。每条都可以打开编辑器、帖子和平台链接；AI 设置引起的失败链接到 AI 设置。一组超过 `limit` 条时可以加载更多。
 
 ## 10. avatar
 

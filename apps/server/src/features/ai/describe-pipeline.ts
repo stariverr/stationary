@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { AssetAiMetadata, DeleteStatus, EntityType, Media } from "@/db/schema";
+import { AssetAiMetadata, DeleteStatus, EntityType, Media, Post } from "@/db/schema";
+import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
 import { db, type DbClient, type Transaction } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import type { ReconcileContext, SubjectPipelineHandler } from "@/infra/queue/types";
+import { isRetryableAiFailure } from "./errors";
 import { aiErrorResult } from "./pipeline-result";
 import { loadAiImageSources, readAiSourceImage, resolveAiImageSource } from "./image-source";
 import { AiService, providerBlockedMs } from "./service";
@@ -234,18 +236,28 @@ export const describePipeline: SubjectPipelineHandler = {
         const query = db
             .select({
                 subjectId: AssetAiMetadata.entity_id,
-                label: Media.title,
                 error: AssetAiMetadata.last_error,
+                kind: AssetAiMetadata.error_kind,
                 time: AssetAiMetadata.update_time,
+                ...failedMediaColumns(),
             })
             .from(AssetAiMetadata)
             .innerJoin(Media, eq(Media.id, AssetAiMetadata.entity_id))
+            .leftJoin(Post, eq(Post.id, Media.post_id))
             .where(failedDescriptions([libraryId]))
-            .orderBy(desc(AssetAiMetadata.update_time))
+            .orderBy(desc(AssetAiMetadata.update_time), asc(AssetAiMetadata.entity_id))
             .$dynamic();
         const rows = limit === undefined ? await query : await query.limit(limit);
-        return rows.map((row) => ({ ...row, error: row.error ?? "" }));
+        return rows.map((row) => ({
+            subjectId: row.subjectId,
+            kind: row.kind,
+            time: row.time,
+            error: row.error ?? "",
+            ...failedMediaSubject(row),
+        }));
     },
+
+    retryable: isRetryableAiFailure,
 };
 
 /**

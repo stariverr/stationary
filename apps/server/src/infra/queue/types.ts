@@ -65,8 +65,10 @@ export interface PipelineFailure {
     readonly time: Temporal.Instant | null;
     /** Why it failed, for pipelines that classify their failures; the failures page groups by it. */
     readonly kind?: string | null;
+    /** For a media subject, its type and 1-based place in its post, which name it when it has no title. */
+    readonly media?: { readonly type: string; readonly position: number } | null;
     /** The post the subject belongs to, for pipelines whose subject is a media. */
-    readonly post?: { readonly id: string; readonly url: string | null } | null;
+    readonly post?: { readonly id: string; readonly url: string | null; readonly title: string | null } | null;
 }
 
 interface PipelineHandlerBase {
@@ -84,10 +86,15 @@ interface PipelineHandlerBase {
     /** Current failures of one library, most recent first; all of them when `limit` is omitted. */
     listFailures(libraryId: string, limit?: number): Promise<PipelineFailure[]>;
     /**
-     * Clears the failures of `subjectIds` that a run may get past, and returns those subjects to run again. Without it,
-     * every failure is retried by running its subject on unchanged input.
+     * Whether a retry may get a failure of `kind` past; `targeted` when the user aims it at chosen subjects rather than
+     * all of them. Without it, every failure may be retried.
      */
-    resetFailures?(tx: Transaction, subjectIds: readonly string[]): Promise<readonly string[]>;
+    retryable?(kind: string | null, targeted: boolean): boolean;
+    /**
+     * Clears the failures of `subjectIds` that a retry may get past (as `retryable` tells), and returns those subjects to
+     * run again. Without it, every failure is retried by running its subject on unchanged input.
+     */
+    resetFailures?(tx: Transaction, subjectIds: readonly string[], targeted: boolean): Promise<readonly string[]>;
     /** How long the provider this pipeline calls in a library stays out of reach, in milliseconds; 0 when it can be called. */
     blockedMs?(libraryId: string): Promise<number>;
     /** Called after a run or a finished scan of a per-space pipeline, to act on the space once its queue drains. */

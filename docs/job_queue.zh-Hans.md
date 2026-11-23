@@ -323,15 +323,15 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 ### 9.2 界面
 
-- 任务页（`jobs.vue`）按"库 × 流水线"显示排队、处理中、失败及原因，每 5 秒轮询；有"重试失败"和暂停开关。设置页的预览图和 AI 进度每 2 秒轮询，暂停时显示"已暂停"。
+- 任务页（`jobs.vue`）按"库 × 流水线"显示排队、处理中、失败及原因，每 5 秒轮询；有"全部重试"、按组和单条的重试，以及暂停开关。设置页的预览图和 AI 进度每 2 秒轮询，暂停时显示"已暂停"。
 - 顶部提醒（`GlobalProviderNotice.vue`）：当前库的 provider 封锁至少 2 分钟时出现，连续失败的 provider 第三次封锁就到这个时长。每 60 秒读一次 `blocked_seconds`，标签页隐藏时和在任务页上不轮询。用户关掉后，这次封锁结束前不再出现。
 
 ### 9.3 接口
 
 - `GET /api/jobs/pipelines?library_id=`：各流水线的状态、是否暂停、等待和封锁时长。
 - `PUT /api/jobs/pipelines/:library_id/paused`，body `{ paused }`。
-- `GET /api/jobs/pipelines/:library_id/:pipeline/failures`：当前的失败按 `kind` 分组，`{ groups: [{ kind, count, items }] }`，数量大的组在前，`limit` 是每组的条数。
-- `POST /api/jobs/pipelines/:library_id/:pipeline/retry-failed`：只重新排队重试能解决的失败（有 `resetFailures` 的流水线由它决定）。
+- `GET /api/jobs/pipelines/:library_id/:pipeline/failures`：当前的失败按 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量大的组在前。`limit` 是每组的条数，`kind` 和 `offset` 取一组的下一页。
+- `POST /api/jobs/pipelines/:library_id/:pipeline/retry-failed`，body 为空、`{ kind }` 或 `{ subject_ids }`：重新排队全部、一组或点名的失败，只排重试能解决的。哪些能解决由流水线的 `retryable(kind, targeted)` 决定，点名的重试 `targeted` 为真；有 `resetFailures` 的流水线由它重置自己的行。详见 [failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 9.2 节。
 - `POST /api/ai/media/process`：重试已记录的失败，并给四条 AI 流水线各请求一次 scan。
 - 以上接口都校验库归属和 API 令牌的库范围。
 
@@ -342,7 +342,8 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
    - `reconcile`：读当前状态，只做差异；写结果的事务里先写，再 `ctx.fence(tx)`，再 `markChanged` 产出的方面（只在真的变了时，优先级传 `ctx.priority`）。
    - `recordFailure`：把失败连同输入写到结果行。结果行上没有地方记失败的话，先加字段。
    - `scanPage`：按对象 id 翻页，只返回需要处理、且失败不适用于当前输入的对象。
-   - `countFailures`、`listFailures`：任务页用。`listFailures` 可以给每条失败填 `kind`（任务页按它分组）和 `post`（主体所在的帖子）；不分类的流水线不填。任务页每 5 秒、顶部提醒每 60 秒都会把所有流水线的 `countFailures` 算一遍，所以它要走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`、`media_library_failed_idx`），别扫全表。
+   - `countFailures`、`listFailures`：任务页用。`listFailures` 可以给每条失败填 `kind`（任务页按它分组），主体是媒体的再填 `media` 和 `post`（用 `features/media/failure-subject.ts`）；不分类的流水线不填 `kind`。按时间排序时加上主体 id，翻页才稳定。任务页每 5 秒、顶部提醒每 60 秒都会把所有流水线的 `countFailures` 算一遍，所以它要走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`、`media_library_failed_idx`），别扫全表。
+   - 分类的流水线再实现 `retryable(kind, targeted)`：批量重试（`targeted` 为假）和点名的重试能不能让这类失败过去。不实现就都算能。重试要先改结果行的，再实现 `resetFailures`。
    - 可选：`maxAttempts`、`timeoutMs`、`blockedMs`、`patrol`、`settled`。
 3. 在 `handlers.ts` 注册。
 4. 让所有改动输入的写入方，在自己的事务里调用 `markChanged`。

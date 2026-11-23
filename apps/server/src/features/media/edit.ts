@@ -319,9 +319,9 @@ export async function removeCover(media: MediaRow): Promise<void> {
 const SOURCE_TABLES = { original: MediaOriginal, caption: MediaCaption, cover: MediaCover } as const;
 
 /**
- * Retries one imported source that failed for a retryable reason (NETWORK, INTERNAL): it waits for the download again
- * (docs/failure_handling.zh-Hans.md, 4.3, 9.1). The others need a new URL or a fix in the editor. A cover is named by
- * its media alone.
+ * Retries one imported source the user chose: it waits for the download again (docs/failure_handling.zh-Hans.md, 4.3,
+ * 9.1). A file that could not be read or is not what the import declared needs a fix in the editor instead. A cover is
+ * named by its media alone.
  */
 export async function retrySource(media: MediaRow, kind: SourceKind, sourceId?: string): Promise<void> {
     const table = SOURCE_TABLES[kind];
@@ -332,7 +332,7 @@ export async function retrySource(media: MediaRow, kind: SourceKind, sourceId?: 
             .where(and(eq(table.media_id, current.id), sourceId ? eq(table.id, sourceId) : undefined))
             .for("update");
         if (!row) throw new MediaEditError(404, "Source not found");
-        if (!isRetryable(row)) throw new MediaEditError(400, "Only a source that failed for a network or server error can be retried");
+        if (!isRetryable(row, true)) throw new MediaEditError(400, "Only a source whose download failed can be retried");
         await tx
             .update(table)
             .set({ status: SyncStatus.PENDING, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
