@@ -4,6 +4,7 @@ import { ChevronLeft } from "@lucide/vue";
 definePageMeta({
     layout: false,
 });
+useHead({ title: "Terms of Service" });
 </script>
 
 <template>
@@ -18,7 +19,7 @@ definePageMeta({
                     <ChevronLeft class="w-4 h-4" />
                     Back to Login
                 </NuxtLink>
-                <span class="text-xs text-gray-400 font-medium">Last Updated: July 2026</span>
+                <span class="text-xs text-gray-500 font-medium">Last Updated: July 2026</span>
             </div>
 
             <!-- Content -->
@@ -91,7 +92,7 @@ definePageMeta({
 
             <!-- Footer -->
             <div class="px-8 py-6 bg-gray-50 border-t border-gray-100 text-center">
-                <p class="text-xs text-gray-400">&copy; 2026 Stationary. All rights reserved.</p>
+                <p class="text-xs text-gray-500">&copy; 2026 Stationary. All rights reserved.</p>
             </div>
         </div>
     </div>

@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useCommitMedia, useDeleteDraftFile, useDraftFilesQuery, useUploadDraftFile, type DraftFileItem } from "@/queries/drafts";
 import { useActiveLibrary } from "@/queries/libraries";
-import { useAppLayout } from "@/composables/useAppLayout";
+import PageHeader from "@/components/PageHeader.vue";
 import { useMultiSelectModifier } from "@/composables/useMultiSelectModifier";
 import DraftMergeDialog from "@/components/DraftMergeDialog.vue";
 import LocalTime from "@/components/LocalTime.vue";
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
     FolderPlus,
     Upload,
@@ -23,7 +24,6 @@ import {
     FileDown,
     Layers,
     Trash2,
-    Sidebar,
     Eye,
     X,
     File,
@@ -32,7 +32,6 @@ import {
     FileText,
     AlertTriangle,
     Loader2,
-    SlidersHorizontal,
 } from "@lucide/vue";
 import {
     buildMediaDraft,
@@ -47,7 +46,7 @@ import { formatBytes } from "@/utils/media";
 import { toast } from "vue-sonner";
 
 const { t } = useI18n();
-const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
+useHead({ title: () => t("draft_box.title") });
 const { isMultiSelectClick } = useMultiSelectModifier();
 
 const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
@@ -57,10 +56,12 @@ useServerPrefetch(draftFilesQuery);
 const uploadDraftFile = useUploadDraftFile();
 const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
 const { mutateAsync: commitMedia } = useCommitMedia();
+// The library (unless it is the default one) and the drafts' total size.
 const subtitleText = computed(() => {
     const name = activeLibrary.value?.name;
-    if (!name || name === "Default Library") return "";
-    return name;
+    const library = name && name !== "Default Library" ? name : "";
+    const size = totalStorageBytes.value > 0 ? formatBytes(totalStorageBytes.value) : "";
+    return [library, size].filter(Boolean).join(" · ");
 });
 
 // View mode: grid or table
@@ -475,78 +476,42 @@ onUnmounted(() => {
 
     <div class="h-full flex flex-col bg-white overflow-hidden font-sans select-none">
         <!-- Top Navigation Header (Strictly matching tags.vue & trash.vue) -->
-        <header class="h-14 border-b border-zinc-200/80 px-4 md:px-6 shrink-0 flex items-center justify-between gap-3 md:gap-4 bg-white">
-            <!-- Left: Sidebar Toggle, Page Icon, Title & Library Subtitle -->
-            <div class="flex items-center gap-3">
+        <PageHeader :title="$t('draft_box.title')" :count="draftFiles.length" :subtitle="subtitleText">
+            <div class="relative min-w-24 flex-1 sm:max-w-64">
+                <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                    v-model="searchQuery"
+                    type="text"
+                    :aria-label="$t('draft_box.search_placeholder')"
+                    :placeholder="$t('draft_box.search_placeholder')"
+                    class="pl-8 pr-7 h-9 w-full bg-zinc-50 hover:bg-zinc-100/50 focus:bg-white text-xs rounded-lg border border-zinc-200 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 placeholder:text-muted-foreground text-zinc-800"
+                />
                 <button
-                    @click="toggleSidebar"
-                    class="h-8 w-8 rounded-lg -ml-1 items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 transition-all cursor-pointer"
-                    :class="isSidebarCollapsed ? 'flex' : 'flex md:hidden'"
-                    :title="$t('common.toggle_sidebar', 'Toggle sidebar')"
-                    :aria-label="$t('common.toggle_sidebar', 'Toggle sidebar')"
+                    v-if="searchQuery"
+                    :aria-label="$t('common.clear_search')"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-zinc-600 cursor-pointer"
+                    @click="searchQuery = ''"
                 >
-                    <Sidebar class="w-4.5 h-4.5" />
+                    <X class="w-3.5 h-3.5" />
                 </button>
-                <div class="p-1.5 bg-zinc-50 border border-zinc-200 rounded-lg">
-                    <FolderPlus class="w-4 h-4 text-zinc-700" />
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="text-sm font-bold tracking-tight text-zinc-900 leading-none">
-                            {{ $t("draft_box.title", "草稿箱") }}
-                        </h1>
-                        <span class="text-xs bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-full font-semibold tabular-nums">
-                            {{ draftFiles.length }}
-                        </span>
-                        <span v-if="totalStorageBytes > 0" class="text-xs text-zinc-400 font-medium tabular-nums">
-                            ({{ formatBytes(totalStorageBytes) }})
-                        </span>
-                    </div>
-                    <span v-if="subtitleText" class="text-xs text-zinc-500 font-semibold flex items-center gap-1.5 mt-1.5">
-                        <SlidersHorizontal class="w-3 h-3 text-zinc-400" />
-                        <span>{{ subtitleText }}</span>
-                    </span>
-                </div>
             </div>
 
-            <!-- Right: Search Bar, Refresh & Upload Action -->
-            <div class="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-between sm:justify-start">
-                <div class="relative w-full sm:w-64">
-                    <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                    <Input
-                        v-model="searchQuery"
-                        type="text"
-                        :placeholder="$t('draft_box.search_placeholder')"
-                        class="pl-8 pr-7 h-9 w-full bg-zinc-50 hover:bg-zinc-100/50 focus:bg-white text-xs rounded-lg border border-zinc-200 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 placeholder-zinc-500 text-zinc-800"
-                    />
-                    <button
-                        v-if="searchQuery"
-                        @click="searchQuery = ''"
-                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
-                    >
-                        <X class="w-3.5 h-3.5" />
-                    </button>
-                </div>
+            <Button
+                variant="outline"
+                size="icon"
+                class="shrink-0"
+                :title="$t('draft_box.refresh')"
+                :aria-label="$t('draft_box.refresh')"
+                @click="handleRefresh"
+            >
+                <RotateCcw :class="refreshing ? 'animate-spin' : ''" />
+            </Button>
 
-                <Button
-                    variant="outline"
-                    size="icon"
-                    class="h-9 w-9 text-zinc-600 border-zinc-200 hover:text-zinc-900 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-zinc-950"
-                    :title="$t('draft_box.refresh')"
-                    @click="handleRefresh"
-                >
-                    <RotateCcw class="w-4 h-4" :class="refreshing ? 'animate-spin' : ''" />
-                </Button>
-
-                <Button
-                    @click="triggerFileSelect"
-                    class="h-9 gap-1.5 px-3.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors duration-200 shrink-0 active:scale-[0.96]"
-                >
-                    <Upload class="w-3.5 h-3.5" />
-                    <span>{{ $t("draft_box.choose_files_btn") }}</span>
-                </Button>
-            </div>
-        </header>
+            <Button class="shrink-0" @click="triggerFileSelect">
+                <Upload />
+                <span class="sr-only sm:not-sr-only">{{ $t("draft_box.choose_files_btn") }}</span>
+            </Button>
+        </PageHeader>
 
         <!-- Main Workplace (Seamless Split-Pane) -->
         <div
@@ -571,29 +536,25 @@ onUnmounted(() => {
             <!-- State A: Browsing Mode (Full width for category tabs + select-all / view switcher) -->
             <div
                 v-if="selectedFileIds.length === 0"
-                class="px-4 sm:px-6 h-12 border-b border-zinc-200 bg-[#fafafa] flex items-center justify-between gap-4 shrink-0 select-none"
+                class="px-4 sm:px-6 h-12 border-b bg-background flex items-center justify-between gap-4 shrink-0 select-none"
             >
-                <!-- Left: Underline Tab Triggers for Categories (Never wrap!) -->
-                <div class="flex items-center gap-4 sm:gap-6 h-full overflow-x-auto scrollbar-none shrink-0">
-                    <button
-                        v-for="cat in categoryFilters"
-                        :key="cat.key"
-                        role="tab"
-                        :aria-selected="selectedCategory === cat.key"
-                        class="relative h-full px-1 text-xs sm:text-sm font-bold tracking-tight transition-colors cursor-pointer flex items-center gap-1.5 pb-0 pt-0 whitespace-nowrap shrink-0"
-                        :class="selectedCategory === cat.key ? 'text-zinc-900' : 'text-zinc-400 hover:text-zinc-700'"
-                        @click="selectedCategory = cat.key"
-                    >
-                        <span class="whitespace-nowrap">{{ cat.label }}</span>
-                        <span
-                            class="text-xs sm:text-xs font-bold px-1.5 py-0.5 rounded-full font-mono transition-colors"
-                            :class="selectedCategory === cat.key ? 'bg-zinc-200 text-zinc-800' : 'bg-zinc-100 text-zinc-500'"
-                        >
-                            {{ categoryCounts[cat.key] }}
-                        </span>
-                        <div v-if="selectedCategory === cat.key" class="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-800 rounded-full" />
-                    </button>
-                </div>
+                <Tabs
+                    :model-value="selectedCategory"
+                    class="h-full min-w-0"
+                    @update:model-value="selectedCategory = $event as typeof selectedCategory"
+                >
+                    <TabsList variant="line" class="w-full">
+                        <TabsTrigger v-for="cat in categoryFilters" :key="cat.key" :value="cat.key">
+                            <span>{{ cat.label }}</span>
+                            <span
+                                class="rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                                :class="selectedCategory === cat.key ? 'text-foreground' : 'text-muted-foreground'"
+                            >
+                                {{ categoryCounts[cat.key] }}
+                            </span>
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
 
                 <!-- Right: Select All & View Switcher -->
                 <div class="flex items-center gap-3 sm:gap-4 shrink-0 text-xs font-semibold">
@@ -602,15 +563,15 @@ onUnmounted(() => {
                         class="flex items-center gap-2 select-none cursor-pointer group whitespace-nowrap"
                         @click="toggleSelectAll"
                     >
-                        <Checkbox :model-value="false" class="w-4 h-4 pointer-events-none" />
+                        <Checkbox :model-value="false" :aria-label="$t('draft_box.select_all_btn')" class="w-4 h-4 pointer-events-none" />
                         <span
-                            class="text-xs sm:text-sm font-medium text-zinc-500 group-hover:text-zinc-800 transition-colors whitespace-nowrap"
+                            class="text-xs sm:text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors whitespace-nowrap"
                         >
                             {{ $t("draft_box.select_all_btn") }}
                         </span>
                     </div>
 
-                    <div v-if="filteredDraftFiles.length > 0" class="h-3.5 w-px bg-zinc-200 hidden sm:block" />
+                    <div v-if="filteredDraftFiles.length > 0" class="h-3.5 w-px bg-border hidden sm:block" />
 
                     <!-- View Switcher -->
                     <div class="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/60">
@@ -651,13 +612,17 @@ onUnmounted(() => {
                     </button>
 
                     <div class="flex items-center gap-2 select-none cursor-pointer whitespace-nowrap" @click="toggleSelectAll">
-                        <Checkbox :model-value="isAllSelected ? true : 'indeterminate'" class="w-4 h-4 pointer-events-none" />
+                        <Checkbox
+                            :model-value="isAllSelected ? true : 'indeterminate'"
+                            :aria-label="$t('draft_box.select_all_btn')"
+                            class="w-4 h-4 pointer-events-none"
+                        />
                         <span class="text-xs sm:text-sm font-bold text-zinc-900 tabular-nums whitespace-nowrap">
                             {{ $t("draft_box.selected_items_count", { count: selectedFileIds.length }) }}
                         </span>
                         <span
                             v-if="totalSelectedBytes > 0"
-                            class="text-xs text-zinc-400 font-mono tabular-nums whitespace-nowrap hidden sm:inline"
+                            class="text-xs text-muted-foreground font-mono tabular-nums whitespace-nowrap hidden sm:inline"
                         >
                             ({{ formatBytes(totalSelectedBytes) }})
                         </span>
@@ -778,9 +743,9 @@ onUnmounted(() => {
                     class="h-full min-h-[380px] flex flex-col items-center justify-center p-8 text-center"
                 >
                     <div
-                        class="w-14 h-14 rounded-2xl bg-zinc-50 border border-zinc-200 shadow-xs flex items-center justify-center text-zinc-400 mb-3"
+                        class="w-14 h-14 rounded-2xl bg-zinc-50 border border-zinc-200 shadow-xs flex items-center justify-center text-muted-foreground mb-3"
                     >
-                        <FolderPlus class="w-6 h-6 text-zinc-400 stroke-[1.5]" />
+                        <FolderPlus class="w-6 h-6 text-muted-foreground stroke-[1.5]" />
                     </div>
 
                     <div v-if="searchQuery">
@@ -832,12 +797,13 @@ onUnmounted(() => {
                                     :class="
                                         selectedFileIds.length > 0 || isFileSelected(file.id)
                                             ? 'opacity-100'
-                                            : 'opacity-0 group-hover:opacity-100'
+                                            : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                                     "
                                     @click.stop="toggleFileSelection(file.id, index)"
                                 >
                                     <Checkbox
                                         :model-value="isFileSelected(file.id)"
+                                        :aria-label="$t('common.select_item', { name: file.name })"
                                         class="size-4.5 border-white/90 bg-white/90 shadow-sm data-[state=checked]:bg-zinc-900 data-[state=checked]:border-zinc-900 rounded-[5px] pointer-events-none"
                                     />
                                 </div>
@@ -897,7 +863,7 @@ onUnmounted(() => {
                                         <FileText class="w-8 h-8" />
                                     </div>
                                     <!-- Generic -->
-                                    <div v-else class="w-full h-full flex items-center justify-center bg-zinc-50 text-zinc-400">
+                                    <div v-else class="w-full h-full flex items-center justify-center bg-zinc-50 text-muted-foreground">
                                         <File class="w-8 h-8" />
                                     </div>
                                 </div>
@@ -907,7 +873,7 @@ onUnmounted(() => {
                                     <span class="font-medium text-xs text-zinc-900 truncate" :title="file.name">
                                         {{ file.name }}
                                     </span>
-                                    <div class="flex items-center justify-between text-xs text-zinc-400 tabular-nums">
+                                    <div class="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
                                         <span>{{ formatBytes(file.size) }}</span>
                                         <LocalTime :value="file.create_time" :options="DRAFT_TIME_FORMAT" />
                                     </div>
@@ -942,6 +908,7 @@ onUnmounted(() => {
                                 <th class="w-10 p-3 text-center cursor-pointer select-none" @click="toggleSelectAll">
                                     <Checkbox
                                         :model-value="selectedFileIds.length === 0 ? false : isAllSelected ? true : 'indeterminate'"
+                                        :aria-label="$t('draft_box.select_all_btn')"
                                         class="pointer-events-none"
                                     />
                                 </th>
@@ -963,7 +930,11 @@ onUnmounted(() => {
                                 @dblclick="openPreview(file)"
                             >
                                 <td class="p-3 text-center" @click.stop="toggleFileSelection(file.id, index)">
-                                    <Checkbox :model-value="isFileSelected(file.id)" class="pointer-events-none" />
+                                    <Checkbox
+                                        :model-value="isFileSelected(file.id)"
+                                        :aria-label="$t('common.select_item', { name: file.name })"
+                                        class="pointer-events-none"
+                                    />
                                 </td>
                                 <td class="p-3">
                                     <div class="flex items-center gap-2.5 min-w-0">
@@ -998,7 +969,7 @@ onUnmounted(() => {
                                                 v-else-if="getFileCategory(file.mime_type, file.name) === 'subtitle'"
                                                 class="w-3.5 h-3.5 text-amber-600"
                                             />
-                                            <File v-else class="w-3.5 h-3.5 text-zinc-400" />
+                                            <File v-else class="w-3.5 h-3.5 text-muted-foreground" />
                                         </div>
                                         <span class="font-medium text-zinc-900 truncate" :title="file.name">{{ file.name }}</span>
                                     </div>
@@ -1009,7 +980,7 @@ onUnmounted(() => {
                                 <td class="p-3 text-zinc-500 tabular-nums">
                                     {{ formatBytes(file.size) }}
                                 </td>
-                                <td class="p-3 text-zinc-400 tabular-nums">
+                                <td class="p-3 text-muted-foreground tabular-nums">
                                     <LocalTime :value="file.create_time" :options="DRAFT_TIME_FORMAT" />
                                 </td>
                                 <td class="p-3 text-right" @click.stop>
@@ -1097,7 +1068,7 @@ onUnmounted(() => {
                 <DialogTitle class="truncate text-sm font-semibold text-zinc-900">
                     {{ previewItem?.name }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-400">
+                <DialogDescription class="text-xs text-muted-foreground">
                     {{ previewItem?.mime_type }} · {{ formatBytes(previewItem?.size || 0) }}
                 </DialogDescription>
             </DialogHeader>
@@ -1142,9 +1113,9 @@ onUnmounted(() => {
                         <FileText class="w-6 h-6" />
                     </div>
                     <span class="font-semibold text-zinc-800">{{ previewItem.name }}</span>
-                    <span class="text-zinc-400 text-xs">外挂字幕文件</span>
+                    <span class="text-muted-foreground text-xs">外挂字幕文件</span>
                 </div>
-                <div v-else class="py-12 text-center text-zinc-400 text-xs">
+                <div v-else class="py-12 text-center text-muted-foreground text-xs">
                     <FileText class="w-12 h-12 mx-auto mb-2 opacity-50" />
                     <span>{{ previewItem?.name }}</span>
                 </div>

@@ -16,6 +16,7 @@ const redirectTarget = computed(() => authRedirectTarget(route.query.redirect));
 
 // Mode state
 const currentMode = ref(props.mode);
+useHead({ title: () => (currentMode.value === "login" ? t("auth.set_mode_login") : t("auth.create_account")) });
 
 // Watch prop updates to sync mode state (e.g. when back/forward page navigation occurs)
 watch(
@@ -67,7 +68,7 @@ const loginWithGoogle = async () => {
 
 // Password strength calculation
 const getPasswordStrength = (pwd: string) => {
-    if (!pwd) return { score: 0, textKey: "none", color: "bg-gray-200", textColor: "text-gray-400" };
+    if (!pwd) return { score: 0, textKey: "none", color: "bg-gray-200", textColor: "text-gray-500" };
 
     const hasValidChars = /^[\x20-\x7E]*$/.test(pwd);
     if (!hasValidChars) {
@@ -228,10 +229,11 @@ const handleSubmit = async () => {
         <div
             class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-white/50 flex flex-col transition-all duration-300"
         >
-            <div class="absolute top-4 right-4 z-50">
+            <!-- On phones the switcher takes its own row, clear of the logo. -->
+            <div class="flex justify-end px-4 pt-4 sm:absolute sm:top-4 sm:right-4 sm:z-50 sm:p-0">
                 <LanguageSwitcher />
             </div>
-            <div class="p-6 flex flex-col items-center">
+            <div class="p-6 pt-2 sm:pt-6 flex flex-col items-center">
                 <!-- Branding -->
                 <div class="relative group mb-3">
                     <div
@@ -249,7 +251,7 @@ const handleSubmit = async () => {
                         {{ currentMode === "login" ? $t("auth.welcome_back") : $t("auth.create_account") }}
                     </h1>
 
-                    <p class="text-xs text-gray-400 text-center mb-2 font-bold uppercase tracking-wider">
+                    <p class="text-xs text-gray-500 text-center mb-2 font-bold uppercase tracking-wider">
                         {{ currentMode === "login" ? $t("auth.social_sign_in") : $t("auth.social_sign_up") }}
                     </p>
 
@@ -279,7 +281,7 @@ const handleSubmit = async () => {
                             <div class="w-full border-t border-gray-100"></div>
                         </div>
                         <div class="relative flex justify-center text-xs uppercase">
-                            <span class="bg-white px-3 text-gray-400 font-semibold tracking-wider">{{ $t("auth.or_divider") }}</span>
+                            <span class="bg-white px-3 text-gray-500 font-semibold tracking-wider">{{ $t("auth.or_divider") }}</span>
                         </div>
                     </div>
 
@@ -289,7 +291,7 @@ const handleSubmit = async () => {
                             type="button"
                             @click="setMode('login')"
                             class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer"
-                            :class="currentMode === 'login' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500 hover:text-gray-800'"
+                            :class="currentMode === 'login' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
                         >
                             {{ $t("auth.set_mode_login") }}
                         </button>
@@ -297,7 +299,7 @@ const handleSubmit = async () => {
                             type="button"
                             @click="setMode('register')"
                             class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer"
-                            :class="currentMode === 'register' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500 hover:text-gray-800'"
+                            :class="currentMode === 'register' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
                         >
                             {{ $t("auth.set_mode_register") }}
                         </button>
@@ -309,7 +311,7 @@ const handleSubmit = async () => {
                         <div class="space-y-1">
                             <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">{{ $t("auth.email_label") }}</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
                                     <Mail class="w-4 h-4" />
                                 </span>
                                 <input
@@ -328,7 +330,7 @@ const handleSubmit = async () => {
                                 $t("auth.password_label")
                             }}</label>
                             <div class="relative col-span-2 col-start-1 row-start-2">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
                                     <Lock class="w-4 h-4" />
                                 </span>
                                 <input
@@ -341,7 +343,7 @@ const handleSubmit = async () => {
                                 <button
                                     type="button"
                                     @click="showPassword = !showPassword"
-                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-600 cursor-pointer"
                                 >
                                     <Eye v-if="!showPassword" class="w-4 h-4" />
                                     <EyeOff v-else class="w-4 h-4" />

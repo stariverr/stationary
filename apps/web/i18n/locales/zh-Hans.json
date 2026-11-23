@@ -74,7 +74,9 @@
         "no_target_library": "无其他媒体库",
         "library_switch": "媒体库列表",
         "create_library": "新建媒体库",
-        "log_out": "退出登录"
+        "log_out": "退出登录",
+        "select_item": "选择 {name}",
+        "clear_filters": "清除筛选"
     },
     "grid": {
         "showing_items": "显示 {count} 项",
@@ -1196,8 +1198,7 @@
             "select_all": "全选当前页",
             "deselect_all": "取消选择",
             "selection_mode": "批量选择",
-            "n_items_selected": "已选择 {count} 项",
-            "select_item": "选择 {name}"
+            "n_items_selected": "已选择 {count} 项"
         },
         "item_type": {
             "post": "帖子",

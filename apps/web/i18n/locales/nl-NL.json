@@ -22,7 +22,9 @@
         "settings": "Instellingen",
         "toggle_sidebar": "Zijbalk in-/uitschakelen",
         "post_collections": "Berichtenverzamelingen",
-        "media_assets": "Media-items"
+        "media_assets": "Media-items",
+        "select_item": "{name} selecteren",
+        "clear_filters": "Filters wissen"
     },
     "grid": {
         "showing_items": "Toont {count} items",
@@ -153,8 +155,7 @@
             "select_all": "Huidige pagina selecteren",
             "deselect_all": "Selectie opheffen",
             "selection_mode": "Batchselectie",
-            "n_items_selected": "{count} geselecteerd",
-            "select_item": "{name} selecteren"
+            "n_items_selected": "{count} geselecteerd"
         },
         "item_type": {
             "post": "Bericht",

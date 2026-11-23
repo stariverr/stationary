@@ -9,6 +9,7 @@ definePageMeta({
 
 const route = useRoute();
 const { t } = useI18n();
+useHead({ title: () => t("auth.verify_email_title") });
 const { $auth } = useNuxtApp();
 const verificationEmail = ref((route.query.email as string) || "");
 

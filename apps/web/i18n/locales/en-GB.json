@@ -22,7 +22,9 @@
         "settings": "Settings",
         "toggle_sidebar": "Toggle sidebar",
         "post_collections": "Post Collections",
-        "media_assets": "Media Assets"
+        "media_assets": "Media Assets",
+        "select_item": "Select {name}",
+        "clear_filters": "Clear filters"
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -250,8 +252,7 @@
             "select_all": "Select Page",
             "deselect_all": "Deselect All",
             "selection_mode": "Batch Select",
-            "n_items_selected": "{count} selected",
-            "select_item": "Select {name}"
+            "n_items_selected": "{count} selected"
         },
         "item_type": {
             "post": "Post",

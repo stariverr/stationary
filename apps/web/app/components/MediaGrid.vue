@@ -5,7 +5,6 @@ import {
     ChevronRight,
     LayoutGrid,
     Search,
-    Sidebar,
     X,
     MoreHorizontal,
     Layers,
@@ -18,6 +17,7 @@ import {
 import { useDebounceFn } from "@vueuse/core";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/PageHeader.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
 import { useMediaStore } from "@/stores/media";
@@ -37,7 +37,7 @@ useServerPrefetch(mediaListQuery);
 /** The media whose sync failure is being fixed in the editor, opened from its card. */
 const editingMediaId = ref<string | null>(null);
 const { t } = useI18n();
-const { toggleSidebar, isSidebarCollapsed, isCreateMediaOpen } = useAppLayout();
+const { isCreateMediaOpen } = useAppLayout();
 const { activeLibraryId } = useActiveLibrary();
 const { isMultiSelectClick } = useMultiSelectModifier();
 const visualViewportBottomOffsetStyle = useVisualViewportBottomOffset();
@@ -284,134 +284,109 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
 
 <template>
     <div :style="visualViewportBottomOffsetStyle" class="flex-1 min-h-0 flex flex-col bg-white md:overflow-hidden relative">
-        <!-- Header -->
-        <div class="z-30 h-14 border-b border-zinc-200/80 flex items-center gap-2 px-4 md:px-6 shrink-0 bg-white">
-            <!-- Left side: Sidebar Toggle & Page Title -->
-            <div class="flex items-center gap-3 shrink-0">
-                <button
-                    @click="toggleSidebar"
-                    class="h-8 w-8 rounded-lg -ml-1 items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 transition-colors cursor-pointer"
-                    :class="isSidebarCollapsed ? 'flex' : 'flex md:hidden'"
-                    :title="$t('common.toggle_sidebar', 'Toggle sidebar')"
-                    :aria-label="$t('common.toggle_sidebar', 'Toggle sidebar')"
-                >
-                    <Sidebar class="w-5 h-5" />
-                </button>
-                <h1
-                    class="text-sm font-bold tracking-tight text-zinc-900 hidden md:flex items-center gap-2 select-none whitespace-nowrap shrink-0"
-                >
-                    <span>{{ $t("common.media_assets", "Media Assets") }}</span>
-                    <span v-if="total" class="text-xs font-medium text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full tabular-nums">{{
-                        total
-                    }}</span>
-                </h1>
-            </div>
-
-            <!-- Right side: Filters & Actions Group -->
-            <div class="flex min-w-0 items-center gap-2 sm:gap-3 flex-1 justify-end">
-                <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
-                <div class="relative min-w-0 flex-1 sm:max-w-64 group transition-all duration-300">
-                    <Search
-                        class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-blue-600 transition-colors"
-                    />
-                    <input
-                        v-model="keyword"
-                        type="text"
-                        :aria-label="$t('common.search_media', 'Search media')"
-                        :placeholder="$t('common.search', 'Search...')"
-                        class="w-full h-9 rounded-full bg-zinc-50/90 border border-zinc-200/80 text-zinc-900 text-sm font-medium focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 block pl-9 pr-16 hover:bg-white focus:bg-white transition-all placeholder:text-zinc-400"
-                    />
-                    <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
-                        <button
-                            v-if="keyword"
-                            @click="clearSearch"
-                            :aria-label="$t('common.clear_search', 'Clear search')"
-                            class="flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 transition-colors cursor-pointer"
-                        >
-                            <X class="w-3 h-3" />
-                        </button>
-                        <button
-                            @click="useAiSearch = !useAiSearch"
-                            :aria-pressed="useAiSearch"
-                            :aria-label="$t('common.ai_search', 'AI Search')"
-                            :title="$t('common.ai_search', 'AI Search')"
-                            :class="useAiSearch ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700'"
-                            class="flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer"
-                        >
-                            <Sparkles class="w-3.5 h-3.5" :class="useAiSearch ? 'fill-white/20' : ''" />
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Toggle Filters Button (Unified height and border radius, remove shadow-sm) -->
-                <button
-                    @click="showFilters = !showFilters"
-                    :class="[
-                        showFilters || hasActiveFilters
-                            ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
-                            : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
-                    ]"
-                    class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                    :title="$t('common.filters', 'Filters')"
-                    :aria-label="$t('common.filters', 'Filters')"
-                >
-                    <Filter class="w-3.5 h-3.5" />
-                    <span class="hidden lg:inline">{{ $t("common.filters", "Filters") }}</span>
-                    <span v-if="hasActiveFilters" class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                </button>
-
-                <!-- Action Toolbar Divider -->
-                <div class="h-5 w-px bg-zinc-200 hidden sm:block mx-0.5"></div>
-
-                <!-- Batch Select Button (Unified height, remove shadow-sm) -->
-                <button
-                    @click="toggleSelectionMode"
-                    :class="[
-                        isSelectionMode
-                            ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
-                            : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
-                    ]"
-                    class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                    :title="$t('common.batch_select', 'Batch select')"
-                    :aria-label="$t('common.batch_select', 'Batch select')"
-                >
-                    <CheckSquare class="w-3.5 h-3.5" />
-                    <span class="hidden lg:inline">{{ $t("common.batch_select", "Batch Select") }}</span>
-                </button>
-
-                <!-- Layout Switchers (Unified height and border radius, remove shadow-sm) -->
-                <div class="hidden sm:flex items-center gap-0.5 bg-zinc-100/70 p-0.5 rounded-full border border-zinc-200/50 shrink-0 h-9">
+        <PageHeader :title="$t('common.media_assets')" :count="total || undefined" title-hidden-on-mobile class="z-30">
+            <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
+            <div class="relative min-w-24 flex-1 sm:max-w-64 group transition-all duration-300">
+                <Search
+                    class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-blue-600 transition-colors"
+                />
+                <input
+                    v-model="keyword"
+                    type="text"
+                    :aria-label="$t('common.search_media', 'Search media')"
+                    :placeholder="$t('common.search', 'Search...')"
+                    class="w-full h-9 rounded-full bg-zinc-50/90 border border-zinc-200/80 text-zinc-900 text-sm font-medium focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 block pl-9 pr-16 hover:bg-white focus:bg-white transition-all placeholder:text-muted-foreground"
+                />
+                <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                     <button
-                        @click="displayMode = 'flat'"
-                        :class="[
-                            displayMode === 'flat'
-                                ? 'text-zinc-950 bg-white border border-zinc-200/30 font-semibold shadow-none'
-                                : 'text-zinc-500 hover:text-zinc-900 hover:bg-white/50',
-                        ]"
-                        class="h-7 px-2.5 rounded-full transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                        :title="$t('grid.flat_layout', 'Flat layout')"
-                        :aria-label="$t('grid.flat_layout', 'Flat layout')"
+                        v-if="keyword"
+                        @click="clearSearch"
+                        :aria-label="$t('common.clear_search', 'Clear search')"
+                        class="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-zinc-200 hover:text-zinc-700 transition-colors cursor-pointer"
                     >
-                        <LayoutGrid class="w-3.5 h-3.5" />
-                        <span class="hidden lg:inline">{{ $t("grid.flat_layout", "Flat") }}</span>
+                        <X class="w-3 h-3" />
                     </button>
                     <button
-                        @click="displayMode = 'stacked'"
-                        :class="[
-                            displayMode === 'stacked'
-                                ? 'text-zinc-950 bg-white border border-zinc-200/30 font-semibold shadow-none'
-                                : 'text-zinc-500 hover:text-zinc-900 hover:bg-white/50',
-                        ]"
-                        class="h-7 px-2.5 rounded-full transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                        :title="$t('grid.stacked_layout', 'Stacked layout')"
-                        :aria-label="$t('grid.stacked_layout', 'Stacked layout')"
+                        @click="useAiSearch = !useAiSearch"
+                        :aria-pressed="useAiSearch"
+                        :aria-label="$t('common.ai_search', 'AI Search')"
+                        :title="$t('common.ai_search', 'AI Search')"
+                        :class="useAiSearch ? 'bg-blue-600 text-white' : 'text-muted-foreground hover:bg-zinc-200 hover:text-zinc-700'"
+                        class="flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer"
                     >
-                        <Layers class="w-3.5 h-3.5" />
-                        <span class="hidden lg:inline">{{ $t("grid.stacked_layout", "Stacked") }}</span>
+                        <Sparkles class="w-3.5 h-3.5" :class="useAiSearch ? 'fill-white/20' : ''" />
                     </button>
                 </div>
             </div>
-        </div>
+
+            <!-- Toggle Filters Button (Unified height and border radius, remove shadow-sm) -->
+            <button
+                @click="showFilters = !showFilters"
+                :class="[
+                    showFilters || hasActiveFilters
+                        ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
+                        : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
+                ]"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                :title="$t('common.filters', 'Filters')"
+                :aria-label="$t('common.filters', 'Filters')"
+            >
+                <Filter class="w-3.5 h-3.5" />
+                <span class="hidden lg:inline">{{ $t("common.filters", "Filters") }}</span>
+                <span v-if="hasActiveFilters" class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+            </button>
+
+            <!-- Action Toolbar Divider -->
+            <div class="h-5 w-px bg-zinc-200 hidden sm:block mx-0.5"></div>
+
+            <!-- Batch Select Button (Unified height, remove shadow-sm) -->
+            <button
+                @click="toggleSelectionMode"
+                :class="[
+                    isSelectionMode
+                        ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
+                        : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
+                ]"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                :title="$t('common.batch_select', 'Batch select')"
+                :aria-label="$t('common.batch_select', 'Batch select')"
+            >
+                <CheckSquare class="w-3.5 h-3.5" />
+                <span class="hidden lg:inline">{{ $t("common.batch_select", "Batch Select") }}</span>
+            </button>
+
+            <!-- Layout Switchers (Unified height and border radius, remove shadow-sm) -->
+            <div class="hidden sm:flex items-center gap-0.5 bg-zinc-100/70 p-0.5 rounded-full border border-zinc-200/50 shrink-0 h-9">
+                <button
+                    @click="displayMode = 'flat'"
+                    :class="[
+                        displayMode === 'flat'
+                            ? 'text-zinc-950 bg-white border border-zinc-200/30 font-semibold shadow-none'
+                            : 'text-zinc-500 hover:text-zinc-900 hover:bg-white/50',
+                    ]"
+                    class="h-7 px-2.5 rounded-full transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                    :title="$t('grid.flat_layout', 'Flat layout')"
+                    :aria-label="$t('grid.flat_layout', 'Flat layout')"
+                >
+                    <LayoutGrid class="w-3.5 h-3.5" />
+                    <span class="hidden lg:inline">{{ $t("grid.flat_layout", "Flat") }}</span>
+                </button>
+                <button
+                    @click="displayMode = 'stacked'"
+                    :class="[
+                        displayMode === 'stacked'
+                            ? 'text-zinc-950 bg-white border border-zinc-200/30 font-semibold shadow-none'
+                            : 'text-zinc-500 hover:text-zinc-900 hover:bg-white/50',
+                    ]"
+                    class="h-7 px-2.5 rounded-full transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                    :title="$t('grid.stacked_layout', 'Stacked layout')"
+                    :aria-label="$t('grid.stacked_layout', 'Stacked layout')"
+                >
+                    <Layers class="w-3.5 h-3.5" />
+                    <span class="hidden lg:inline">{{ $t("grid.stacked_layout", "Stacked") }}</span>
+                </button>
+            </div>
+        </PageHeader>
 
         <!-- Main Workplace (Seamless Split-Pane) -->
         <div class="flex-1 flex flex-col min-h-0 min-w-0 bg-white relative overflow-hidden">
@@ -419,6 +394,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
             <div
                 class="transition-all duration-300 ease-in-out border-b border-zinc-200/70 bg-zinc-50/70 flex flex-col shrink-0 overflow-hidden"
                 :class="[showFilters ? 'max-h-90 p-4 sm:p-5 opacity-100' : 'max-h-0 py-0! opacity-0 border-b-0']"
+                :inert="!showFilters || undefined"
             >
                 <div class="space-y-4">
                     <!-- Platform pill tags -->
@@ -461,7 +437,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     <option value="published_asc">{{ $t("common.sort_published_time_asc", "Oldest Published") }}</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -483,7 +459,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     <option value="IMAGE">{{ $t("common.media_type_image", "Image Only") }}</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -507,7 +483,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     <option value="FAILED">{{ $t("sync.status.failed") }}</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -529,7 +505,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     <option :value="100">100</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -541,7 +517,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             @click="resetFilters"
                             class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ml-auto"
                         >
-                            {{ $t("common.clear_all", "Clear filters") }}
+                            {{ $t("common.clear_filters") }}
                         </button>
                     </div>
                 </div>
@@ -591,7 +567,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                     class="h-full min-h-72 flex flex-col items-center justify-center p-8 text-center"
                 >
                     <div
-                        class="w-12 h-12 rounded-2xl bg-zinc-100 border border-zinc-200/60 flex items-center justify-center text-zinc-400 mb-3 shadow-xs"
+                        class="w-12 h-12 rounded-2xl bg-zinc-100 border border-zinc-200/60 flex items-center justify-center text-muted-foreground mb-3 shadow-xs"
                     >
                         <LayoutGrid class="w-6 h-6" />
                     </div>
@@ -616,7 +592,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                         class="h-8 text-xs cursor-pointer"
                         @click="resetFilters"
                     >
-                        {{ $t("common.clear_all", "Clear filters") }}
+                        {{ $t("common.clear_filters") }}
                     </Button>
                 </div>
 
@@ -729,7 +705,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                         v-else-if="p.type === 'ellipsis'"
                                         class="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center"
                                     >
-                                        <MoreHorizontal class="w-4 h-4 text-zinc-400" />
+                                        <MoreHorizontal class="w-4 h-4 text-muted-foreground" />
                                     </PaginationEllipsis>
                                 </template>
 

@@ -9,6 +9,7 @@ definePageMeta({
 
 const config = useRuntimeConfig();
 const { t } = useI18n();
+useHead({ title: () => t("auth.reset_password_title") });
 const { $auth } = useNuxtApp();
 const captchaEnabled = !!config.public.turnstileSiteKey;
 
@@ -29,7 +30,7 @@ const turnstileResetRef = ref<any>(null);
 
 // Password strength calculation
 const getPasswordStrength = (pwd: string) => {
-    if (!pwd) return { score: 0, textKey: "none", color: "bg-gray-200", textColor: "text-gray-400" };
+    if (!pwd) return { score: 0, textKey: "none", color: "bg-gray-200", textColor: "text-gray-500" };
 
     const hasValidChars = /^[\x20-\x7E]*$/.test(pwd);
     if (!hasValidChars) {
@@ -193,7 +194,7 @@ const handleResetPassword = async () => {
                         <div class="space-y-1">
                             <label class="text-xs font-semibold text-gray-600 uppercase tracking-wider">{{ $t("auth.email_label") }}</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
                                     <Mail class="w-5 h-5" />
                                 </span>
                                 <input
@@ -253,7 +254,7 @@ const handleResetPassword = async () => {
                                 $t("auth.new_password_label")
                             }}</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
                                     <Lock class="w-5 h-5" />
                                 </span>
                                 <input
@@ -266,7 +267,7 @@ const handleResetPassword = async () => {
                                 <button
                                     type="button"
                                     @click="showPassword = !showPassword"
-                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-600"
                                 >
                                     <Eye v-if="!showPassword" class="w-5 h-5" />
                                     <EyeOff v-else class="w-5 h-5" />

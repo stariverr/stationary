@@ -4,17 +4,23 @@ import type { HTMLAttributes } from "vue";
 import { reactiveOmit } from "@vueuse/core";
 import { TabsList } from "reka-ui";
 import { cn } from "@/lib/utils";
+import { tabsListVariants, tabsVariantKey, type TabsVariant } from ".";
 
-const props = defineProps<TabsListProps & { class?: HTMLAttributes["class"] }>();
+const props = withDefaults(defineProps<TabsListProps & { class?: HTMLAttributes["class"]; variant?: TabsVariant }>(), {
+    variant: "default",
+});
 
-const delegatedProps = reactiveOmit(props, "class");
+const delegatedProps = reactiveOmit(props, "class", "variant");
+
+provide(tabsVariantKey, props.variant);
 </script>
 
 <template>
     <TabsList
         data-slot="tabs-list"
+        :data-variant="props.variant"
         v-bind="delegatedProps"
-        :class="cn('bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-0.75', props.class)"
+        :class="cn(tabsListVariants({ variant: props.variant }), props.class)"
     >
         <slot />
     </TabsList>

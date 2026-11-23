@@ -73,7 +73,7 @@ watch(windowWidth, (width) => {
 
         <!-- Left Sidebar (Desktop) -->
         <LeftSidebar
-            :inert="isSidebarOpen || undefined"
+            :inert="isSidebarOpen || isSidebarCollapsed || undefined"
             class="hidden md:flex shrink-0 transition-[width,opacity] duration-300 ease-in-out"
             :class="isSidebarCollapsed ? 'w-0 !px-0 !border-r-0 opacity-0 overflow-hidden pointer-events-none' : 'w-64'"
         />

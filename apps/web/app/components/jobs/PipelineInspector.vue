@@ -134,7 +134,7 @@ const stats = computed(() => [
             </h2>
             <button
                 type="button"
-                class="size-7 -mr-1.5 shrink-0 rounded-lg flex items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                class="size-7 -mr-1.5 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-zinc-100 hover:text-zinc-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
                 :aria-label="$t('jobs.inspector.close')"
                 @click="emit('close')"
             >
@@ -149,8 +149,8 @@ const stats = computed(() => [
                     <p class="text-zinc-500 leading-relaxed">{{ $t(`jobs.pipelines.about.${status.pipeline}`) }}</p>
                     <p class="flex flex-wrap items-center gap-1.5 font-medium text-zinc-700">
                         {{ $t(`jobs.states.${state}`) }}
-                        <span v-if="status.scanning" class="font-normal text-zinc-400">· {{ $t("jobs.inspector.scanning") }}</span>
-                        <span v-if="hasWork(status)" class="font-normal text-zinc-400">
+                        <span v-if="status.scanning" class="font-normal text-muted-foreground">· {{ $t("jobs.inspector.scanning") }}</span>
+                        <span v-if="hasWork(status)" class="font-normal text-muted-foreground">
                             · {{ $t("jobs.inspector.oldest", { wait: formatWait(status.oldest_seconds, locale) }) }}
                         </span>
                     </p>
@@ -173,7 +173,7 @@ const stats = computed(() => [
                         </dt>
                         <dd
                             class="mt-0.5 text-sm font-semibold"
-                            :class="stat.value === 0 ? 'text-zinc-300' : stat.key === 'failed' ? 'text-red-600' : 'text-zinc-900'"
+                            :class="stat.value === 0 ? 'text-muted-foreground' : stat.key === 'failed' ? 'text-red-600' : 'text-zinc-900'"
                         >
                             {{ stat.value }}
                         </dd>
@@ -197,7 +197,7 @@ const stats = computed(() => [
                     </button>
                 </div>
 
-                <p v-if="status.failed === 0" class="px-4 py-6 text-center text-zinc-400">{{ $t("jobs.inspector.no_failures") }}</p>
+                <p v-if="status.failed === 0" class="px-4 py-6 text-center text-muted-foreground">{{ $t("jobs.inspector.no_failures") }}</p>
                 <div v-else-if="failures.isPending.value" class="p-4 space-y-3 animate-pulse motion-reduce:animate-none">
                     <div v-for="n in 3" :key="n" class="rounded-lg border border-zinc-100 p-3 space-y-2">
                         <div class="h-3.5 w-2/3 rounded bg-zinc-100" />
@@ -265,7 +265,7 @@ const stats = computed(() => [
                                     >
                                         {{ failureTitle(failure) }}
                                     </span>
-                                    <span v-if="failure.time" class="shrink-0 text-[11px] text-zinc-400 tabular-nums">
+                                    <span v-if="failure.time" class="shrink-0 text-[11px] text-muted-foreground tabular-nums">
                                         {{ formatTemporalRelative(failure.time, locale) }}
                                     </span>
                                 </div>

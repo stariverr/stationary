@@ -22,7 +22,9 @@
         "settings": "Configuración",
         "toggle_sidebar": "Alternar barra lateral",
         "post_collections": "Colecciones de posts",
-        "media_assets": "Archivos multimedia"
+        "media_assets": "Archivos multimedia",
+        "select_item": "Seleccionar {name}",
+        "clear_filters": "Borrar filtros"
     },
     "grid": {
         "showing_items": "Mostrando {count} elementos",
@@ -153,8 +155,7 @@
             "select_all": "Seleccionar página",
             "deselect_all": "Deseleccionar todo",
             "selection_mode": "Selección múltiple",
-            "n_items_selected": "{count} seleccionado(s)",
-            "select_item": "Seleccionar {name}"
+            "n_items_selected": "{count} seleccionado(s)"
         },
         "item_type": {
             "post": "Publicación",

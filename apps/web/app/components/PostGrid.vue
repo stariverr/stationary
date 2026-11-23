@@ -8,7 +8,6 @@ import {
     LayoutGrid,
     List,
     Search,
-    Sidebar,
     X,
     MoreHorizontal,
     Filter,
@@ -23,6 +22,7 @@ import {
 import { useDebounceFn, onClickOutside, useElementSize, useWindowSize } from "@vueuse/core";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/PageHeader.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
 import { useActiveLibrary } from "@/queries/libraries";
@@ -52,8 +52,7 @@ watch(source, (newSource) => {
         });
     }
 });
-const { toggleSidebar, isSidebarCollapsed, isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } =
-    useAppLayout();
+const { isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } = useAppLayout();
 const { activeLibraryId } = useActiveLibrary();
 
 const showViewOptions = ref(false);
@@ -471,6 +470,8 @@ const getColumns = () => {
 };
 
 const handleKeydown = (e: KeyboardEvent) => {
+    // A menu, list or tab strip that handled the arrow key owns it.
+    if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
 
@@ -526,219 +527,194 @@ onUnmounted(() => {
 
 <template>
     <div :style="visualViewportBottomOffsetStyle" class="flex-1 min-h-0 flex flex-col bg-white md:overflow-hidden relative">
-        <!-- Header -->
-        <div class="z-30 h-14 border-b border-zinc-200/80 flex items-center gap-2 px-4 md:px-6 shrink-0 bg-white">
-            <!-- Left side: Sidebar Toggle & Page Title -->
-            <div class="flex items-center gap-3 shrink-0">
+        <PageHeader :title="$t('common.post_collections')" :count="total || undefined" title-hidden-on-mobile class="z-30">
+            <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
+            <div class="relative min-w-24 flex-1 sm:max-w-55 group transition-all duration-300">
+                <Search
+                    class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-blue-600 transition-colors"
+                />
+                <input
+                    v-model="keyword"
+                    type="text"
+                    :aria-label="$t('common.search_posts', 'Search posts')"
+                    :placeholder="$t('common.search', 'Search...')"
+                    class="w-full h-9 rounded-full bg-zinc-50/90 border border-zinc-200/80 text-zinc-900 text-sm font-medium focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 block pl-9 pr-8 hover:bg-white focus:bg-white transition-all placeholder:text-muted-foreground"
+                />
                 <button
-                    @click="toggleSidebar"
-                    class="h-8 w-8 rounded-lg -ml-1 items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 transition-colors cursor-pointer"
-                    :class="isSidebarCollapsed ? 'flex' : 'flex md:hidden'"
-                    :title="$t('common.toggle_sidebar', 'Toggle sidebar')"
-                    :aria-label="$t('common.toggle_sidebar', 'Toggle sidebar')"
+                    v-if="keyword"
+                    @click="clearSearch"
+                    :aria-label="$t('common.clear_search', 'Clear search')"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-zinc-200 rounded-full transition-colors text-muted-foreground"
                 >
-                    <Sidebar class="w-5 h-5" />
+                    <X class="w-3 h-3" />
                 </button>
-                <h1
-                    class="text-sm font-bold tracking-tight text-zinc-900 hidden md:flex items-center gap-2 select-none whitespace-nowrap shrink-0"
-                >
-                    <span>{{ $t("common.post_collections", "Post Collections") }}</span>
-                    <span v-if="total" class="text-xs font-medium text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full tabular-nums">{{
-                        total
-                    }}</span>
-                </h1>
             </div>
 
-            <!-- Right side: Filters & Actions Group -->
-            <div class="flex min-w-0 items-center gap-2 sm:gap-3 flex-1 justify-end">
-                <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
-                <div class="relative min-w-0 flex-1 sm:max-w-55 group transition-all duration-300">
-                    <Search
-                        class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-blue-600 transition-colors"
-                    />
-                    <input
-                        v-model="keyword"
-                        type="text"
-                        :aria-label="$t('common.search_posts', 'Search posts')"
-                        :placeholder="$t('common.search', 'Search...')"
-                        class="w-full h-9 rounded-full bg-zinc-50/90 border border-zinc-200/80 text-zinc-900 text-sm font-medium focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 block pl-9 pr-8 hover:bg-white focus:bg-white transition-all placeholder:text-zinc-400"
-                    />
-                    <button
-                        v-if="keyword"
-                        @click="clearSearch"
-                        :aria-label="$t('common.clear_search', 'Clear search')"
-                        class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-zinc-200 rounded-full transition-colors text-zinc-400"
-                    >
-                        <X class="w-3 h-3" />
-                    </button>
-                </div>
+            <!-- Toggle Filters Button (Unified height and border radius, remove shadow-sm) -->
+            <button
+                @click="showFilters = !showFilters"
+                :class="[
+                    showFilters || hasActiveFilters
+                        ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
+                        : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
+                ]"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                :title="$t('common.filters', 'Filters')"
+                :aria-label="$t('common.filters', 'Filters')"
+            >
+                <Filter class="w-3.5 h-3.5" />
+                <span class="hidden lg:inline">{{ $t("common.filters", "Filters") }}</span>
+                <span v-if="hasActiveFilters" class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+            </button>
 
-                <!-- Toggle Filters Button (Unified height and border radius, remove shadow-sm) -->
+            <!-- Create Post Button moved to Left Sidebar -->
+
+            <!-- Action Toolbar Divider -->
+            <div class="h-5 w-px bg-zinc-200 hidden sm:block mx-0.5"></div>
+
+            <!-- Batch Select Button (Unified height, remove shadow-sm) -->
+            <button
+                @click="toggleSelectionMode"
+                :class="[
+                    isSelectionMode
+                        ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
+                        : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
+                ]"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                :title="$t('common.batch_select', 'Batch select')"
+                :aria-label="$t('common.batch_select', 'Batch select')"
+            >
+                <CheckSquare class="w-3.5 h-3.5" />
+                <span class="hidden lg:inline">{{ $t("common.batch_select", "Batch Select") }}</span>
+            </button>
+
+            <!-- View Options Dropdown -->
+            <div ref="viewOptionsRef" class="relative shrink-0">
                 <button
-                    @click="showFilters = !showFilters"
+                    @click="showViewOptions = !showViewOptions"
                     :class="[
-                        showFilters || hasActiveFilters
-                            ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
-                            : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
-                    ]"
-                    class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                    :title="$t('common.filters', 'Filters')"
-                    :aria-label="$t('common.filters', 'Filters')"
-                >
-                    <Filter class="w-3.5 h-3.5" />
-                    <span class="hidden lg:inline">{{ $t("common.filters", "Filters") }}</span>
-                    <span v-if="hasActiveFilters" class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                </button>
-
-                <!-- Create Post Button moved to Left Sidebar -->
-
-                <!-- Action Toolbar Divider -->
-                <div class="h-5 w-px bg-zinc-200 hidden sm:block mx-0.5"></div>
-
-                <!-- Batch Select Button (Unified height, remove shadow-sm) -->
-                <button
-                    @click="toggleSelectionMode"
-                    :class="[
-                        isSelectionMode
-                            ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300'
+                        showViewOptions
+                            ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50'
                             : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
                     ]"
                     class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                    :title="$t('common.batch_select', 'Batch select')"
-                    :aria-label="$t('common.batch_select', 'Batch select')"
+                    :title="$t('grid.view_options')"
+                    :aria-label="$t('grid.view_options')"
                 >
-                    <CheckSquare class="w-3.5 h-3.5" />
-                    <span class="hidden lg:inline">{{ $t("common.batch_select", "Batch Select") }}</span>
+                    <SlidersHorizontal class="w-3.5 h-3.5" />
+                    <span class="hidden lg:inline">{{ $t("grid.view_options") }}</span>
+                    <ChevronDown class="w-3 h-3 text-muted-foreground hidden lg:inline" />
                 </button>
 
-                <!-- View Options Dropdown -->
-                <div ref="viewOptionsRef" class="relative shrink-0">
-                    <button
-                        @click="showViewOptions = !showViewOptions"
-                        :class="[
-                            showViewOptions
-                                ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-50'
-                                : 'bg-white border-zinc-200/80 text-zinc-600 hover:bg-zinc-50 hover:border-zinc-300 hover:text-zinc-900',
-                        ]"
-                        class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                        :title="$t('grid.view_options')"
-                        :aria-label="$t('grid.view_options')"
-                    >
-                        <SlidersHorizontal class="w-3.5 h-3.5" />
-                        <span class="hidden lg:inline">{{ $t("grid.view_options") }}</span>
-                        <ChevronDown class="w-3 h-3 text-zinc-400 hidden lg:inline" />
-                    </button>
+                <div
+                    v-if="showViewOptions"
+                    class="absolute right-0 mt-2 w-72 sm:w-80 bg-white border border-zinc-200/80 rounded-2xl shadow-[0_12px_30px_-4px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] z-50 p-4 flex flex-col gap-4 animate-in fade-in slide-in-from-top-2 duration-200"
+                >
+                    <div class="flex items-center justify-between border-b border-zinc-100 pb-2.5">
+                        <span class="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
+                            <SlidersHorizontal class="w-3.5 h-3.5 text-blue-600" />
+                            {{ $t("grid.view_options") }}
+                        </span>
+                        <button
+                            @click="showViewOptions = false"
+                            class="text-muted-foreground hover:text-zinc-600 p-0.5 rounded-full hover:bg-zinc-100 cursor-pointer"
+                        >
+                            <X class="w-3.5 h-3.5" />
+                        </button>
+                    </div>
 
-                    <div
-                        v-if="showViewOptions"
-                        class="absolute right-0 mt-2 w-72 sm:w-80 bg-white border border-zinc-200/80 rounded-2xl shadow-[0_12px_30px_-4px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] z-50 p-4 flex flex-col gap-4 animate-in fade-in slide-in-from-top-2 duration-200"
-                    >
-                        <div class="flex items-center justify-between border-b border-zinc-100 pb-2.5">
-                            <span class="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                                <SlidersHorizontal class="w-3.5 h-3.5 text-blue-600" />
-                                {{ $t("grid.view_options") }}
+                    <!-- 1. Aspect Ratio Options -->
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                                {{ $t("grid.aspect_ratio") }}
                             </span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
                             <button
-                                @click="showViewOptions = false"
-                                class="text-zinc-400 hover:text-zinc-600 p-0.5 rounded-full hover:bg-zinc-100 cursor-pointer"
+                                v-for="ratio in ['4:3', '3:4', '16:9', '1:1', '3:2', '9:16', 'auto'] as const"
+                                :key="ratio"
+                                @click="postItemAspectRatio = ratio"
+                                :class="[
+                                    postItemAspectRatio === ratio
+                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                        : 'bg-zinc-50 text-zinc-700 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-900',
+                                ]"
+                                class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center"
                             >
-                                <X class="w-3.5 h-3.5" />
+                                {{ ratio === "auto" ? $t("grid.aspect_auto") : ratio }}
                             </button>
                         </div>
+                    </div>
 
-                        <!-- 1. Aspect Ratio Options -->
-                        <div class="flex flex-col gap-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                                    {{ $t("grid.aspect_ratio") }}
-                                </span>
-                            </div>
-                            <div class="grid grid-cols-4 gap-1.5">
-                                <button
-                                    v-for="ratio in ['4:3', '3:4', '16:9', '1:1', '3:2', '9:16', 'auto'] as const"
-                                    :key="ratio"
-                                    @click="postItemAspectRatio = ratio"
-                                    :class="[
-                                        postItemAspectRatio === ratio
-                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                            : 'bg-zinc-50 text-zinc-700 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-900',
-                                    ]"
-                                    class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center"
-                                >
-                                    {{ ratio === "auto" ? $t("grid.aspect_auto") : ratio }}
-                                </button>
-                            </div>
+                    <!-- 2. Discrete Card Size Segmented Control Bar -->
+                    <div class="flex flex-col gap-2 border-t border-zinc-100 pt-3.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">
+                                {{ $t("grid.card_size") }}
+                            </span>
+                            <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+                                {{ $t("grid.columns_count", { count: activeCols }, `${activeCols} 列`) }}
+                            </span>
                         </div>
-
-                        <!-- 2. Discrete Card Size Segmented Control Bar -->
-                        <div class="flex flex-col gap-2 border-t border-zinc-100 pt-3.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">
-                                    {{ $t("grid.card_size") }}
-                                </span>
-                                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
-                                    {{ $t("grid.columns_count", { count: activeCols }, `${activeCols} 列`) }}
-                                </span>
-                            </div>
-                            <div
-                                class="grid gap-1 bg-zinc-100/80 p-1 rounded-xl border border-zinc-200/60"
-                                :style="{ gridTemplateColumns: `repeat(${colTicks.length}, minmax(0, 1fr))` }"
+                        <div
+                            class="grid gap-1 bg-zinc-100/80 p-1 rounded-xl border border-zinc-200/60"
+                            :style="{ gridTemplateColumns: `repeat(${colTicks.length}, minmax(0, 1fr))` }"
+                        >
+                            <button
+                                v-for="tick in colTicks"
+                                :key="tick.col"
+                                type="button"
+                                @click="activeCols = tick.col"
+                                :class="[
+                                    activeCols === tick.col
+                                        ? 'bg-white text-blue-600 font-bold shadow-sm border-zinc-200/80'
+                                        : 'text-zinc-600 font-medium hover:text-zinc-900 border-transparent hover:bg-zinc-200/50',
+                                ]"
+                                class="h-7 rounded-lg text-xs transition-all cursor-pointer flex items-center justify-center border select-none"
                             >
-                                <button
-                                    v-for="tick in colTicks"
-                                    :key="tick.col"
-                                    type="button"
-                                    @click="activeCols = tick.col"
-                                    :class="[
-                                        activeCols === tick.col
-                                            ? 'bg-white text-blue-600 font-bold shadow-sm border-zinc-200/80'
-                                            : 'text-zinc-600 font-medium hover:text-zinc-900 border-transparent hover:bg-zinc-200/50',
-                                    ]"
-                                    class="h-7 rounded-lg text-xs transition-all cursor-pointer flex items-center justify-center border select-none"
-                                >
-                                    {{ $t("grid.columns_count", { count: tick.col }) }}
-                                </button>
-                            </div>
+                                {{ $t("grid.columns_count", { count: tick.col }) }}
+                            </button>
                         </div>
+                    </div>
 
-                        <!-- 3. Layout Mode Options -->
-                        <div class="flex flex-col gap-2 border-t border-zinc-100 pt-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                                    {{ $t("grid.layout_mode") }}
-                                </span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-1.5">
-                                <button
-                                    @click="postLayoutMode = 'grid'"
-                                    :class="[
-                                        postLayoutMode === 'grid'
-                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                            : 'bg-zinc-50 text-zinc-700 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-900',
-                                    ]"
-                                    class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                                >
-                                    <LayoutGrid class="w-3.5 h-3.5" />
-                                    <span>{{ $t("grid.layout_grid") }}</span>
-                                </button>
-                                <button
-                                    @click="postLayoutMode = 'list'"
-                                    :class="[
-                                        postLayoutMode === 'list'
-                                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                            : 'bg-zinc-50 text-zinc-700 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-900',
-                                    ]"
-                                    class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                                >
-                                    <List class="w-3.5 h-3.5" />
-                                    <span>{{ $t("grid.layout_list") }}</span>
-                                </button>
-                            </div>
+                    <!-- 3. Layout Mode Options -->
+                    <div class="flex flex-col gap-2 border-t border-zinc-100 pt-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                                {{ $t("grid.layout_mode") }}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button
+                                @click="postLayoutMode = 'grid'"
+                                :class="[
+                                    postLayoutMode === 'grid'
+                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                        : 'bg-zinc-50 text-zinc-700 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-900',
+                                ]"
+                                class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                                <LayoutGrid class="w-3.5 h-3.5" />
+                                <span>{{ $t("grid.layout_grid") }}</span>
+                            </button>
+                            <button
+                                @click="postLayoutMode = 'list'"
+                                :class="[
+                                    postLayoutMode === 'list'
+                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                        : 'bg-zinc-50 text-zinc-700 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-900',
+                                ]"
+                                class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                                <List class="w-3.5 h-3.5" />
+                                <span>{{ $t("grid.layout_list") }}</span>
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </PageHeader>
 
         <!-- Main Workplace (Seamless Split-Pane) -->
         <div class="flex-1 flex flex-col min-h-0 min-w-0 bg-white relative overflow-hidden">
@@ -747,6 +723,7 @@ onUnmounted(() => {
                 :class="[
                     showFilters ? 'max-h-90 p-4 sm:p-5 opacity-100 overflow-visible' : 'max-h-0 py-0! opacity-0 border-b-0 overflow-hidden',
                 ]"
+                :inert="!showFilters || undefined"
             >
                 <div class="space-y-4">
                     <!-- Platform pill tags -->
@@ -797,7 +774,7 @@ onUnmounted(() => {
                                     </option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -812,7 +789,7 @@ onUnmounted(() => {
                                     class="flex items-center flex-wrap gap-1.5 bg-white hover:bg-zinc-50/10 border border-zinc-200 hover:border-zinc-300 text-[#151c27] rounded-lg py-2 px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0058be]/10 cursor-pointer transition-all select-none min-h-9 min-w-48 max-w-md w-auto shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <div class="flex items-center gap-1.5 pl-1 pr-1 py-0.5 text-zinc-500 shrink-0 select-none">
-                                        <User class="w-3.5 h-3.5 text-zinc-400" />
+                                        <User class="w-3.5 h-3.5 text-muted-foreground" />
                                         <span v-if="authorIds.length === 0" class="text-zinc-700 font-semibold">{{
                                             $t("common.all_authors", "All Authors")
                                         }}</span>
@@ -834,7 +811,7 @@ onUnmounted(() => {
                                                 </span>
                                                 <span
                                                     @click.stop="removeAuthor(id)"
-                                                    class="text-zinc-400 hover:text-zinc-600 transition-all hover:bg-zinc-200/80 p-0.5 rounded cursor-pointer shrink-0"
+                                                    class="text-muted-foreground hover:text-zinc-600 transition-all hover:bg-zinc-200/80 p-0.5 rounded cursor-pointer shrink-0"
                                                 >
                                                     <X class="w-3 h-3 stroke-[2.5]" />
                                                 </span>
@@ -854,7 +831,7 @@ onUnmounted(() => {
                                             </span>
                                         </template>
                                     </div>
-                                    <ChevronDown class="w-3.5 h-3.5 text-zinc-400 shrink-0 ml-auto mr-1" />
+                                    <ChevronDown class="w-3.5 h-3.5 text-muted-foreground shrink-0 ml-auto mr-1" />
                                 </button>
 
                                 <!-- Combobox Dropdown Card -->
@@ -865,18 +842,18 @@ onUnmounted(() => {
                                     <div
                                         class="flex items-center border border-zinc-200/60 rounded-md bg-zinc-50/50 px-2 h-8 gap-1.5 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-500/5 transition-all"
                                     >
-                                        <Search class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                        <Search class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                         <input
                                             v-model="localAuthorSearch"
                                             type="text"
                                             :placeholder="$t('common.search_authors_placeholder', 'Search authors...')"
-                                            class="w-full text-xs font-semibold bg-transparent border-0 outline-none text-zinc-700 placeholder:text-zinc-400"
+                                            class="w-full text-xs font-semibold bg-transparent border-0 outline-none text-zinc-700 placeholder:text-muted-foreground"
                                         />
                                         <button
                                             v-if="localAuthorSearch"
                                             @click="localAuthorSearch = ''"
                                             type="button"
-                                            class="text-zinc-400 hover:text-zinc-600 cursor-pointer p-0.5 rounded-full hover:bg-zinc-100"
+                                            class="text-muted-foreground hover:text-zinc-600 cursor-pointer p-0.5 rounded-full hover:bg-zinc-100"
                                         >
                                             <X class="w-3 h-3" />
                                         </button>
@@ -912,7 +889,7 @@ onUnmounted(() => {
                                         </div>
                                         <div
                                             v-if="authors.length === 0"
-                                            class="text-center py-4 text-xs text-zinc-400 font-medium select-none"
+                                            class="text-center py-4 text-xs text-muted-foreground font-medium select-none"
                                         >
                                             {{ $t("common.no_authors_found", "No authors found") }}
                                         </div>
@@ -921,7 +898,7 @@ onUnmounted(() => {
                                         v-if="authorIds.length > 0"
                                         class="border-t border-zinc-100 pt-1.5 px-1 pb-0.5 shrink-0 flex items-center justify-between"
                                     >
-                                        <span class="text-xs text-zinc-400 font-semibold pl-1 select-none">
+                                        <span class="text-xs text-muted-foreground font-semibold pl-1 select-none">
                                             {{ $t("common.n_authors_selected", { count: authorIds.length }) }}
                                         </span>
                                         <button
@@ -946,7 +923,7 @@ onUnmounted(() => {
                                     class="flex items-center flex-wrap gap-1.5 bg-white hover:bg-zinc-50/10 border border-zinc-200 hover:border-zinc-300 text-[#151c27] rounded-lg py-2 px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0058be]/10 cursor-pointer transition-all select-none min-h-9 min-w-48 max-w-md w-auto shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <div class="flex items-center gap-1.5 pl-1 pr-1 py-0.5 text-zinc-500 shrink-0 select-none">
-                                        <TagIcon class="w-3.5 h-3.5 text-zinc-400" />
+                                        <TagIcon class="w-3.5 h-3.5 text-muted-foreground" />
                                         <span v-if="tagIds.length === 0" class="text-zinc-700 font-semibold">{{
                                             $t("common.all_tags", "All Tags")
                                         }}</span>
@@ -963,7 +940,7 @@ onUnmounted(() => {
                                                 <span class="truncate max-w-16 text-zinc-800">{{ getTagName(id) }}</span>
                                                 <span
                                                     @click.stop="removeTag(id)"
-                                                    class="text-zinc-400 hover:text-zinc-600 transition-all hover:bg-zinc-200/80 p-0.5 rounded cursor-pointer shrink-0"
+                                                    class="text-muted-foreground hover:text-zinc-600 transition-all hover:bg-zinc-200/80 p-0.5 rounded cursor-pointer shrink-0"
                                                 >
                                                     <X class="w-3 h-3 stroke-[2.5]" />
                                                 </span>
@@ -977,7 +954,7 @@ onUnmounted(() => {
                                             </span>
                                         </template>
                                     </div>
-                                    <ChevronDown class="w-3.5 h-3.5 text-zinc-400 shrink-0 ml-auto mr-1" />
+                                    <ChevronDown class="w-3.5 h-3.5 text-muted-foreground shrink-0 ml-auto mr-1" />
                                 </button>
 
                                 <!-- Combobox Dropdown Card -->
@@ -988,18 +965,18 @@ onUnmounted(() => {
                                     <div
                                         class="flex items-center border border-zinc-200/60 rounded-md bg-zinc-50/50 px-2 h-8 gap-1.5 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-500/5 transition-all"
                                     >
-                                        <Search class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                        <Search class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                         <input
                                             v-model="localTagSearch"
                                             type="text"
                                             :placeholder="$t('common.search_tags_placeholder', 'Search tags...')"
-                                            class="w-full text-xs font-semibold bg-transparent border-0 outline-none text-zinc-700 placeholder:text-zinc-400"
+                                            class="w-full text-xs font-semibold bg-transparent border-0 outline-none text-zinc-700 placeholder:text-muted-foreground"
                                         />
                                         <button
                                             v-if="localTagSearch"
                                             @click="localTagSearch = ''"
                                             type="button"
-                                            class="text-zinc-400 hover:text-zinc-700 active:scale-[0.96] cursor-pointer p-0.5 rounded-full hover:bg-zinc-100"
+                                            class="text-muted-foreground hover:text-zinc-700 active:scale-[0.96] cursor-pointer p-0.5 rounded-full hover:bg-zinc-100"
                                         >
                                             <X class="w-3 h-3" />
                                         </button>
@@ -1034,7 +1011,7 @@ onUnmounted(() => {
                                         </div>
                                         <div
                                             v-if="filteredTags.length === 0"
-                                            class="text-center py-4 text-xs text-zinc-400 font-medium select-none"
+                                            class="text-center py-4 text-xs text-muted-foreground font-medium select-none"
                                         >
                                             {{ $t("common.no_tags_found", "No tags found") }}
                                         </div>
@@ -1043,7 +1020,7 @@ onUnmounted(() => {
                                         v-if="tagIds.length > 0"
                                         class="border-t border-zinc-100 pt-1.5 px-1 pb-0.5 shrink-0 flex items-center justify-between"
                                     >
-                                        <span class="text-xs text-zinc-400 font-semibold pl-1 select-none">
+                                        <span class="text-xs text-muted-foreground font-semibold pl-1 select-none">
                                             {{ $t("common.n_tags_selected", { count: tagIds.length }) }}
                                         </span>
                                         <button
@@ -1078,7 +1055,7 @@ onUnmounted(() => {
                                     <option value="PDF">{{ $t("common.media_type_pdf", "PDF") }}</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -1102,7 +1079,7 @@ onUnmounted(() => {
                                     <option value="FAILED">{{ $t("sync.status.failed") }}</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -1124,7 +1101,7 @@ onUnmounted(() => {
                                     <option :value="100">100</option>
                                 </select>
                                 <ChevronDown
-                                    class="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                 />
                             </div>
                         </div>
@@ -1136,7 +1113,7 @@ onUnmounted(() => {
                             @click="resetFilters"
                             class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ml-auto"
                         >
-                            {{ $t("common.clear_all", "Clear filters") }}
+                            {{ $t("common.clear_filters") }}
                         </button>
                     </div>
                 </div>
@@ -1163,7 +1140,7 @@ onUnmounted(() => {
                     class="h-full min-h-72 flex flex-col items-center justify-center p-8 text-center"
                 >
                     <div
-                        class="w-12 h-12 rounded-2xl bg-zinc-100 border border-zinc-200/60 flex items-center justify-center text-zinc-400 mb-3 shadow-xs"
+                        class="w-12 h-12 rounded-2xl bg-zinc-100 border border-zinc-200/60 flex items-center justify-center text-muted-foreground mb-3 shadow-xs"
                     >
                         <LayoutGrid class="w-6 h-6" />
                     </div>
@@ -1188,7 +1165,7 @@ onUnmounted(() => {
                         class="h-8 text-xs cursor-pointer"
                         @click="resetFilters"
                     >
-                        {{ $t("common.clear_all", "Clear filters") }}
+                        {{ $t("common.clear_filters") }}
                     </Button>
                 </div>
 
@@ -1298,7 +1275,7 @@ onUnmounted(() => {
                                         </Button>
                                     </PaginationListItem>
                                     <PaginationEllipsis v-else-if="p.type === 'ellipsis'" class="w-9 h-9 flex items-center justify-center">
-                                        <MoreHorizontal class="w-4 h-4 text-zinc-400" />
+                                        <MoreHorizontal class="w-4 h-4 text-muted-foreground" />
                                     </PaginationEllipsis>
                                 </template>
 

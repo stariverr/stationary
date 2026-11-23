@@ -22,7 +22,9 @@
         "settings": "設定",
         "toggle_sidebar": "サイドバーを切り替え",
         "post_collections": "投稿コレクション",
-        "media_assets": "メディア素材"
+        "media_assets": "メディア素材",
+        "select_item": "{name} を選択",
+        "clear_filters": "フィルターをクリア"
     },
     "grid": {
         "showing_items": "{count} 件を表示中",
@@ -153,8 +155,7 @@
             "select_all": "現在のページを全選択",
             "deselect_all": "選択を解除",
             "selection_mode": "一括選択",
-            "n_items_selected": "{count} 件選択中",
-            "select_item": "{name} を選択"
+            "n_items_selected": "{count} 件選択中"
         },
         "item_type": {
             "post": "投稿",

@@ -176,11 +176,20 @@ const getPlatformBadgeClass = (platform: string) => {
                 @mouseleave="handleMouseLeave"
                 @click="emit('click', $event)"
             >
-                <div v-if="showCheckbox || isHovered" class="absolute top-4 left-4 z-20" @click.stop>
+                <!-- Shown on hover or focus; hidden, it lets taps through to the card. -->
+                <div
+                    class="absolute top-4 left-4 z-20"
+                    :class="
+                        showCheckbox
+                            ? ''
+                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+                    "
+                    @click.stop
+                >
                     <Checkbox
                         :model-value="isChecked"
                         class="size-5 border-white/80 bg-white/90 shadow-sm data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
-                        :aria-label="`Select ${post.title || 'post'}`"
+                        :aria-label="$t('common.select_item', { name: post.title || $t('post_detail.untitled_post') })"
                         @update:model-value="emit('toggleChecked', $event === true)"
                     />
                 </div>
@@ -195,7 +204,7 @@ const getPlatformBadgeClass = (platform: string) => {
                     <!-- Text Card -->
                     <div
                         v-if="post.type === 'TEXT'"
-                        class="w-full h-full p-4 flex flex-col justify-center items-center bg-gray-50 text-gray-400"
+                        class="w-full h-full p-4 flex flex-col justify-center items-center bg-gray-50 text-muted-foreground"
                     >
                         <span class="text-xs text-center line-clamp-4">{{ post.description || post.title || "Pure Text" }}</span>
                     </div>
@@ -295,8 +304,14 @@ const getPlatformBadgeClass = (platform: string) => {
                         </span>
                     </div>
 
-                    <h2 class="text-sm font-medium text-gray-900 line-clamp-1 group-hover:text-blue-600 transition-colors mt-0.5">
-                        {{ post.title }}
+                    <h2 class="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors mt-0.5">
+                        <!-- The card's keyboard path: Enter clicks the card, the context-menu key opens its menu. -->
+                        <button
+                            type="button"
+                            class="block w-full truncate text-start outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                        >
+                            {{ post.title || $t("post_detail.untitled_post") }}
+                        </button>
                     </h2>
                     <div class="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
                         <span

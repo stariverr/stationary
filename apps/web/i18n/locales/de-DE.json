@@ -22,7 +22,9 @@
         "settings": "Einstellungen",
         "toggle_sidebar": "Seitenleiste umschalten",
         "post_collections": "Beitragssammlungen",
-        "media_assets": "Medienelemente"
+        "media_assets": "Medienelemente",
+        "select_item": "{name} auswählen",
+        "clear_filters": "Filter zurücksetzen"
     },
     "grid": {
         "showing_items": "Zeige {count} Elemente",
@@ -153,8 +155,7 @@
             "select_all": "Aktuelle Seite auswählen",
             "deselect_all": "Auswahl aufheben",
             "selection_mode": "Mehrfachauswahl",
-            "n_items_selected": "{count} ausgewählt",
-            "select_item": "{name} auswählen"
+            "n_items_selected": "{count} ausgewählt"
         },
         "item_type": {
             "post": "Beitrag",

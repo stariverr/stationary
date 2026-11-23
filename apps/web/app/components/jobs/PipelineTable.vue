@@ -45,7 +45,9 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                 }}
             </caption>
             <thead class="bg-zinc-50/40">
-                <tr class="h-9 border-b border-zinc-100 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 whitespace-nowrap">
+                <tr
+                    class="h-9 border-b border-zinc-100 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap"
+                >
                     <th scope="col" class="w-full pl-4 md:pl-6 text-left font-semibold">{{ $t("jobs.table.pipeline") }}</th>
                     <th scope="col" class="w-16 sm:w-24 px-2 text-right font-semibold">{{ $t("jobs.table.queued") }}</th>
                     <th scope="col" class="hidden sm:table-cell w-24 px-2 text-right font-semibold">{{ $t("jobs.table.running") }}</th>
@@ -66,7 +68,11 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
 
             <tbody v-for="group in groups" v-else :key="group.key">
                 <tr>
-                    <th scope="rowgroup" colspan="6" class="pl-4 md:pl-6 pt-4 pb-1.5 text-left text-[11px] font-semibold text-zinc-400">
+                    <th
+                        scope="rowgroup"
+                        colspan="6"
+                        class="pl-4 md:pl-6 pt-4 pb-1.5 text-left text-[11px] font-semibold text-muted-foreground"
+                    >
                         {{ $t(`jobs.groups.${group.key}`) }}
                     </th>
                 </tr>
@@ -86,21 +92,21 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                             <span class="size-2 shrink-0 rounded-full" :class="PIPELINE_STATE_DOT[state]" aria-hidden="true" />
                             <span class="truncate font-semibold text-zinc-800">{{ $t(`jobs.pipelines.names.${status.pipeline}`) }}</span>
                             <span class="sr-only">{{ $t(`jobs.states.${state}`) }}</span>
-                            <span v-if="status.scanning" class="hidden lg:inline shrink-0 font-normal text-zinc-400">{{
+                            <span v-if="status.scanning" class="hidden lg:inline shrink-0 font-normal text-muted-foreground">{{
                                 $t("jobs.pipelines.scanning")
                             }}</span>
                         </button>
                     </th>
-                    <td class="px-2 text-right" :class="{ 'text-zinc-300': waitingCount(status) === 0 }">
+                    <td class="px-2 text-right" :class="{ 'text-muted-foreground': waitingCount(status) === 0 }">
                         {{ waitingCount(status) || "—" }}
                     </td>
-                    <td class="hidden sm:table-cell px-2 text-right" :class="{ 'text-zinc-300': status.running === 0 }">
+                    <td class="hidden sm:table-cell px-2 text-right" :class="{ 'text-muted-foreground': status.running === 0 }">
                         {{ status.running || "—" }}
                     </td>
-                    <td class="px-2 text-right" :class="status.failed > 0 ? 'font-semibold text-red-600' : 'text-zinc-300'">
+                    <td class="px-2 text-right" :class="status.failed > 0 ? 'font-semibold text-red-600' : 'text-muted-foreground'">
                         {{ status.failed || "—" }}
                     </td>
-                    <td class="hidden sm:table-cell px-2 text-right" :class="{ 'text-zinc-300': !hasWork(status) }">
+                    <td class="hidden sm:table-cell px-2 text-right" :class="{ 'text-muted-foreground': !hasWork(status) }">
                         {{ hasWork(status) ? formatWait(status.oldest_seconds, locale) : "—" }}
                     </td>
                     <td class="pl-1 pr-4 md:pr-6 text-right" aria-hidden="true">
@@ -119,7 +125,7 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
 
         <ul
             v-if="pipelines"
-            class="px-4 md:px-6 py-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-400"
+            class="px-4 md:px-6 py-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground"
             :aria-label="$t('jobs.states.legend')"
         >
             <li v-for="state in legend" :key="state" class="flex items-center gap-1.5">

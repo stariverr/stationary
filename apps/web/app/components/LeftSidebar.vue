@@ -57,7 +57,7 @@ function triggerCreateMedia() {
                 @click="toggleSidebar"
                 :title="`${$t('common.collapse', 'Collapse')} (⌘B)`"
                 :aria-label="$t('common.collapse', 'Collapse')"
-                class="hidden md:flex h-8 w-8 rounded-lg items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:scale-[0.96] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                class="hidden md:flex h-8 w-8 rounded-lg items-center justify-center text-muted-foreground hover:bg-zinc-100 hover:text-zinc-700 active:scale-[0.96] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
             >
                 <Sidebar class="w-4 h-4" />
             </button>
@@ -78,7 +78,7 @@ function triggerCreateMedia() {
                 variant="outline"
                 class="w-full justify-center gap-2 shadow-xs active:scale-[0.96] cursor-pointer border-zinc-200/90 bg-white hover:bg-zinc-50 hover:border-zinc-300 text-zinc-700 hover:text-zinc-900 font-medium text-sm h-9 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 transition-colors"
             >
-                <Upload class="w-4 h-4 shrink-0 text-zinc-400" />
+                <Upload class="w-4 h-4 shrink-0 text-muted-foreground" />
                 <span>{{ $t("media.create_btn") }}</span>
             </Button>
         </div>
@@ -100,7 +100,7 @@ function triggerCreateMedia() {
                     <component
                         :is="item.icon"
                         class="w-4.5 h-4.5 shrink-0 transition-colors"
-                        :class="item.active ? 'text-zinc-950' : 'text-zinc-400 group-hover:text-zinc-700'"
+                        :class="item.active ? 'text-zinc-950' : 'text-muted-foreground group-hover:text-zinc-700'"
                     />
                     <span class="truncate leading-none">{{ item.label.includes(".") ? $t(item.label) : item.label }}</span>
                 </div>
@@ -124,7 +124,7 @@ function triggerCreateMedia() {
                 to="/settings"
                 class="group h-9 flex items-center gap-3 w-full text-sm font-medium px-3 rounded-lg border border-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
             >
-                <component :is="Settings" class="w-4.5 h-4.5 text-zinc-400 group-hover:text-zinc-700 transition-colors shrink-0" />
+                <component :is="Settings" class="w-4.5 h-4.5 text-muted-foreground group-hover:text-zinc-700 transition-colors shrink-0" />
                 <span class="truncate leading-none">{{ $t("common.settings") }}</span>
             </NuxtLink>
         </div>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Pause, Play, Sidebar } from "@lucide/vue";
+import { Pause, Play } from "@lucide/vue";
 import { onKeyStroke } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import MediaEditorDialog from "@/components/MediaEditorDialog.vue";
 import PipelineInspector from "@/components/jobs/PipelineInspector.vue";
 import PipelineTable from "@/components/jobs/PipelineTable.vue";
-import { useAppLayout } from "@/composables/useAppLayout";
+import PageHeader from "@/components/PageHeader.vue";
 import { useLibraryPipelines, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import { pipelineKeys } from "@/queries/keys";
 import { useQueryClient } from "@tanstack/vue-query";
@@ -14,8 +14,8 @@ import { useActiveLibrary } from "@/queries/libraries";
 import type { PipelineName } from "@/types/pipeline";
 import { hasWork } from "@/utils/pipelines";
 
-const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 const { t } = useI18n();
+useHead({ title: () => t("jobs.nav_title") });
 const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
 
 const { query, setPaused, retryFailed } = useLibraryPipelines(libraryId);
@@ -92,25 +92,8 @@ async function retrySelected(options?: RetryFailuresOptions) {
 
 <template>
     <div class="h-full flex flex-col bg-white overflow-hidden">
-        <header class="h-14 border-b border-zinc-200/80 px-4 md:px-6 shrink-0 flex items-center justify-between gap-3 bg-white">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <button
-                    class="h-8 w-8 rounded-lg -ml-1 items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-                    :class="isSidebarCollapsed ? 'flex' : 'flex md:hidden'"
-                    :aria-label="$t('common.toggle_sidebar')"
-                    @click="toggleSidebar"
-                >
-                    <Sidebar class="w-4.5 h-4.5" />
-                </button>
-                <h1 class="text-sm font-bold tracking-tight text-zinc-900 leading-none truncate">
-                    {{ $t("jobs.nav_title") }}
-                    <span v-if="activeLibrary" class="font-medium text-zinc-500">
-                        <span class="mx-1" aria-hidden="true">/</span>{{ activeLibrary.name }}
-                    </span>
-                </h1>
-            </div>
-
-            <div v-if="libraryId" class="flex items-center gap-1.5 shrink-0">
+        <PageHeader :title="$t('jobs.nav_title')" :subtitle="activeLibrary?.name">
+            <template v-if="libraryId">
                 <p
                     v-if="summary"
                     role="status"
@@ -129,8 +112,8 @@ async function retrySelected(options?: RetryFailuresOptions) {
                     <component :is="paused ? Play : Pause" class="size-3.5" />
                     {{ paused ? $t("jobs.actions.resume") : $t("jobs.actions.pause") }}
                 </Button>
-            </div>
-        </header>
+            </template>
+        </PageHeader>
 
         <div
             v-if="paused"

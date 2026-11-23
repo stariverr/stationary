@@ -74,7 +74,9 @@
         "no_target_library": "No target library",
         "library_switch": "Libraries",
         "create_library": "Create Library",
-        "log_out": "Log out"
+        "log_out": "Log out",
+        "select_item": "Select {name}",
+        "clear_filters": "Clear filters"
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -1196,8 +1198,7 @@
             "select_all": "Select Page",
             "deselect_all": "Deselect All",
             "selection_mode": "Batch Select",
-            "n_items_selected": "{count} selected",
-            "select_item": "Select {name}"
+            "n_items_selected": "{count} selected"
         },
         "item_type": {
             "post": "Post",

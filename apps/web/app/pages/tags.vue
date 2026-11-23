@@ -3,7 +3,6 @@ import { ref, computed, watch } from "vue";
 import { useCreateTag, useDeleteTag, useMergeTags, useTagsQuery, useUpdateTag, type TagItem } from "@/queries/tags";
 import { useActiveLibrary } from "@/queries/libraries";
 import {
-    Tag as TagIcon,
     Plus,
     Search,
     Edit2,
@@ -23,7 +22,6 @@ import {
     ShieldAlert,
     ChevronRight,
     Info,
-    Sidebar,
 } from "@lucide/vue";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -33,7 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "vue-sonner";
-import { useAppLayout } from "@/composables/useAppLayout";
+import PageHeader from "@/components/PageHeader.vue";
 
 const { activeLibrary } = useActiveLibrary();
 const tagsQuery = useTagsQuery();
@@ -43,7 +41,6 @@ const { mutateAsync: createTag, isPending: isCreating } = useCreateTag();
 const { mutateAsync: updateTag, isPending: isUpdating } = useUpdateTag();
 const { mutateAsync: deleteTag } = useDeleteTag();
 const { mutateAsync: mergeTags, isPending: isMerging } = useMergeTags();
-const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 
 const searchQuery = ref("");
 const activeTab = ref("active");
@@ -700,6 +697,7 @@ const handleBatchSaveColor = async () => {
 // Localizations
 const { t } = useI18n();
 const pageTitle = computed(() => t("tags.title") || "Tag Management");
+useHead({ title: pageTitle });
 const activeTabLabel = computed(() => t("tags.active_tab") || "Active Tags");
 const candidateTabLabel = computed(() => t("tags.candidate_tab") || "Candidate Tags");
 const ignoredTabLabel = computed(() => t("tags.ignored_tab") || "Ignored Tags");
@@ -802,58 +800,31 @@ const groupedTags = computed(() => {
 <template>
     <div class="h-full flex flex-col bg-white overflow-hidden font-sans select-none">
         <!-- Top Navigation Header -->
-        <header class="h-14 border-b border-zinc-200/80 px-4 md:px-6 shrink-0 flex items-center justify-between gap-3 md:gap-4 bg-white">
-            <div class="flex items-center gap-3">
+        <PageHeader :title="pageTitle" :subtitle="subtitleText">
+            <div class="relative min-w-24 flex-1 sm:max-w-64">
+                <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Input
+                    v-model="searchQuery"
+                    type="text"
+                    :aria-label="searchPlaceholder"
+                    :placeholder="searchPlaceholder"
+                    class="pl-8 pr-7 h-9 w-full bg-zinc-50 hover:bg-zinc-100/50 focus:bg-white text-xs rounded-lg border border-zinc-200 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 placeholder:text-muted-foreground text-zinc-800"
+                />
                 <button
-                    @click="toggleSidebar"
-                    class="h-8 w-8 rounded-lg -ml-1 items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 transition-all cursor-pointer"
-                    :class="isSidebarCollapsed ? 'flex' : 'flex md:hidden'"
-                    :title="$t('common.toggle_sidebar', 'Toggle sidebar')"
-                    :aria-label="$t('common.toggle_sidebar', 'Toggle sidebar')"
+                    v-if="searchQuery"
+                    :aria-label="$t('common.clear_search')"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-zinc-700 transition-colors"
+                    @click="searchQuery = ''"
                 >
-                    <Sidebar class="w-4.5 h-4.5" />
+                    <X class="w-3.5 h-3.5" />
                 </button>
-                <div class="p-1.5 bg-zinc-50 border border-zinc-200 rounded-lg">
-                    <TagIcon class="w-4 h-4 text-zinc-700" />
-                </div>
-                <div>
-                    <h1 class="text-sm font-bold tracking-tight text-zinc-900 leading-none">{{ pageTitle }}</h1>
-                    <span v-if="subtitleText" class="text-xs text-zinc-500 font-semibold flex items-center gap-1.5 mt-1.5">
-                        <SlidersHorizontal class="w-3 h-3 text-zinc-400" />
-                        <span>{{ subtitleText }}</span>
-                    </span>
-                </div>
             </div>
 
-            <div class="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-between sm:justify-start">
-                <!-- Search bar -->
-                <div class="relative w-full sm:w-64">
-                    <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                    <Input
-                        v-model="searchQuery"
-                        type="text"
-                        :aria-label="searchPlaceholder"
-                        :placeholder="searchPlaceholder"
-                        class="pl-8 pr-7 h-9 w-full bg-zinc-50 hover:bg-zinc-100/50 focus:bg-white text-xs rounded-lg border border-zinc-200 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 placeholder-zinc-500 text-zinc-800"
-                    />
-                    <button
-                        v-if="searchQuery"
-                        @click="searchQuery = ''"
-                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 transition-colors"
-                    >
-                        <X class="w-3.5 h-3.5" />
-                    </button>
-                </div>
-
-                <Button
-                    @click="isCreateOpen = true"
-                    class="h-9 gap-1 px-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg font-bold text-xs cursor-pointer shadow-sm transition-colors duration-200 shrink-0 active:scale-[0.96]"
-                >
-                    <Plus class="w-3.5 h-3.5" />
-                    <span>{{ createBtnText }}</span>
-                </Button>
-            </div>
-        </header>
+            <Button class="shrink-0" @click="isCreateOpen = true">
+                <Plus />
+                <span class="sr-only sm:not-sr-only">{{ createBtnText }}</span>
+            </Button>
+        </PageHeader>
 
         <!-- Main Workplace (Seamless split-panel layout) -->
         <div class="flex-1 flex min-h-0 bg-white relative overflow-hidden">
@@ -861,29 +832,18 @@ const groupedTags = computed(() => {
             <div class="flex-1 bg-white overflow-hidden flex flex-col min-w-0 min-h-0 relative">
                 <!-- Unified Card Header (Tabs & Toolbar) -->
                 <div
-                    class="px-4 md:px-6 py-2.5 sm:py-0 border-b border-zinc-200 bg-[#fbfbfb] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:h-12 shrink-0 select-none"
+                    class="px-4 md:px-6 py-2.5 sm:py-0 border-b bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:h-12 shrink-0 select-none"
                 >
                     <!-- Left: Underline Tab triggers using shadcn Tabs -->
-                    <Tabs
-                        :model-value="activeTab"
-                        @update:model-value="activeTab = $event as string"
-                        class="h-10 sm:h-full flex items-center w-full sm:w-auto"
-                    >
-                        <TabsList
-                            class="bg-transparent border-0 h-10 sm:h-full p-0 flex gap-4 md:gap-6 w-full sm:w-auto justify-between sm:justify-start"
-                        >
-                            <TabsTrigger
-                                v-for="tab in ['active', 'candidate', 'ignored']"
-                                :key="tab"
-                                :value="tab"
-                                class="relative h-full px-1 text-xs sm:text-sm font-bold tracking-tight transition-colors duration-150 cursor-pointer flex items-center gap-1 sm:gap-1.5 focus-visible:ring-0 focus-visible:outline-none rounded-none text-zinc-400 hover:text-zinc-700 bg-transparent shadow-none border-none data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-zinc-900 pb-0 pt-0"
-                            >
+                    <Tabs :model-value="activeTab" class="h-10 min-w-0 sm:h-full" @update:model-value="activeTab = $event as string">
+                        <TabsList variant="line" class="w-full">
+                            <TabsTrigger v-for="tab in ['active', 'candidate', 'ignored']" :key="tab" :value="tab">
                                 <span>{{
                                     tab === "active" ? activeTabLabel : tab === "candidate" ? candidateTabLabel : ignoredTabLabel
                                 }}</span>
                                 <span
-                                    class="text-xs sm:text-xs font-bold px-1.5 py-0.5 rounded-full tabular-nums transition-colors"
-                                    :class="activeTab === tab ? 'bg-zinc-200 text-zinc-800' : 'bg-zinc-100 text-zinc-500'"
+                                    class="rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                                    :class="activeTab === tab ? 'text-foreground' : 'text-muted-foreground'"
                                 >
                                     {{
                                         tab === "active"
@@ -893,8 +853,6 @@ const groupedTags = computed(() => {
                                               : ignoredTags.length
                                     }}
                                 </span>
-                                <!-- Sleek bottom indicator line -->
-                                <div v-if="activeTab === tab" class="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-800 rounded-full"></div>
                             </TabsTrigger>
                         </TabsList>
                     </Tabs>
@@ -905,14 +863,16 @@ const groupedTags = computed(() => {
                         <div class="flex items-center gap-2 select-none cursor-pointer group" @click="toggleSelectAll">
                             <Checkbox
                                 :model-value="isAllSelected ? true : isSomeSelected ? 'indeterminate' : false"
+                                :aria-label="selectAllText"
                                 class="w-4 h-4 text-zinc-950 focus-visible:ring-zinc-950 pointer-events-none"
                             />
-                            <span class="text-xs sm:text-sm font-medium text-zinc-500 group-hover:text-zinc-800 transition-colors">{{
-                                selectAllText
-                            }}</span>
+                            <span
+                                class="text-xs sm:text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors"
+                                >{{ selectAllText }}</span
+                            >
                         </div>
 
-                        <div v-if="checkedTagIds.length > 0" class="h-3.5 w-[1px] bg-zinc-200"></div>
+                        <div v-if="checkedTagIds.length > 0" class="h-3.5 w-px bg-border"></div>
 
                         <!-- Batch Action Button -->
                         <Button
@@ -925,11 +885,11 @@ const groupedTags = computed(() => {
                             <span>{{ t("tags.batch_inspector_title") }} ({{ checkedTagIds.length }})</span>
                         </Button>
 
-                        <div class="h-3.5 w-[1px] bg-zinc-200"></div>
+                        <div class="h-3.5 w-px bg-border"></div>
 
                         <!-- Sort By dropdown -->
                         <div class="flex items-center gap-2">
-                            <span class="text-xs sm:text-sm font-medium text-zinc-500">{{ t("tags.sort_by") }}</span>
+                            <span class="text-xs sm:text-sm font-medium text-muted-foreground">{{ t("tags.sort_by") }}</span>
                             <Select v-model="sortBy">
                                 <SelectTrigger
                                     class="w-24 sm:w-32 bg-zinc-50 border border-zinc-200 rounded-lg h-8 text-xs sm:text-sm text-zinc-700 font-medium focus:ring-1 focus:ring-zinc-950 cursor-pointer hover:bg-zinc-100/50 transition-colors"
@@ -962,13 +922,13 @@ const groupedTags = computed(() => {
                     "
                 >
                     <div v-if="isLoading" class="h-48 flex flex-col items-center justify-center">
-                        <Loader2 class="w-6 h-6 animate-spin text-zinc-400" />
-                        <span class="text-xs text-zinc-400 mt-2 font-medium">{{ t("tags.loading") }}</span>
+                        <Loader2 class="w-6 h-6 animate-spin text-muted-foreground" />
+                        <span class="text-xs text-muted-foreground mt-2 font-medium">{{ t("tags.loading") }}</span>
                     </div>
 
                     <div
                         v-else-if="currentFilteredTags.length === 0"
-                        class="h-48 flex flex-col items-center justify-center text-center text-zinc-400"
+                        class="h-48 flex flex-col items-center justify-center text-center text-muted-foreground"
                     >
                         <Info class="w-8 h-8 text-zinc-300 mb-2" />
                         <p class="text-xs">{{ noTagsText }}</p>
@@ -979,7 +939,7 @@ const groupedTags = computed(() => {
                         <!-- Grouped alphabetically by name initial -->
                         <div v-if="sortBy === 'name'" class="space-y-6">
                             <div v-for="group in groupedTags" :key="group.initial" class="space-y-2">
-                                <h2 class="text-xs font-bold text-zinc-400 uppercase select-none sticky top-0 bg-white py-1 z-10">
+                                <h2 class="text-xs font-bold text-muted-foreground uppercase select-none sticky top-0 bg-white py-1 z-10">
                                     {{ group.initial }}
                                 </h2>
                                 <div class="flex flex-wrap gap-2.5">
@@ -1003,6 +963,7 @@ const groupedTags = computed(() => {
                                             <Checkbox
                                                 :model-value="isChecked(tag.id)"
                                                 @update:model-value="toggleCheck(tag.id)"
+                                                :aria-label="$t('common.select_item', { name: tag.name })"
                                                 class="w-3.5 h-3.5 border-zinc-300 text-zinc-900 focus-visible:ring-zinc-950 cursor-pointer"
                                             />
                                         </div>
@@ -1043,6 +1004,7 @@ const groupedTags = computed(() => {
                                     <Checkbox
                                         :model-value="isChecked(tag.id)"
                                         @update:model-value="toggleCheck(tag.id)"
+                                        :aria-label="$t('common.select_item', { name: tag.name })"
                                         class="w-3.5 h-3.5 border-zinc-300 text-zinc-900 focus-visible:ring-zinc-950 cursor-pointer"
                                     />
                                 </div>
@@ -1096,7 +1058,7 @@ const groupedTags = computed(() => {
                                     checkedTagIds = [];
                                     showSidebar = false;
                                 "
-                                class="p-1 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+                                class="p-1 hover:bg-zinc-100 rounded-lg text-muted-foreground hover:text-zinc-700 transition-colors cursor-pointer"
                             >
                                 <X class="w-4 h-4" />
                             </button>
@@ -1160,7 +1122,7 @@ const groupedTags = computed(() => {
                                             v-model="batchColor"
                                             type="text"
                                             :placeholder="t('tags.hex_placeholder')"
-                                            class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder-zinc-400 text-zinc-800"
+                                            class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder:text-muted-foreground text-zinc-800"
                                             :disabled="isBatchLoading"
                                             @input="handleBatchColorInput"
                                         />
@@ -1263,7 +1225,7 @@ const groupedTags = computed(() => {
                                     checkedTagIds = [];
                                     showSidebar = false;
                                 "
-                                class="p-1 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+                                class="p-1 hover:bg-zinc-100 rounded-lg text-muted-foreground hover:text-zinc-700 transition-colors cursor-pointer"
                             >
                                 <X class="w-4 h-4" />
                             </button>
@@ -1287,7 +1249,7 @@ const groupedTags = computed(() => {
                                         t("tags.post_links")
                                     }}</span>
                                     <div class="flex items-center gap-1.5 mt-1 font-mono font-bold text-zinc-900 text-base">
-                                        <FileText class="w-4 h-4 text-zinc-400" />
+                                        <FileText class="w-4 h-4 text-muted-foreground" />
                                         {{ activeInspectorTag.post_count }}
                                     </div>
                                 </div>
@@ -1296,7 +1258,7 @@ const groupedTags = computed(() => {
                                         t("tags.media_links")
                                     }}</span>
                                     <div class="flex items-center gap-1.5 mt-1 font-mono font-bold text-zinc-900 text-base">
-                                        <Layers class="w-4 h-4 text-zinc-400" />
+                                        <Layers class="w-4 h-4 text-muted-foreground" />
                                         {{ activeInspectorTag.media_count }}
                                     </div>
                                 </div>
@@ -1310,7 +1272,7 @@ const groupedTags = computed(() => {
                                     id="inspector-rename"
                                     v-model="editName"
                                     :placeholder="t('tags.rename_placeholder')"
-                                    class="bg-zinc-50/50 border-zinc-200 h-9.5 text-sm rounded-lg placeholder-zinc-400 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 text-zinc-800"
+                                    class="bg-zinc-50/50 border-zinc-200 h-9.5 text-sm rounded-lg placeholder:text-muted-foreground focus:ring-1 focus:ring-zinc-950 transition-all duration-200 text-zinc-800"
                                     :disabled="isUpdating"
                                 />
                             </div>
@@ -1344,7 +1306,7 @@ const groupedTags = computed(() => {
                                             v-model="editColor"
                                             type="text"
                                             :placeholder="t('tags.hex_placeholder')"
-                                            class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder-zinc-400 text-zinc-800"
+                                            class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder:text-muted-foreground text-zinc-800"
                                             :disabled="isUpdating"
                                             @input="handleColorInput"
                                         />
@@ -1523,7 +1485,7 @@ const groupedTags = computed(() => {
                             v-model="newTagName"
                             :placeholder="t('tags.name_placeholder')"
                             :disabled="isCreating"
-                            class="bg-zinc-50 border-zinc-200 rounded-lg focus:ring-1 focus:ring-zinc-950 w-full text-sm h-9.5 placeholder-zinc-400 text-zinc-800"
+                            class="bg-zinc-50 border-zinc-200 rounded-lg focus:ring-1 focus:ring-zinc-950 w-full text-sm h-9.5 placeholder:text-muted-foreground text-zinc-800"
                             autofocus
                         />
                     </div>
@@ -1556,7 +1518,7 @@ const groupedTags = computed(() => {
                                     v-model="newTagColor"
                                     type="text"
                                     :placeholder="t('tags.color_placeholder')"
-                                    class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder-zinc-400 text-zinc-800"
+                                    class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder:text-muted-foreground text-zinc-800"
                                     :disabled="isCreating"
                                     @input="handleNewColorInput"
                                 />

@@ -134,11 +134,21 @@ const handleQueueAi = async () => {
                 @mouseleave="handleMouseLeave"
                 @click="emit('click', $event)"
             >
-                <div v-if="canMove !== false && (showCheckbox || isHovered)" class="absolute top-4 left-4 z-20" @click.stop>
+                <!-- Shown on hover or focus; hidden, it lets taps through to the card. -->
+                <div
+                    v-if="canMove !== false"
+                    class="absolute top-4 left-4 z-20"
+                    :class="
+                        showCheckbox
+                            ? ''
+                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+                    "
+                    @click.stop
+                >
                     <Checkbox
                         :model-value="isChecked"
                         class="size-5 border-white/80 bg-white/90 shadow-sm data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
-                        :aria-label="`Select ${media.title || 'media'}`"
+                        :aria-label="$t('common.select_item', { name: media.title || $t('media.untitled') })"
                         @update:model-value="emit('toggleChecked', $event === true)"
                     />
                 </div>
@@ -216,8 +226,14 @@ const handleQueueAi = async () => {
                 </div>
 
                 <div class="flex flex-col px-1">
-                    <h2 class="text-sm font-medium text-gray-900 line-clamp-1 group-hover:text-blue-600 transition-colors">
-                        {{ media.title || "Untitled" }}
+                    <h2 class="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors">
+                        <!-- The card's keyboard path: Enter clicks the card, the context-menu key opens its menu. -->
+                        <button
+                            type="button"
+                            class="block w-full truncate text-start outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                        >
+                            {{ media.title || $t("media.untitled") }}
+                        </button>
                     </h2>
                     <div class="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
                         <LocalTime :value="media.published_time ?? media.create_time" />

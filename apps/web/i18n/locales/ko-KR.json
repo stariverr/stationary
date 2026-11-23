@@ -22,7 +22,9 @@
         "settings": "설정",
         "toggle_sidebar": "사이드바 전환",
         "post_collections": "게시물 모음",
-        "media_assets": "미디어 에셋"
+        "media_assets": "미디어 에셋",
+        "select_item": "{name} 선택",
+        "clear_filters": "필터 지우기"
     },
     "grid": {
         "showing_items": "{count}개 항목 표시",
@@ -153,8 +155,7 @@
             "select_all": "현재 페이지 전체 선택",
             "deselect_all": "선택 해제",
             "selection_mode": "일괄 선택",
-            "n_items_selected": "{count}개 선택됨",
-            "select_item": "{name} 선택"
+            "n_items_selected": "{count}개 선택됨"
         },
         "item_type": {
             "post": "게시물",

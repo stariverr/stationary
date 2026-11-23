@@ -50,7 +50,9 @@
         "edit": "編輯",
         "save": "儲存",
         "cancel": "取消",
-        "toggle_sidebar": "切換側邊欄"
+        "toggle_sidebar": "切換側邊欄",
+        "select_item": "選擇 {name}",
+        "clear_filters": "清除篩選"
     },
     "grid": {
         "showing_items": "顯示 {count} 項",
@@ -956,8 +958,7 @@
             "select_all": "全選目前頁",
             "deselect_all": "取消選擇",
             "selection_mode": "批次選擇",
-            "n_items_selected": "已選擇 {count} 項",
-            "select_item": "選擇 {name}"
+            "n_items_selected": "已選擇 {count} 項"
         },
         "item_type": {
             "post": "貼文",

@@ -38,6 +38,9 @@ const groups = [
 
 const current = computed(() => groups.flatMap((group) => group.items).find((item) => item.path === route.path));
 
+const { t } = useI18n();
+useHead({ title: () => t(current.value?.label ?? "settings.title") });
+
 // On phones the sections scroll sideways; keep the current one in view.
 const mobileNav = useTemplateRef<HTMLElement>("mobileNav");
 const scrollToCurrent = async () => {
