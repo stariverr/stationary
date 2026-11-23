@@ -1,103 +1,98 @@
-# Stationary Design System Spec (DESIGN.md)
+# Stationary Design System
 
-This document establishes the UI/UX design system for the **Stationary** web application, drawing inspiration from Apple's spatial layers, Linear's high-density desktop-class refinement, and shadcn/ui's clean structural details.
+The web app (`apps/web`) is a dense, desktop-class workspace for a media library. Panes dock edge to edge, the chrome stays neutral, and color is reserved for content (media, tag colors) and status. Stack: Nuxt, Vue 3, shadcn-vue on reka-ui, Tailwind CSS v4.
 
----
+## Overview
 
-## 1. Spatial Layout System: Seamless Split-Pane Layout
+Three rules carry the rest of this document:
 
-Rather than floating "cards on a gray canvas" separated by gaps and nested card radiuses, the application utilizes a **Seamless Split-Pane Layout** inspired by modern desktop-grade creative suites (such as Lightroom, Linear, and macOS native utilities). Workspaces seamlessly dock against the sidebar and topbar, maximizing screen real estate and providing a clean, edge-to-edge layout.
+- **Tokens are the palette.** Colors, radii and the focus ring come from the semantic tokens in `apps/web/app/assets/css/main.css`, which give each token a light value and a `.dark` value. A screen written in tokens works in light, dark and system mode without `dark:` classes.
+- **Components own their look.** Each repeated structure lives in one component, and a new look is a new variant in that component's `cva`. A call site passes `variant` / `size` plus layout utilities (width, margin, flex, grid).
+- **Every string ships in 12 locales**, including Chinese, Japanese, Korean and German. Typography and layout are judged in CJK and in long German text, not only in English.
 
+The `better-*` skills illustrate motion with React and framer-motion; implement it with Vue `<Transition>` and tw-animate-css classes.
+
+## Colors
+
+Take a role's utility from this table. To change a color, change its token in `main.css`; when a role has no token, add one with both a light and a `.dark` value.
+
+| Role | Utility |
+| --- | --- |
+| Page and pane surface | `bg-background` |
+| Raised surface: card, popover, active sidebar item | `bg-card`, `bg-popover` |
+| Sidebar surface and its hover | `bg-sidebar`, `hover:bg-sidebar-accent` |
+| Subtle fill: table header, hover, neutral tag | `bg-muted`, `bg-accent` |
+| Selected row or item | `bg-accent` plus an inset bar, `shadow-[inset_2px_0_0_var(--primary)]` |
+| Primary text | `text-foreground` |
+| Secondary text and icons | `text-muted-foreground` |
+| Borders and dividers | a bare `border` / `border-b`; the base layer colors every border with `--border` |
+| Primary action | `<Button>` default variant |
+| Destructive action and failed status | `destructive` variant, `text-destructive` |
+| Success and warning status | `--success` / `--warning` tokens, added to `main.css` the first time a screen needs them |
+
+Contrast is measured against the actual background: 4.5:1 for text, 3:1 for icons, control borders and focus indicators. A pair that falls short is fixed in its token, so every screen using it improves at once.
+
+The media lightbox and viewer are dark in both modes: their root carries `class="dark"`, so the same tokens resolve to their dark values inside.
+
+Tag colors are user-picked CSS colors (hex or `oklch()`). The tag badge sets the picked color once as a `--tag` variable in `style` and derives the rest in OKLCH, which keeps any picked color readable:
+
+- text: `oklch(from var(--tag) min(l, 0.5) c h)`; in dark mode `oklch(from var(--tag) max(l, 0.8) c h)`
+- fill: `color-mix(in oklab, var(--tag) 12%, transparent)`, 18% when selected
+- border: `color-mix(in oklab, var(--tag) 27%, transparent)`, 44% when selected
+- no color: `bg-muted text-foreground border`
+
+## Typography
+
+The font stack is set once on `*` in `main.css` (Inter for Latin, MiSans for CJK).
+
+- `text-sm` (14px) is the UI default: navigation, buttons, table cells, inputs. `text-xs` (12px) is the floor, used for metadata, labels and table headers.
+- `font-medium` for controls and labels, `font-semibold` for titles and the active navigation item.
+- Translated text renders in its natural case at default letter spacing. Table headers, tab labels and field labels are `text-xs font-medium text-muted-foreground`. `uppercase` and `tracking-*` belong to text that is never translated, such as file extensions and keyboard shortcuts; titles from `text-lg` up may use `tracking-tight`.
+- Numbers that change in place (counts, sizes, durations, progress) use `tabular-nums`.
+
+## Layout
+
+```text
++------------------+--------------------------------------------------+
+| LeftSidebar      | Page header        h-14 px-4 md:px-6 border-b    |
+| w-64 border-r    +--------------------------------------------------+
+|                  | Filter / view bar  h-12 border-b    (optional)   |
+| header h-14      +-------------------------------+------------------+
+| border-b         | Content                       | Inspector        |
+|                  | flex-1 min-h-0 overflow-y-auto| border-l         |
+|                  +-------------------------------+------------------+
+|                  | Footer / status    h-12 border-t    (optional)   |
++------------------+--------------------------------------------------+
 ```
-+------------------+----------------------------------------------------------+
-| LeftSidebar      | Workspace View (Full-Bleed, Edge-to-Edge)                |
-| (w-64 / border-r)| +------------------------------------------------------+ |
-|                  | | Docked Header (h-14 px-4 md:px-6 border-b bg-white)  | |
-|                  | +------------------------------------------------------+ |
-|                  | | Filter & View Bar (h-12 border-b bg-white)          | |
-|                  | +------------------------------------+-----------------+ |
-|                  | | Main Content Grid / Table / Stream | Docked Inspector| |
-|                  | | (flex-1 bg-white overflow-y-auto)  | (border-l)      | |
-|                  | |                                    |                 | |
-|                  | +------------------------------------+-----------------+ |
-|                  | | Docked Footer / Status (h-12 border-t bg-white)      | |
-|                  | +------------------------------------------------------+ |
-+------------------+----------------------------------------------------------+
-```
 
-* **Full-Bleed Workspace Container (`flex-1 flex flex-col min-h-0 min-w-0 bg-white relative overflow-hidden`)**: Eliminates the outer canvas padding (`p-4` / `p-6` and `#f9fafb`) and double card borders. The workspace cleanly connects with adjacent panes.
-* **Unified Docked Headers (`h-14 px-4 md:px-6 border-b border-zinc-200/80 bg-white`)**: Standardized 56px height across Media, Posts, Tags, Drafts, Trash, and Jobs, aligning title, search inputs, and primary action buttons.
-* **Seamless Split-Pane Panes (`border-l border-zinc-200/80 bg-white`)**: Secondary panels (such as Tag Inspector or Media Details) dock directly to the right border of the view rather than floating as separated cards.
-* **Micro-Interactions & A11y**:
-  - Interactive elements feature tactile feedback with `active:scale-[0.96]` and standard focus rings `focus-visible:ring-2 focus-visible:ring-zinc-950`.
-  - Telemetry badges and counters utilize `tabular-nums` to eliminate jitter during value changes.
-  - Dropdowns, toggles, and buttons provide explicit semantic `<label>` associations and `aria-label` tags.
+- Panes dock edge to edge on `bg-background`, separated by one border each. The workspace has no outer padding and no card around it; scrolling happens inside the content pane.
+- The sidebar header and every page header are `h-14`, so their bottom borders form one line across the viewport.
+- From `md` up, the sidebar docks at `w-64` and collapses with ⌘B / Ctrl+B (ignored while focus is in an input, textarea or contenteditable), and inspectors dock with `border-l` at a fixed width between `w-96` and `w-[480px]`.
+- Below `md`, the sidebar opens as an overlay drawer and the main content is `inert` while it is open; inspectors open as a panel fixed to the right edge, full width on phones.
+- Interactive targets are at least `size-8` (32px), and `size-10` (40px) below `md`, where the app is used by touch. Bars fixed to the bottom edge pad with `env(safe-area-inset-bottom)`.
+- Text-bearing controls size to their content. German runs about a third longer than English, so labels wrap or `truncate` with the full text in `title`.
 
----
+## Elevation & Depth
 
-## 2. Color Palette & Border Details
+Panes separate with borders. `shadow-xs` marks a raised item inside a pane (the active sidebar item, outline buttons). Overlays (dialog, popover, dropdown, the mobile drawer and inspector) use the shadow their component provides.
 
-To remove any "AI-generated / boilerplate" feel, we transition to a softer, cool-zinc palette.
+## Shapes
 
-* **Primary Backgrounds**: `bg-white` (card faces), `bg-[#f9fafb]` (canvas backdrop).
-* **Dividers & Borders**: Faint, non-distracting lines (`border-zinc-100` / `border-zinc-200/40`).
-* **Text Contrast**:
-  - Headings: `text-zinc-800 font-semibold tracking-tight` (softer than pure black).
-  - Body / Dynamic Values: `text-zinc-600` for readable, premium typography.
-  - Subtext: `text-zinc-400 font-medium`.
-* **Accent Colors**: Clean HSL palettes.
+Radii derive from `--radius` (10px). Controls keep their component's radius (`rounded-md` on Button and Input), navigation items and cards use `rounded-lg`, and tag badges, count pills and avatars use `rounded-full`.
 
----
+## Components
 
-## 3. Minimalist Tab Bar (Linear / Vercel style)
+UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SFCs on reka-ui that take `class`, `v-model` and slots, not the React shadcn API. Add a missing primitive with `bunx shadcn-vue@latest add <name>`, which reads `apps/web/components.json`.
 
-We avoid chunky rounded-border outlines around active tabs, which look unrefined. Instead, we use custom text buttons with a sleek bottom indicator line:
-
-* **Tab Bar**: A clean navigation strip with `border-b border-zinc-100 bg-[#fbfbfb] px-6 gap-6 h-12`.
-* **Tab Trigger**: A text button with `text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-zinc-700 transition-colors`.
-* **Active State**: The text transitions to `text-zinc-900`, accompanied by a thin `h-[2px] bg-zinc-800 rounded-full` indicator line aligned at the bottom boundary.
-
----
-
-## 4. The Pill-Tag Component
-
-A tag is a lightweight metadata container. It should not look like a hard rectangular block or a raw string prefix. We represent tags as **Pill Badges**.
-
-* **Tag Pill Anatomy**:
-  - Shape: `rounded-full` (capsule style).
-  - Background: Dynamic HSL light background with a matching color value at `6%` opacity (`bg-[color]/6`).
-  - Text: High contrast color matching the tag's color accent.
-  - Border: Soft colored border matching at `20%` opacity (`border-[color]/20`).
-  - Neutral / Default State: Cool zinc styling (`bg-zinc-50 border-zinc-200 text-zinc-600`) to avoid dry monochrome blocks.
-
----
-
-## 5. High-Density Refined Tables
-
-Instead of generic grid cards or dry spreadsheet tables, the tag table is styled as a **refined settings index**:
-
-* **Headers**: Compact, uppercase headers styled with `tracking-wider text-[10px] text-zinc-400 bg-zinc-50/40 border-b border-zinc-100`.
-* **Rows**:
-  - Spacing: Standardized vertical heights with clean margins (`py-3`).
-  - Selected State: A glowing background transition (`bg-indigo-50/20`) with a left border highlight to represent active focus.
-  - Borders: Thin, soft grey borders (`border-b border-zinc-100`).
-* **Icons**: Standardized sizes (`w-4 h-4`) using low-contrast opacity (`text-zinc-300` or `text-zinc-400`) that light up on hover.
-
----
-
-## 6. Left Sidebar Architecture & Navigation
-
-* **Unified `h-14` Docked Header**:
-  - The sidebar header matches the exact `h-14` (56px) height of the main workspace headers with a bottom dividing border (`border-b border-zinc-200/80`). This produces a seamless, continuous horizontal baseline across the entire viewport.
-  - Houses the `LibrarySwitcher` (with clean `hover:bg-zinc-100`) and the desktop collapse trigger (`⌘B`).
-* **Spacious Creation Action Bar**:
-  - Full-width stacked buttons with comfortable breathing room (`px-3.5 pt-4 pb-2 flex flex-col gap-2`).
-  - Primary button (New Post) in high-contrast solid zinc (`h-9 bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-sm shadow-xs rounded-lg`) alongside secondary button (Upload Media) in crisp bordered white (`h-9 border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 font-medium text-sm shadow-xs rounded-lg`).
-* **Elevated White Card Active Navigation & Clean Hover**:
-  - Replaces muddy grey backgrounds with a pristine elevated active tile (`bg-white text-zinc-950 font-semibold shadow-xs border border-zinc-200/80`).
-  - Inactive items feature gentle, whisper-light hover states (`hover:bg-zinc-100 hover:text-zinc-900 text-zinc-600`) and optical icon states (`text-zinc-400 group-hover:text-zinc-700` inactive, `text-zinc-950` active).
-  - Comfortable navigation typography at `text-sm font-medium` (14px) with generous hit areas (`px-3 py-2 rounded-lg`) and balanced icons (`w-4.5 h-4.5`).
-  - Notification and draft badges use rounded pill tags with `tabular-nums` and balanced contrast (`bg-zinc-200/70 text-zinc-600` inactive, `bg-zinc-900 text-white` active).
-* **Sidebar Toggle Ergonomics**:
-  - Global `⌘B` / `Ctrl+B` toggle shortcut (safely bypassing input fields and textareas).
-  - Main workspace headers hide the toggle trigger when the sidebar is already expanded on desktop, preventing redundant buttons.
+- **Button**: `default` for the primary action, `outline` for secondary, `ghost` for toolbar and icon buttons, plus `destructive` and `link`. Icon-only buttons use the `icon-*` sizes. Press feedback (`active:scale-[0.96]`) belongs in the base of `buttonVariants`, which already transitions `transform`, so a call site leaves the base's transition and focus classes in place.
+- **Focus**: every control is a `ui/` primitive and shows the shadcn focus style (`focus-visible:ring-ring/50 focus-visible:ring-3`), driven by `--ring`. A different ring is a change to `--ring`.
+- **Tabs**: build on `ui/tabs`, which supplies arrow-key navigation and tab semantics. The workspace style (text triggers, inactive `text-muted-foreground`, active `text-foreground` with a 2px bottom indicator) is a variant of `TabsList` / `TabsTrigger`. Pages that hand-write `role="tab"` buttons move to it when touched.
+- **Repeated structures**: `PageHeader`, `SidebarNavItem` and `TagBadge` are one component each in `apps/web/app/components/`. A page that hand-writes one of them gets it extracted, or switched to the existing component, when touched.
+- **PageHeader**: title (`text-sm font-semibold`) on the left; search and the primary action on the right. The sidebar toggle shows only while the sidebar is collapsed or on mobile.
+- **SidebarNavItem**: `h-9 px-3 rounded-lg text-sm font-medium`, icon `size-4.5 text-muted-foreground`. Active: `bg-card text-foreground font-semibold shadow-xs border`. Inactive: `border-transparent hover:bg-sidebar-accent`. Its count pill is `rounded-full tabular-nums`, `bg-muted text-foreground` when inactive and `bg-primary text-primary-foreground` when active.
+- **TagBadge**: `rounded-full`, colored per Colors.
+- **Tables**: header row `bg-muted/40 border-b` with header text per Typography; rows `py-3 border-b`; row icons `size-4 text-muted-foreground`, turning `text-foreground` on row hover; selection per Colors.
+- **Icons**: `@lucide/vue` at `size-4`. Icon-only controls carry a translated `aria-label`; a control with visible text keeps that text as its accessible name.
+- **Strings**: user-facing text goes through `t()` / `$t()`. Add each new key to `en-US.json` and `zh-Hans.json` in `apps/web/i18n/locales/`, the two complete locales.
+- **States**: every view that loads data renders a loading, an empty and an error state. A sync failure of a source, media or post renders `SourceErrorNote` (see `docs/failure_handling.zh-Hans.md`).
+- **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`.

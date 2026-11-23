@@ -17,3 +17,10 @@
   capability without checking its documentation and types.
 - Make architectural decisions for the long term. Do not accept a stopgap
   that only works for now and is meant to be replaced later.
+
+## Frontend (`apps/web`)
+
+- Before changing anything users see in `apps/web`, read `DESIGN.md`: the
+  tokens, components and layout rules every screen follows.
+- Validate at runtime with Valibot, and handle dates and times with
+  `Temporal`, keeping `Date` only where an API requires it.

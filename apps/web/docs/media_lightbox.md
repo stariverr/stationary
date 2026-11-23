@@ -19,7 +19,7 @@ Media details are shown in an immersive, full-screen **Lightbox**. The Lightbox 
 
 ### In Stacked Mode
 - Context: Depth browsing (Post-bound).
-- Navigation (Prev/Next): When a stacked media (with a `post_uid`) is opened, the Lightbox automatically fetches the full post detail (using `/api/post/detail/:uid`).
+- Navigation (Prev/Next): When a stacked media (with a `post_id`) is opened, the Lightbox automatically fetches the full post detail (`useApi` on `/post/detail/:post_id`).
 - The Lightbox displays a bottom **Filmstrip** of sibling media from the same post.
 - Prev/Next navigation operates strictly *within* the siblings of that post.
 
@@ -28,5 +28,5 @@ Media details are shown in an immersive, full-screen **Lightbox**. The Lightbox 
 - A **"Part of Post" (所属贴文)** section appears if the media belongs to a post. It shows a snippet of the original author and text, with a direct link to transition into the Social Context (`/posts/:id`).
 
 ## 4. State Management
-- `useMediaStore` (Pinia) tracks the `selectedMediaId` and provides computed properties to access the `selectedMedia`.
+- `useMediaStore` (Pinia) tracks the `selectedMediaId` and provides computed properties to access the `selectedMedia`. Its `displayMode` (`"flat"` | `"stacked"`) is synced to the `?display_mode=` query.
 - The `MediaLightbox.vue` component listens to `selectedMediaId` and independently fetches the post siblings when in Stacked mode.
