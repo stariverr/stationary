@@ -437,6 +437,12 @@ const handleMediaEdited = (mediaId: string) => {
     store.refetchMedia();
 };
 
+/** A media moved to the trash leaves the library, so the lightbox showing it closes. */
+const handleMediaTrashed = () => {
+    store.refetchMedia();
+    closeLightbox();
+};
+
 /** Post siblings carry their playback; a library item takes it from its detail once that has loaded. */
 const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
     media.playback ?? (mediaDetails.value?.id === media.id ? mediaDetails.value.playback : null);
@@ -1014,6 +1020,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                 :media-id="currentMediaItem.id"
                                 :is-dark="true"
                                 @changed="handleMediaEdited(currentMediaItem.id)"
+                                @trashed="handleMediaTrashed"
                             />
                         </div>
                     </div>

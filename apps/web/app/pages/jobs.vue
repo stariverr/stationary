@@ -7,7 +7,7 @@ import MediaEditorDialog from "@/components/MediaEditorDialog.vue";
 import PipelineInspector from "@/components/jobs/PipelineInspector.vue";
 import PipelineTable from "@/components/jobs/PipelineTable.vue";
 import { useAppLayout } from "@/composables/useAppLayout";
-import { useLibraryPipelines } from "@/composables/useLibraryPipelines";
+import { useLibraryPipelines, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useLibraryStore } from "@/stores/library";
 import type { PipelineName } from "@/types/pipeline";
@@ -67,18 +67,24 @@ async function togglePaused() {
 /** The failed media open in the editor; a fix shows up as the pipeline's failure count changing. */
 const editingMediaId = ref<string | null>(null);
 const queryClient = useQueryClient();
-const refreshFailures = () => queryClient.invalidateQueries({ queryKey: ["pipeline-failures"] });
+const refreshFailures = () => {
+    void queryClient.invalidateQueries({ queryKey: ["pipelines", libraryId.value] });
+    void queryClient.invalidateQueries({ queryKey: ["pipeline-failures"] });
+};
 
-const retrying = ref(false);
-async function retrySelected() {
-    if (!selected.value) return;
-    retrying.value = true;
+const retryingKey = ref<string | null>(null);
+async function retrySelected(options?: RetryFailuresOptions) {
+    if (!selected.value || retryingKey.value) return;
+    if (options?.subjectIds?.length === 1) retryingKey.value = `item:${options.subjectIds[0]}`;
+    else if (options?.kind !== undefined) retryingKey.value = `group:${options.kind ?? "__unclassified__"}`;
+    else retryingKey.value = "all";
+
     try {
-        toast.success(t("jobs.toast.retried", { count: await retryFailed(selected.value) }));
+        toast.success(t("jobs.toast.retried", { count: await retryFailed(selected.value, options) }));
     } catch (e) {
         actionFailed(e);
     } finally {
-        retrying.value = false;
+        retryingKey.value = null;
     }
 }
 </script>
@@ -143,13 +149,13 @@ async function retrySelected() {
             <Transition name="side-panel">
                 <aside
                     v-if="selectedStatus"
-                    class="fixed inset-y-0 right-0 z-40 w-full sm:w-96 shadow-2xl md:relative md:inset-auto md:z-auto md:w-96 md:shadow-none shrink-0 border-l border-zinc-200/80"
+                    class="fixed inset-y-0 right-0 z-40 w-full sm:w-[440px] shadow-2xl md:relative md:inset-auto md:z-auto md:w-[440px] lg:w-[480px] md:shadow-none shrink-0 border-l border-zinc-200/80"
                 >
                     <PipelineInspector
                         :library-id="libraryId"
                         :status="selectedStatus"
                         :paused="paused"
-                        :retrying="retrying"
+                        :retrying-key="retryingKey"
                         @close="selected = null"
                         @retry="retrySelected"
                         @edit="editingMediaId = $event"

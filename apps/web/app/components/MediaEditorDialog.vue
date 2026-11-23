@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FileStack } from "@lucide/vue";
 import MediaEditor from "@/components/MediaEditor.vue";
 import type { MediaPreviews } from "@/types/post";
 
@@ -41,69 +40,66 @@ watch(
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 const getMediaThumb = (med: { previews?: MediaPreviews }) => previewThumbnailUrl(med.previews);
+const handleTrashed = () => {
+    emit("changed");
+    emit("update:open", false);
+};
 </script>
 
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
-        <DialogContent class="sm:max-w-[800px] max-h-[85vh] overflow-y-auto flex flex-col p-6 bg-white rounded-lg">
-            <DialogHeader class="border-b border-zinc-100 pb-3 shrink-0">
-                <DialogTitle class="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                    <FileStack class="w-5 h-5 text-blue-600" />
+        <DialogContent class="sm:max-w-2xl max-h-[85vh] flex flex-col gap-0 p-0 overflow-hidden bg-white rounded-xl">
+            <DialogHeader class="px-6 py-4 pr-12 border-b border-zinc-100 shrink-0">
+                <DialogTitle class="text-base font-semibold tracking-tight text-zinc-900">
                     {{ $t("post_detail.manage.edit_media") }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-500 mt-1">
+                <DialogDescription class="text-xs text-zinc-500 mt-0.5">
                     {{ $t("post_detail.manage.edit_media_desc") }}
                 </DialogDescription>
             </DialogHeader>
 
             <!-- Media Switcher (only shown if post has multiple media items) -->
-            <div v-if="mediaList && mediaList.length > 1" class="flex flex-col gap-2 border-b border-zinc-100 pb-4 mt-3 shrink-0">
-                <div class="flex items-center justify-between text-xs text-zinc-500 font-medium">
-                    <span>{{ $t("post_detail.manage.select_media_asset") }}</span>
-                    <span class="font-mono text-xs bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-full">
+            <div
+                v-if="mediaList && mediaList.length > 1"
+                class="flex flex-col gap-2 border-b border-zinc-100 bg-zinc-50/40 px-6 py-3 shrink-0"
+            >
+                <div class="flex items-center justify-between text-xs text-zinc-500">
+                    <span class="font-medium">{{ $t("post_detail.manage.select_media_asset") }}</span>
+                    <span class="font-mono text-[11px] text-zinc-500 tabular-nums">
                         {{ mediaList.findIndex((m) => m.id === editingMediaId) + 1 }} / {{ mediaList.length }}
                     </span>
                 </div>
-                <div class="flex items-center gap-2 overflow-x-auto py-1 scrollbar-thin">
+                <div class="flex items-center gap-2 overflow-x-auto py-0.5 scrollbar-thin">
                     <button
                         v-for="(med, idx) in mediaList"
                         :key="med.id"
                         type="button"
                         @click="editingMediaId = med.id"
-                        class="group relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 bg-zinc-50 transition-all duration-300 ease-out hover:scale-105 active:scale-95 cursor-pointer shadow-xs"
+                        class="group relative shrink-0 size-13 rounded-lg overflow-hidden bg-zinc-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
                         :class="
                             editingMediaId === med.id
-                                ? 'border-blue-600 ring-4 ring-blue-50/80 shadow-xs'
-                                : 'border-zinc-200 hover:border-zinc-300'
+                                ? 'ring-2 ring-zinc-900 ring-offset-1'
+                                : 'ring-1 ring-inset ring-black/10 opacity-75 hover:opacity-100'
                         "
                     >
-                        <img
-                            v-if="getMediaThumb(med)"
-                            :src="getMediaThumb(med)!"
-                            class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                        />
+                        <img v-if="getMediaThumb(med)" :src="getMediaThumb(med)!" class="w-full h-full object-cover" />
                         <div
                             v-else
-                            class="w-full h-full flex items-center justify-center bg-zinc-100 text-xs text-zinc-400 font-semibold font-mono"
+                            class="w-full h-full flex items-center justify-center bg-zinc-100 text-[11px] text-zinc-500 font-medium font-mono"
                         >
                             #{{ idx + 1 }}
                         </div>
-                        <div class="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        <div
-                            class="absolute bottom-1 right-1 bg-black/60 backdrop-blur-xs text-xs font-bold text-white px-1 py-0.2 rounded-md font-mono scale-90 origin-bottom-right"
+                        <span
+                            class="absolute bottom-0.5 right-0.5 rounded px-1 py-px text-[9px] font-medium bg-black/65 text-white leading-tight"
                         >
                             {{ formatMediaType(med.type) }}
-                        </div>
-                        <div
-                            v-if="editingMediaId === med.id"
-                            class="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white"
-                        ></div>
+                        </span>
                     </button>
                 </div>
             </div>
 
-            <div class="flex-1 overflow-y-auto min-h-0 pt-4">
-                <MediaEditor v-if="editingMediaId" :media-id="editingMediaId" @changed="emit('changed')" />
+            <div class="flex-1 overflow-y-auto min-h-0 px-6 py-5">
+                <MediaEditor v-if="editingMediaId" :media-id="editingMediaId" @changed="emit('changed')" @trashed="handleTrashed" />
             </div>
         </DialogContent>
     </Dialog>

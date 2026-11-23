@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from "vue";
 import type { MediaListItem, MappedMediaItem } from "@/stores/media";
-import { Play, Layers, Loader2, FileImage, Trash, Clock, AlertCircle, Sparkles, RefreshCw } from "@lucide/vue";
+import { Play, Layers, Loader2, FileImage, Trash, Clock, AlertCircle, Sparkles, RotateCcw } from "@lucide/vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import { canRetry } from "@/utils/source-errors";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -309,7 +309,7 @@ const handleQueueAi = async () => {
                 @click.stop="handleRetrySync"
             >
                 <Loader2 v-if="isRetryingSync" class="w-4 h-4 animate-spin" />
-                <RefreshCw class="w-4 h-4" />
+                <RotateCcw v-else class="w-4 h-4" />
                 <span>{{ $t("sync.retry") }}</span>
             </ContextMenuItem>
             <ContextMenuItem :disabled="isQueueingAi" class="flex items-center gap-2" @click.stop="handleQueueAi">

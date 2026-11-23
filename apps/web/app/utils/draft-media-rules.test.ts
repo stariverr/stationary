@@ -3,10 +3,13 @@ import {
     buildMediaDraft,
     DraftFileRole,
     getCompatibleMediaTypes,
+    getDefaultKeptOriginalIds,
     getDraftCompositionError,
     getDraftFileRole,
     getFileCategories,
+    getOriginalsCompositionError,
     guessMediaType,
+    takesOriginalKind,
     toDraftFileConfig,
 } from "./draft-media-rules";
 import { FileCategory, MediaType } from "../types/post";
@@ -127,5 +130,46 @@ describe("media draft payload", () => {
             cover: "c",
             captions: [{ draft_file_id: "s", language: "en", label: null, is_default: true }],
         });
+    });
+});
+
+describe("media type change rules", () => {
+    test("takesOriginalKind matches server ORIGINAL_LIMITS", () => {
+        expect(takesOriginalKind(MediaType.AUDIO, "AUDIO")).toBe(true);
+        expect(takesOriginalKind(MediaType.AUDIO, "VIDEO")).toBe(false);
+        expect(takesOriginalKind(MediaType.VIDEO, "VIDEO")).toBe(true);
+        expect(takesOriginalKind(MediaType.VIDEO, "AUDIO")).toBe(true);
+        expect(takesOriginalKind(MediaType.IMAGE, "IMAGE")).toBe(true);
+        expect(takesOriginalKind(MediaType.IMAGE, "VIDEO")).toBe(false);
+    });
+
+    test("validates kept original kinds against target type", () => {
+        expect(getOriginalsCompositionError(MediaType.IMAGE, ["IMAGE"])).toBeNull();
+        expect(getOriginalsCompositionError(MediaType.IMAGE, ["VIDEO"])).toBe("media.errors.originals_image");
+        expect(getOriginalsCompositionError(MediaType.LIVE_PHOTO, ["IMAGE", "VIDEO"])).toBeNull();
+        expect(getOriginalsCompositionError(MediaType.LIVE_PHOTO, ["IMAGE"])).toBe("media.errors.originals_live_photo");
+        expect(getOriginalsCompositionError(MediaType.VIDEO, ["VIDEO", "AUDIO"])).toBeNull();
+        expect(getOriginalsCompositionError(MediaType.VIDEO, ["AUDIO"])).toBe("media.errors.originals_video");
+        expect(getOriginalsCompositionError(MediaType.IMAGE, [null])).toBe("media.editor.change_type_unknown_original");
+    });
+
+    test("does not pre-delete the sole mismatched original when target type equals current type", () => {
+        const singleVideo = [{ id: "v1", kind: "VIDEO", error_kind: "KIND_MISMATCH" }];
+        expect(getDefaultKeptOriginalIds(MediaType.VIDEO, MediaType.VIDEO, singleVideo, ["v1"])).toEqual(["v1"]);
+        expect(getDefaultKeptOriginalIds(MediaType.IMAGE, MediaType.VIDEO, singleVideo, ["v1"])).toEqual([]);
+    });
+
+    test("drops incompatible or mismatched extra originals when another valid original remains", () => {
+        const livePhoto = [
+            { id: "img1", kind: "IMAGE", error_kind: null },
+            { id: "vid1", kind: "VIDEO", error_kind: "KIND_MISMATCH" },
+        ];
+        expect(getDefaultKeptOriginalIds(MediaType.IMAGE, MediaType.LIVE_PHOTO, livePhoto)).toEqual(["img1"]);
+
+        const videoWithBadAudio = [
+            { id: "vid1", kind: "VIDEO", error_kind: null },
+            { id: "aud1", kind: "AUDIO", error_kind: "KIND_MISMATCH" },
+        ];
+        expect(getDefaultKeptOriginalIds(MediaType.VIDEO, MediaType.VIDEO, videoWithBadAudio, ["aud1"])).toEqual(["vid1"]);
     });
 });

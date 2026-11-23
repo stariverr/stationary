@@ -14,10 +14,11 @@ const props = withDefaults(
         status: string | null | undefined;
         kind: SourceErrorKind | null | undefined;
         compact?: boolean;
+        isDark?: boolean;
         /** Shown after a KIND_MISMATCH reason: the kind the import declared. */
         declaredKind?: string | null;
     }>(),
-    { compact: false, declaredKind: null },
+    { compact: false, isDark: false, declaredKind: null },
 );
 
 const { t } = useI18n();
@@ -27,9 +28,11 @@ const display = computed(() => syncDisplay(props.status, props.kind));
 const reason = computed(() => {
     if (!props.kind) return null;
     const text = t(`sync.reason.${props.kind}`);
-    return props.kind === "KIND_MISMATCH" && props.declaredKind
-        ? `${text} (${t("sync.declared_kind", { kind: props.declaredKind })})`
-        : text;
+    if (props.kind === "KIND_MISMATCH" && props.declaredKind) {
+        const localizedKind = t(`media.editor.kinds.${props.declaredKind.toLowerCase()}`);
+        return `${text} (${t("sync.declared_kind", { kind: localizedKind })})`;
+    }
+    return text;
 });
 
 const hint = computed(() => {
@@ -43,31 +46,46 @@ const line = computed(() => {
     return reason.value ? `${label} · ${reason.value}` : label;
 });
 
-const tone = computed(
-    () =>
-        ({
-            failed: "text-red-500",
-            retrying: "text-amber-500",
-            syncing: "text-blue-500",
-            pending: "text-zinc-500",
-            completed: "",
-        })[display.value],
-);
+const tone = computed(() => {
+    switch (display.value) {
+        case "failed":
+            return props.isDark ? "text-red-400" : "text-red-600";
+        case "retrying":
+            return props.isDark ? "text-amber-400" : "text-amber-600";
+        case "syncing":
+            return props.isDark ? "text-blue-400" : "text-blue-600";
+        case "pending":
+            return props.isDark ? "text-zinc-400" : "text-zinc-500";
+        default:
+            return "";
+    }
+});
 </script>
 
 <template>
-    <div v-if="display !== 'completed'" class="min-w-0" :class="compact ? 'flex items-center gap-1' : 'space-y-0.5'">
+    <div v-if="display !== 'completed'" class="min-w-0">
         <div
-            class="flex items-center gap-1 min-w-0 text-xs font-medium"
+            v-if="compact"
+            class="flex items-center gap-1.5 min-w-0 text-xs font-medium"
             :class="tone"
-            :title="compact && hint ? `${line}\n${hint}` : undefined"
+            :title="hint ? `${line}\n${hint}` : undefined"
         >
-            <AlertCircle v-if="display === 'failed'" class="w-3 h-3 shrink-0" />
-            <RotateCcw v-else-if="display === 'retrying'" class="w-3 h-3 shrink-0" />
-            <Loader2 v-else-if="display === 'syncing'" class="w-3 h-3 shrink-0 animate-spin" />
-            <Clock v-else class="w-3 h-3 shrink-0" />
-            <span :class="compact ? 'truncate' : ''">{{ line }}</span>
+            <AlertCircle v-if="display === 'failed'" class="w-3.5 h-3.5 shrink-0" />
+            <RotateCcw v-else-if="display === 'retrying'" class="w-3.5 h-3.5 shrink-0" />
+            <Loader2 v-else-if="display === 'syncing'" class="w-3.5 h-3.5 shrink-0 animate-spin" />
+            <Clock v-else class="w-3.5 h-3.5 shrink-0" />
+            <span class="truncate">{{ line }}</span>
         </div>
-        <p v-if="!compact && hint" class="text-xs text-zinc-500 pl-4">{{ hint }}</p>
+
+        <div v-else class="flex items-start gap-2 min-w-0">
+            <AlertCircle v-if="display === 'failed'" class="w-3.5 h-3.5 mt-0.5 shrink-0" :class="tone" />
+            <RotateCcw v-else-if="display === 'retrying'" class="w-3.5 h-3.5 mt-0.5 shrink-0" :class="tone" />
+            <Loader2 v-else-if="display === 'syncing'" class="w-3.5 h-3.5 mt-0.5 shrink-0 animate-spin" :class="tone" />
+            <Clock v-else class="w-3.5 h-3.5 mt-0.5 shrink-0" :class="tone" />
+            <div class="min-w-0 flex-1 space-y-0.5">
+                <p class="text-xs font-medium leading-snug" :class="tone">{{ line }}</p>
+                <p v-if="hint" class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-400' : 'text-zinc-500'">{{ hint }}</p>
+            </div>
+        </div>
     </div>
 </template>

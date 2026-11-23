@@ -95,9 +95,58 @@ const originalCategories: Record<MediaType, readonly FileCategory[]> = {
 const coverMediaTypes: ReadonlySet<MediaType> = new Set([MediaType.VIDEO, MediaType.AUDIO, MediaType.PDF]);
 const captionMediaTypes: ReadonlySet<MediaType> = new Set([MediaType.VIDEO, MediaType.AUDIO]);
 
-/** Whether a media of this type takes an original of this kind (the category of the file it holds). */
+const ORIGINAL_LIMITS: Record<MediaType, Partial<Record<string, readonly [number, number]>>> = {
+    [MediaType.VIDEO]: { VIDEO: [1, 1], AUDIO: [0, Infinity] },
+    [MediaType.AUDIO]: { AUDIO: [1, 1] },
+    [MediaType.LIVE_PHOTO]: { IMAGE: [1, 1], VIDEO: [1, 1] },
+    [MediaType.IMAGE]: { IMAGE: [1, 1] },
+    [MediaType.PDF]: { PDF: [1, 1] },
+};
+
+/** Whether a media of this type takes an original of this probed/declared kind (matching server ORIGINAL_LIMITS). */
 export function takesOriginalKind(mediaType: MediaType, kind: string | null): boolean {
-    return kind != null && (originalCategories[mediaType] as readonly string[]).includes(kind);
+    return kind != null && Boolean(ORIGINAL_LIMITS[mediaType][kind]);
+}
+
+/**
+ * Checks whether existing originals of `kinds` satisfy `mediaType`'s composition rules (matching
+ * `apps/server/src/lib/validation/media-composition.ts`). Returns the i18n key of the broken rule, or null.
+ */
+export function getOriginalsCompositionError(mediaType: MediaType, kinds: readonly (string | null)[]): string | null {
+    if (kinds.some((kind) => kind === null)) return "media.editor.change_type_unknown_original";
+    const limits = ORIGINAL_LIMITS[mediaType];
+    const ok = (["IMAGE", "VIDEO", "AUDIO", "PDF"] as const).every((kind) => {
+        const [min, max] = limits[kind] ?? [0, 0];
+        const count = kinds.filter((value) => value === kind).length;
+        return count >= min && count <= max;
+    });
+    return ok ? null : `media.errors.originals_${mediaType.toLowerCase()}`;
+}
+
+/**
+ * Picks which originals stay ticked ("kept") when switching a media to `targetType`. Incompatible originals start
+ * unchecked; mismatched/preselected originals start unchecked unless dropping them would break `currentType` itself
+ * (e.g. a single-file media opened on its current type).
+ */
+export function getDefaultKeptOriginalIds(
+    targetType: MediaType,
+    currentType: MediaType,
+    originals: readonly { id: string; kind: string | null; error_kind: string | null }[],
+    preselectedDropIds: readonly string[] = [],
+): string[] {
+    const preselected = new Set(preselectedDropIds);
+    const compatible = originals.filter((original) => takesOriginalKind(targetType, original.kind));
+    const withoutBroken = compatible.filter((original) => original.error_kind !== "KIND_MISMATCH" && !preselected.has(original.id));
+    if (
+        targetType === currentType &&
+        getOriginalsCompositionError(
+            targetType,
+            withoutBroken.map((original) => original.kind),
+        ) !== null
+    ) {
+        return compatible.map((original) => original.id);
+    }
+    return withoutBroken.map((original) => original.id);
 }
 
 export function canHaveCaptions(mediaType: MediaType): boolean {

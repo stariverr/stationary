@@ -1,73 +1,53 @@
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
-import { ImageOff, Loader2, RotateCcw, Trash2, Upload, FileImage } from "@lucide/vue";
+import { computed, ref } from "vue";
+import { FileImage, ImageOff, Loader2, RotateCcw, Trash2, Upload } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
+import TechnicalErrorToggle from "@/components/TechnicalErrorToggle.vue";
 import { apiErrorMessage, useApi } from "@/composables/useApi";
 import type { ApiResponse } from "@/types/api";
-import type { MediaCover, MediaCoverSource, MediaPreviews, MediaType } from "@/types/post";
+import type { MediaDetail } from "@/types/post";
 import { canHaveCover } from "@/utils/media";
-import { canRetry } from "@/utils/source-errors";
+import { canManualRetry, canRetry } from "@/utils/source-errors";
 
 /**
  * The original cover of a media item, which the user can upload, replace or delete, and the previews the system
- * generates from it, shown read-only. An imported cover that failed to download shows why, with a retry after a
- * network or server error (docs/failure_handling.zh-Hans.md, 9.2).
+ * generates from it, shown read-only. Reuses the parent editor's MediaDetail so cover & previews appear in sync.
  */
-const props = withDefaults(defineProps<{ mediaId: string; isDark?: boolean }>(), { isDark: false });
+const props = withDefaults(
+    defineProps<{
+        mediaId: string;
+        detail: Pick<MediaDetail, "type" | "cover" | "cover_source" | "previews"> | null;
+        isDark?: boolean;
+    }>(),
+    { isDark: false },
+);
 
 const emit = defineEmits<{
-    /** The cover was set, replaced or removed; the media's previews are being regenerated. */
+    /** The cover was set, replaced, retried or removed; parent refreshes detail. */
     (e: "changed"): void;
 }>();
 
-interface MediaCoverDetail {
-    type: MediaType;
-    cover: MediaCover | null;
-    cover_source: MediaCoverSource | null;
-    previews: MediaPreviews;
-}
-
 const { t } = useI18n();
 
-const detail = ref<MediaCoverDetail | null>(null);
 const isUploading = ref(false);
 const isDeleting = ref(false);
 const isRetrying = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
-const coverable = computed(() => canHaveCover(detail.value?.type));
+const coverable = computed(() => canHaveCover(props.detail?.type));
 const isBusy = computed(() => isUploading.value || isDeleting.value || isRetrying.value);
-const coverSource = computed(() => detail.value?.cover_source ?? null);
+const coverSource = computed(() => props.detail?.cover_source ?? null);
 
 const previewSizes = computed(() => {
-    const previews = detail.value?.previews;
+    const previews = props.detail?.previews;
     return [
         { key: "small", label: t("media.previews.sizes.small"), image: previews?.small ?? null },
         { key: "medium", label: t("media.previews.sizes.medium"), image: previews?.medium ?? null },
         { key: "large", label: t("media.previews.sizes.large"), image: previews?.large ?? null },
     ];
 });
-
-const fetchDetail = async () => {
-    const mediaId = props.mediaId;
-    try {
-        const res = await useApi<ApiResponse<MediaCoverDetail>>(`/media/detail/${mediaId}`);
-        if (mediaId !== props.mediaId) return;
-        detail.value = res?.data ?? null;
-    } catch (err) {
-        console.error("Failed to fetch media cover:", err);
-    }
-};
-
-watch(
-    () => props.mediaId,
-    (mediaId) => {
-        detail.value = null;
-        if (mediaId) void fetchDetail();
-    },
-    { immediate: true },
-);
+const hasAnyPreview = computed(() => previewSizes.value.some((size) => Boolean(size.image)));
 
 const pickFile = () => fileInput.value?.click();
 
@@ -96,7 +76,6 @@ const handleFileSelected = async (event: Event) => {
         if (!saved?.success) throw new Error(saved?.message);
 
         toast.success(t("media.cover.uploaded"));
-        await fetchDetail();
         emit("changed");
     } catch (err) {
         console.error("Failed to upload cover:", err);
@@ -111,7 +90,6 @@ const handleRetry = async () => {
     try {
         await useApi<ApiResponse<unknown>>(`/media/${props.mediaId}/cover/retry`, { method: "POST" });
         toast.success(t("media.editor.source_retried"));
-        await fetchDetail();
         emit("changed");
     } catch (err) {
         toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(err) });
@@ -127,7 +105,6 @@ const handleDelete = async () => {
         const res = await useApi<ApiResponse<unknown>>(`/media/${props.mediaId}/cover/delete`, { method: "POST" });
         if (!res?.success) throw new Error(res?.message);
         toast.success(t("media.cover.deleted"));
-        await fetchDetail();
         emit("changed");
     } catch (err) {
         console.error("Failed to delete cover:", err);
@@ -136,124 +113,167 @@ const handleDelete = async () => {
         isDeleting.value = false;
     }
 };
+
+const cardClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-zinc-200/80 bg-white"));
+const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-zinc-700"));
+const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-zinc-500"));
+const buttonClass = computed(() =>
+    props.isDark
+        ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs",
+);
+const emphasisButtonClass = computed(() =>
+    props.isDark
+        ? "border-zinc-100 bg-zinc-100 text-zinc-950 hover:bg-white"
+        : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 shadow-2xs",
+);
+const dangerButtonClass = computed(() =>
+    props.isDark
+        ? "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-red-900/60 hover:bg-red-950/30 hover:text-red-400"
+        : "border-zinc-200 bg-white text-zinc-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 shadow-2xs",
+);
+const calloutClass = (status: string) => {
+    if (status === "FAILED") {
+        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-zinc-200/70 bg-red-50/40";
+    }
+    if (status === "PENDING") {
+        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-zinc-200/70 bg-amber-50/40";
+    }
+    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-zinc-100 bg-zinc-50/70";
+};
 </script>
 
 <template>
     <div v-if="detail" class="space-y-6">
         <!-- Cover: only VIDEO, AUDIO and PDF have one -->
-        <section v-if="coverable" class="space-y-2.5">
-            <div class="px-1">
-                <h3
-                    class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
-                    :class="isDark ? 'text-zinc-400' : 'text-zinc-500'"
-                >
-                    <FileImage class="w-3.5 h-3.5" />
+        <section v-if="coverable" class="space-y-2">
+            <div class="flex items-baseline justify-between gap-2 px-0.5">
+                <h3 class="text-xs font-semibold flex items-center gap-1.5" :class="headingClass">
+                    <FileImage class="w-3.5 h-3.5 opacity-70" />
                     {{ $t("media.cover.title") }}
                 </h3>
-                <p class="mt-1 text-xs" :class="isDark ? 'text-zinc-500' : 'text-zinc-500'">{{ $t("media.cover.desc") }}</p>
+                <p class="text-[11px]" :class="mutedClass">{{ $t("media.cover.desc") }}</p>
             </div>
 
-            <div
-                class="flex items-center gap-3 p-3 rounded-lg border"
-                :class="isDark ? 'border-zinc-800 bg-zinc-900/20' : 'border-zinc-200 bg-white'"
-            >
-                <div
-                    class="w-20 h-20 shrink-0 rounded-lg overflow-hidden flex items-center justify-center border"
-                    :class="isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'"
-                >
-                    <img v-if="detail.cover" :src="detail.cover.url" :alt="$t('media.cover.title')" class="w-full h-full object-cover" />
-                    <ImageOff v-else class="w-5 h-5" :class="isDark ? 'text-zinc-600' : 'text-zinc-400'" />
+            <div class="rounded-xl border overflow-hidden" :class="cardClass">
+                <div class="flex items-center gap-3 p-3">
+                    <div
+                        class="size-16 shrink-0 rounded-lg overflow-hidden flex items-center justify-center ring-1 ring-inset"
+                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-zinc-50 ring-black/10'"
+                    >
+                        <img
+                            v-if="detail.cover"
+                            :src="detail.cover.url"
+                            :alt="$t('media.cover.title')"
+                            class="w-full h-full object-cover"
+                        />
+                        <ImageOff v-else class="w-4 h-4" :class="isDark ? 'text-zinc-600' : 'text-zinc-400'" />
+                    </div>
+
+                    <div class="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2">
+                        <span v-if="!detail.cover && !coverSource?.error_kind" class="text-xs" :class="mutedClass">
+                            {{ $t("media.cover.empty") }}
+                        </span>
+                        <span v-else class="text-xs font-medium" :class="headingClass">
+                            {{ detail.cover ? $t("media.cover.title") : $t("media.editor.status.failed") }}
+                        </span>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button
+                                type="button"
+                                :disabled="isBusy"
+                                class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
+                                :class="buttonClass"
+                                @click="pickFile"
+                            >
+                                <Loader2 v-if="isUploading" class="w-3.5 h-3.5 animate-spin" />
+                                <Upload v-else class="w-3.5 h-3.5" />
+                                {{ detail.cover ? $t("media.cover.replace") : $t("media.cover.upload") }}
+                            </button>
+                            <button
+                                v-if="detail.cover"
+                                type="button"
+                                :disabled="isBusy"
+                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
+                                :class="dangerButtonClass"
+                                @click="handleDelete"
+                            >
+                                <Loader2 v-if="isDeleting" class="w-3.5 h-3.5 animate-spin" />
+                                <Trash2 v-else class="w-3.5 h-3.5" />
+                                {{ $t("media.cover.delete") }}
+                            </button>
+                        </div>
+                    </div>
+                    <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="handleFileSelected" />
                 </div>
 
-                <div class="flex-1 min-w-0 flex flex-col gap-2">
-                    <span v-if="!detail.cover && !coverSource?.error_kind" class="text-xs text-zinc-500">
-                        {{ $t("media.cover.empty") }}
-                    </span>
-                    <SourceErrorNote v-if="coverSource?.error_kind" :status="coverSource.status" :kind="coverSource.error_kind" />
-                    <p v-if="coverSource?.last_error" class="text-[11px] break-words text-zinc-500">{{ coverSource.last_error }}</p>
-                    <div class="flex flex-wrap items-center gap-2">
+                <div
+                    v-if="coverSource && (coverSource.error_kind || coverSource.last_error)"
+                    class="px-3.5 py-3 border-t space-y-2.5"
+                    :class="calloutClass(coverSource.status)"
+                >
+                    <SourceErrorNote
+                        v-if="coverSource.error_kind"
+                        :status="coverSource.status"
+                        :kind="coverSource.error_kind"
+                        :is-dark="isDark"
+                    />
+                    <div v-if="canManualRetry(coverSource.status, coverSource.error_kind)" class="flex flex-wrap items-center gap-1.5">
                         <button
-                            v-if="coverSource && canRetry(coverSource.status, coverSource.error_kind)"
                             type="button"
                             :disabled="isBusy"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                            :class="
-                                isDark
-                                    ? 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
-                                    : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
-                            "
+                            class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                            :class="canRetry(coverSource.status, coverSource.error_kind) ? emphasisButtonClass : buttonClass"
                             @click="handleRetry"
                         >
                             <Loader2 v-if="isRetrying" class="w-3.5 h-3.5 animate-spin" />
                             <RotateCcw v-else class="w-3.5 h-3.5" />
                             {{ $t("sync.retry") }}
                         </button>
-                        <button
-                            type="button"
-                            :disabled="isBusy"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                            :class="
-                                isDark
-                                    ? 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
-                                    : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
-                            "
-                            @click="pickFile"
-                        >
-                            <Loader2 v-if="isUploading" class="w-3.5 h-3.5 animate-spin" />
-                            <Upload v-else class="w-3.5 h-3.5" />
-                            {{ detail.cover ? $t("media.cover.replace") : $t("media.cover.upload") }}
-                        </button>
-                        <button
-                            v-if="detail.cover"
-                            type="button"
-                            :disabled="isBusy"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                            :class="
-                                isDark
-                                    ? 'border-red-900/40 text-red-400 hover:bg-red-950/30'
-                                    : 'border-red-200 text-red-600 hover:bg-red-50'
-                            "
-                            @click="handleDelete"
-                        >
-                            <Loader2 v-if="isDeleting" class="w-3.5 h-3.5 animate-spin" />
-                            <Trash2 v-else class="w-3.5 h-3.5" />
-                            {{ $t("media.cover.delete") }}
-                        </button>
                     </div>
-                    <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="handleFileSelected" />
+                    <TechnicalErrorToggle v-if="coverSource.last_error" :error="coverSource.last_error" :is-dark="isDark" />
                 </div>
             </div>
         </section>
 
         <!-- Previews: generated by the system, read-only -->
-        <section class="space-y-2.5">
-            <div class="px-1">
-                <h3
-                    class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
-                    :class="isDark ? 'text-zinc-400' : 'text-zinc-500'"
-                >
-                    <FileImage class="w-3.5 h-3.5" />
+        <section class="space-y-2">
+            <div class="flex items-baseline justify-between gap-2 px-0.5">
+                <h3 class="text-xs font-semibold flex items-center gap-1.5" :class="headingClass">
+                    <FileImage class="w-3.5 h-3.5 opacity-70" />
                     {{ $t("media.previews.title") }}
                 </h3>
-                <p class="mt-1 text-xs" :class="isDark ? 'text-zinc-500' : 'text-zinc-500'">{{ $t("media.previews.desc") }}</p>
+                <p class="text-[11px]" :class="mutedClass">{{ $t("media.previews.desc") }}</p>
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5">
-                <figure v-for="size in previewSizes" :key="size.key" class="flex flex-col gap-1.5">
+            <div
+                v-if="!hasAnyPreview"
+                class="rounded-xl border border-dashed px-3.5 py-2.5 flex items-center justify-between text-xs"
+                :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-zinc-200 text-zinc-400']"
+            >
+                <span>{{ $t("media.previews.missing") }}</span>
+                <span class="font-mono text-[11px] tabular-nums">0 / 3</span>
+            </div>
+
+            <div v-else class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <figure
+                    v-for="size in previewSizes"
+                    :key="size.key"
+                    class="flex items-center gap-2.5 p-2 rounded-xl border"
+                    :class="cardClass"
+                >
                     <div
-                        class="aspect-square rounded-lg overflow-hidden flex items-center justify-center border"
-                        :class="isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'"
+                        class="size-11 shrink-0 rounded-lg overflow-hidden flex items-center justify-center ring-1 ring-inset"
+                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-zinc-50 ring-black/10'"
                     >
                         <img v-if="size.image" :src="size.image.url" :alt="size.label" class="w-full h-full object-cover" loading="lazy" />
-                        <span v-else class="px-2 text-center text-xs" :class="isDark ? 'text-zinc-600' : 'text-zinc-400'">
-                            {{ $t("media.previews.missing") }}
-                        </span>
+                        <ImageOff v-else class="w-3.5 h-3.5" :class="isDark ? 'text-zinc-700' : 'text-zinc-300'" />
                     </div>
-                    <figcaption class="flex items-center justify-between gap-1 px-0.5 text-xs">
-                        <span class="font-semibold" :class="isDark ? 'text-zinc-300' : 'text-zinc-700'">{{ size.label }}</span>
-                        <span v-if="size.image" class="font-mono tabular-nums" :class="isDark ? 'text-zinc-500' : 'text-zinc-500'">
-                            {{ size.image.width }}×{{ size.image.height }}
-                        </span>
+                    <figcaption class="min-w-0 flex-1">
+                        <div class="text-xs font-medium" :class="headingClass">{{ size.label }}</div>
+                        <div class="text-[11px] font-mono tabular-nums truncate" :class="mutedClass">
+                            {{ size.image ? `${size.image.width}×${size.image.height}` : $t("media.previews.missing") }}
+                        </div>
                     </figcaption>
                 </figure>
             </div>

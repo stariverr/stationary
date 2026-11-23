@@ -433,21 +433,21 @@
             "label": "名稱"
         },
         "types": {
-            "IMAGE": "圖片集",
-            "VIDEO": "影片素材",
+            "IMAGE": "圖片",
+            "VIDEO": "影片",
             "LIVE_PHOTO": "實況相片",
-            "AUDIO": "音訊素材",
-            "PDF": "PDF 文件"
+            "AUDIO": "音訊",
+            "PDF": "PDF"
         },
         "errors": {
             "select_at_least_one": "請選擇至少一個草稿檔案。",
             "only_one_cover_allowed": "只能有一張圖片作為封面。",
             "file_not_allowed": "{name} 不能用於 {mediaType} 媒體。",
-            "originals_video": "影片需要一個影片檔案，可另加任意數量的純音訊檔案。",
-            "originals_audio": "音訊需要且只能有一個音訊檔案。",
-            "originals_image": "圖片需要且只能有一個圖片檔案。",
-            "originals_pdf": "PDF 需要且只能有一個 PDF 檔案。",
-            "originals_live_photo": "原況照片需要一張圖片和一段影片。",
+            "originals_video": "影片需要 1 個影片檔案，可另加任意數量的純音訊檔案。",
+            "originals_audio": "音訊需要 1 個音訊檔案。",
+            "originals_image": "圖片需要 1 張圖片。",
+            "originals_pdf": "PDF 需要 1 個 PDF 檔案。",
+            "originals_live_photo": "實況相片需要 1 張圖片和 1 段影片。",
             "only_one_default_caption": "只能有一個預設字幕。"
         },
         "toast_create_success": "媒體已建立",
@@ -508,7 +508,7 @@
                 "audio": "音訊",
                 "image": "圖片",
                 "pdf": "PDF",
-                "unknown": "尚未分析"
+                "unknown": "待識別"
             },
             "status": {
                 "pending": "等待中",
@@ -517,17 +517,30 @@
                 "failed": "失敗"
             },
             "type": "類型",
-            "change_type": "改類型",
-            "change_type_desc": "選擇新的類型，以及不再保留的檔案。剩下的檔案要能組成新類型的媒體。",
-            "new_type": "新類型",
-            "delete_originals": "刪除這些檔案",
-            "drops_captions": "新類型不能有字幕，現有字幕會一併刪除。",
-            "drops_cover": "新類型不能有封面，現有封面會一併刪除。",
+            "change_type": "更改類型",
+            "change_type_title": "更改媒體類型",
+            "change_type_desc": "選擇要改成的類型，並勾選需要保留的檔案。",
+            "new_type": "改為",
+            "current_type_badge": "目前",
+            "keep_originals": "保留的檔案",
+            "keep_originals_hint": "取消勾選的檔案將在儲存後刪除。",
+            "will_be_removed": "將移除",
+            "incompatible_with_type": "此類型不適用",
+            "change_type_unknown_original": "部分檔案還在處理中，請稍後再試。",
+            "drops_captions": "所選類型不支援字幕，現有字幕會一併刪除。",
+            "drops_cover": "所選類型不支援封面，現有封面會一併刪除。",
             "type_changed": "類型已變更",
             "cancel": "取消",
-            "confirm": "改類型",
+            "confirm": "確認更改",
+            "confirm_with_removals": "確認更改並移除 {count} 個檔案",
             "caption_replaced": "字幕已替換",
-            "source_retried": "已加入重試"
+            "source_retried": "已加入重試",
+            "show_error_details": "查看報錯詳情",
+            "hide_error_details": "收起報錯詳情",
+            "trash_media": "移入垃圾桶",
+            "trash_media_desc": "確定要將此媒體移入垃圾桶嗎？移入後可在垃圾桶中復原或徹底刪除。",
+            "media_trashed": "媒體已移入垃圾桶",
+            "media_trash_failed": "無法移入垃圾桶，請重試"
         }
     },
     "search": {
@@ -1035,10 +1048,34 @@
             "oldest": "最久已等 {wait}",
             "failures": "失敗記錄",
             "retry_all": "全部重試",
+            "retry_group": "重試本組",
             "no_failures": "沒有失敗",
             "failures_error": "無法載入失敗記錄。",
             "unclassified": "其他失敗",
-            "open_post": "查看貼文"
+            "open_post": "查看貼文",
+            "open_ai_settings": "前往 AI 設定",
+            "showing_count": "已顯示 {shown} / {total} 項",
+            "load_more": "載入更多",
+            "untitled_item": "未命名媒體",
+            "ai_reasons": {
+                "AUTHENTICATION": "AI 金鑰無效或沒有權限",
+                "INVALID_REQUEST": "AI 服務商拒絕了此次請求",
+                "NOT_FOUND": "找不到所選的 AI 模型或服務位址",
+                "RATE_LIMITED": "已達到 AI 服務商的請求或額度上限",
+                "THROTTLED": "請求過於頻繁，正在排隊等待",
+                "TRANSIENT": "AI 服務商暫時無法連線",
+                "TIMEOUT": "請求逾時",
+                "UNSUPPORTED": "目前模型不支援此檔案格式或內容",
+                "NO_SOURCE": "缺少可用於分析的圖片或封面",
+                "CONFIGURATION": "此媒體庫的 AI 模型尚未設定或無法使用",
+                "CANCELLED": "處理被中斷，可重試",
+                "UNKNOWN": "處理失敗，請查看報錯詳情"
+            },
+            "ai_actions": {
+                "retry": "可嘗試重試",
+                "ai_settings": "前往 AI 設定檢查金鑰或模型",
+                "edit": "可在編輯器中替換檔案或更換封面"
+            }
         },
         "pipelines": {
             "scanning": "掃描中",
@@ -1088,18 +1125,18 @@
         "reason": {
             "NETWORK": "網路問題，下載沒有完成",
             "INTERNAL": "伺服器出錯",
-            "SOURCE_UNAVAILABLE": "平台的連結已經失效，需要重新分享這則貼文",
+            "SOURCE_UNAVAILABLE": "原連結已失效，需要重新分享",
             "UNREADABLE": "檔案無法讀取，或者格式不支援",
-            "KIND_MISMATCH": "檔案和宣告的類型不符"
+            "KIND_MISMATCH": "檔案內容與預期類型不符"
         },
         "action": {
             "retry": "可以重試",
             "retrying": "正在自動重試",
-            "reshare": "在採集端重新分享這則貼文",
+            "reshare": "請重新分享這則貼文以刷新連結，或直接上傳檔案替換",
             "replace": "在編輯器裡上傳檔案替換",
-            "change_kind": "改類型，或者替換檔案"
+            "change_kind": "更改類型，或者替換檔案"
         },
-        "declared_kind": "宣告為 {kind}",
+        "declared_kind": "原定為 {kind}",
         "retry": "重試",
         "edit": "編輯",
         "open_platform": "開啟平台連結",

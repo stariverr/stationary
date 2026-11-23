@@ -465,21 +465,21 @@
             "label": "名称"
         },
         "types": {
-            "IMAGE": "图片集",
-            "VIDEO": "视频素材",
+            "IMAGE": "图片",
+            "VIDEO": "视频",
             "LIVE_PHOTO": "实况照片",
-            "AUDIO": "音频素材",
-            "PDF": "PDF 文档"
+            "AUDIO": "音频",
+            "PDF": "PDF"
         },
         "errors": {
             "select_at_least_one": "请选择至少一个草稿文件。",
             "only_one_cover_allowed": "只能有一张图片作为封面。",
             "file_not_allowed": "{name} 不能用于 {mediaType} 媒体。",
-            "originals_video": "视频需要一个视频文件，可另加任意数量的纯音频文件。",
-            "originals_audio": "音频需要且只能有一个音频文件。",
-            "originals_image": "图片需要且只能有一个图片文件。",
-            "originals_pdf": "PDF 需要且只能有一个 PDF 文件。",
-            "originals_live_photo": "实况照片需要一张图片和一段视频。",
+            "originals_video": "视频需要 1 个视频文件，可另加任意数量的纯音频文件。",
+            "originals_audio": "音频需要 1 个音频文件。",
+            "originals_image": "图片需要 1 张图片。",
+            "originals_pdf": "PDF 需要 1 个 PDF 文件。",
+            "originals_live_photo": "实况照片需要 1 张图片和 1 段视频。",
             "only_one_default_caption": "只能有一个默认字幕。"
         },
         "toast_create_success": "媒体已创建",
@@ -540,7 +540,7 @@
                 "audio": "音频",
                 "image": "图片",
                 "pdf": "PDF",
-                "unknown": "尚未分析"
+                "unknown": "待识别"
             },
             "status": {
                 "pending": "等待中",
@@ -549,17 +549,30 @@
                 "failed": "失败"
             },
             "type": "类型",
-            "change_type": "改类型",
-            "change_type_desc": "选择新的类型，以及不再保留的文件。剩下的文件要能组成新类型的媒体。",
-            "new_type": "新类型",
-            "delete_originals": "删除这些文件",
-            "drops_captions": "新类型不能有字幕，现有字幕会一并删除。",
-            "drops_cover": "新类型不能有封面，现有封面会一并删除。",
+            "change_type": "更改类型",
+            "change_type_title": "更改媒体类型",
+            "change_type_desc": "选择要改成的类型，并勾选需要保留的文件。",
+            "new_type": "改为",
+            "current_type_badge": "当前",
+            "keep_originals": "保留的文件",
+            "keep_originals_hint": "取消勾选的文件将在保存后删除。",
+            "will_be_removed": "将移除",
+            "incompatible_with_type": "此类型不适用",
+            "change_type_unknown_original": "部分文件还在处理中，请稍后再试。",
+            "drops_captions": "所选类型不支持字幕，现有字幕会一并删除。",
+            "drops_cover": "所选类型不支持封面，现有封面会一并删除。",
             "type_changed": "类型已更改",
             "cancel": "取消",
-            "confirm": "改类型",
+            "confirm": "确认更改",
+            "confirm_with_removals": "确认更改并移除 {count} 个文件",
             "caption_replaced": "字幕已替换",
-            "source_retried": "已加入重试"
+            "source_retried": "已加入重试",
+            "show_error_details": "查看报错详情",
+            "hide_error_details": "收起报错详情",
+            "trash_media": "移入回收站",
+            "trash_media_desc": "确定要将此媒体移入回收站吗？移入后可在回收站中恢复或彻底删除。",
+            "media_trashed": "媒体已移入回收站",
+            "media_trash_failed": "无法移入回收站，请重试"
         }
     },
     "search": {
@@ -1086,10 +1099,34 @@
             "oldest": "最久已等 {wait}",
             "failures": "失败记录",
             "retry_all": "全部重试",
+            "retry_group": "重试本组",
             "no_failures": "没有失败",
             "failures_error": "无法加载失败记录。",
             "unclassified": "其他失败",
-            "open_post": "查看帖子"
+            "open_post": "查看帖子",
+            "open_ai_settings": "前往 AI 设置",
+            "showing_count": "已显示 {shown} / {total} 项",
+            "load_more": "加载更多",
+            "untitled_item": "未命名媒体",
+            "ai_reasons": {
+                "AUTHENTICATION": "AI 密钥无效或没有权限",
+                "INVALID_REQUEST": "AI 服务商拒绝了此次请求",
+                "NOT_FOUND": "找不到所选的 AI 模型或服务地址",
+                "RATE_LIMITED": "已达到 AI 服务商的请求或额度上限",
+                "THROTTLED": "请求过于频繁，正在排队等待",
+                "TRANSIENT": "AI 服务商暂时无法连接",
+                "TIMEOUT": "请求超时",
+                "UNSUPPORTED": "当前模型不支持此文件格式或内容",
+                "NO_SOURCE": "缺少可用于分析的图片或封面",
+                "CONFIGURATION": "此资料库的 AI 模型尚未配置或不可用",
+                "CANCELLED": "处理被中断，可重试",
+                "UNKNOWN": "处理失败，请查看报错详情"
+            },
+            "ai_actions": {
+                "retry": "可尝试重试",
+                "ai_settings": "前往 AI 设置检查密钥或模型",
+                "edit": "可在编辑器中替换文件或更换封面"
+            }
         },
         "pipelines": {
             "scanning": "扫描中",
@@ -1220,18 +1257,18 @@
         "reason": {
             "NETWORK": "网络问题，下载没有完成",
             "INTERNAL": "服务器出错",
-            "SOURCE_UNAVAILABLE": "平台的链接已经失效，需要重新分享这个帖子",
+            "SOURCE_UNAVAILABLE": "原链接已失效，需要重新分享",
             "UNREADABLE": "文件无法读取，或者格式不支持",
-            "KIND_MISMATCH": "文件和声明的类型不符"
+            "KIND_MISMATCH": "文件内容与预期类型不符"
         },
         "action": {
             "retry": "可以重试",
             "retrying": "正在自动重试",
-            "reshare": "在采集端重新分享这个帖子",
+            "reshare": "请重新分享这个帖子以刷新链接，或直接上传文件替换",
             "replace": "在编辑器里上传文件替换",
-            "change_kind": "改类型，或者替换文件"
+            "change_kind": "更改类型，或者替换文件"
         },
-        "declared_kind": "声明为 {kind}",
+        "declared_kind": "原定为 {kind}",
         "retry": "重试",
         "edit": "编辑",
         "open_platform": "打开平台链接",

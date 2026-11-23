@@ -106,7 +106,7 @@
                 "audio": "Audio",
                 "image": "Image",
                 "pdf": "PDF",
-                "unknown": "Not analysed yet"
+                "unknown": "Pending"
             },
             "status": {
                 "pending": "Waiting",
@@ -116,16 +116,29 @@
             },
             "type": "Type",
             "change_type": "Change type",
-            "change_type_desc": "Pick the new type and the files it does not keep. The rest must make up a media of the new type.",
-            "new_type": "New type",
-            "delete_originals": "Delete these files",
-            "drops_captions": "The new type has no captions; the current ones will be deleted.",
-            "drops_cover": "The new type has no cover; the current one will be deleted.",
+            "change_type_title": "Change media type",
+            "change_type_desc": "Choose the type to switch to and select the files to keep.",
+            "new_type": "Change to",
+            "current_type_badge": "Current",
+            "keep_originals": "Files to keep",
+            "keep_originals_hint": "Unchecked files will be deleted when you save.",
+            "will_be_removed": "Will be removed",
+            "incompatible_with_type": "Not used by this type",
+            "change_type_unknown_original": "Some files are still processing. Please try again shortly.",
+            "drops_captions": "This type doesn't support captions; existing captions will be deleted.",
+            "drops_cover": "This type doesn't support a cover; the existing cover will be deleted.",
             "type_changed": "Type changed",
             "cancel": "Cancel",
-            "confirm": "Change type",
+            "confirm": "Save changes",
+            "confirm_with_removals": "Save & remove {count} file(s)",
             "caption_replaced": "Caption replaced",
-            "source_retried": "Queued for retry"
+            "source_retried": "Queued for retry",
+            "show_error_details": "Error details",
+            "hide_error_details": "Hide error details",
+            "trash_media": "Move to bin",
+            "trash_media_desc": "Move this media to the bin? You can restore or permanently delete it later.",
+            "media_trashed": "Media moved to bin",
+            "media_trash_failed": "Could not move media to bin"
         }
     },
     "post_detail": {

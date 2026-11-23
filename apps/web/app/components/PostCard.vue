@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, computed } from "vue";
 import type { Post } from "@/types/post";
-import { Play, Loader2, FileImage, Link as LinkIcon, Trash, Clock, AlertCircle, Sparkles, RefreshCw } from "@lucide/vue";
+import { Play, Loader2, FileImage, Link as LinkIcon, Trash, Clock, AlertCircle, Sparkles, RotateCcw } from "@lucide/vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { toast } from "vue-sonner";
@@ -376,7 +376,7 @@ const getPlatformBadgeClass = (platform: string) => {
                 @click.stop="handleRetrySync"
             >
                 <Loader2 v-if="isRetryingSync" class="w-4 h-4 animate-spin" />
-                <RefreshCw v-else class="w-4 h-4" />
+                <RotateCcw v-else class="w-4 h-4" />
                 <span>{{ $t("sync.retry") }}</span>
             </ContextMenuItem>
             <ContextMenuItem :disabled="isQueueingAi" class="flex items-center gap-2" @click.stop="handleQueueAi">

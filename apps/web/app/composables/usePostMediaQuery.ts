@@ -111,6 +111,7 @@ export function usePostMediaQuery(
                 list.value = seed.map((m, index) => ({
                     id: m.id,
                     post_id: String(newId),
+                    post_url: null,
                     type: m.type,
                     title: m.title ?? null,
                     sort_order: index,

@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { AudioLines, Download, FileStack, Loader2, Plus, RefreshCw, RotateCcw, Shapes, Star, Subtitles, Trash2 } from "@lucide/vue";
+import {
+    AudioLines,
+    Download,
+    ExternalLink,
+    FileStack,
+    Loader2,
+    Plus,
+    RotateCcw,
+    Shapes,
+    Star,
+    Subtitles,
+    Trash2,
+    Upload,
+} from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { apiErrorMessage, useApi } from "@/composables/useApi";
 import { useImportStore } from "@/stores/import";
@@ -9,10 +22,11 @@ import { Input } from "@/components/ui/input";
 import MediaChangeTypeDialog from "@/components/MediaChangeTypeDialog.vue";
 import MediaCoverPanel from "@/components/MediaCoverPanel.vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
+import TechnicalErrorToggle from "@/components/TechnicalErrorToggle.vue";
 import type { ApiResponse } from "@/types/api";
 import { MediaType, type MediaCaption, type MediaDetail, type MediaOriginal, type PlaybackAudioTrack } from "@/types/post";
 import { formatBytes } from "@/utils/media";
-import { canRetry } from "@/utils/source-errors";
+import { canManualRetry, canRetry } from "@/utils/source-errors";
 
 /**
  * Edits what a media is made of: its type, its originals (add, replace, delete, download), its captions (add, replace,
@@ -26,6 +40,8 @@ const props = withDefaults(defineProps<{ mediaId: string; isDark?: boolean }>(),
 const emit = defineEmits<{
     /** Something the media plays or shows changed. */
     (e: "changed"): void;
+    /** The media itself was moved to trash. */
+    (e: "trashed"): void;
 }>();
 
 const { t } = useI18n();
@@ -36,6 +52,7 @@ const detail = ref<MediaDetail | null>(null);
 const isLoading = ref(false);
 /** The row an action runs on, e.g. `original:<id>`, `caption:new`; one at a time. */
 const busyKey = ref<string | null>(null);
+const confirmingTrash = ref(false);
 
 const fetchDetail = async () => {
     const mediaId = props.mediaId;
@@ -54,6 +71,7 @@ watch(
     () => props.mediaId,
     (mediaId) => {
         detail.value = null;
+        confirmingTrash.value = false;
         if (mediaId) void fetchDetail();
     },
     { immediate: true },
@@ -261,51 +279,108 @@ const openChangeType = (original?: MediaOriginal) => {
     isChangingType.value = true;
 };
 
-const handleTypeChanged = async () => {
+const handleDetailChanged = async () => {
     await fetchDetail();
     emit("changed");
 };
 
-const statusClass = (status: string) =>
-    status === "FAILED" ? "text-red-500" : status === "COMPLETED" ? (props.isDark ? "text-zinc-500" : "text-zinc-400") : "text-amber-500";
+const trashMedia = async () => {
+    if (busyKey.value) return;
+    busyKey.value = "media:trash";
+    try {
+        const res = await useApi<ApiResponse<unknown>>(`/media/trash/${props.mediaId}`, { method: "POST" });
+        if (!res?.success) throw new Error(res?.message);
+        toast.success(t("media.editor.media_trashed"));
+        confirmingTrash.value = false;
+        emit("trashed");
+    } catch (error) {
+        toast.error(t("media.editor.media_trash_failed"), { description: apiErrorMessage(error) });
+    } finally {
+        busyKey.value = null;
+    }
+};
 
-const rowClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/20" : "border-zinc-200 bg-white"));
-const headingClass = computed(() => (props.isDark ? "text-zinc-400" : "text-zinc-500"));
+const statusClass = (status: string) =>
+    status === "FAILED"
+        ? props.isDark
+            ? "text-red-400"
+            : "text-red-600"
+        : status === "COMPLETED"
+          ? props.isDark
+              ? "text-zinc-500"
+              : "text-zinc-400"
+          : props.isDark
+            ? "text-amber-400"
+            : "text-amber-600";
+
+const rowClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-zinc-200/80 bg-white"));
+const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-zinc-700"));
+const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-zinc-500"));
 const buttonClass = computed(() =>
     props.isDark
         ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
-        : "border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50",
+        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs",
 );
 const emphasisButtonClass = computed(() =>
     props.isDark
-        ? "border-blue-800 bg-blue-950/40 text-blue-300 hover:bg-blue-950/60"
-        : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100",
+        ? "border-zinc-100 bg-zinc-100 text-zinc-950 hover:bg-white"
+        : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 shadow-2xs",
 );
 const dangerButtonClass = computed(() =>
-    props.isDark ? "border-red-900/40 text-red-400 hover:bg-red-950/30" : "border-red-200 text-red-600 hover:bg-red-50",
+    props.isDark
+        ? "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-red-900/60 hover:bg-red-950/30 hover:text-red-400"
+        : "border-zinc-200 bg-white text-zinc-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 shadow-2xs",
 );
+const confirmDangerButtonClass = computed(() =>
+    props.isDark
+        ? "border-red-800 bg-red-600 text-white hover:bg-red-500"
+        : "border-red-600 bg-red-600 text-white hover:bg-red-700 shadow-2xs",
+);
+const calloutClass = (status: string) => {
+    if (status === "FAILED") {
+        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-zinc-200/70 bg-red-50/40";
+    }
+    if (status === "PENDING") {
+        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-zinc-200/70 bg-amber-50/40";
+    }
+    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-zinc-100 bg-zinc-50/70";
+};
+const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-100"));
 </script>
 
 <template>
     <div class="space-y-6">
         <input ref="fileInput" type="file" :accept="fileAccept" class="hidden" @change="handleFilePicked" />
 
-        <div v-if="!detail && isLoading" class="flex items-center justify-center py-10">
-            <Loader2 class="w-5 h-5 animate-spin" :class="headingClass" />
+        <!-- Structural loading skeleton matching the real form -->
+        <div v-if="!detail && isLoading" class="space-y-6 animate-pulse motion-reduce:animate-none">
+            <div class="h-11 rounded-xl border p-3 flex items-center justify-between" :class="rowClass">
+                <div class="h-3.5 w-24 rounded" :class="skeletonBgClass" />
+                <div class="h-7 w-18 rounded-lg" :class="skeletonBgClass" />
+            </div>
+            <div class="space-y-2">
+                <div class="h-3.5 w-16 rounded" :class="skeletonBgClass" />
+                <div class="rounded-xl border p-3.5 space-y-2" :class="rowClass">
+                    <div class="h-4 w-32 rounded" :class="skeletonBgClass" />
+                    <div class="h-3 w-48 rounded" :class="skeletonBgClass" />
+                </div>
+            </div>
         </div>
 
         <template v-if="detail">
             <!-- Type -->
-            <section class="flex items-center justify-between gap-2 p-3 rounded-lg border" :class="rowClass">
-                <div class="flex items-center gap-1.5 text-xs">
-                    <Shapes class="w-3.5 h-3.5" :class="headingClass" />
-                    <span class="font-bold uppercase tracking-wider" :class="headingClass">{{ $t("media.editor.type") }}</span>
-                    <span class="font-semibold">{{ getMediaTypeLabel(detail.type, t) }}</span>
+            <section class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border" :class="rowClass">
+                <div class="flex items-center gap-2 min-w-0">
+                    <Shapes class="w-4 h-4 shrink-0 opacity-60" :class="headingClass" />
+                    <span class="text-xs" :class="mutedClass">{{ $t("media.editor.type") }}</span>
+                    <span class="text-xs font-semibold truncate" :class="isDark ? 'text-zinc-100' : 'text-zinc-900'">
+                        {{ getMediaTypeLabel(detail.type, t) }}
+                    </span>
                 </div>
                 <button
                     type="button"
                     :disabled="!!busyKey"
-                    class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    class="h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96] shrink-0"
                     :class="buttonClass"
                     @click="openChangeType()"
                 >
@@ -316,21 +391,21 @@ const dangerButtonClass = computed(() =>
                 v-model:open="isChangingType"
                 :media="detail"
                 :preselected-original-ids="typeChangeOriginalIds"
-                @changed="handleTypeChanged"
+                @changed="handleDetailChanged"
             />
 
             <!-- Originals -->
-            <section class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2 px-1">
-                    <h3 class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" :class="headingClass">
-                        <FileStack class="w-3.5 h-3.5" />
+            <section class="space-y-2">
+                <div class="flex items-center justify-between gap-2 px-0.5">
+                    <h3 class="text-xs font-semibold flex items-center gap-1.5" :class="headingClass">
+                        <FileStack class="w-3.5 h-3.5 opacity-70" />
                         {{ $t("media.editor.originals") }}
                     </h3>
                     <button
                         v-if="canAddOriginal"
                         type="button"
                         :disabled="!!busyKey"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
                         :class="buttonClass"
                         @click="addOriginal"
                     >
@@ -340,139 +415,182 @@ const dangerButtonClass = computed(() =>
                     </button>
                 </div>
 
-                <ul class="space-y-2">
-                    <li
-                        v-for="original in detail.originals"
-                        :key="original.id"
-                        class="flex flex-wrap items-center gap-3 p-3 rounded-lg border"
-                        :class="rowClass"
-                    >
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-center gap-2 text-xs font-semibold">
-                                <span>{{ originalKindLabel(original) }}</span>
-                                <span
-                                    v-if="isMainOriginal(original)"
-                                    class="px-1.5 py-0.5 rounded-md text-[10px] uppercase tracking-wider"
-                                    :class="isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-600'"
+                <ul class="space-y-2.5">
+                    <li v-for="original in detail.originals" :key="original.id" class="rounded-xl border overflow-hidden" :class="rowClass">
+                        <!-- Header row: file identity & utility actions -->
+                        <div class="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3">
+                            <div class="flex-1 min-w-0">
+                                <div
+                                    class="flex items-center gap-2 text-xs font-semibold"
+                                    :class="isDark ? 'text-zinc-100' : 'text-zinc-900'"
                                 >
-                                    {{ $t("media.editor.main") }}
-                                </span>
+                                    <span>{{ originalKindLabel(original) }}</span>
+                                    <span
+                                        v-if="isMainOriginal(original)"
+                                        class="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+                                        :class="isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-600'"
+                                    >
+                                        {{ $t("media.editor.main") }}
+                                    </span>
+                                </div>
+                                <div class="mt-0.5 text-xs truncate" :class="mutedClass">
+                                    <span v-if="original.mime_type">{{ original.mime_type }}</span>
+                                    <span v-if="original.size !== null">
+                                        <span v-if="original.mime_type"> · </span>{{ formatBytes(original.size) }}
+                                    </span>
+                                    <span
+                                        v-if="original.status !== 'COMPLETED' && !original.error_kind"
+                                        :class="statusClass(original.status)"
+                                    >
+                                        <span v-if="original.mime_type || original.size !== null"> · </span
+                                        >{{ $t(`media.editor.status.${original.status.toLowerCase()}`) }}
+                                    </span>
+                                </div>
                             </div>
-                            <div class="mt-0.5 text-xs truncate" :class="headingClass">
-                                <span v-if="original.mime_type">{{ original.mime_type }}</span>
-                                <span v-if="original.size !== null"> · {{ formatBytes(original.size) }}</span>
-                                <span v-if="original.status !== 'COMPLETED' && !original.error_kind" :class="statusClass(original.status)">
-                                    · {{ $t(`media.editor.status.${original.status.toLowerCase()}`) }}
-                                </span>
+
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <Loader2
+                                    v-if="busyKey === `original:${original.id}`"
+                                    class="w-3.5 h-3.5 animate-spin"
+                                    :class="mutedClass"
+                                />
+                                <button
+                                    v-if="original.url"
+                                    type="button"
+                                    :disabled="!!busyKey"
+                                    class="inline-flex items-center justify-center size-7 rounded-lg border text-xs transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    :class="buttonClass"
+                                    :title="$t('post_detail.viewer.download')"
+                                    :aria-label="$t('post_detail.viewer.download')"
+                                    @click="downloadOriginal(original)"
+                                >
+                                    <Download class="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="!!busyKey"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    :class="
+                                        original.error_kind === 'UNREADABLE' && original.status === 'FAILED'
+                                            ? emphasisButtonClass
+                                            : buttonClass
+                                    "
+                                    @click="replaceOriginal(original)"
+                                >
+                                    <Upload class="w-3.5 h-3.5" />
+                                    {{ $t("media.editor.replace") }}
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="!!busyKey"
+                                    class="inline-flex items-center justify-center size-7 rounded-lg border text-xs transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    :class="dangerButtonClass"
+                                    :title="$t('media.editor.delete')"
+                                    :aria-label="$t('media.editor.delete')"
+                                    @click="deleteOriginal(original)"
+                                >
+                                    <Trash2 class="w-3.5 h-3.5" />
+                                </button>
                             </div>
+                        </div>
+
+                        <!-- Diagnostic & recovery callout footer -->
+                        <div
+                            v-if="original.error_kind || original.last_error"
+                            class="px-3.5 py-3 border-t space-y-2.5"
+                            :class="calloutClass(original.status)"
+                        >
                             <SourceErrorNote
                                 v-if="original.error_kind"
-                                class="mt-1"
                                 :status="original.status"
                                 :kind="original.error_kind"
                                 :declared-kind="original.kind"
+                                :is-dark="isDark"
                             />
-                            <button
-                                v-if="original.error_kind === 'KIND_MISMATCH' && original.status === 'FAILED'"
-                                type="button"
-                                :disabled="!!busyKey"
-                                class="mt-1 pl-4 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
-                                @click="openChangeType(original)"
-                            >
-                                {{ $t("media.editor.change_type") }}
-                            </button>
-                            <p v-if="original.last_error" class="mt-1 text-[11px] break-words" :class="headingClass">
-                                {{ original.last_error }}
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <Loader2 v-if="busyKey === `original:${original.id}`" class="w-3.5 h-3.5 animate-spin" :class="headingClass" />
-                            <button
-                                v-if="original.url"
-                                type="button"
-                                :disabled="!!busyKey"
-                                class="p-1.5 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer"
-                                :class="buttonClass"
-                                :title="$t('post_detail.viewer.download')"
-                                :aria-label="$t('post_detail.viewer.download')"
-                                @click="downloadOriginal(original)"
-                            >
-                                <Download class="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                                v-if="canRetry(original.status, original.error_kind)"
-                                type="button"
-                                :disabled="!!busyKey"
-                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                                :class="buttonClass"
-                                @click="retryOriginal(original)"
-                            >
-                                <RotateCcw class="w-3.5 h-3.5" />
-                                {{ $t("sync.retry") }}
-                            </button>
-                            <button
-                                type="button"
-                                :disabled="!!busyKey"
-                                class="p-1.5 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer"
-                                :class="
-                                    original.error_kind === 'UNREADABLE' && original.status === 'FAILED' ? emphasisButtonClass : buttonClass
+                            <div
+                                v-if="
+                                    canManualRetry(original.status, original.error_kind) ||
+                                    (original.error_kind === 'KIND_MISMATCH' && original.status === 'FAILED') ||
+                                    (original.error_kind === 'SOURCE_UNAVAILABLE' && original.status === 'FAILED' && detail.post_url)
                                 "
-                                :title="$t('media.editor.replace')"
-                                :aria-label="$t('media.editor.replace')"
-                                @click="replaceOriginal(original)"
+                                class="flex flex-wrap items-center gap-1.5"
                             >
-                                <RefreshCw class="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                :disabled="!!busyKey"
-                                class="p-1.5 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer"
-                                :class="dangerButtonClass"
-                                :title="$t('media.editor.delete')"
-                                :aria-label="$t('media.editor.delete')"
-                                @click="deleteOriginal(original)"
-                            >
-                                <Trash2 class="w-3.5 h-3.5" />
-                            </button>
+                                <button
+                                    v-if="canManualRetry(original.status, original.error_kind)"
+                                    type="button"
+                                    :disabled="!!busyKey"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    :class="canRetry(original.status, original.error_kind) ? emphasisButtonClass : buttonClass"
+                                    @click="retryOriginal(original)"
+                                >
+                                    <RotateCcw class="w-3.5 h-3.5" />
+                                    {{ $t("sync.retry") }}
+                                </button>
+                                <button
+                                    v-if="original.error_kind === 'KIND_MISMATCH' && original.status === 'FAILED'"
+                                    type="button"
+                                    :disabled="!!busyKey"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    :class="emphasisButtonClass"
+                                    @click="openChangeType(original)"
+                                >
+                                    <Shapes class="w-3.5 h-3.5" />
+                                    {{ $t("media.editor.change_type") }}
+                                </button>
+                                <a
+                                    v-if="original.error_kind === 'SOURCE_UNAVAILABLE' && original.status === 'FAILED' && detail.post_url"
+                                    :href="detail.post_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors"
+                                    :class="buttonClass"
+                                >
+                                    <ExternalLink class="w-3.5 h-3.5" />
+                                    {{ $t("sync.open_platform") }}
+                                </a>
+                            </div>
+                            <TechnicalErrorToggle v-if="original.last_error" :error="original.last_error" :is-dark="isDark" />
                         </div>
                     </li>
                 </ul>
             </section>
 
             <!-- Audio tracks: only when the media plays more than one -->
-            <section v-if="audioTracks.length > 1" class="space-y-2.5">
-                <h3 class="px-1 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" :class="headingClass">
-                    <AudioLines class="w-3.5 h-3.5" />
+            <section v-if="audioTracks.length > 1" class="space-y-2">
+                <h3 class="px-0.5 text-xs font-semibold flex items-center gap-1.5" :class="headingClass">
+                    <AudioLines class="w-3.5 h-3.5 opacity-70" />
                     {{ $t("media.editor.audio_tracks") }}
                 </h3>
                 <ul class="space-y-2">
                     <li
                         v-for="track in audioTracks"
                         :key="track.id"
-                        class="flex flex-wrap items-center gap-2 p-3 rounded-lg border"
+                        class="flex flex-wrap items-center gap-2 p-3 rounded-xl border"
                         :class="rowClass"
                     >
-                        <span class="text-xs font-mono shrink-0" :class="headingClass">{{ track.codec }} · {{ track.channels }}ch</span>
+                        <span class="text-xs font-mono tabular-nums shrink-0" :class="mutedClass">
+                            {{ track.codec }} · {{ track.channels }}ch
+                        </span>
                         <template v-if="trackInfoDrafts[track.id]">
                             <Input
                                 v-model="trackInfoDrafts[track.id]!.label"
                                 :placeholder="$t('media.editor.label')"
                                 :aria-label="$t('media.editor.label')"
-                                class="h-8 flex-1 min-w-[120px] text-xs"
+                                class="h-7 flex-1 min-w-[120px] text-xs"
                             />
                             <Input
                                 v-model="trackInfoDrafts[track.id]!.language"
                                 :placeholder="$t('media.editor.language')"
                                 :aria-label="$t('media.editor.language')"
-                                class="h-8 w-20 text-xs"
+                                class="h-7 w-20 text-xs"
                             />
                         </template>
                         <button
                             v-if="infoChanged(track)"
                             type="button"
                             :disabled="!!busyKey"
-                            class="px-2.5 py-1 rounded-lg border text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                            :class="buttonClass"
+                            class="h-7 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                            :class="emphasisButtonClass"
                             @click="saveAudioTrack(track)"
                         >
                             {{ $t("media.editor.save") }}
@@ -480,7 +598,7 @@ const dangerButtonClass = computed(() =>
                         <button
                             type="button"
                             :disabled="!!busyKey || track.is_default"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold disabled:cursor-default cursor-pointer"
+                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium disabled:cursor-default cursor-pointer active:scale-[0.96]"
                             :class="[buttonClass, track.is_default ? 'opacity-100' : 'disabled:opacity-50']"
                             @click="makeDefaultAudioTrack(track)"
                         >
@@ -493,16 +611,16 @@ const dangerButtonClass = computed(() =>
             </section>
 
             <!-- Captions -->
-            <section v-if="hasCaptions" class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2 px-1">
-                    <h3 class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" :class="headingClass">
-                        <Subtitles class="w-3.5 h-3.5" />
+            <section v-if="hasCaptions" class="space-y-2">
+                <div class="flex items-center justify-between gap-2 px-0.5">
+                    <h3 class="text-xs font-semibold flex items-center gap-1.5" :class="headingClass">
+                        <Subtitles class="w-3.5 h-3.5 opacity-70" />
                         {{ $t("media.editor.captions") }}
                     </h3>
                     <button
                         type="button"
                         :disabled="!!busyKey"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
                         :class="buttonClass"
                         @click="addCaption"
                     >
@@ -512,103 +630,164 @@ const dangerButtonClass = computed(() =>
                     </button>
                 </div>
 
-                <p v-if="detail.captions.length === 0" class="px-1 text-xs" :class="headingClass">{{ $t("media.editor.no_captions") }}</p>
+                <p
+                    v-if="detail.captions.length === 0"
+                    class="rounded-xl border border-dashed px-3.5 py-2.5 text-xs"
+                    :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-zinc-200 text-zinc-400']"
+                >
+                    {{ $t("media.editor.no_captions") }}
+                </p>
                 <ul v-else class="space-y-2">
-                    <li
-                        v-for="caption in detail.captions"
-                        :key="caption.id"
-                        class="flex flex-wrap items-center gap-2 p-3 rounded-lg border"
-                        :class="rowClass"
-                    >
-                        <template v-if="trackInfoDrafts[caption.id]">
-                            <Input
-                                v-model="trackInfoDrafts[caption.id]!.label"
-                                :placeholder="$t('media.editor.label')"
-                                :aria-label="$t('media.editor.label')"
-                                class="h-8 flex-1 min-w-[120px] text-xs"
+                    <li v-for="caption in detail.captions" :key="caption.id" class="rounded-xl border overflow-hidden" :class="rowClass">
+                        <div class="flex flex-wrap items-center gap-2 p-3">
+                            <template v-if="trackInfoDrafts[caption.id]">
+                                <Input
+                                    v-model="trackInfoDrafts[caption.id]!.label"
+                                    :placeholder="$t('media.editor.label')"
+                                    :aria-label="$t('media.editor.label')"
+                                    class="h-7 flex-1 min-w-[120px] text-xs"
+                                />
+                                <Input
+                                    v-model="trackInfoDrafts[caption.id]!.language"
+                                    :placeholder="$t('media.editor.language')"
+                                    :aria-label="$t('media.editor.language')"
+                                    class="h-7 w-20 text-xs"
+                                />
+                            </template>
+                            <span v-if="caption.origin === 'EMBEDDED'" class="text-xs" :class="mutedClass">
+                                {{ $t("media.editor.embedded") }}
+                            </span>
+                            <span
+                                v-if="caption.status !== 'COMPLETED' && !caption.error_kind"
+                                class="text-xs"
+                                :class="statusClass(caption.status)"
+                            >
+                                {{ $t(`media.editor.status.${caption.status.toLowerCase()}`) }}
+                            </span>
+                            <button
+                                v-if="infoChanged(caption)"
+                                type="button"
+                                :disabled="!!busyKey"
+                                class="h-7 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                :class="emphasisButtonClass"
+                                @click="saveCaption(caption)"
+                            >
+                                {{ $t("media.editor.save") }}
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="!!busyKey"
+                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                :class="buttonClass"
+                                :aria-pressed="caption.is_default"
+                                @click="toggleDefaultCaption(caption)"
+                            >
+                                <Loader2 v-if="busyKey === `caption:${caption.id}`" class="w-3.5 h-3.5 animate-spin" />
+                                <Star v-else class="w-3.5 h-3.5" :class="caption.is_default ? 'fill-current text-amber-500' : ''" />
+                                {{ caption.is_default ? $t("media.editor.default") : $t("media.editor.make_default") }}
+                            </button>
+                            <button
+                                v-if="caption.origin === 'FILE'"
+                                type="button"
+                                :disabled="!!busyKey"
+                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                :class="
+                                    caption.error_kind === 'UNREADABLE' && caption.status === 'FAILED' ? emphasisButtonClass : buttonClass
+                                "
+                                @click="replaceCaption(caption)"
+                            >
+                                <Upload class="w-3.5 h-3.5" />
+                                {{ $t("media.editor.replace") }}
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="!!busyKey"
+                                class="inline-flex items-center justify-center size-7 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                :class="dangerButtonClass"
+                                :title="$t('media.editor.delete')"
+                                :aria-label="$t('media.editor.delete')"
+                                @click="deleteCaption(caption)"
+                            >
+                                <Trash2 class="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+
+                        <div
+                            v-if="caption.error_kind || caption.last_error"
+                            class="px-3.5 py-3 border-t space-y-2.5"
+                            :class="calloutClass(caption.status)"
+                        >
+                            <SourceErrorNote
+                                v-if="caption.error_kind"
+                                :status="caption.status"
+                                :kind="caption.error_kind"
+                                :is-dark="isDark"
                             />
-                            <Input
-                                v-model="trackInfoDrafts[caption.id]!.language"
-                                :placeholder="$t('media.editor.language')"
-                                :aria-label="$t('media.editor.language')"
-                                class="h-8 w-20 text-xs"
-                            />
-                        </template>
-                        <span v-if="caption.origin === 'EMBEDDED'" class="text-xs" :class="headingClass">
-                            {{ $t("media.editor.embedded") }}
-                        </span>
-                        <span
-                            v-if="caption.status !== 'COMPLETED' && !caption.error_kind"
-                            class="text-xs"
-                            :class="statusClass(caption.status)"
-                        >
-                            {{ $t(`media.editor.status.${caption.status.toLowerCase()}`) }}
-                        </span>
-                        <button
-                            v-if="infoChanged(caption)"
-                            type="button"
-                            :disabled="!!busyKey"
-                            class="px-2.5 py-1 rounded-lg border text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                            :class="buttonClass"
-                            @click="saveCaption(caption)"
-                        >
-                            {{ $t("media.editor.save") }}
-                        </button>
-                        <button
-                            type="button"
-                            :disabled="!!busyKey"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                            :class="buttonClass"
-                            :aria-pressed="caption.is_default"
-                            @click="toggleDefaultCaption(caption)"
-                        >
-                            <Loader2 v-if="busyKey === `caption:${caption.id}`" class="w-3.5 h-3.5 animate-spin" />
-                            <Star v-else class="w-3.5 h-3.5" :class="caption.is_default ? 'fill-current text-amber-500' : ''" />
-                            {{ caption.is_default ? $t("media.editor.default") : $t("media.editor.make_default") }}
-                        </button>
-                        <button
-                            v-if="canRetry(caption.status, caption.error_kind)"
-                            type="button"
-                            :disabled="!!busyKey"
-                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                            :class="buttonClass"
-                            @click="retryCaption(caption)"
-                        >
-                            <RotateCcw class="w-3.5 h-3.5" />
-                            {{ $t("sync.retry") }}
-                        </button>
-                        <button
-                            v-if="caption.origin === 'FILE'"
-                            type="button"
-                            :disabled="!!busyKey"
-                            class="p-1.5 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer"
-                            :class="caption.error_kind === 'UNREADABLE' && caption.status === 'FAILED' ? emphasisButtonClass : buttonClass"
-                            :title="$t('media.editor.replace')"
-                            :aria-label="$t('media.editor.replace')"
-                            @click="replaceCaption(caption)"
-                        >
-                            <RefreshCw class="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                            type="button"
-                            :disabled="!!busyKey"
-                            class="p-1.5 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer"
-                            :class="dangerButtonClass"
-                            :title="$t('media.editor.delete')"
-                            :aria-label="$t('media.editor.delete')"
-                            @click="deleteCaption(caption)"
-                        >
-                            <Trash2 class="w-3.5 h-3.5" />
-                        </button>
-                        <SourceErrorNote v-if="caption.error_kind" class="basis-full" :status="caption.status" :kind="caption.error_kind" />
-                        <p v-if="caption.last_error" class="basis-full text-[11px] break-words" :class="headingClass">
-                            {{ caption.last_error }}
-                        </p>
+                            <div v-if="canManualRetry(caption.status, caption.error_kind)" class="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    :disabled="!!busyKey"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    :class="canRetry(caption.status, caption.error_kind) ? emphasisButtonClass : buttonClass"
+                                    @click="retryCaption(caption)"
+                                >
+                                    <RotateCcw class="w-3.5 h-3.5" />
+                                    {{ $t("sync.retry") }}
+                                </button>
+                            </div>
+                            <TechnicalErrorToggle v-if="caption.last_error" :error="caption.last_error" :is-dark="isDark" />
+                        </div>
                     </li>
                 </ul>
             </section>
         </template>
 
-        <MediaCoverPanel :media-id="mediaId" :is-dark="isDark" @changed="emit('changed')" />
+        <MediaCoverPanel :media-id="mediaId" :detail="detail" :is-dark="isDark" @changed="handleDetailChanged" />
+
+        <section v-if="detail" class="pt-4 border-t" :class="isDark ? 'border-zinc-800' : 'border-zinc-200/70'">
+            <div
+                v-if="confirmingTrash"
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border"
+                :class="isDark ? 'border-red-900/50 bg-red-950/20' : 'border-red-200/80 bg-red-50/40'"
+            >
+                <p class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-300' : 'text-zinc-700'">
+                    {{ $t("media.editor.trash_media_desc") }}
+                </p>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                        type="button"
+                        :disabled="!!busyKey"
+                        class="h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                        :class="buttonClass"
+                        @click="confirmingTrash = false"
+                    >
+                        {{ $t("media.editor.cancel") }}
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="!!busyKey"
+                        class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                        :class="confirmDangerButtonClass"
+                        @click="trashMedia"
+                    >
+                        <Loader2 v-if="busyKey === 'media:trash'" class="w-3.5 h-3.5 animate-spin" />
+                        <Trash2 v-else class="w-3.5 h-3.5" />
+                        {{ $t("media.editor.trash_media") }}
+                    </button>
+                </div>
+            </div>
+            <div v-else class="flex justify-end">
+                <button
+                    type="button"
+                    :disabled="!!busyKey"
+                    class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                    :class="dangerButtonClass"
+                    @click="confirmingTrash = true"
+                >
+                    <Trash2 class="w-3.5 h-3.5" />
+                    {{ $t("media.editor.trash_media") }}
+                </button>
+            </div>
+        </section>
     </div>
 </template>

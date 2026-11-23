@@ -465,11 +465,11 @@
             "label": "Label"
         },
         "types": {
-            "IMAGE": "Image Gallery",
-            "VIDEO": "Video Asset",
+            "IMAGE": "Image",
+            "VIDEO": "Video",
             "LIVE_PHOTO": "Live Photo",
-            "AUDIO": "Audio Asset",
-            "PDF": "PDF Document"
+            "AUDIO": "Audio",
+            "PDF": "PDF"
         },
         "errors": {
             "select_at_least_one": "Select at least one draft file.",
@@ -540,7 +540,7 @@
                 "audio": "Audio",
                 "image": "Image",
                 "pdf": "PDF",
-                "unknown": "Not analysed yet"
+                "unknown": "Pending"
             },
             "status": {
                 "pending": "Waiting",
@@ -550,16 +550,29 @@
             },
             "type": "Type",
             "change_type": "Change type",
-            "change_type_desc": "Pick the new type and the files it does not keep. The rest must make up a media of the new type.",
-            "new_type": "New type",
-            "delete_originals": "Delete these files",
-            "drops_captions": "The new type has no captions; the current ones will be deleted.",
-            "drops_cover": "The new type has no cover; the current one will be deleted.",
+            "change_type_title": "Change media type",
+            "change_type_desc": "Choose the type to switch to and select the files to keep.",
+            "new_type": "Change to",
+            "current_type_badge": "Current",
+            "keep_originals": "Files to keep",
+            "keep_originals_hint": "Unchecked files will be deleted when you save.",
+            "will_be_removed": "Will be removed",
+            "incompatible_with_type": "Not used by this type",
+            "change_type_unknown_original": "Some files are still processing. Please try again shortly.",
+            "drops_captions": "This type doesn't support captions; existing captions will be deleted.",
+            "drops_cover": "This type doesn't support a cover; the existing cover will be deleted.",
             "type_changed": "Type changed",
             "cancel": "Cancel",
-            "confirm": "Change type",
+            "confirm": "Save changes",
+            "confirm_with_removals": "Save & remove {count} file(s)",
             "caption_replaced": "Caption replaced",
-            "source_retried": "Queued for retry"
+            "source_retried": "Queued for retry",
+            "show_error_details": "Error details",
+            "hide_error_details": "Hide error details",
+            "trash_media": "Move to trash",
+            "trash_media_desc": "Move this media to the trash? You can restore or permanently delete it later.",
+            "media_trashed": "Media moved to trash",
+            "media_trash_failed": "Could not move media to trash"
         }
     },
     "search": {
@@ -1086,10 +1099,34 @@
             "oldest": "oldest waiting {wait}",
             "failures": "Failures",
             "retry_all": "Retry all",
+            "retry_group": "Retry group",
             "no_failures": "No failures",
             "failures_error": "Couldn't load failures.",
             "unclassified": "Other failures",
-            "open_post": "Open post"
+            "open_post": "Open post",
+            "open_ai_settings": "Open AI settings",
+            "showing_count": "Showing {shown} of {total}",
+            "load_more": "Load more",
+            "untitled_item": "Untitled media",
+            "ai_reasons": {
+                "AUTHENTICATION": "AI API key is invalid or lacks permission",
+                "INVALID_REQUEST": "The AI provider rejected this request",
+                "NOT_FOUND": "Selected AI model or endpoint was not found",
+                "RATE_LIMITED": "AI provider rate limit or quota reached",
+                "THROTTLED": "Requests are waiting in the rate-limit queue",
+                "TRANSIENT": "AI provider is temporarily unreachable",
+                "TIMEOUT": "Request timed out",
+                "UNSUPPORTED": "This file format or content isn't supported by the model",
+                "NO_SOURCE": "No image or cover is available for AI processing",
+                "CONFIGURATION": "AI model is not configured or unavailable for this library",
+                "CANCELLED": "Processing was interrupted",
+                "UNKNOWN": "Processing failed; check error details"
+            },
+            "ai_actions": {
+                "retry": "Try retrying",
+                "ai_settings": "Check your AI key or model settings",
+                "edit": "Replace the file or cover in the editor"
+            }
         },
         "pipelines": {
             "scanning": "scanning",
@@ -1220,18 +1257,18 @@
         "reason": {
             "NETWORK": "Network problem, the download did not finish",
             "INTERNAL": "Server error",
-            "SOURCE_UNAVAILABLE": "The platform link has expired",
+            "SOURCE_UNAVAILABLE": "The source link has expired",
             "UNREADABLE": "The file cannot be read or its format is not supported",
-            "KIND_MISMATCH": "The file does not match its declared type"
+            "KIND_MISMATCH": "The file does not match its expected type"
         },
         "action": {
             "retry": "Retry it",
             "retrying": "Retrying automatically",
-            "reshare": "Share this post again from the scraper",
+            "reshare": "Share this post again to refresh the link, or upload a replacement file",
             "replace": "Upload a file to replace it in the editor",
             "change_kind": "Change the type, or replace the file"
         },
-        "declared_kind": "declared as {kind}",
+        "declared_kind": "expected {kind}",
         "retry": "Retry",
         "edit": "Edit",
         "open_platform": "Open on platform",

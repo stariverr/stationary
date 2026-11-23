@@ -30,8 +30,10 @@ export interface PipelineFailure {
     label: string | null;
     error: string;
     time: string | null;
+    /** A media subject's type and 1-based place in its post, to name one without a title. */
+    media: { type: MediaType; position: number } | null;
     /** The post of a media subject. */
-    post: { id: string; url: string | null } | null;
+    post: { id: string; url: string | null; title: string | null } | null;
 }
 
 /** Failures of one kind, as GET /jobs/pipelines/:library_id/:pipeline/failures groups them, the largest first. */
@@ -39,6 +41,10 @@ export interface PipelineFailureGroup {
     /** A SourceErrorKind for `download`; null for a pipeline that does not classify its failures. */
     kind: string | null;
     count: number;
+    /** Whether retrying the whole group may get past its failures. */
+    retryable: boolean;
+    /** Whether retrying chosen ones may: a user can know that a source the platform dropped is back. */
+    item_retryable: boolean;
     /** The most recent ones. */
     items: PipelineFailure[];
 }

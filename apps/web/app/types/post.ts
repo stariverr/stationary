@@ -156,6 +156,7 @@ export const MediaDetailSchema = v.object({
     id: v.pipe(v.string(), v.uuid()),
     eid: v.optional(v.string()),
     post_id: v.nullable(v.pipe(v.string(), v.uuid())),
+    post_url: v.nullable(v.string()),
     source: v.optional(v.string()),
     title: v.nullish(v.string()),
     description: v.nullish(v.string()),

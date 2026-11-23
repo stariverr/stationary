@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { toast } from "vue-sonner";
 import { useLibraryStore } from "@/stores/library";
-import { CheckSquare, Loader2, MoveRight, X, FileImage, RefreshCw, Sparkles, Link } from "@lucide/vue";
+import { CheckSquare, Loader2, MoveRight, X, FileImage, RotateCcw, Sparkles, Link } from "@lucide/vue";
 import { useMediaStore, type MappedMediaItem } from "@/stores/media";
 import { usePostStore } from "@/stores/posts";
 import { canRetry } from "@/utils/source-errors";
@@ -378,7 +378,7 @@ const handleMove = async () => {
                     @click="handleBatchRetrySync"
                 >
                     <Loader2 v-if="isRetryingSync" class="animate-spin" />
-                    <RefreshCw v-else />
+                    <RotateCcw v-else />
                     {{ $t("sync.retry") }}
                 </Button>
                 <Button
