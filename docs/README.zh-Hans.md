@@ -113,7 +113,7 @@ bun run db:migrate
 bun run dev
 ```
 
-服务会在启动时及之后每 24 小时自动清理进入回收站超过 30 天的文件，下面两种部署方式都无需外部定时器。如需手动触发，携带 `Authorization: Bearer <CRON_SECRET>` 调用 `POST /api/task/purge-expired-files`。
+运行队列 worker 的进程会在启动时及之后每 24 小时自动清理：进入回收站超过 30 天的文件、超过 2 小时仍未确认的上传草稿，以及没有任何关联的候选标签。下面两种部署方式都无需外部定时器。
 
 ---
 

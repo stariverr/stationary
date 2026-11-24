@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
@@ -18,7 +18,7 @@ Object.assign(process.env, {
 
 const { db } = await import("@/global/db");
 const { s3 } = await import("@/global/s3");
-const { purgeExpiredFiles, startFilePurgeSchedule, stopFilePurgeSchedule } = await import("@/features/trash/purge-expired-files");
+const { purgeExpiredFiles } = await import("@/features/trash/purge-expired-files");
 
 const dialect = new PgDialect();
 const file = { id: "018f0000-0000-7000-8000-000000000001", path: "expired.png", bucket: "test-bucket" };
@@ -37,10 +37,6 @@ function mockExpiredFile() {
 }
 
 describe("purgeExpiredFiles", () => {
-    afterEach(() => {
-        stopFilePurgeSchedule();
-    });
-
     test("finishes when a file keeps failing and leaves it for the next run", async () => {
         const selectSpy = mockExpiredFile();
         const deleteSpy = spyOn(s3, "delete").mockRejectedValue(new Error("S3 is down"));
@@ -53,21 +49,5 @@ describe("purgeExpiredFiles", () => {
 
         selectSpy.mockRestore();
         deleteSpy.mockRestore();
-    });
-
-    test("schedule purges immediately and survives a failed run", async () => {
-        const selectSpy = spyOn(db, "select").mockImplementation((() => {
-            throw new Error("database is down");
-        }) as never);
-        const errorSpy = spyOn(console, "error").mockImplementation(() => {});
-
-        startFilePurgeSchedule();
-        await Bun.sleep(0);
-
-        expect(selectSpy).toHaveBeenCalledTimes(1);
-        expect(errorSpy).toHaveBeenCalledWith("[FilePurge] Scheduled purge failed: database is down");
-
-        selectSpy.mockRestore();
-        errorSpy.mockRestore();
     });
 });

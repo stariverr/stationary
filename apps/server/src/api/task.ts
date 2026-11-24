@@ -4,13 +4,7 @@ import { validate } from "@/lib/validation/validator";
 import { IngestPipeline } from "@/features/ingest/pipeline";
 import { Code } from "@/lib/code";
 import { error, success } from "@/lib/response";
-import { AuthEnv, ownedLibrary, requireAuth, requireCronSecret } from "@/lib/auth/middleware";
-import { db } from "@/global/db";
-import { File as DbFile, DraftFile, DraftFileStatus } from "@/db/schema";
-import { eq, and, lt } from "drizzle-orm";
-
-import { sweepOrphanTags } from "@/scripts/sweep_orphans";
-import { s3 } from "@/global/s3";
+import { AuthEnv, ownedLibrary, requireAuth } from "@/lib/auth/middleware";
 
 import {
     CreateTaskSchema,
@@ -23,7 +17,6 @@ import {
 import { RetrySyncError } from "@/features/sync/errors";
 import { RetrySyncSchema } from "@/features/sync/schema";
 import { retrySync } from "@/features/sync/retry-sync";
-import { purgeExpiredFiles } from "@/features/trash/purge-expired-files";
 
 export { CreateTaskSchema };
 export type { AuthorData, MediaItemData, PostItemData, CreateTaskPayload, WorkflowPayload };
@@ -64,67 +57,6 @@ taskApp.post("/create", requireAuth, validate("json", CreateTaskSchema), async (
     );
 });
 
-// Manual trigger for the daily purge of expired soft-deleted files
-taskApp.post("/purge-expired-files", requireCronSecret, async (c) => {
-    return c.json(success(Code.SUCCESS, await purgeExpiredFiles()));
-});
-
-// Cron endpoint to purge stale PENDING uploads that were never confirmed
-taskApp.post("/purge-stale-pending-drafts", requireCronSecret, async (c) => {
-    // Set expiration threshold to 2 hours ago
-    const twoHoursAgo = Temporal.Now.instant().subtract({ hours: 2 });
-    const BATCH_SIZE = 500;
-
-    let purgedCount = 0;
-    let failedCount = 0;
-    const errors: Array<{ draftId: string; error: string }> = [];
-
-    while (true) {
-        const staleDrafts = await db
-            .select({
-                draftId: DraftFile.id,
-                fileId: DbFile.id,
-                filePath: DbFile.path,
-                fileBucket: DbFile.bucket,
-            })
-            .from(DraftFile)
-            .innerJoin(DbFile, eq(DraftFile.file_id, DbFile.id))
-            .where(and(eq(DraftFile.status, DraftFileStatus.PENDING), lt(DraftFile.create_time, twoHoursAgo)))
-            .limit(BATCH_SIZE);
-
-        if (staleDrafts.length === 0) break;
-
-        for (const draft of staleDrafts) {
-            try {
-                try {
-                    await s3.delete(draft.filePath, { bucket: draft.fileBucket });
-                } catch (s3Err: any) {
-                    if (s3Err.name !== "NotFound" && s3Err.name !== "NoSuchKey") {
-                        throw s3Err;
-                    }
-                }
-
-                await db.transaction(async (tx) => {
-                    await tx.delete(DraftFile).where(eq(DraftFile.id, draft.draftId));
-                    await tx.delete(DbFile).where(eq(DbFile.id, draft.fileId));
-                });
-                purgedCount++;
-            } catch (e: any) {
-                failedCount++;
-                errors.push({ draftId: draft.draftId, error: e.message || String(e) });
-            }
-        }
-    }
-
-    return c.json(
-        success(Code.SUCCESS, {
-            purgedCount,
-            failedCount,
-            errors,
-        }),
-    );
-});
-
 // Endpoint to retry sync for failed items
 taskApp.post("/retry-sync", requireAuth, validate("json", RetrySyncSchema), async (c) => {
     const user = c.get("user");
@@ -146,18 +78,6 @@ taskApp.post("/retry-sync", requireAuth, validate("json", RetrySyncSchema), asyn
 
         const message = cause instanceof Error ? cause.message : String(cause);
         return c.json(error(Code.INTERNAL_SERVER_ERROR, message), 500);
-    }
-});
-
-// Endpoint to sweep orphan tags
-taskApp.post("/sweep-orphan-tags", requireCronSecret, async (c) => {
-    try {
-        const result = await sweepOrphanTags();
-        return c.json(success(Code.SUCCESS, result));
-    } catch (e: any) {
-        const errorMsg = e instanceof Error ? e.message : String(e);
-        console.error(`[task] Failed to sweep orphan tags: ${errorMsg}`);
-        return c.json(error(Code.INTERNAL_SERVER_ERROR, errorMsg), 500);
     }
 });
 

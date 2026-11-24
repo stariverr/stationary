@@ -94,7 +94,6 @@ const envSchema = v.object({
         v.optional(v.string(), "24"),
         v.transform((v) => parseInt(v, 10)),
     ),
-    CRON_SECRET: v.optional(v.string()),
 
     /**
      * Comma-separated IPv4/IPv6 CIDR blocks AI provider URLs must not resolve to. Empty by default,

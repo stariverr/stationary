@@ -6,9 +6,6 @@ import { getErrorMessage } from "@/lib/utils/error";
 
 const RETENTION_HOURS = 30 * 24;
 const BATCH_SIZE = 500;
-const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
-let purgeInterval: ReturnType<typeof setInterval> | null = null;
 
 export interface PurgeExpiredFilesResult {
     purgedCount: number;
@@ -63,31 +60,4 @@ export async function purgeExpiredFiles(): Promise<PurgeExpiredFilesResult> {
     }
 
     return { purgedCount, failedCount, errors };
-}
-
-async function runScheduledPurge(): Promise<void> {
-    try {
-        const { purgedCount, failedCount, errors } = await purgeExpiredFiles();
-        console.log(`[FilePurge] Purged ${purgedCount} expired files, ${failedCount} failed.`);
-        if (failedCount > 0) {
-            console.error(`[FilePurge] First failure: file ${errors[0]!.fileId}: ${errors[0]!.error}`);
-        }
-    } catch (error) {
-        console.error(`[FilePurge] Scheduled purge failed: ${getErrorMessage(error)}`);
-    }
-}
-
-// Runs on start as well as daily: a restart resets the timer, so frequent deploys would otherwise starve the purge.
-export function startFilePurgeSchedule(): void {
-    if (purgeInterval) return;
-
-    void runScheduledPurge();
-    purgeInterval = setInterval(() => void runScheduledPurge(), PURGE_INTERVAL_MS);
-    purgeInterval.unref?.();
-}
-
-export function stopFilePurgeSchedule(): void {
-    if (!purgeInterval) return;
-    clearInterval(purgeInterval);
-    purgeInterval = null;
 }

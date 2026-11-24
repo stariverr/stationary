@@ -1254,30 +1254,6 @@ const routes: RouteItem[] = [
         requiresAuth: true,
         responseSchema: makeUnifiedSuccessResponse({ type: "object" }),
     },
-    {
-        path: "/api/task/purge-expired-files",
-        method: "post",
-        summary: "Clean up deleted but expired files",
-        tags: ["Task"],
-        requiresAuth: true,
-        responseSchema: makeUnifiedSuccessResponse({ type: "object" }),
-    },
-    {
-        path: "/api/task/purge-stale-pending-drafts",
-        method: "post",
-        summary: "Clean up pending uploads that were never confirmed",
-        tags: ["Task"],
-        requiresAuth: true,
-        responseSchema: makeUnifiedSuccessResponse({ type: "object" }),
-    },
-    {
-        path: "/api/task/sweep-orphan-tags",
-        method: "post",
-        summary: "Clean up orphan tags under the media library",
-        tags: ["Task"],
-        requiresAuth: true,
-        responseSchema: makeUnifiedSuccessResponse({ type: "object" }),
-    },
     // Background pipelines (reconcile queue)
     {
         path: "/api/jobs/pipelines",

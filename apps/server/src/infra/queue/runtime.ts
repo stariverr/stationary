@@ -1,4 +1,4 @@
-import { startFilePurgeSchedule, stopFilePurgeSchedule } from "@/features/trash/purge-expired-files";
+import { startDailyCleanup, stopDailyCleanup } from "@/features/cleanup/daily-cleanup";
 import { pipelineHandlers } from "@/infra/queue/handlers";
 import { QueueWorker } from "@/infra/queue/worker";
 
@@ -7,7 +7,7 @@ export interface WorkerRuntime {
 }
 
 /**
- * Starts the background reconcile queue worker and expired-file purge schedule.
+ * Starts the background reconcile queue worker and the daily cleanup schedule.
  * Shared by the unified server (`SERVER_ROLE=all`) and the standalone worker entrypoint.
  */
 export function startWorkerRuntime(onTooManyStuckRuns: () => void): WorkerRuntime {
@@ -15,11 +15,11 @@ export function startWorkerRuntime(onTooManyStuckRuns: () => void): WorkerRuntim
         onTooManyStuckRuns,
     });
     queueWorker.start();
-    startFilePurgeSchedule();
+    startDailyCleanup();
 
     return {
         stop: async () => {
-            stopFilePurgeSchedule();
+            stopDailyCleanup();
             await queueWorker.drain();
         },
     };
