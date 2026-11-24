@@ -870,21 +870,25 @@ export const ExternalApiToken = pgTable("external_api_token", {
 });
 
 // Business User Table
-export const User = pgTable("user", {
-    id: uuid("id")
-        .primaryKey()
-        .notNull()
-        .$defaultFn(() => uuidv7.generate()),
-    auth_id: text("auth_id").notNull(), // .references(() => BetterUser.id, { onDelete: 'cascade' }),
-    name: text("name").notNull(),
-    image: text("image"),
-    create_time: temporal("create_time")
-        .default(sql`now()`)
-        .notNull(),
-    update_time: temporal("update_time")
-        .default(sql`now()`)
-        .notNull(),
-});
+export const User = pgTable(
+    "user",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        auth_id: text("auth_id").notNull(), // .references(() => BetterUser.id, { onDelete: 'cascade' }),
+        name: text("name").notNull(),
+        image: text("image"),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [uniqueIndex("user_auth_id_unique").on(table.auth_id)],
+);
 
 // Files (The physical assets in S3)
 export const File = pgTable("file", {

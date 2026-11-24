@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "user_auth_id_unique" ON "user" ("auth_id");
