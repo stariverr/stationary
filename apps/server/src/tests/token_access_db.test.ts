@@ -96,6 +96,14 @@ describe.skipIf(process.env.RUN_TOKEN_DB_TESTS !== "1")("API token access contro
         expect(stored.revoke_time).toBeNull();
     });
 
+    test("a token in the query string is not accepted", async () => {
+        for (const param of ["token", "api_token"]) {
+            const response = await userRouter.request(`/?${param}=${encodeURIComponent(aliceToken)}`);
+
+            expect([param, response.status]).toEqual([param, 401]);
+        }
+    });
+
     test("a library-scoped token keeps working outside the token routes", async () => {
         const response = await request(aliceScopedToken, "/");
 
