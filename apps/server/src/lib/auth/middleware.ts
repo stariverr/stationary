@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { Code } from "@/lib/code";
 import { error } from "@/lib/response";
 import { ApiTokenService } from "@/features/auth/api-token";
+import { ensureBusinessUser } from "@/features/auth/business-user";
 import { findOwnedLibrary } from "@/features/library/access";
 
 export type AuthEnv = {
@@ -58,8 +59,7 @@ async function resolveAuth(c: Context<AuthEnv>) {
             headers: c.req.raw.headers,
         });
         if (sessionResult) {
-            const businessUsers = await db.select().from(User).where(eq(User.auth_id, sessionResult.user.id)).limit(1);
-            user = businessUsers[0] || null;
+            user = await ensureBusinessUser(sessionResult.user);
             authUser = sessionResult.user;
             session = sessionResult.session;
         }
@@ -90,7 +90,7 @@ export const requireAuth = async (c: Context<AuthEnv>, next: Next) => {
         return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
     }
 
-    // If authenticated but profile creation is not completed
+    // An API token whose owner no longer exists
     if (!user) {
         return c.json(error(Code.UNAUTHORIZED, "User profile not found"), 401);
     }

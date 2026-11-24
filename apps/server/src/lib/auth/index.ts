@@ -200,17 +200,4 @@ export const auth: ReturnType<typeof betterAuth<any>> = betterAuth({
             },
         },
     },
-    databaseHooks: {
-        user: {
-            create: {
-                after: async (user) => {
-                    await db.insert(schema.User).values({
-                        auth_id: user.id,
-                        name: user.name,
-                        image: user.image || null,
-                    });
-                },
-            },
-        },
-    },
 });
