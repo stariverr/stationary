@@ -31,7 +31,8 @@ const password = ref("");
 const showPassword = ref(false);
 const loading = ref(false);
 
-// Captcha state
+// Captcha state (off when the deployment sets no Turnstile site key)
+const captchaEnabled = !!useRuntimeConfig().public.turnstileSiteKey;
 const turnstileToken = ref("");
 const turnstileRef = ref<any>(null);
 
@@ -118,7 +119,7 @@ const handleSignIn = async () => {
         toast.error(t("auth.toast_enter_credentials"));
         return;
     }
-    if (!turnstileToken.value) {
+    if (captchaEnabled && !turnstileToken.value) {
         toast.error(t("auth.toast_complete_captcha"));
         return;
     }
@@ -180,7 +181,7 @@ const handleSignUp = async () => {
         toast.error(t("auth.strength_ascii_only"));
         return;
     }
-    if (!turnstileToken.value) {
+    if (captchaEnabled && !turnstileToken.value) {
         toast.error(t("auth.toast_complete_captcha"));
         return;
     }
@@ -382,7 +383,7 @@ const handleSubmit = async () => {
                         </div>
 
                         <!-- Turnstile -->
-                        <div class="flex justify-center pt-1">
+                        <div v-if="captchaEnabled" class="flex justify-center pt-1">
                             <Turnstile ref="turnstileRef" v-model="turnstileToken" />
                         </div>
 

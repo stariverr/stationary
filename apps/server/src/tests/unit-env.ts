@@ -12,6 +12,8 @@ const defaults: Record<string, string> = {
     S3_REGION: "auto",
     S3_BUCKET: "stationary-test",
     CDN_BASE_URL: "https://cdn.example.com",
+    // Cloudflare's test secret key: every token passes.
+    TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
 };
 
 for (const [key, value] of Object.entries(defaults)) {

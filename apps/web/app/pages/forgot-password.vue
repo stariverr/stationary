@@ -10,7 +10,7 @@ definePageMeta({
 const config = useRuntimeConfig();
 const { t } = useI18n();
 const { $auth } = useNuxtApp();
-const turnstileSiteKey = config.public.turnstileSiteKey;
+const captchaEnabled = !!config.public.turnstileSiteKey;
 
 type Step = "request" | "reset";
 const currentStep = ref<Step>("request");
@@ -84,7 +84,7 @@ const handleRequestReset = async () => {
         toast.error(t("auth.toast_enter_email"));
         return;
     }
-    if (!turnstileToken.value) {
+    if (captchaEnabled && !turnstileToken.value) {
         toast.error(t("auth.toast_complete_captcha"));
         return;
     }
@@ -129,7 +129,7 @@ const handleResetPassword = async () => {
         toast.error(t("auth.strength_ascii_only"));
         return;
     }
-    if (!turnstileToken.value) {
+    if (captchaEnabled && !turnstileToken.value) {
         toast.error(t("auth.toast_complete_captcha"));
         return;
     }
@@ -207,7 +207,7 @@ const handleResetPassword = async () => {
                         </div>
 
                         <!-- Turnstile -->
-                        <Turnstile ref="turnstileRequestRef" v-model="turnstileToken" />
+                        <Turnstile v-if="captchaEnabled" ref="turnstileRequestRef" v-model="turnstileToken" />
 
                         <button
                             type="submit"
@@ -298,7 +298,7 @@ const handleResetPassword = async () => {
                         </div>
 
                         <!-- Turnstile -->
-                        <Turnstile ref="turnstileResetRef" v-model="turnstileToken" />
+                        <Turnstile v-if="captchaEnabled" ref="turnstileResetRef" v-model="turnstileToken" />
 
                         <button
                             type="submit"

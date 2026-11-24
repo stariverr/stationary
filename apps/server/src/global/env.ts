@@ -50,9 +50,13 @@ const envSchema = v.object({
         v.check((value) => Buffer.from(value, "base64").length === 32, "SECRETS_ENCRYPTION_KEY must be 32 bytes encoded as base64"),
     ),
 
-    /** Cloudflare Turnstile Keys */
-    TURNSTILE_SITE_KEY: v.optional(v.string(), "1x00000000000000000000AA"),
-    TURNSTILE_SECRET_KEY: v.optional(v.string(), "1x0000000000000000000000000000000AA"),
+    /** Cloudflare Turnstile secret key; sign-up, sign-in and password reset skip the captcha while it is unset. */
+    TURNSTILE_SECRET_KEY: v.optional(v.pipe(v.string(), v.nonEmpty())),
+    /** "false" runs without the captcha; otherwise production refuses to start without TURNSTILE_SECRET_KEY. */
+    TURNSTILE_ENABLED: v.pipe(
+        v.optional(v.picklist(["true", "false"]), "true"),
+        v.transform((value) => value === "true"),
+    ),
 
     BETTER_AUTH_URL: v.optional(v.string()),
     BETTER_AUTH_SECRET: v.optional(v.string()),
@@ -113,3 +117,7 @@ const envSchema = v.object({
 });
 
 export const env = v.parse(envSchema, process.env);
+
+if (env.SERVER_ENV === "production" && env.TURNSTILE_ENABLED && !env.TURNSTILE_SECRET_KEY) {
+    throw new Error("TURNSTILE_SECRET_KEY is required in production; set TURNSTILE_ENABLED=false to run without the captcha");
+}

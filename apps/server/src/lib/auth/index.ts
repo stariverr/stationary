@@ -11,6 +11,11 @@ import { Resend } from "resend";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
+const captchaSecretKey = env.TURNSTILE_ENABLED ? env.TURNSTILE_SECRET_KEY : undefined;
+if (!captchaSecretKey) {
+    console.warn("[Auth] Turnstile captcha is off: TURNSTILE_SECRET_KEY is unset or TURNSTILE_ENABLED=false");
+}
+
 const emailRateLimitPlugin = () => ({
     id: "email-rate-limit",
     hooks: {
@@ -165,11 +170,15 @@ export const auth: ReturnType<typeof betterAuth<any>> = betterAuth({
                 }
             },
         }),
-        captcha({
-            provider: "cloudflare-turnstile",
-            secretKey: env.TURNSTILE_SECRET_KEY,
-            endpoints: ["/sign-up/email", "/sign-in/email", "/email-otp/request-password-reset"],
-        }),
+        ...(captchaSecretKey
+            ? [
+                  captcha({
+                      provider: "cloudflare-turnstile",
+                      secretKey: captchaSecretKey,
+                      endpoints: ["/sign-up/email", "/sign-in/email", "/email-otp/request-password-reset"],
+                  }),
+              ]
+            : []),
         emailRateLimitPlugin(),
     ],
     trustedOrigins: env.TRUSTED_ORIGINS,
