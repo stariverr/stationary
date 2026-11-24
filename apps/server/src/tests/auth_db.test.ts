@@ -9,7 +9,7 @@ import { db } from "@/global/db";
 
 /**
  * Drives account bootstrap and the social sign-in entry against a real PostgreSQL.
- * Run with RUN_AUTH_DB_TESTS=1, DB_URL pointing at a disposable instance, and GITHUB_CLIENT_ID set to any value.
+ * Run with RUN_AUTH_DB_TESTS=1, DB_URL pointing at a disposable instance, and GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET set to any value.
  */
 describe.skipIf(process.env.RUN_AUTH_DB_TESTS !== "1")("auth against the database", () => {
     const authIds: string[] = [];

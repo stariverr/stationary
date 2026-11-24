@@ -12,6 +12,9 @@ const defaults: Record<string, string> = {
     S3_REGION: "auto",
     S3_BUCKET: "stationary-test",
     CDN_BASE_URL: "https://cdn.example.com",
+    // GitHub is configured and Google is not, so tests see both cases.
+    GITHUB_CLIENT_ID: "test-github-client-id",
+    GITHUB_CLIENT_SECRET: "test-github-client-secret",
     // Cloudflare's test secret key: every token passes.
     TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
 };

@@ -16,6 +16,20 @@ if (!captchaSecretKey) {
     console.warn("[Auth] Turnstile captcha is off: TURNSTILE_SECRET_KEY is unset or TURNSTILE_ENABLED=false");
 }
 
+/** Social sign-in providers whose credentials are both configured; the others are not registered at all. */
+const socialProviders = {
+    ...(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+        ? { github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } }
+        : {}),
+    ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+        ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+        : {}),
+};
+
+export function isSocialProviderConfigured(provider: string): boolean {
+    return Object.hasOwn(socialProviders, provider);
+}
+
 const emailRateLimitPlugin = () => ({
     id: "email-rate-limit",
     hooks: {
@@ -31,7 +45,7 @@ const emailRateLimitPlugin = () => ({
                     }
 
                     const normalizedEmail = email.trim().toLowerCase();
-                    const emailHash = createHmac("sha256", env.BETTER_AUTH_SECRET || "")
+                    const emailHash = createHmac("sha256", env.AUTH_SECRET)
                         .update(normalizedEmail)
                         .digest("hex");
                     const ip = (ctx.request ? getIP(ctx.request, ctx.context.options) : null) || "unknown-ip";
@@ -87,6 +101,7 @@ const emailRateLimitPlugin = () => ({
 });
 
 export const auth: ReturnType<typeof betterAuth<any>> = betterAuth({
+    secret: env.AUTH_SECRET,
     database: drizzleAdapter(db, {
         provider: "pg",
         schema: {
@@ -182,16 +197,7 @@ export const auth: ReturnType<typeof betterAuth<any>> = betterAuth({
         emailRateLimitPlugin(),
     ],
     trustedOrigins: env.TRUSTED_ORIGINS,
-    socialProviders: {
-        github: {
-            clientId: process.env.GITHUB_CLIENT_ID || "",
-            clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
-        },
-        google: {
-            clientId: process.env.GOOGLE_CLIENT_ID || "",
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-        },
-    },
+    socialProviders,
     user: {
         additionalFields: {
             externalId: {

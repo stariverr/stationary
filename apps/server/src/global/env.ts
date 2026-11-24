@@ -7,6 +7,12 @@ function isCidr(value: string): boolean {
     return rest.length === 0 && family !== 0 && /^\d+$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128);
 }
 
+/** An optional value where an empty string, which Docker Compose passes for an unset `${VAR:-}`, counts as unset. */
+const optionalNonEmpty = v.pipe(
+    v.optional(v.string()),
+    v.transform((value) => value || undefined),
+);
+
 const envSchema = v.object({
     SERVER_ENV: v.optional(v.picklist(["development", "production", "test"]), "development"),
     /** Controls whether the HTTP server process also runs the background queue worker (`all`) or HTTP only (`api`). */
@@ -36,14 +42,16 @@ const envSchema = v.object({
     /** Redis URL */
     REDIS_URL: v.optional(v.string(), "redis://localhost:6379"),
 
-    GITHUB_CLIENT_ID: v.optional(v.string()),
-    GITHUB_CLIENT_SECRET: v.optional(v.string()),
-    GOOGLE_CLIENT_ID: v.optional(v.string()),
-    GOOGLE_CLIENT_SECRET: v.optional(v.string()),
+    /** OAuth app credentials; a social provider is offered only when both of its values are set. */
+    GITHUB_CLIENT_ID: optionalNonEmpty,
+    GITHUB_CLIENT_SECRET: optionalNonEmpty,
+    GOOGLE_CLIENT_ID: optionalNonEmpty,
+    GOOGLE_CLIENT_SECRET: optionalNonEmpty,
     /** Resend API Key */
     RESEND_API_KEY: v.string(),
     RESEND_EMAIL_SENDER: v.string(),
-    AUTH_SECRET: v.string(),
+    /** The app's one secret: signs better-auth sessions and cookies, media and draft-file URLs, and keys the email rate-limit hashes. */
+    AUTH_SECRET: v.pipe(v.string(), v.nonEmpty("AUTH_SECRET is required")),
     /** 32-byte base64 key that encrypts stored credentials such as AI provider API keys (`openssl rand -base64 32`). */
     SECRETS_ENCRYPTION_KEY: v.pipe(
         v.string(),
@@ -51,7 +59,7 @@ const envSchema = v.object({
     ),
 
     /** Cloudflare Turnstile secret key; sign-up, sign-in and password reset skip the captcha while it is unset. */
-    TURNSTILE_SECRET_KEY: v.optional(v.pipe(v.string(), v.nonEmpty())),
+    TURNSTILE_SECRET_KEY: optionalNonEmpty,
     /** "false" runs without the captcha; otherwise production refuses to start without TURNSTILE_SECRET_KEY. */
     TURNSTILE_ENABLED: v.pipe(
         v.optional(v.picklist(["true", "false"]), "true"),
@@ -59,7 +67,6 @@ const envSchema = v.object({
     ),
 
     BETTER_AUTH_URL: v.optional(v.string()),
-    BETTER_AUTH_SECRET: v.optional(v.string()),
 
     TRUSTED_ORIGINS: v.pipe(
         v.optional(v.string(), "http://localhost:4000,http://localhost:9400"),

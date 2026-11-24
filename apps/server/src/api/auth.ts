@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { auth } from "@/lib/auth/index";
+import { auth, isSocialProviderConfigured } from "@/lib/auth/index";
 
 const authRouter = new Hono();
 
@@ -34,13 +34,13 @@ authRouter.get("/mobile-callback", async (c) => {
  * better-auth's sign-in endpoint (/api/auth/sign-in/social) is a POST, but a system browser opened from
  * the app can only follow a link. This route starts the sign-in on the server, forwards the OAuth state
  * cookie, and redirects to the provider. The flow always ends at the mobile callback above.
+ * Only providers whose credentials are configured are accepted.
  */
-const SOCIAL_PROVIDERS = ["github", "google"] as const;
 const MOBILE_CALLBACK_URL = "/api/auth/mobile-callback";
 
 authRouter.get("/login/social/:provider", async (c) => {
     const provider = c.req.param("provider");
-    if (!SOCIAL_PROVIDERS.includes(provider as (typeof SOCIAL_PROVIDERS)[number])) {
+    if (!isSocialProviderConfigured(provider)) {
         return c.text("Unsupported provider", 400);
     }
 
