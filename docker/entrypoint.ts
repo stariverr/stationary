@@ -18,7 +18,7 @@ const webProc = spawn(["node", "/app/web/.output/server/index.mjs"], {
         ...process.env,
         PORT: "3000",
         HOST: "127.0.0.1",
-        NUXT_API_BASE_URL: "http://127.0.0.1:9400",
+        NUXT_API_BASE_URL: "http://127.0.0.1:9400/api",
     },
 });
 

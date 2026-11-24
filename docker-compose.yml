@@ -20,7 +20,7 @@ services:
       AI_BLOCKED_CIDRS: ${AI_BLOCKED_CIDRS:-}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:4000}
-      NUXT_API_BASE_URL: http://127.0.0.1:9400
+      NUXT_API_BASE_URL: http://127.0.0.1:9400/api
       NUXT_PUBLIC_API_BASE_URL: ${NUXT_PUBLIC_API_BASE_URL:-}
       NUXT_PUBLIC_APP_URL: ${NUXT_PUBLIC_APP_URL:-http://localhost:4000}
       NUXT_PUBLIC_CDN_BASE_URL: ${CDN_BASE_URL:-http://localhost:4000}
