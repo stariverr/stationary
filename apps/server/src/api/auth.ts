@@ -31,57 +31,32 @@ authRouter.get("/mobile-callback", async (c) => {
 /**
  * 2. Initiate Social Login for Mobile (GET /api/auth/login/social/:provider)
  *
- * Initiates the social login flow for mobile clients.
- *
- * Why this is needed:
- * - better-auth's sign-in endpoint (/api/auth/sign-in/social) is a POST endpoint requiring JSON payload.
- * - In-app webviews or system browsers opened from a mobile app can only initiate GET requests.
- * - This endpoint serves an HTML wrapper that performs the POST request using fetch
- *   and redirects the webview to the social provider's authorization page.
+ * better-auth's sign-in endpoint (/api/auth/sign-in/social) is a POST, but a system browser opened from
+ * the app can only follow a link. This route starts the sign-in on the server, forwards the OAuth state
+ * cookie, and redirects to the provider. The flow always ends at the mobile callback above.
  */
+const SOCIAL_PROVIDERS = ["github", "google"] as const;
+const MOBILE_CALLBACK_URL = "/api/auth/mobile-callback";
+
 authRouter.get("/login/social/:provider", async (c) => {
     const provider = c.req.param("provider");
-    const callbackURL = c.req.query("callbackURL");
-    return c.html(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Redirecting...</title>
-        </head>
-        <body>
-            <p>Connecting to ${provider}... Please wait.</p>
-            <script>
-                fetch('/api/auth/sign-in/social', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        provider: "${provider}",
-                        callbackURL: "${callbackURL}"
-                    })
-                })
-                .then(res => {
-                    if (!res.ok) {
-                        return res.text().then(text => { throw new Error(text) });
-                    }
-                    return res.json();
-                })
-                .then(data => {
-                    if (data.url) {
-                        window.location.href = data.url;
-                    } else {
-                        document.body.innerHTML = "<p>Error: No redirect URL returned from authentication server.</p>";
-                    }
-                })
-                .catch(err => {
-                    console.error(err);
-                    document.body.innerHTML = "<p>Error: " + err.message + "</p>";
-                });
-            </script>
-        </body>
-        </html>
-    `);
+    if (!SOCIAL_PROVIDERS.includes(provider as (typeof SOCIAL_PROVIDERS)[number])) {
+        return c.text("Unsupported provider", 400);
+    }
+
+    const { headers, response } = await auth.api.signInSocial({
+        body: { provider, callbackURL: MOBILE_CALLBACK_URL, disableRedirect: true },
+        headers: c.req.raw.headers,
+        returnHeaders: true,
+    });
+    if (!response.url) {
+        return c.text("Authentication server returned no redirect URL", 502);
+    }
+
+    for (const cookie of headers.getSetCookie()) {
+        c.header("Set-Cookie", cookie, { append: true });
+    }
+    return c.redirect(response.url, 302);
 });
 
 /**

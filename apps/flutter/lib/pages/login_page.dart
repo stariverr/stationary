@@ -84,11 +84,9 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      final callbackUrl = '${_apiService.baseUrl}/api/auth/mobile-callback';
-      final authUrl =
-          '${_apiService.baseUrl}/api/auth/login/social/$provider?callbackURL=${Uri.encodeComponent(callbackUrl)}';
-
-      final uri = Uri.parse(authUrl);
+      final uri = Uri.parse(
+        '${_apiService.baseUrl}/api/auth/login/social/$provider',
+      );
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
