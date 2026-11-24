@@ -6,7 +6,10 @@
 :4000 {
     # Route all API and authentication traffic to Hono backend
     handle /api/* {
-        reverse_proxy 127.0.0.1:9400
+        reverse_proxy 127.0.0.1:9400 {
+            # The server reads the client IP from this header (CLIENT_IP_HEADER=x-real-ip); it replaces any value the client sent.
+            header_up X-Real-IP {client_ip}
+        }
     }
 
     # Route all other web UI and SSR traffic to Nuxt

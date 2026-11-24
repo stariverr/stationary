@@ -67,6 +67,12 @@ const envSchema = v.object({
     ),
 
     BETTER_AUTH_URL: v.optional(v.string()),
+    /**
+     * One request header that the edge proxy overwrites with the real client IP, e.g. cf-connecting-ip behind
+     * Cloudflare. Clients can send any header, so name only one the proxy always replaces. Unset, no header
+     * is trusted and the per-IP auth rate limits are off.
+     */
+    CLIENT_IP_HEADER: optionalNonEmpty,
 
     TRUSTED_ORIGINS: v.pipe(
         v.optional(v.string(), "http://localhost:4000,http://localhost:9400"),

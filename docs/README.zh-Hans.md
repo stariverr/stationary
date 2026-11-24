@@ -136,6 +136,8 @@ bun run docker:logs # 或: docker compose logs -f
 访问入口：
 - **Stationary 统一入口 (Web & API)**：`http://localhost:4000`
 
+服务端登录相关的按 IP 限流只从一个请求头 `CLIENT_IP_HEADER` 读取客户端 IP，该请求头必须由前置代理覆盖写入。Docker Compose 默认设为 `x-real-ip`，由内置 Caddy 填入与其建立连接的地址。若部署在 Cloudflare 之后，该地址是 Cloudflare 的节点 IP，此时可在只有 Cloudflare 能访问主机的前提下设置 `CLIENT_IP_HEADER=cf-connecting-ip`，或为 Caddy 配置 [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies)（Cloudflare 的 IP 段）与 `client_ip_headers CF-Connecting-IP`。Kubernetes 部署请在 Chart values 中把 `config.CLIENT_IP_HEADER` 设为网关写入的请求头。未设置时不信任任何请求头，按 IP 的限流不生效。
+
 ---
 
 ## ☸️ Kubernetes & GitOps 编排 (k3s + ArgoCD + Helm OCI)

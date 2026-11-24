@@ -1,13 +1,14 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, emailOTP, captcha } from "better-auth/plugins";
-import { createAuthMiddleware, APIError, getIP } from "better-auth/api";
-import { createHmac } from "crypto";
+import { createAuthMiddleware, getIP } from "better-auth/api";
 import { db } from "@/global/db";
 import * as schema from "@/db/schema";
 import { env } from "@/global/env";
 import { kv } from "@/global/kv";
 import { Resend } from "resend";
+import { clientIpOptions } from "./client-ip";
+import { enforceOtpRateLimits } from "./otp-rate-limit";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
@@ -43,57 +44,7 @@ const emailRateLimitPlugin = () => ({
                     if (typeof email !== "string" || !email) {
                         return; // Let Better Auth validate email presence/format
                     }
-
-                    const normalizedEmail = email.trim().toLowerCase();
-                    const emailHash = createHmac("sha256", env.AUTH_SECRET)
-                        .update(normalizedEmail)
-                        .digest("hex");
-                    const ip = (ctx.request ? getIP(ctx.request, ctx.context.options) : null) || "unknown-ip";
-
-                    // 1. Email 60s cooldown (1 / 60s)
-                    const emailCooldownKey = `rate-limit:email:cooldown:${emailHash}`;
-                    const cooldownRes = await kv.consumeFixedWindow(emailCooldownKey, 1, 60);
-                    if (!cooldownRes.allowed) {
-                        const err = new APIError("TOO_MANY_REQUESTS", {
-                            message: "Verification code requested too frequently. Please wait.",
-                            code: "OTP_COOLDOWN",
-                        });
-                        err.headers = {
-                            "Retry-After": String(cooldownRes.retryAfter),
-                            "X-Retry-After": String(cooldownRes.retryAfter),
-                        };
-                        throw err;
-                    }
-
-                    // 2. Email daily limit (15 / 24h)
-                    const emailDailyKey = `rate-limit:email:daily:${emailHash}`;
-                    const dailyRes = await kv.consumeFixedWindow(emailDailyKey, 15, 86400);
-                    if (!dailyRes.allowed) {
-                        const err = new APIError("TOO_MANY_REQUESTS", {
-                            message: "Daily verification code limit exceeded. Please try again later.",
-                            code: "OTP_DAILY_LIMIT",
-                        });
-                        err.headers = {
-                            "Retry-After": String(dailyRes.retryAfter),
-                            "X-Retry-After": String(dailyRes.retryAfter),
-                        };
-                        throw err;
-                    }
-
-                    // 3. IP hourly limit (30 / 1h)
-                    const ipHourlyKey = `rate-limit:ip:hourly:${ip}`;
-                    const ipRes = await kv.consumeFixedWindow(ipHourlyKey, 30, 3600);
-                    if (!ipRes.allowed) {
-                        const err = new APIError("TOO_MANY_REQUESTS", {
-                            message: "IP address hourly limit exceeded. Please try again later.",
-                            code: "IP_HOURLY_LIMIT",
-                        });
-                        err.headers = {
-                            "Retry-After": String(ipRes.retryAfter),
-                            "X-Retry-After": String(ipRes.retryAfter),
-                        };
-                        throw err;
-                    }
+                    await enforceOtpRateLimits(email, ctx.request ? getIP(ctx.request, ctx.context.options) : null);
                 }),
             },
         ],
@@ -112,9 +63,7 @@ export const auth: ReturnType<typeof betterAuth<any>> = betterAuth({
         },
     }),
     advanced: {
-        ipAddress: {
-            ipAddressHeaders: ["cf-connecting-ip"],
-        },
+        ipAddress: clientIpOptions(env.CLIENT_IP_HEADER),
     },
     rateLimit: {
         customStorage: {

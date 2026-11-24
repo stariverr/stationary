@@ -138,6 +138,8 @@ bun run docker:logs # Or: docker compose logs -f
 Access endpoint:
 - **Stationary App (Web & API)**: `http://localhost:4000`
 
+The server reads the client IP for its sign-in rate limits from one header, `CLIENT_IP_HEADER`, that the proxy in front of it overwrites. Docker Compose sets it to `x-real-ip`, which the bundled Caddy fills in with the address that connected to it. Behind Cloudflare that address is Cloudflare's, so either set `CLIENT_IP_HEADER=cf-connecting-ip` when only Cloudflare can reach the host, or configure Caddy's [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies) with Cloudflare's ranges and `client_ip_headers CF-Connecting-IP`. On Kubernetes, set `config.CLIENT_IP_HEADER` in the chart values to the header your gateway sets. Left unset, no header is trusted and the per-IP limits are off.
+
 ---
 
 ## ☸️ Kubernetes & GitOps (k3s + ArgoCD + Helm OCI)
