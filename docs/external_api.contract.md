@@ -62,6 +62,7 @@ For streaming media, the synchronization flow adapts as follows:
 
 - **Endpoint**: `POST /api/task/create`
 - **Content-Type**: `application/json`
+- **Limit**: at most 100 posts per request; a larger batch is rejected with 400. Split it into several requests.
 
 #### Request Payload JSON Schema Example
 

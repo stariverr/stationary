@@ -62,6 +62,7 @@
 
 - **Endpoint**: `POST /api/task/create`
 - **Content-Type**: `application/json`
+- **数量上限**：每次请求最多 100 个帖子，超过时返回 400，需要拆成多次请求。
 
 #### 请求体 Schema (JSON Schema 表达)
 

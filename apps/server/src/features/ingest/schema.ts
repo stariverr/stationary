@@ -136,10 +136,13 @@ export const PostItemSchema = v.pipe(
     })),
 );
 
+/** Each post is saved synchronously inside the request, so a batch is capped to keep the request short. */
+export const MAX_TASK_POSTS = 100;
+
 export const CreateTaskSchema = v.pipe(
     v.object({
         library_id: v.pipe(v.string(), v.uuid()),
-        posts: v.array(PostItemSchema),
+        posts: v.pipe(v.array(PostItemSchema), v.maxLength(MAX_TASK_POSTS, `A task carries at most ${MAX_TASK_POSTS} posts`)),
     }),
     v.check(
         (data) =>
