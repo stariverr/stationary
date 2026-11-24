@@ -18,6 +18,7 @@ import {
 } from "@/db/schema";
 import { s3 } from "@/global/s3";
 import { and, eq, ilike, SQL, sql, count, asc, desc, or, isNull, inArray } from "drizzle-orm";
+import { containsPattern } from "@/lib/utils/like";
 
 import { AuthEnv, ownedLibrary, requireAuth } from "@/lib/auth/middleware";
 import { verifyMediaSignature } from "@/lib/utils/media-signer";
@@ -121,7 +122,7 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
         where.push(isNull(Media.post_id));
     }
     if (keyword) {
-        where.push(or(ilike(Media.title, `%${keyword}%`), ilike(Media.description, `%${keyword}%`))!);
+        where.push(or(ilike(Media.title, containsPattern(keyword)), ilike(Media.description, containsPattern(keyword)))!);
     }
     if (source) {
         where.push(eq(Media.source, source));

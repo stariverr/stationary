@@ -20,6 +20,7 @@ import {
 } from "@/db/schema";
 import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, lte, exists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { containsPattern } from "@/lib/utils/like";
 import { PostService } from "@/features/post/post-service";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { assertPostAccess, PostAccessError } from "@/features/post/access";
@@ -105,7 +106,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
     const where: SQL[] = [eq(Post.library_id, library_id)];
 
     if (keyword) {
-        where.push(ilike(Post.title, `%${keyword}%`));
+        where.push(ilike(Post.title, containsPattern(keyword)));
     }
     if (source) {
         where.push(eq(Post.source, source));
@@ -306,7 +307,7 @@ router.get("/authors", requireAuth, validate("query", PostAuthorsQuerySchema), a
     ];
 
     if (keyword) {
-        whereClause.push(ilike(Author.nickname, `%${keyword}%`));
+        whereClause.push(ilike(Author.nickname, containsPattern(keyword)));
     }
 
     if (author_ids) {
@@ -475,7 +476,7 @@ router.get(
             conditions.push(eq(Media.type, type));
         }
         if (keyword) {
-            conditions.push(ilike(Media.title, `%${keyword}%`));
+            conditions.push(ilike(Media.title, containsPattern(keyword)));
         }
 
         const totalResult = await db

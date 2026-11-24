@@ -7,6 +7,7 @@ import { Code } from "@/lib/code";
 import { DeleteStatus, Library, Media } from "@/db/schema";
 
 import { and, eq, ilike, SQL, count, sql } from "drizzle-orm";
+import { containsPattern } from "@/lib/utils/like";
 import { AuthEnv, ownedLibrary, requireAuth } from "@/lib/auth/middleware";
 import { clearLibraryPreviews } from "@/features/media/preview";
 import { requestScan } from "@/infra/queue/changes";
@@ -80,7 +81,7 @@ router.get("/list", requireAuth, validate("query", LibraryListQuerySchema), asyn
         where.push(eq(Library.id, scopedLibraryId));
     }
     if (keyword) {
-        where.push(ilike(Library.name, `%${keyword}%`));
+        where.push(ilike(Library.name, containsPattern(keyword)));
     }
 
     const libraries = await db

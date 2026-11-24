@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, SQL } from "drizzle-orm";
+import { containsPattern } from "@/lib/utils/like";
 import { db } from "@/global/db";
 import {
     Author,
@@ -92,7 +93,7 @@ export class TrashService {
         ];
 
         if (keyword && keyword.trim()) {
-            const kw = `%${keyword.trim()}%`;
+            const kw = containsPattern(keyword.trim());
             postConditions.push(or(ilike(Post.title, kw), ilike(Post.description, kw))!);
             mediaConditions.push(or(ilike(Media.title, kw), ilike(Media.description, kw))!);
         }

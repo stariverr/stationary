@@ -4,7 +4,8 @@ import { parseModelCapabilities, supportsAiBindingRole } from "@/features/ai/mod
 import { adapterSupportsModel } from "@/features/ai/provider-templates";
 import { canReuseDescription } from "@/features/ai/describe-pipeline";
 import { buildSearchContent } from "@/features/ai/search-document";
-import { escapeLikePattern, HybridSearchService, splitSearchTerms } from "@/features/ai/search";
+import { HybridSearchService, splitSearchTerms } from "@/features/ai/search";
+import { escapeLikePattern } from "@/lib/utils/like";
 import { CohereRerankProvider } from "@/features/ai/providers/cohere-rerank";
 import type { ResolvedModelConfig } from "@/features/ai/types";
 

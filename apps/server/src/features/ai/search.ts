@@ -19,6 +19,7 @@ import { toIsoTimestamp } from "@/lib/utils/time";
 import { classifyAiError, type AiErrorClassification } from "./errors";
 import type { AiBindingRole } from "./model-schema";
 import type { EmbeddingResult } from "./types";
+import { escapeLikePattern } from "@/lib/utils/like";
 
 /**
  * Cosine distance cut-offs for the semantic channels when the embedding model defines none
@@ -88,11 +89,6 @@ const CHANNEL_FOR_ROLE: Partial<Record<AiBindingRole, SearchChannel>> = {
     imageEmbedding: "visual_semantic",
     rerank: "rerank",
 };
-
-/** Escapes LIKE wildcards so a query matches literally. */
-export function escapeLikePattern(text: string): string {
-    return text.replace(/[\\%_]/g, "\\$&");
-}
 
 /** Escapes regular expression syntax so a term matches literally. */
 function escapeRegExp(text: string): string {
