@@ -34,27 +34,29 @@ erDiagram
     Library ||--o{ Media : "contains"
     Author ||--o{ Post : "writes"
     Post ||--o{ Media : "has"
-    Media ||--o{ Track : "references"
-    Track ||--o| File : "owns"
+    Media ||--o{ MediaOriginal : "has"
+    Media ||--o| MediaCover : "has"
+    Media ||--o{ MediaPreview : "has"
+    Media ||--o{ MediaCaption : "has"
+    Media ||--o{ MediaLyrics : "has"
+    MediaOriginal ||--o| AvFile : "described by"
+    AvFile ||--o{ AvStream : "contains"
 ```
 
 ### 2.1 Content Layer
 - **Author**: Platform-wide unique profile (using the compound index of `library_id` + `platform` + `eid`). Stores nickname, signature, platform, and a reference to their avatar file (`avatar_file_id`).
 - **Post**: Belongs to a specific `Library`. Functions as the container for posts synced from social sites, keeping records of platform `eid`, titles, description, tags, and original publishing date (`published_time`).
-- **Media**: Belongs to a specific `Post` or floats as an independent asset (`post_id` is null). Stores stable external identity `eid`, title, description, ordering (`sort_order`), type (IMAGE, VIDEO, LIVE_PHOTO, AUDIO, PDF), and publication time. Media no longer stores physical file URLs; physical resources are resolved through `Track` and `File`.
+- **Media**: Belongs to a specific `Post` or floats as an independent asset (`post_id` is null). Stores stable external identity `eid`, title, description, ordering (`sort_order`), type (IMAGE, VIDEO, LIVE_PHOTO, AUDIO, PDF), and publication time. It also keeps the displayed size and duration probed from its originals. Media stores no file URLs; its files are reached through the asset tables in 2.2.
 
-### 2.2 Asset & Storage Layer (`Track` & `File`)
-- **File**: Points to physical file locations on S3. Uses a UUID as primary key, tracking an optional audit hash, `size`, `path` (the globally unique S3 object key), and `bucket`. The current business model does not reuse one File across multiple entities; each Track, author avatar, library cover, and draft upload gets its own File. Dimensions, duration, and playback format are Track fields, not File fields.
-- **Track**: Connects a `Media` item to its physical `File` records, assigning file roles and formats within that media item. A single logical `Media` item can contain multiple `Track` variants:
-  - `type` (TrackType Enum): `IMAGE`, `VIDEO`, `AUDIO`, `SUBTITLE`.
-  - `purpose` (TrackPurpose Enum):
-    - `CONTENT`: Main asset (the image, video, audio track).
-    - `COVER`: The cover frame of a video or static display.
-    - `THUMBNAIL`: Extracted small preview image.
-    - `PREVIEW`: Low-resolution video or web preview.
-  - `quality` (TrackQuality Enum): `HIGH`, `MEDIUM`, `LOW`; original status is expressed by `is_original`.
-  - `priority` & `source_url`: Used to download, match, and choose priority streams during synchronization.
-- **File & deletion rule**: File records are owned by their current business record. When that record is soft-deleted or replaced, the File is marked `DELETED` in the same transaction. Physical S3 deletion is performed later by the purge worker.
+### 2.2 Asset & Storage Layer (`File` and the media asset tables)
+Each media's files hang off a few tables, one per role. [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) section 3 has the full definitions.
+- **File**: Points to physical file locations on S3. Uses a UUID as primary key, tracking an optional audit hash, `size`, `mime_type`, `path` (the globally unique S3 object key), and `bucket`. A File is never shared: each original, cover, preview, caption or lyrics file, author avatar, library cover, and draft upload gets its own. Dimensions, duration, and codecs live on `media`, `av_file` and `av_stream`, not on File.
+- **media_original**: What the user uploaded or the import fetched, never modified. An imported original carries `source_url` and its stable `source_key`, plus the kind the import declares; `status` turns `COMPLETED` once it is downloaded and probed. Which originals a type needs (one image, one video plus extra audio files, and so on) is checked by the application layer.
+- **media_cover**: At most one per media, for VIDEO, AUDIO and PDF only: a user upload, or a platform cover downloaded from `source_url`.
+- **media_preview**: The AVIF previews the `preview` pipeline renders, one row per `size` (`SMALL`, `MEDIUM`, `LARGE`). A row records the file it was rendered from (`source_file_id`) and the `recipe_version`, and holds either the result or the final failure (`last_error`).
+- **av_file / av_stream**: Container facts and streams of an audio or video original, read by the playback assembly (HLS and DASH).
+- **media_caption / media_lyrics**: Captions (served as WebVTT) and lyrics (served as LRC) of audio and video media, either from a file (`FILE`) or extracted from an original (`EMBEDDED`).
+- **File & deletion rule**: These rows are hard deleted when their asset is removed or replaced, and the files they own are marked `DELETED` in the same transaction. Physical S3 deletion is performed later by the purge worker.
 
 ---
 
@@ -64,7 +66,7 @@ When database foreign keys are disabled, the application layer must enforce refe
 
 ### 3.1 Recycle Bin Semantics (Soft vs. Hard Delete)
 To prevent accidental data loss and guarantee file consistency, the deletion flow is split into two phases:
-- **Move to Recycle Bin (Soft Delete)**: The initial delete of a `Post` or `Media` marks the record as deleted by setting `delete_status = DeleteStatus.DELETED` and setting `delete_time`. Associated `Track` and owned `File` rows are updated to `DELETED` in the same transaction; physical S3 objects are handled later by the purge worker.
+- **Move to Recycle Bin (Soft Delete)**: The initial delete of a `Post` or `Media` marks the record as deleted by setting `delete_status = DeleteStatus.DELETED` and setting `delete_time`. The media's asset rows (2.2) are removed and the `File` rows they own are marked `DELETED` in the same transaction; physical S3 objects are handled later by the purge worker.
 - **Purge Recycle Bin (Hard Delete / Purge via Cron)**:
   1. The worker runtime runs the daily cleanup in-process (`startDailyCleanup`) on startup and every 24 hours, in every deployment. Its first step fetches `File` records that have been in the `DELETED` status for more than 30 days; the others delete uploads left `PENDING` for more than 2 hours and `CANDIDATE` tags with no post, media or alias pointing at them. There is no HTTP trigger. With more than one replica each runs it without a lock: every step only deletes rows that match its condition, so a row another replica already removed is simply not found again and a repeat run has no side effect.
   2. For each expired `File`, the background worker deletes the S3 object and then removes the corresponding database row. A file that fails is logged and retried on the next run. The File is not reused by another business record.
@@ -141,19 +143,10 @@ flowchart TD
 4. **At-least-once**: a run can be repeated after a crash, so handlers must be idempotent.
 5. **Patrol and scans**: on start and every hour each library gets a scan per pipeline, which pages through its media and queues what is missing or stale.
 
-### 6.3 Cover Generation & Reconciliation Specification
+### 6.3 Preview Generation
 
-Cover generation, updating, and reconciliation workflows are governed by the `cover` pipeline and `CoverService` following these specification rules:
-
-1. **Manual Re-generation & Same-Quality Overwrite**:
-   - Manually triggering cover generation for an existing quality (e.g. `LOW` + `MEDIUM`) re-renders the cover frame from source media and uploads the output AVIF to S3, **overwriting the existing S3 key**.
-   - Database `File` metadata (size, dimensions, update time) and `Track` records (`file_id`, `update_time`, `sync_status = COMPLETED`) are updated synchronously.
-2. **Coexistence of Un-targeted Qualities**:
-   - If a media item already possesses `LOW` + `MEDIUM` + `HIGH` cover tracks and a task dispatches only `LOW` + `MEDIUM`, only `LOW` and `MEDIUM` covers are rendered and updated.
-   - The existing `HIGH` cover `Track` and S3 file remain **fully active** (`ACTIVE` state) and are not pruned or mutated.
-3. **`cover` Pipeline Rules**:
-   - **Incremental Reconciliation**: The pipeline only ensures that media items possess cover tracks matching the currently configured library qualities (`library.cover_qualities`).
-   - **No Pruning on Configuration Reduction**: Reducing library cover quality config from `[LOW, MEDIUM, HIGH]` to `[LOW, MEDIUM]` will **never delete** existing `HIGH` cover tracks or S3 files.
-   - **Skip Re-rendering on Config Restoration**: Restoring configuration back to `[LOW, MEDIUM, HIGH]` lets the library scan find the existing `HIGH` cover tracks; those still generated from the unchanged source file count as current and are not rendered again.
-
-
+The `preview` pipeline renders each media's previews ([media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) section 5 has the details):
+- **Source**: VIDEO uses its cover, or a frame of the video; AUDIO uses its cover, or gets no preview; PDF uses its cover, or its first page; IMAGE and LIVE_PHOTO use the image original.
+- **Current previews are not rendered again**: A `media_preview` row is current while its `source_file_id` is the media's current preview source and its `recipe_version` is the current recipe. A change to the cover or originals deletes the media's previews and queues the pipeline; raising the recipe version makes every row stale.
+- **Failures**: A failure on the current source and recipe is stored in `last_error`. Library scans skip it; a change or an explicit requeue retries it.
+- **Regenerating a library**: `POST /api/library/:id/preview-jobs` queues the library; with `force` it first deletes all of the library's previews so every one is rendered again.

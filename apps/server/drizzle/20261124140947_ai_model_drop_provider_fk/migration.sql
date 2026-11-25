@@ -1,0 +1,1 @@
+ALTER TABLE "ai_model" DROP CONSTRAINT "ai_model_provider_id_ai_provider_id_fkey";

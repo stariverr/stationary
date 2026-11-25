@@ -1045,9 +1045,8 @@ export const AiModel = pgTable(
             .primaryKey()
             .notNull()
             .$defaultFn(() => uuidv7.generate()),
-        provider_id: uuid("provider_id")
-            .notNull()
-            .references(() => AiProvider.id, { onDelete: "cascade" }),
+        /** Deleting a provider deletes its models in the same transaction (api/ai.ts). */
+        provider_id: uuid("provider_id").notNull(),
         name: text("name").notNull(), // 模型实际名字，如 qwen3-vl-embedding
         /** Name shown to people, e.g. "Qwen3-VL Embedding". */
         display_name: text("display_name").notNull(),

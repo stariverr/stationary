@@ -34,27 +34,29 @@ erDiagram
     Library ||--o{ Media : "contains"
     Author ||--o{ Post : "writes"
     Post ||--o{ Media : "has"
-    Media ||--o{ Track : "references"
-    Track ||--o| File : "owns"
+    Media ||--o{ MediaOriginal : "has"
+    Media ||--o| MediaCover : "has"
+    Media ||--o{ MediaPreview : "has"
+    Media ||--o{ MediaCaption : "has"
+    Media ||--o{ MediaLyrics : "has"
+    MediaOriginal ||--o| AvFile : "described by"
+    AvFile ||--o{ AvStream : "contains"
 ```
 
 ### 2.1 内容层关系
 - **Author (作者)**：跨平台唯一（通过 `library_id` + `platform` + `eid` 联合唯一）。保存多平台博主的昵称、签名、平台及头像文件引用（`avatar_file_id`）。
 - **Post (帖子/文章)**：属于某一个 `Library`（媒体库）。是内容的逻辑载体，记录源站的 `eid`、标题、描述、标签及原始发布时间 (`published_time`)。
-- **Media**：属于某个 `Post`，或作为独立媒体（`post_id` 为 null）。包含稳定外部身份 `eid`、排序、标题、描述、媒体类型（IMAGE、VIDEO、LIVE_PHOTO、AUDIO、PDF）和发布时间。Media 不再保存物理文件 URL，物理资源统一通过 `Track` 与 `File` 获取。
+- **Media**：属于某个 `Post`，或作为独立媒体（`post_id` 为 null）。包含稳定外部身份 `eid`、排序、标题、描述、媒体类型（IMAGE、VIDEO、LIVE_PHOTO、AUDIO、PDF）和发布时间。还保存从原件探测出的显示尺寸和时长。Media 不保存文件 URL，文件通过 2.2 节的资产表获取。
 
-### 2.2 资产与物理存储层 (Track & File)
-- **File（物理资产表）**：对应 S3 中的真实文件。以 UUID 唯一标识，记录可选的审计 hash、大小 `size`、全局唯一的 S3 对象路径 `path` 和存储桶 `bucket`。当前业务不支持在多个实体之间复用同一个 File；每个 Track、作者头像、媒体库封面和 Draft 上传都使用独立 File。文件尺寸、时长和播放格式属于 Track，而不是 File。
-- **Track (媒体轨道表)**：作为 `Media` 与 `File` 之间的桥梁，表明一个物理文件在当前媒体中扮演的角色和格式。单个逻辑 `Media` 可以包含多个 `Track` 变体：
-  - `type` (TrackType 轨道类型)：`IMAGE` (图片)、`VIDEO` (视频)、`AUDIO` (音频)、`SUBTITLE` (字幕)。
-  - `purpose` (TrackPurpose 轨道用途)：
-    - `CONTENT`：主轨道（如主视频轨、音频轨或原图）。
-    - `COVER`：封面图（如视频对应的封面图）。
-    - `THUMBNAIL`：提取的较小网格缩略图。
-    - `PREVIEW`：低码率的预览流。
-  - `quality` (TrackQuality 轨道画质)：`HIGH`, `MEDIUM`, `LOW`；原始性由 `is_original` 表达。
-  - `priority` (优先级) 与 `source_url` (原始同步 URL)：后台同步下载时用于确定变体解析和流媒体选择的策略。
-- **File 与删除规则**：File 由当前业务记录独占。业务记录被软删除或替换时，在同一事务中将对应 File 标记为 `DELETED`；S3 物理对象由后续 purge 任务清理。
+### 2.2 资产与物理存储层（File 与媒体资产表）
+媒体的文件按用途分在几张表里，完整定义见 [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 3 节。
+- **File（物理资产表）**：对应 S3 中的真实文件。以 UUID 唯一标识，记录可选的审计 hash、大小 `size`、`mime_type`、全局唯一的 S3 对象路径 `path` 和存储桶 `bucket`。File 不在多个记录之间共用：每个原件、封面、预览图、字幕或歌词文件、作者头像、媒体库封面和 Draft 上传都有自己的 File。尺寸、时长和编码信息在 `media`、`av_file`、`av_stream` 上，不在 File 上。
+- **media_original（原件）**：用户上传或导入抓取的文件，从不修改。导入的原件带 `source_url`、稳定的 `source_key` 和导入声明的类型；下载并探测完成后 `status` 变为 `COMPLETED`。每种媒体类型需要哪些原件（一张图片、一个视频加若干音频文件等）由应用层校验。
+- **media_cover（封面）**：每个媒体最多一个，只有 VIDEO、AUDIO、PDF 可以有：用户上传，或从 `source_url` 下载的平台封面。
+- **media_preview（预览图）**：`preview` 流水线生成的 AVIF 预览图，每个 `size`（`SMALL`、`MEDIUM`、`LARGE`）一行。一行记录生成它的文件（`source_file_id`）和 `recipe_version`，保存结果或者最终失败（`last_error`）。
+- **av_file / av_stream**：音视频原件的容器信息和流，供播放组装（HLS、DASH）读取。
+- **media_caption / media_lyrics**：音视频媒体的字幕（以 WebVTT 提供）和歌词（以 LRC 提供），来自文件（`FILE`）或从原件中提取（`EMBEDDED`）。
+- **File 与删除规则**：资产被移除或替换时，这些行被硬删除，它们拥有的 File 在同一事务中标记为 `DELETED`；S3 物理对象由后续 purge 任务清理。
 
 ---
 
@@ -64,7 +66,7 @@ erDiagram
 
 ### 3.1 回收站语义 (软删除与硬删除)
 为提供数据可恢复性并保证物理资产的一致性，删除流程分为两阶段：
-- **进入回收站（软删除）**：`Post` 或 `Media` 的首次删除操作被定义为“软删除”。在表中将 `delete_status` 设置为 `DeleteStatus.DELETED`，并标记删除时间。对应的 Track 和其所属 File 会在同一事务中进入删除状态，S3 对象仍由后续 purge 任务处理。
+- **进入回收站（软删除）**：`Post` 或 `Media` 的首次删除操作被定义为“软删除”。在表中将 `delete_status` 设置为 `DeleteStatus.DELETED`，并标记删除时间。媒体的资产行（2.2 节）在同一事务中删除，它们拥有的 File 标记为 `DELETED`，S3 对象仍由后续 purge 任务处理。
 - **清空回收站 (异步硬删除/Purge via Cron)**：
   1. worker 运行时内置每日清理（`startDailyCleanup`），在启动时及之后每 24 小时运行一次，所有部署方式都一致。除了本节的过期文件，它还会删除超过 2 小时仍为 `PENDING` 的上传草稿，以及没有任何帖子、媒体或别名指向的 `CANDIDATE` 标签。没有 HTTP 触发入口。多副本时每个副本都会运行，不加锁：每一步只删除符合条件的行，别的副本已经删掉的行不会再被查到，重复执行没有副作用。
   2. 该任务检索已被标记为 `DELETED` 且超过 30 天的 `File` 记录。
@@ -142,19 +144,10 @@ flowchart TD
 4. **至少一次**：崩溃后同一次运行可能重复，所以 handler 必须幂等。
 5. **巡检与扫描**：启动时和之后每小时，给每个库的每条流水线入队一次 scan，按页扫描媒体，把缺的或过期的补进队列。
 
-### 6.3 封面生成与调和行为规范 (Cover Generation & Reconciliation Specification)
+### 6.3 预览图生成
 
-媒体封面的生成、更新与调和逻辑由 `cover` 流水线与 `CoverService` 共同维护，遵循以下行为规范：
-
-1. **手动重新生成与同规格覆盖**：
-   - 当对已有封面的媒体手动触发生成某规格（如 `LOW` + `MEDIUM`）时，系统会重新提取渲染源媒体帧，将渲染出的 AVIF 文件上传至 S3 **覆盖原有 S3 路径**。
-   - 数据库中的 `File` 记录（大小、尺寸、更新时间）与 `Track` 记录（`file_id`、`update_time`、`sync_status = COMPLETED`）会被同步更新。
-2. **多规格独立并存**：
-   - 若媒体已存在 `LOW` + `MEDIUM` + `HIGH` 三种规格，而任务仅派发了 `LOW` + `MEDIUM`，系统仅渲染并更新 `LOW` 与 `MEDIUM` 规格。
-   - 已存在的 `HIGH` 规格 `Track` 记录与 S3 文件完全保留（保持 `ACTIVE` 状态），不会受到影响。
-3. **`cover` 流水线规则**：
-   - **增量调和 (Incremental Reconcile)**：流水线只负责补齐当前媒体库配置（`library.cover_qualities`）所要求的规格。
-   - **配置缩减不裁切**：若媒体库配置由 `[LOW, MEDIUM, HIGH]` 缩减为 `[LOW, MEDIUM]`，`cover` 流水线**绝不清理或删除**已有的 `HIGH` 封面。
-   - **配置恢复免重复计算**：若后续重新将配置改回 `[LOW, MEDIUM, HIGH]`，库扫描会找到已有的 `HIGH` 封面；只要它仍是由未变的源文件生成的，就算作最新，不会重新渲染。
-
-
+媒体的预览图由 `preview` 流水线生成，细节见 [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 5 节：
+- **来源**：VIDEO 有封面用封面，否则截一帧；AUDIO 有封面用封面，否则不生成；PDF 有封面用封面，否则取第一页；IMAGE、LIVE_PHOTO 用图片原件。
+- **已是最新的不重新生成**：`media_preview` 行的 `source_file_id` 是媒体当前的预览图来源、`recipe_version` 是当前配方时，这一行就是最新的。封面或原件变化时删除这个媒体的预览图并排入流水线；提高配方版本会让所有行过期。
+- **失败**：在当前来源和配方上的失败记在 `last_error`。媒体库扫描跳过它；变化或显式重新排队时会重试。
+- **整库重新生成**：`POST /api/library/:id/preview-jobs` 把媒体库排入流水线；带 `force` 时先删掉这个库的所有预览图，全部重新生成。
