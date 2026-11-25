@@ -10,7 +10,6 @@
         "test:db": "RUN_DB_TESTS=1 bun test",
         "db:migrate": "bunx drizzle-kit generate && bun run src/db/migrate.ts",
         "db:migrate:sql": "bun run src/db/migrate.ts",
-        "generate:openapi": "bun run src/scripts/generate_openapi.ts",
         "generate:model-catalog": "bun run src/scripts/generate_model_catalog.ts"
     },
     "dependencies": {

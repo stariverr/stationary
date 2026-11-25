@@ -175,7 +175,6 @@
 
 - **网页**：`app/types/post.ts` 等类型定义；`stores/posts.ts`、`stores/media.ts` 的请求和字段映射；直接请求接口的组件（`MediaLightbox`、`MediaEditor`、`MediaCoverPanel`、`PostCreateDialog`、`OrphanMediaPickerDialog`、`MoveItemsBar`、`PostCard`、`MediaCard` 等）。帖子卡片和媒体卡片改用同一个 MediaSummary 映射。
 - **Flutter**：`lib/services/api_service.dart` 的 5 个帖子接口调用（列表、详情、作者、帖子媒体）；`lib/models.dart` 的帖子和媒体模型。
-- **OpenAPI**：`src/scripts/generate_openapi.ts` 按新的 schema 重新生成。
 
 ## 6. 分步实施
 
