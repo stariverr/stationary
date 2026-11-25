@@ -79,4 +79,17 @@ describe("GET /auth/login/social/:provider", () => {
         expect(res.headers.get("Location")).toBe(`/api/auth/mobile-callback?code_challenge=${challenge}`);
         expect(signIn).not.toHaveBeenCalled();
     });
+
+    test("switch_account starts a provider sign-in even in a signed-in browser", async () => {
+        const signIn = mockSignInSocial();
+        spyOn(auth.api, "getSession").mockResolvedValue({ session: { token: "t" }, user: { email: "a@example.com" } } as never);
+
+        const res = await authRouter.request(`/login/social/github?code_challenge=${challenge}&switch_account=1`);
+
+        expect(res.status).toBe(302);
+        expect(res.headers.get("Location")).toBe(authorizeUrl);
+        expect(signIn.mock.calls[0]![0]).toMatchObject({
+            body: { callbackURL: `/api/auth/mobile-callback?code_challenge=${challenge}` },
+        });
+    });
 });

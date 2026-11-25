@@ -31,6 +31,8 @@ export function isSocialProviderConfigured(provider: string): boolean {
     return Object.hasOwn(socialProviders, provider);
 }
 
+export const configuredSocialProviders = Object.keys(socialProviders);
+
 const emailRateLimitPlugin = () => ({
     id: "email-rate-limit",
     hooks: {

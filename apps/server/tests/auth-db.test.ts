@@ -181,6 +181,9 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("auth against the database", (
         const page = await res.text();
         expect(page).toContain(`${id}@example.com`);
         expect(page).toContain(`value="${challenge}"`);
+        // The unit env configures GitHub only.
+        expect(page).toContain(`href="login/social/github?code_challenge=${challenge}&amp;switch_account=1"`);
+        expect(page).not.toContain("login/social/google");
         expect(await codeRecords()).toHaveLength(before);
     });
 
@@ -203,5 +206,18 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("auth against the database", (
 
         expect(res.status).toBe(302);
         expect(res.headers.get("Location")).toBe(`/api/auth/mobile-callback?code_challenge=${challenge}`);
+    });
+
+    test("switching accounts from a signed-in browser goes to the provider", async () => {
+        const { token } = await createAccount();
+
+        const res = await authRouter.request(`http://localhost:9400/login/social/github?code_challenge=${challenge}&switch_account=1`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+
+        expect(res.status).toBe(302);
+        const location = new URL(res.headers.get("Location")!);
+        expect(location.origin + location.pathname).toBe("https://github.com/login/oauth/authorize");
+        await db.delete(BetterVerification).where(eq(BetterVerification.identifier, `auth-state:${location.searchParams.get("state")}`));
     });
 });

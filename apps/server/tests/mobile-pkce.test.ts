@@ -57,11 +57,22 @@ describe("POST /auth/mobile-callback", () => {
 
 describe("mobileConfirmPage", () => {
     test("escapes the email", async () => {
-        const page = String(await mobileConfirmPage('<script>alert(1)</script>"@example.com', challenge));
+        const page = String(await mobileConfirmPage('<script>alert(1)</script>"@example.com', challenge, []));
 
         expect(page).not.toContain("<script>");
         expect(page).toContain("&lt;script&gt;");
         expect(page).toContain(`name="code_challenge" value="${challenge}"`);
+        expect(page).not.toContain("Use another account");
+    });
+
+    test("links every configured provider to a fresh sign-in for the same challenge", async () => {
+        const page = String(await mobileConfirmPage("a@example.com", challenge, ["github", "google"]));
+
+        expect(page).toContain("Use another account");
+        for (const [provider, name] of [["github", "GitHub"], ["google", "Google"]]) {
+            expect(page).toContain(`href="login/social/${provider}?code_challenge=${challenge}&amp;switch_account=1"`);
+            expect(page).toContain(`>Sign in with ${name}</a`);
+        }
     });
 });
 

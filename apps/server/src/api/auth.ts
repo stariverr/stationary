@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import * as v from "valibot";
-import { auth, isSocialProviderConfigured } from "@/lib/auth/index";
+import { auth, configuredSocialProviders, isSocialProviderConfigured } from "@/lib/auth/index";
 import { mobileConfirmPage } from "@/lib/auth/mobile-confirm-page";
 import { CodeChallengeSchema, CodeVerifierSchema, issueMobileAuthCode, redeemMobileAuthCode } from "@/lib/auth/mobile-pkce";
 import { Code } from "@/lib/code";
@@ -26,7 +26,8 @@ const authRouter = new Hono();
  * better-auth's sign-in endpoint (/api/auth/sign-in/social) is a POST, but a system browser opened from
  * the app can only follow a link. This route starts the sign-in on the server, forwards the OAuth state
  * cookie, and redirects to the provider. The flow always ends at the mobile callback, which receives the
- * code challenge. A browser that is already signed in goes straight to the callback and reuses its session.
+ * code challenge. A browser that is already signed in goes straight to the callback and reuses its session,
+ * unless `switch_account=1` asks for a sign-in with the provider anyway.
  * Only providers whose credentials are configured are accepted.
  */
 authRouter.get("/login/social/:provider", async (c) => {
@@ -40,7 +41,7 @@ authRouter.get("/login/social/:provider", async (c) => {
     }
 
     const callbackURL = `/api/auth/mobile-callback?code_challenge=${challenge.output}`;
-    if (await auth.api.getSession({ headers: c.req.raw.headers })) {
+    if (c.req.query("switch_account") !== "1" && (await auth.api.getSession({ headers: c.req.raw.headers }))) {
         return c.redirect(callbackURL, 302);
     }
     const { headers, response } = await auth.api.signInSocial({
@@ -77,7 +78,7 @@ authRouter.get("/mobile-callback", async (c) => {
     }
     c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
     c.header("Cache-Control", "no-store");
-    return c.html(mobileConfirmPage(session.user.email, challenge.output));
+    return c.html(mobileConfirmPage(session.user.email, challenge.output, configuredSocialProviders));
 });
 
 authRouter.post(
