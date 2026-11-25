@@ -352,7 +352,6 @@ export const Post = pgTable(
             .$type<PostEditableField>()
             .default(sql`'{}'`)
             .notNull(),
-        workflow_run_id: text("workflow_run_id"),
         library_id: uuid("library_id").notNull(),
         create_time: temporal("create_time")
             .default(sql`now()`)
@@ -470,7 +469,6 @@ export const Media = pgTable(
             .$type<MediaEditableField>()
             .default(sql`'{}'`)
             .notNull(),
-        workflow_run_id: text("workflow_run_id"),
         create_time: temporal("create_time")
             .default(sql`now()`)
             .notNull(),
