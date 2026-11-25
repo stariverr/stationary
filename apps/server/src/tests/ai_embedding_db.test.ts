@@ -146,6 +146,12 @@ const statusOf = async (status: LibraryEmbeddingSpaceStatus) => (await spaces())
 
 const library = { id: libraryId, owner_id: ownerId };
 
+beforeAll(async () => {
+    if (process.env.RUN_AI_DB_TESTS === "1") await kv.connect();
+});
+
+afterAll(() => kv.close());
+
 describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
     beforeAll(async () => {
         if (process.env.RUN_AI_DB_TESTS !== "1") return;

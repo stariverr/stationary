@@ -15,8 +15,10 @@ import importRouter from "@/api/import";
 import { jobsApp } from "@/api/jobs";
 import healthApp from "@/api/health";
 import { pool } from "@/global/db";
-import { destroyKVStore } from "@/global/kv";
+import { kv } from "@/global/kv";
 import { startWorkerRuntime, type WorkerRuntime } from "@/infra/queue/runtime";
+
+await kv.connect();
 
 let workerRuntime: WorkerRuntime | null = null;
 
@@ -40,7 +42,7 @@ const shutdown = async (reason: string, exitCode = 0) => {
         if (workerRuntime) {
             await workerRuntime.stop();
         }
-        await Promise.allSettled([destroyKVStore(), pool.end()]);
+        await Promise.allSettled([kv.close(), pool.end()]);
         console.log("[Server] Graceful shutdown completed.");
     } catch (err) {
         console.error("[Server] Error during graceful shutdown:", err);

@@ -1,8 +1,9 @@
 import { pool } from "@/global/db";
-import { destroyKVStore } from "@/global/kv";
+import { kv } from "@/global/kv";
 import { startWorkerRuntime } from "@/infra/queue/runtime";
 
 console.log("[Worker] Starting standalone queue worker...");
+await kv.connect();
 
 let isShuttingDown = false;
 const shutdown = async (reason: string, exitCode = 0) => {
@@ -12,7 +13,7 @@ const shutdown = async (reason: string, exitCode = 0) => {
 
     try {
         await workerRuntime.stop();
-        await Promise.allSettled([destroyKVStore(), pool.end()]);
+        await Promise.allSettled([kv.close(), pool.end()]);
         console.log("[Worker] Graceful shutdown completed.");
     } catch (err) {
         console.error("[Worker] Error during graceful shutdown:", err);
