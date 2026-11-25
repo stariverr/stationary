@@ -182,7 +182,7 @@ Track 的格式和展示信息同时存在于独立列、`metadata` JSONB 和 `s
 - Post 下的 Media 常按 `post_id`、active 状态和 `sort_order` 查询；
 - Track 常按 `media_id`、active 状态、同步状态和 priority 查询；
 - 当前部分索引使用 `delete_time`，不一定覆盖 active/recycle 查询条件；
-- Post 的 `(source, eid)` 当前是全局唯一，而 Library 是多租户边界，需要明确帖子身份到底是全局还是库内。
+- ~~Post 的 `(source, eid)` 当前是全局唯一，而 Library 是多租户边界，需要明确帖子身份到底是全局还是库内。~~ 已定为库内：`(library_id, source, eid)`，只约束未删除的行，见 `system_design.zh-Hans.md` 3.2 节。
 
 不能在没有数据和执行计划的情况下盲目增加索引，必须先用代表性数据验证。
 

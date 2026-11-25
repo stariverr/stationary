@@ -64,15 +64,38 @@ Each media's files hang off a few tables, one per role. [media_refactor.zh-Hans.
 
 When database foreign keys are disabled, the application layer must enforce referential integrity and handle deletes explicitly.
 
-### 3.1 Recycle Bin Semantics (Soft vs. Hard Delete)
-To prevent accidental data loss and guarantee file consistency, the deletion flow is split into two phases:
-- **Move to Recycle Bin (Soft Delete)**: The initial delete of a `Post` or `Media` marks the record as deleted by setting `delete_status = DeleteStatus.DELETED` and setting `delete_time`. The media's asset rows (2.2) are removed and the `File` rows they own are marked `DELETED` in the same transaction; physical S3 objects are handled later by the purge worker.
-- **Purge Recycle Bin (Hard Delete / Purge via Cron)**:
-  1. The worker runtime runs the daily cleanup in-process (`startDailyCleanup`) on startup and every 24 hours, in every deployment. Its first step fetches `File` records that have been in the `DELETED` status for more than 30 days; the others delete uploads left `PENDING` for more than 2 hours and `CANDIDATE` tags with no post, media or alias pointing at them. There is no HTTP trigger. With more than one replica each runs it without a lock: every step only deletes rows that match its condition, so a row another replica already removed is simply not found again and a repeat run has no side effect.
-  2. For each expired `File`, the background worker deletes the S3 object and then removes the corresponding database row. A file that fails is logged and retried on the next run. The File is not reused by another business record.
-  3. This soft-deletion state machine guarantees S3 and DB consistency for the owning business record.
+### 3.1 The Recycle Bin and Deletion Are Different
+`Post` and `Media` have three states, set by two columns:
 
-### 3.2 Library Deletion Policy
+| State | `recycle_time` | `delete_status` | What the user sees | Assets and files |
+|---|---|---|---|---|
+| Live | `NULL` | `ACTIVE` | Listed | Kept |
+| In the recycle bin | set | `ACTIVE` | Only in the recycle bin; can be restored | All kept, untouched |
+| Deleted | — | `DELETED` | Nowhere; cannot be restored | Released (see below) |
+
+- **Move to the recycle bin** (`trash`): sets `recycle_time` on the post and its media. Tags, asset rows, files and AI data stay, so a `restore` only clears `recycle_time`.
+- **Delete** (`delete` of one item, deleting from the recycle bin, or emptying it):
+  - Sets `delete_status = DELETED` and `delete_time`, on the post's media too.
+  - In the same transaction it removes tag links, AI data and the media's asset rows (2.2), and marks the `File` rows they own `DELETED`.
+  - An item does not have to be in the recycle bin first.
+  - `Post` and `Media` rows are never removed; they stay as history.
+- **File cleanup** (`startDailyCleanup`):
+  1. The worker runtime runs a daily cleanup in-process, once on startup and then every 24 hours, in every deployment. Besides expired files, it deletes uploads left `PENDING` for more than 2 hours and `CANDIDATE` tags that no post, media or alias points at. There is no HTTP trigger.
+  2. It fetches `File` rows that have been `DELETED` for more than 30 days, deletes each S3 object and then its row. A file that fails is logged and retried on the next run. A File is never reused by another record.
+  3. With several replicas, each runs the cleanup without a lock. Every step deletes only rows that match its condition, and a row another replica already removed is not found again, so a repeated run has no side effect.
+
+### 3.2 Re-import
+A sync program may send the same content again. A post's identity is `(library_id, source, eid)`: each library keeps its own copy of a source item, and holds at most one post that is not deleted (`post_library_source_eid_active_unique`, which constrains `ACTIVE` rows only). When a post is imported again:
+- **A live post**: its metadata is updated. Fields the user edited keep the user's values.
+- **A post in the recycle bin**: it is restored and then updated as usual. Media the import still lists are restored with it.
+- **A deleted post**: it stays as history. The import creates a new post and downloads all of its media again.
+- **Media** follow the same rule: a deleted media, or one the source dropped and later lists again, comes back as a new media as long as the import lists it. Media the source no longer lists are deleted.
+
+Deleting therefore removes content only for now: if the source still has it, the next sync brings it back.
+
+Moving a post to a library that already has a post for the same source item is rejected.
+
+### 3.3 Library Deletion Policy
 To prevent accidental deletion, non-empty libraries (`Library`) do not support direct deletes.
 - **Pre-deletion Check**: Before deleting a `Library` record, the system verifies that there are no `Post` or `Media` items belonging to it, including recycled ones.
 - **Validation**: The deletion is rejected if any content remains under the library. The library can only be deleted when completely empty.
