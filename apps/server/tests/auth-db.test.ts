@@ -37,12 +37,17 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("auth against the database", (
         return { id, token };
     };
 
-    /** Runs the mobile callback for a signed-in browser and returns the one-time code it hands to the app. */
-    const issueCode = async (token: string) => {
-        const res = await authRouter.request(`/mobile-callback?code_challenge=${challenge}`, {
-            headers: { Authorization: `Bearer ${token}` },
+    const confirm = (token: string, headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin" }) =>
+        authRouter.request("http://localhost:9400/mobile-callback", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Bearer ${token}`, ...headers },
+            body: `code_challenge=${challenge}`,
         });
-        expect(res.status).toBe(302);
+
+    /** Confirms the mobile callback for a signed-in browser and returns the one-time code it hands to the app. */
+    const issueCode = async (token: string) => {
+        const res = await confirm(token);
+        expect(res.status).toBe(303);
         const location = new URL(res.headers.get("Location")!);
         expect(location.protocol + location.host).toBe("stationary:auth");
         expect([...location.searchParams.keys()]).toEqual(["code"]);
@@ -56,6 +61,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("auth against the database", (
             body: JSON.stringify({ code, code_verifier: codeVerifier }),
         });
 
+    const codeRecords = () => db.select().from(BetterVerification).where(like(BetterVerification.identifier, "mobile-auth-code:%"));
     const codeRecord = (code: string) => db.select().from(BetterVerification).where(eq(BetterVerification.identifier, `mobile-auth-code:${code}`));
 
     afterAll(async () => {
@@ -157,8 +163,45 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("auth against the database", (
     });
 
     test("the mobile callback refuses a browser without a session", async () => {
-        const res = await authRouter.request(`/mobile-callback?code_challenge=${challenge}`);
+        expect((await authRouter.request(`/mobile-callback?code_challenge=${challenge}`)).status).toBe(401);
+        expect((await confirm(crypto.randomUUID())).status).toBe(401);
+    });
 
-        expect(res.status).toBe(401);
+    test("the mobile callback asks a signed-in browser to confirm before it issues a code", async () => {
+        const { id, token } = await createAccount();
+        const before = (await codeRecords()).length;
+
+        const res = await authRouter.request(`/mobile-callback?code_challenge=${challenge}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+        expect(res.headers.get("Cache-Control")).toBe("no-store");
+        const page = await res.text();
+        expect(page).toContain(`${id}@example.com`);
+        expect(page).toContain(`value="${challenge}"`);
+        expect(await codeRecords()).toHaveLength(before);
+    });
+
+    test("a cross-site confirmation issues no code", async () => {
+        const { token } = await createAccount();
+        const before = (await codeRecords()).length;
+
+        const res = await confirm(token, { "Sec-Fetch-Site": "cross-site", Origin: "https://evil.example.com" });
+
+        expect(res.status).toBe(403);
+        expect(await codeRecords()).toHaveLength(before);
+    });
+
+    test("a browser that is already signed in skips the provider and reaches the confirmation", async () => {
+        const { token } = await createAccount();
+
+        const res = await authRouter.request(`/login/social/github?code_challenge=${challenge}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+
+        expect(res.status).toBe(302);
+        expect(res.headers.get("Location")).toBe(`/api/auth/mobile-callback?code_challenge=${challenge}`);
     });
 });

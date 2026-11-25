@@ -15,6 +15,7 @@ function mockSignInSocial() {
 describe("GET /auth/login/social/:provider", () => {
     afterEach(() => {
         (auth.api.signInSocial as unknown as { mockRestore?: () => void }).mockRestore?.();
+        (auth.api.getSession as unknown as { mockRestore?: () => void }).mockRestore?.();
     });
 
     // The unit env configures GitHub only, so Google stands for a supported but unconfigured provider.
@@ -66,5 +67,16 @@ describe("GET /auth/login/social/:provider", () => {
             body: { provider: "github", callbackURL: `/api/auth/mobile-callback?code_challenge=${challenge}`, disableRedirect: true },
             returnHeaders: true,
         });
+    });
+
+    test("a browser that is already signed in goes straight to the mobile callback", async () => {
+        const signIn = mockSignInSocial();
+        spyOn(auth.api, "getSession").mockResolvedValue({ session: { token: "t" }, user: { email: "a@example.com" } } as never);
+
+        const res = await authRouter.request(`/login/social/github?code_challenge=${challenge}`);
+
+        expect(res.status).toBe(302);
+        expect(res.headers.get("Location")).toBe(`/api/auth/mobile-callback?code_challenge=${challenge}`);
+        expect(signIn).not.toHaveBeenCalled();
     });
 });
