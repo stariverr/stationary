@@ -3,6 +3,7 @@ import authRouter from "@/api/auth";
 import { auth } from "@/lib/auth/index";
 
 const authorizeUrl = "https://github.com/login/oauth/authorize?state=abc";
+const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1zpURmVsHjX7ZLELA";
 
 function mockSignInSocial() {
     const headers = new Headers();
@@ -22,7 +23,7 @@ describe("GET /auth/login/social/:provider", () => {
         async (provider) => {
             const signIn = mockSignInSocial();
 
-            const res = await authRouter.request(`/login/social/${encodeURIComponent(provider)}`);
+            const res = await authRouter.request(`/login/social/${encodeURIComponent(provider)}?code_challenge=${challenge}`);
 
             expect(res.status).toBe(400);
             expect(await res.text()).toBe("Unsupported provider");
@@ -30,24 +31,39 @@ describe("GET /auth/login/social/:provider", () => {
         },
     );
 
+    test.each([
+        ["missing", ""],
+        ["too short", `?code_challenge=${challenge.slice(1)}`],
+        ["too long", `?code_challenge=${challenge}A`],
+        ["not base64url", `?code_challenge=${challenge.slice(1)}+`],
+    ])("rejects a %s code challenge without starting a sign-in", async (_, query) => {
+        const signIn = mockSignInSocial();
+
+        const res = await authRouter.request(`/login/social/github${query}`);
+
+        expect(res.status).toBe(400);
+        expect(await res.text()).toBe("Invalid code_challenge");
+        expect(signIn).not.toHaveBeenCalled();
+    });
+
     test("redirects to the provider and forwards the OAuth state cookies", async () => {
         mockSignInSocial();
 
-        const res = await authRouter.request("/login/social/github");
+        const res = await authRouter.request(`/login/social/github?code_challenge=${challenge}`);
 
         expect(res.status).toBe(302);
         expect(res.headers.get("Location")).toBe(authorizeUrl);
         expect(res.headers.getSetCookie()).toEqual(["better-auth.state=abc; Path=/; HttpOnly", "better-auth.pkce=def; Path=/; HttpOnly"]);
     });
 
-    test("always returns to the mobile callback, whatever the query asks for", async () => {
+    test("always returns to the mobile callback with the code challenge, whatever the query asks for", async () => {
         const signIn = mockSignInSocial();
 
-        await authRouter.request("/login/social/github?callbackURL=https://evil.example.com");
+        await authRouter.request(`/login/social/github?code_challenge=${challenge}&callbackURL=https://evil.example.com`);
 
         expect(signIn).toHaveBeenCalledTimes(1);
         expect(signIn.mock.calls[0]![0]).toMatchObject({
-            body: { provider: "github", callbackURL: "/api/auth/mobile-callback", disableRedirect: true },
+            body: { provider: "github", callbackURL: `/api/auth/mobile-callback?code_challenge=${challenge}`, disableRedirect: true },
             returnHeaders: true,
         });
     });
