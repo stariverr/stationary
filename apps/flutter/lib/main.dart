@@ -54,17 +54,20 @@ class _MainAppState extends State<MainApp> {
   void _initDeepLinkListener() {
     _linkSubscription = _appLinks.uriLinkStream.listen(
       (uri) async {
-        debugPrint(
-          '[Deep Link Received] Scheme: ${uri.scheme}, Host: ${uri.host}, Query: ${uri.queryParameters}',
-        );
+        debugPrint('[Deep Link Received] ${uri.scheme}://${uri.host}');
         if (uri.scheme == 'stationary' && uri.host == 'auth') {
-          final token = uri.queryParameters['token'];
-          if (token != null && token.isNotEmpty) {
-            await _apiService.saveToken(token);
-            setState(() {
-              _isAuthenticated = true;
-            });
+          final code = uri.queryParameters['code'];
+          if (code == null || code.isEmpty) return;
+          try {
+            await _apiService.completeSocialLogin(code);
+          } catch (e) {
+            debugPrint('[Social Sign-In Error] $e');
+            return;
           }
+          if (!mounted) return;
+          setState(() {
+            _isAuthenticated = true;
+          });
         }
       },
       onError: (err) {

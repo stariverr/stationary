@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +18,7 @@ class ApiService {
 
   String? _token;
   String? _customBaseUrl;
+  String? _pendingCodeVerifier;
 
   late final ValueNotifier<String> baseUrlNotifier = ValueNotifier<String>(
     baseUrl,
@@ -145,21 +148,46 @@ class ApiService {
 
   // --- Auth API ---
 
-  Future<String> getSocialLoginUrl(String provider, String callbackUrl) async {
+  /// Starts a social sign-in with PKCE (RFC 7636): keeps a fresh code verifier
+  /// in memory and returns the sign-in URL carrying its S256 challenge.
+  Uri socialLoginUrl(String provider) {
+    final random = Random.secure();
+    final verifier = _base64UrlNoPadding(
+      List<int>.generate(32, (_) => random.nextInt(256)),
+    );
+    _pendingCodeVerifier = verifier;
+    final challenge = _base64UrlNoPadding(
+      sha256.convert(ascii.encode(verifier)).bytes,
+    );
+    return Uri.parse(
+      '$baseUrl/api/auth/login/social/$provider',
+    ).replace(queryParameters: {'code_challenge': challenge});
+  }
+
+  /// Exchanges the one-time code from the `stationary://auth` deep link,
+  /// together with the pending code verifier, for the session token.
+  Future<void> completeSocialLogin(String code) async {
+    final verifier = _pendingCodeVerifier;
+    _pendingCodeVerifier = null;
+    if (verifier == null) {
+      throw Exception('No social sign-in is in progress.');
+    }
     final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/sign-in/social'),
+      Uri.parse('$baseUrl/api/auth/mobile-token'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'provider': provider, 'callbackURL': callbackUrl}),
+      body: jsonEncode({'code': code, 'code_verifier': verifier}),
     );
 
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body) as Map<String, dynamic>;
-      return json['url'] as String;
+      await saveToken(json['data']['token'] as String);
     } else {
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      throw Exception(json['message'] ?? 'Failed to initiate social login.');
+      _parseAndThrowAuthError(response);
     }
   }
+
+  static String _base64UrlNoPadding(List<int> bytes) =>
+      base64UrlEncode(bytes).replaceAll('=', '');
 
   Future<void> login(
     String email,

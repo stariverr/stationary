@@ -84,9 +84,7 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      final uri = Uri.parse(
-        '${_apiService.baseUrl}/api/auth/login/social/$provider',
-      );
+      final uri = _apiService.socialLoginUrl(provider);
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
