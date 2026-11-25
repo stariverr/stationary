@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build artifacts are plain JS, so compile on the builder's own platform; bun crashes under emulation.
-FROM --platform=$BUILDPLATFORM oven/bun:alpine AS build
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-alpine AS build
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml .npmrc ./
 COPY apps/server/package.json apps/server/package.json
@@ -29,7 +29,7 @@ ENV NITRO_PRESET=node-server
 RUN bun run build
 
 # Native runtime dependencies kept external by `bun build` (version pinned from bun.lock)
-FROM oven/bun:alpine AS server-deps
+FROM oven/bun:1.4.5-alpine AS server-deps
 WORKDIR /app
 COPY --from=build /tmp/napi-image.version /tmp/napi-image.version
 RUN bun add --no-save "@napi-rs/image@$(cat /tmp/napi-image.version)"
@@ -48,7 +48,7 @@ EXPOSE 3000
 ENTRYPOINT [ "node", "/app/web/.output/server/index.mjs" ]
 
 # K8s target 2: Bun API / Worker / Migration runner
-FROM oven/bun:alpine AS server-release
+FROM oven/bun:1.4.5-alpine AS server-release
 WORKDIR /app
 ENV NODE_ENV=production
 
@@ -64,7 +64,7 @@ EXPOSE 9400
 ENTRYPOINT [ "bun", "run", "--bun", "/app/server/index.js" ]
 
 # Default release stage: unified runner for single-host Docker Compose (with Caddy)
-FROM oven/bun:alpine AS release
+FROM oven/bun:1.4.5-alpine AS release
 WORKDIR /app
 ENV NODE_ENV=production
 
