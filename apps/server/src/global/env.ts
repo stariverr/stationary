@@ -17,6 +17,11 @@ const envSchema = v.object({
     SERVER_ENV: v.optional(v.picklist(["development", "production", "test"]), "development"),
     /** Controls whether the HTTP server process also runs the background queue worker (`all`) or HTTP only (`api`). */
     SERVER_ROLE: v.optional(v.picklist(["all", "api"]), "all"),
+    /** Port the HTTP server listens on */
+    PORT: v.pipe(
+        v.optional(v.string(), "9400"),
+        v.transform((v) => parseInt(v, 10)),
+    ),
 
     /** PostgreSQL URL */
     DB_URL: v.string(),

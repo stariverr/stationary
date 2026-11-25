@@ -14,7 +14,7 @@
         "test:orphan-tags:db": "RUN_ORPHAN_TAGS_DB_TESTS=1 bun test src/tests/orphan_tags_db.test.ts",
         "build": "bun build src/index.ts src/worker.ts src/db/migrate.ts --outdir ./dist --target bun --external @napi-rs/image",
         "start:worker": "bun run src/worker.ts",
-        "test:unit": "bun test --preload ./src/tests/unit-env.ts src/tests/health.test.ts src/tests/queue_pipelines.test.ts src/tests/source_errors.test.ts src/tests/delete_service.test.ts",
+        "test:unit": "bun test --preload ./src/tests/unit-env.ts src/tests/health.test.ts src/tests/queue_pipelines.test.ts src/tests/source_errors.test.ts src/tests/delete_service.test.ts src/tests/app_errors.test.ts",
         "db:migrate": "bunx drizzle-kit generate && bun run src/db/migrate.ts",
         "db:migrate:sql": "bun run src/db/migrate.ts",
         "generate:openapi": "bun run src/scripts/generate_openapi.ts",
