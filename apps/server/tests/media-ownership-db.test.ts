@@ -28,15 +28,15 @@ import { db } from "@/global/db";
 
 /**
  * Ownership of imported media and the editor's repairs (docs/failure_handling.zh-Hans.md, 8, 9.1): what the user
- * deletes, replaces or edits stays that way through later imports. Run with RUN_DOWNLOAD_DB_TESTS=1 and DB_URL pointing
+ * deletes, replaces or edits stays that way through later imports. Run with RUN_DB_TESTS=1 and DB_URL pointing
  * at a disposable instance.
  */
-const databaseTest = process.env.RUN_DOWNLOAD_DB_TESTS === "1" ? test : test.skip;
+const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 let libraryId = crypto.randomUUID();
 
 afterEach(async () => {
-    if (process.env.RUN_DOWNLOAD_DB_TESTS !== "1") return;
+    if (process.env.RUN_DB_TESTS !== "1") return;
     const media = await db.select({ id: Media.id }).from(Media).where(eq(Media.library_id, libraryId));
     const mediaIds = media.map((row) => row.id);
     const posts = await db.select({ id: Post.id }).from(Post).where(eq(Post.library_id, libraryId));
@@ -252,10 +252,13 @@ describe("media ownership", () => {
         const { mediaId } = await importPost(crypto.randomUUID(), LIVE_PHOTO);
         const [image, video] = await originalsOf(mediaId).then((rows) => rows.sort((a, b) => a.source_key!.localeCompare(b.source_key!)));
         await fail(MediaOriginal, image!.id, SourceErrorKind.NETWORK);
-        await fail(MediaOriginal, video!.id, SourceErrorKind.SOURCE_UNAVAILABLE);
+        // A single-source retry also tries a refused link again (9.1); an unreadable file needs a new one.
+        await fail(MediaOriginal, video!.id, SourceErrorKind.UNREADABLE);
         await db.transaction((tx) => refreshMediaSyncStatus(tx, [mediaId]));
 
-        await expect(retrySource(await mediaOf(mediaId), "original", video!.id)).rejects.toThrow("network or server error");
+        await expect(retrySource(await mediaOf(mediaId), "original", video!.id)).rejects.toThrow(
+            "Only a source whose download failed can be retried",
+        );
         await retrySource(await mediaOf(mediaId), "original", image!.id);
 
         expect((await originalsOf(mediaId)).find((original) => original.id === image!.id)).toMatchObject({
@@ -264,7 +267,7 @@ describe("media ownership", () => {
         });
         expect((await originalsOf(mediaId)).find((original) => original.id === video!.id)).toMatchObject({
             status: SyncStatus.FAILED,
-            error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
+            error_kind: SourceErrorKind.UNREADABLE,
         });
         expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.PENDING);
         const queued = await db.select().from(JobQueue).where(eq(JobQueue.subject_id, mediaId));

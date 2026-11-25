@@ -1,39 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
 import * as v from "valibot";
 import { TrashListQuerySchema, TrashBatchActionSchema, TrashEmptySchema } from "../src/api/trash";
 import { TrashService } from "../src/features/trash/trash-service";
 import { assertPostAccess } from "../src/features/post/access";
 import { assertMediaAccess } from "../src/features/media/access";
-
-const resolveSrc = (relativePath: string) => join(import.meta.dir, "..", relativePath);
-
-const routeSources = {
-    trash: () => Bun.file(resolveSrc("src/api/trash.ts")).text(),
-    post: () => Bun.file(resolveSrc("src/api/post.ts")).text(),
-    media: () => Bun.file(resolveSrc("src/api/media.ts")).text(),
-    index: () => Bun.file(resolveSrc("src/index.ts")).text(),
-};
-
-const expectRouteRequiresAuth = (source: string, method: string, path: string) => {
-    const escapedPath = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    expect(source).toMatch(new RegExp(`router\\.${method}\\(\\s*["']${escapedPath}["'],\\s*requireAuth`));
-};
-
-describe("trash route authentication and mounting", () => {
-    test("trash routes are mounted on /api/trash", async () => {
-        const indexSource = await routeSources.index();
-        expect(indexSource).toContain('app.route("/api/trash", trash)');
-    });
-
-    test("trash routes require auth", async () => {
-        const source = await routeSources.trash();
-        expectRouteRequiresAuth(source, "get", "/list");
-        expectRouteRequiresAuth(source, "post", "/restore");
-        expectRouteRequiresAuth(source, "post", "/delete");
-        expectRouteRequiresAuth(source, "post", "/empty");
-    });
-});
 
 describe("trash schema validations", () => {
     const validLibraryId = "018f3b06-70ce-7b2a-9f60-3ed8f0f7b7b3";

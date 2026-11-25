@@ -1,16 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
-import { Library, Media, MediaType, Post, SyncStatus } from "@/db/schema";
+import { JobQueue, Library, Media, MediaType, Post, SyncStatus } from "@/db/schema";
 import { refreshPostSyncStatus } from "@/features/media/composition";
 import { restorePost, trashPost } from "@/features/post/lifecycle";
 import { db } from "@/global/db";
 
-const databaseTest = process.env.RUN_POST_STATUS_DB_TESTS === "1" ? test : test.skip;
+const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 let libraryId = crypto.randomUUID();
 
 afterEach(async () => {
-    if (process.env.RUN_POST_STATUS_DB_TESTS !== "1") return;
+    if (process.env.RUN_DB_TESTS !== "1") return;
+    await db.delete(JobQueue).where(eq(JobQueue.library_id, libraryId));
     await db.delete(Media).where(eq(Media.library_id, libraryId));
     await db.delete(Post).where(eq(Post.library_id, libraryId));
     await db.delete(Library).where(eq(Library.id, libraryId));

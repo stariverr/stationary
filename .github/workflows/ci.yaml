@@ -5,18 +5,27 @@ on:
     branches:
       - main
   push:
+  # The release workflow runs these checks on the tag it publishes.
+  workflow_call:
+    inputs:
+      ref:
+        description: "Ref to check out"
+        required: true
+        type: string
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   lint-and-typecheck:
-    name: Lint, Typecheck & Unit Tests
+    name: Lint & Typecheck
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -32,5 +41,41 @@ jobs:
       - name: Lint
         run: bunx oxlint
 
-      - name: Unit Tests
-        run: bun run --cwd apps/server test:unit
+  test:
+    name: Server Tests
+    runs-on: ubuntu-latest
+    # The media tools match the production image, which renders previews with ImageMagick 7 and FFmpeg.
+    container: oven/bun:1.4.5-alpine
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stationary_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+    env:
+      DB_URL: postgresql://postgres:postgres@postgres:5432/stationary_test
+      REDIS_URL: redis://redis:6379
+    steps:
+      - name: Install Media Tools
+        run: apk add --no-cache git ffmpeg imagemagick imagemagick-heic imagemagick-jxl
+
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile --filter @stationary/server
+
+      - name: Migrate Database
+        run: bun run --cwd apps/server db:migrate:sql
+
+      - name: Tests
+        run: bun run --cwd apps/server test:db

@@ -36,7 +36,7 @@ import type {
 } from "@/infra/queue/types";
 import { QueueWorker, type QueueWorkerOptions } from "@/infra/queue/worker";
 
-const databaseTest = process.env.RUN_QUEUE_DB_TESTS === "1" ? test : test.skip;
+const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 /**
  * Every row these tests create belongs to a random library id and outranks real work, so claims pick them first.
@@ -46,7 +46,7 @@ const TEST_PRIORITY = 32_000;
 let libraryId = crypto.randomUUID();
 
 afterEach(async () => {
-    if (process.env.RUN_QUEUE_DB_TESTS !== "1") return;
+    if (process.env.RUN_DB_TESTS !== "1") return;
     await db.delete(JobQueue).where(eq(JobQueue.library_id, libraryId));
     await db.delete(Media).where(eq(Media.library_id, libraryId));
     await db.delete(Library).where(eq(Library.id, libraryId));

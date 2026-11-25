@@ -351,8 +351,8 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 ### 9.5 测试
 
-- `bun test`：单元测试，包括 `queue_pipelines.test.ts`（声明表、加锁顺序）和 `queue_failures.test.ts`。
-- `bun run test:queue:db`、`bun run test:ai:db`：在真实 Postgres 上测认领、fence、中断、暂停和向量流水线，需要带 `vector`、`pg_trgm`、`unaccent` 扩展的测试库。
+- `bun test`：单元测试，包括 `tests/queue-pipelines.test.ts`（声明表、加锁顺序）和 `tests/queue-failures.test.ts`。
+- `bun run test:db`：再加上真实 Postgres 上的测试（认领、fence、中断、暂停和向量流水线等），需要带 `vector`、`pg_trgm`、`unaccent` 扩展的测试库，`DB_URL` 指向它。CI 用 Postgres 服务容器跑这一组。
 
 ## 10. 已知取舍
 

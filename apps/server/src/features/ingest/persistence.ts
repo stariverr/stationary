@@ -120,6 +120,7 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             source: postData.platform,
             title: postData.title,
             description: postData.description,
+            published_time: postData.published_time,
             tags: postData.tags,
             author_name: postData.author.name,
             author_external_id: postData.author.external_id || "",

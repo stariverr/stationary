@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
-import { Library, Media, MediaCover, MediaOriginal, MediaType, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
+import { JobQueue, Library, Media, MediaCover, MediaOriginal, MediaType, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
 import { downloadPipeline } from "@/features/ingest/download-pipeline";
 import { syncImportedSources } from "@/features/ingest/media-sources";
 import { refreshMediaSyncStatus } from "@/features/media/composition";
@@ -13,15 +13,15 @@ import type { ReconcileContext } from "@/infra/queue/types";
 
 /**
  * Download failure handling (docs/failure_handling.zh-Hans.md, 4 and 5) against a local HTTP server that answers with
- * the status in its path. Run with RUN_DOWNLOAD_DB_TESTS=1 and DB_URL pointing at a disposable instance.
+ * the status in its path. Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */
-const databaseTest = process.env.RUN_DOWNLOAD_DB_TESTS === "1" ? test : test.skip;
+const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 const hits = new Map<string, number>();
 let server: ReturnType<typeof Bun.serve> | undefined;
 
 beforeAll(() => {
-    if (process.env.RUN_DOWNLOAD_DB_TESTS !== "1") return;
+    if (process.env.RUN_DB_TESTS !== "1") return;
     server = Bun.serve({
         port: 0,
         fetch(request) {
@@ -37,9 +37,10 @@ afterAll(() => server?.stop(true));
 let libraryId = crypto.randomUUID();
 
 afterEach(async () => {
-    if (process.env.RUN_DOWNLOAD_DB_TESTS !== "1") return;
+    if (process.env.RUN_DB_TESTS !== "1") return;
     const media = db.select({ id: Media.id }).from(Media).where(eq(Media.library_id, libraryId));
     for (const table of [MediaOriginal, MediaCover]) await db.delete(table).where(inArray(table.media_id, media));
+    await db.delete(JobQueue).where(eq(JobQueue.library_id, libraryId));
     await db.delete(Media).where(eq(Media.library_id, libraryId));
     await db.delete(Post).where(eq(Post.library_id, libraryId));
     await db.delete(Library).where(eq(Library.id, libraryId));

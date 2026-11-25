@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
 import libraryRouter from "@/api/library";
-import { DeleteStatus, ExternalApiToken, Library, Post, User } from "@/db/schema";
+import { DeleteStatus, ExternalApiToken, JobQueue, Library, Post, User } from "@/db/schema";
 import { ApiTokenService } from "@/features/auth/api-token";
 import { db } from "@/global/db";
 
 /**
  * Drives the library routes through real API tokens against a real PostgreSQL.
- * Run with RUN_LIBRARY_DB_TESTS=1 and DB_URL pointing at a disposable instance.
+ * Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */
-describe.skipIf(process.env.RUN_LIBRARY_DB_TESTS !== "1")("Library access control", () => {
+describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Library access control", () => {
     const missingLibraryId = crypto.randomUUID();
     const libraryIds: string[] = [];
     const userIds: string[] = [];
@@ -84,6 +84,7 @@ describe.skipIf(process.env.RUN_LIBRARY_DB_TESTS !== "1")("Library access contro
     });
 
     afterAll(async () => {
+        await db.delete(JobQueue).where(inArray(JobQueue.library_id, libraryIds));
         await db.delete(Post).where(inArray(Post.library_id, libraryIds));
         await db.delete(ExternalApiToken).where(inArray(ExternalApiToken.owner_id, userIds));
         await db.delete(Library).where(inArray(Library.id, libraryIds));

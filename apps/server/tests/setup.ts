@@ -1,3 +1,7 @@
+/**
+ * Preloaded by bunfig.toml for every test file: fills in the environment the modules need to load. Tests that need
+ * PostgreSQL and Redis run only with RUN_DB_TESTS=1 and DB_URL / REDIS_URL pointing at disposable instances.
+ */
 const defaults: Record<string, string> = {
     SERVER_ENV: "test",
     DB_URL: "postgresql://postgres:postgres@127.0.0.1:5432/stationary_test",

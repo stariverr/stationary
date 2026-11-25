@@ -1,19 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 
-Object.assign(process.env, {
-    AUTH_SECRET: "test-auth-secret",
-    SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-    RESEND_API_KEY: "test-resend-key",
-    S3_ENDPOINT: "http://localhost:9000",
-    S3_ACCESS_KEY_ID: "test-access-key",
-    S3_SECRET_ACCESS_KEY: "test-secret-key",
-    S3_REGION: "test-region",
-    S3_BUCKET: "test-bucket",
-    CDN_BASE_URL: "http://localhost:9000/test-bucket",
-    DB_URL: "postgres://test:test@localhost:5432/test",
-});
-
 describe("task time fields", () => {
     test("accepts published_time for posts and media", async () => {
         const taskApi = await import("../src/api/task");

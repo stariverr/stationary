@@ -37,17 +37,17 @@ import { markChanged, requestScan, requeue } from "@/infra/queue/changes";
 import { pipelineHandlers } from "@/infra/queue/handlers";
 import { Aspect, queueName } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
-import { pipelineStatus } from "@/infra/queue/status";
+import { pipelineStatus, retryFailures } from "@/infra/queue/status";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
 import { QueueWorker } from "@/infra/queue/worker";
 
 /**
  * Exercises the AI pipelines on the reconcile queue against a real PostgreSQL with pgvector and Redis: search
  * documents, batched vectors, vector search and space switching. Provider HTTP calls are answered by a fake
- * DashScope. Run with RUN_AI_DB_TESTS=1 and DB_URL / REDIS_URL pointing at disposable instances; the queue worker
+ * DashScope. Run with RUN_DB_TESTS=1 and DB_URL / REDIS_URL pointing at disposable instances; the queue worker
  * claims every due row of the database.
  */
-const databaseTest = process.env.RUN_AI_DB_TESTS === "1" ? test : test.skip;
+const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 const ownerId = crypto.randomUUID();
 const libraryId = crypto.randomUUID();
@@ -147,14 +147,14 @@ const statusOf = async (status: LibraryEmbeddingSpaceStatus) => (await spaces())
 const library = { id: libraryId, owner_id: ownerId };
 
 beforeAll(async () => {
-    if (process.env.RUN_AI_DB_TESTS === "1") await kv.connect();
+    if (process.env.RUN_DB_TESTS === "1") await kv.connect();
 });
 
 afterAll(() => kv.close());
 
 describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
     beforeAll(async () => {
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         fakeDashScope();
         await db.insert(Library).values({ id: libraryId, name: "AI test", description: "", owner_id: ownerId });
         await db.insert(Media).values(
@@ -207,7 +207,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
 
     afterAll(async () => {
         globalThis.fetch = originalFetch;
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         await db.delete(JobQueue).where(eq(JobQueue.library_id, libraryId));
         await db.delete(AssetEmbedding).where(eq(AssetEmbedding.library_id, libraryId));
         await db.delete(AssetSearchDocument).where(eq(AssetSearchDocument.library_id, libraryId));
@@ -442,13 +442,17 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         expect(space?.lastError?.message).toContain("bad input");
         expect(status.coverage).toMatchObject({ eligible: 3, covered: 3, missing: 0 });
 
-        // A scan skips the failure while its input is unchanged; processing the library queues it again.
+        // A scan skips the failure while its input is unchanged, and so does processing the library: a bulk retry leaves
+        // input failures. A retry aimed at the media runs it again.
         const spaceRow = (await spaces()).find((row) => row.space_id === spaceId)!;
         const scanned = await pipelineHandlers["ai.text"].scanPage(libraryId, null, 100, spaceRow.id);
         expect(scanned.subjectIds).not.toContain(mediaIds.dog);
         const requestsBefore = requests.length;
         rejectedText = null;
         await processLibraryAi(libraryId);
+        await drain(libraryId);
+        expect(requests.length).toBe(requestsBefore);
+        await retryFailures(libraryId, "ai.text", { subjectIds: [mediaIds.dog] });
         await drain(libraryId);
         expect(requests.length).toBe(requestsBefore + 1);
         const retried = await vectorOf(mediaIds.dog);
@@ -578,7 +582,7 @@ describe("AI search reranking (PostgreSQL + Redis)", () => {
     let rerankProviderId = "";
 
     beforeAll(async () => {
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         fakeDashScope();
         const [provider] = await db
             .insert(AiProvider)
@@ -634,7 +638,7 @@ describe("AI search reranking (PostgreSQL + Redis)", () => {
 
     afterAll(async () => {
         globalThis.fetch = originalFetch;
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         await db.delete(AssetSearchDocument).where(eq(AssetSearchDocument.library_id, rerankLibraryId));
         await db.delete(Media).where(eq(Media.library_id, rerankLibraryId));
         await db.delete(Library).where(eq(Library.id, rerankLibraryId));
@@ -716,7 +720,7 @@ describe("Multilingual keyword search (PostgreSQL)", () => {
         );
 
     beforeAll(async () => {
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         await db.insert(Library).values({ id: keywordLibraryId, name: "Keyword search test", description: "", owner_id: keywordOwnerId });
         const entries = Object.entries(docs) as Array<[keyof typeof docs, { title: string; content: string }]>;
         await db.insert(Media).values(
@@ -744,7 +748,7 @@ describe("Multilingual keyword search (PostgreSQL)", () => {
     });
 
     afterAll(async () => {
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         await db.delete(AssetSearchDocument).where(eq(AssetSearchDocument.library_id, keywordLibraryId));
         await db.delete(Media).where(eq(Media.library_id, keywordLibraryId));
         await db.delete(Library).where(eq(Library.id, keywordLibraryId));
@@ -780,7 +784,7 @@ describe("AI description (PostgreSQL + Redis)", () => {
     let enrichProviderId = "";
 
     beforeAll(async () => {
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         const [provider] = await db
             .insert(AiProvider)
             .values({
@@ -851,7 +855,7 @@ describe("AI description (PostgreSQL + Redis)", () => {
     });
 
     afterAll(async () => {
-        if (process.env.RUN_AI_DB_TESTS !== "1") return;
+        if (process.env.RUN_DB_TESTS !== "1") return;
         await db.delete(JobQueue).where(eq(JobQueue.library_id, enrichLibraryId));
         await db.delete(AssetAiMetadata).where(eq(AssetAiMetadata.library_id, enrichLibraryId));
         await db.delete(AssetSearchDocument).where(eq(AssetSearchDocument.library_id, enrichLibraryId));

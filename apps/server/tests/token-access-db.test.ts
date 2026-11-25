@@ -8,9 +8,9 @@ import { db } from "@/global/db";
 
 /**
  * Drives the token routes through real API tokens against a real PostgreSQL.
- * Run with RUN_TOKEN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
+ * Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */
-describe.skipIf(process.env.RUN_TOKEN_DB_TESTS !== "1")("API token access control", () => {
+describe.skipIf(process.env.RUN_DB_TESTS !== "1")("API token access control", () => {
     const libraryIds: string[] = [];
     const userIds: string[] = [];
 

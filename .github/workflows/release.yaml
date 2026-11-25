@@ -22,29 +22,9 @@ concurrency:
 jobs:
   verify:
     name: Verify Build & Tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Release Tag
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.5"
-
-      - name: Install Dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Lint
-        run: bunx oxlint
-
-      - name: Unit Tests
-        run: bun run --cwd apps/server test:unit
+    uses: ./.github/workflows/ci.yaml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
   publish:
     name: Publish Images & OCI Chart

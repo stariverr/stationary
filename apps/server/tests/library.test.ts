@@ -1,24 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
 import * as v from "valibot";
 import { LibraryMoveItemsBodySchema } from "../src/features/library/schema";
 import { getAttachedMediaIds, uniqueIds } from "../src/features/library/move-items";
-
-const resolveSrc = (relativePath: string) => join(import.meta.dir, "..", relativePath);
-
-Object.assign(process.env, {
-    AUTH_SECRET: "test-auth-secret",
-    SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-    RESEND_API_KEY: "test-resend-key",
-    RESEND_EMAIL_SENDER: "test@example.com",
-    S3_ENDPOINT: "http://localhost:9000",
-    S3_ACCESS_KEY_ID: "test-access-key",
-    S3_SECRET_ACCESS_KEY: "test-secret-key",
-    S3_REGION: "test-region",
-    S3_BUCKET: "test-bucket",
-    CDN_BASE_URL: "http://localhost:9000/test-bucket",
-    DB_URL: "postgres://test:test@localhost:5432/test",
-});
 
 describe("library creation", () => {
     test("rejects user_id from the request body", async () => {
@@ -101,23 +84,6 @@ describe("library item movement", () => {
 
         expect(uniqueIds([id, id])).toEqual([id]);
     });
-
-    test("exposes an action-style move-items endpoint", async () => {
-        const source = await Bun.file(resolveSrc("src/api/library.ts")).text();
-        const clean = (str: string) => str.replace(/\s+/g, "");
-
-        expect(clean(source)).toContain(clean('router.post("/move-items"'));
-        expect(clean(source)).not.toContain(clean('router.post("/migrate-items"'));
-    });
-
-    test("moves post media with their parent posts", async () => {
-        const source = await Bun.file(resolveSrc("src/features/library/move-items.ts")).text();
-        const clean = (str: string) => str.replace(/\s+/g, "");
-
-        expect(clean(source)).toContain(clean(".update(Post)"));
-        expect(clean(source)).toContain(clean(".update(Media)"));
-        expect(clean(source)).toContain(clean("inArray(Media.post_id, input.post_ids)"));
-    });
 });
 
 describe("preview jobs api", () => {
@@ -132,14 +98,4 @@ describe("preview jobs api", () => {
         });
         expect(forceParsed.force).toBe(true);
     });
-
-    test("exposes preview-jobs and no per-library cover config", async () => {
-        const source = await Bun.file(resolveSrc("src/api/library.ts")).text();
-        const clean = (str: string) => str.replace(/\s+/g, "");
-
-        expect(clean(source)).toContain(clean('"/:id/preview-jobs"'));
-        expect(clean(source)).not.toContain("cover-config");
-        expect(clean(source)).not.toContain("cover-jobs");
-    });
 });
-

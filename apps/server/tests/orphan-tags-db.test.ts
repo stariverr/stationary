@@ -7,9 +7,9 @@ import { db } from "@/global/db";
 
 /**
  * The sweep runs across the whole database, so only run it against a disposable instance:
- * RUN_ORPHAN_TAGS_DB_TESTS=1 with DB_URL pointing at it.
+ * RUN_DB_TESTS=1 with DB_URL pointing at it.
  */
-describe.skipIf(process.env.RUN_ORPHAN_TAGS_DB_TESTS !== "1")("sweepOrphanTags", () => {
+describe.skipIf(process.env.RUN_DB_TESTS !== "1")("sweepOrphanTags", () => {
     const libraryId = crypto.randomUUID();
     const twoDaysAgo = Temporal.Now.instant().subtract({ hours: 48 });
 

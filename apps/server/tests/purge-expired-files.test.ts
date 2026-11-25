@@ -2,23 +2,9 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
-Object.assign(process.env, {
-    AUTH_SECRET: "test-auth-secret",
-    SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-    RESEND_API_KEY: "test-resend-key",
-    RESEND_EMAIL_SENDER: "test@example.com",
-    S3_ENDPOINT: "http://localhost:9000",
-    S3_ACCESS_KEY_ID: "test-access-key",
-    S3_SECRET_ACCESS_KEY: "test-secret-key",
-    S3_REGION: "test-region",
-    S3_BUCKET: "test-bucket",
-    CDN_BASE_URL: "http://localhost:9000/test-bucket",
-    DB_URL: "postgres://test:test@localhost:5432/test",
-});
-
-const { db } = await import("@/global/db");
-const { s3 } = await import("@/global/s3");
-const { purgeExpiredFiles } = await import("@/features/trash/purge-expired-files");
+import { purgeExpiredFiles } from "@/features/trash/purge-expired-files";
+import { db } from "@/global/db";
+import { s3 } from "@/global/s3";
 
 const dialect = new PgDialect();
 const file = { id: "018f0000-0000-7000-8000-000000000001", path: "expired.png", bucket: "test-bucket" };

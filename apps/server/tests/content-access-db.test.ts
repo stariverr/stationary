@@ -33,9 +33,9 @@ type Route = [router: Hono<any>, path: string, method?: string, body?: unknown];
 
 /**
  * Drives the content routes through real API tokens against a real PostgreSQL.
- * Run with RUN_CONTENT_DB_TESTS=1 and DB_URL pointing at a disposable instance.
+ * Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */
-describe.skipIf(process.env.RUN_CONTENT_DB_TESTS !== "1")("Content access control", () => {
+describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () => {
     const libraryIds: string[] = [];
     const userIds: string[] = [];
     const fileIds: string[] = [];
