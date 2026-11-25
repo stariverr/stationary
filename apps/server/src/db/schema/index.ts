@@ -166,14 +166,14 @@ export const AccessRoleEnum = pgEnum("access_role", [AccessRole.VIEWER, AccessRo
 /** Soft delete status enum
  * - `ACTIVE`: Not deleted
  * - `DELETED`: Soft deleted, but affiliated records may still exist
- * - `PURGED`: Soft deleted, and all affiliated records and objects are deleted
+ *
+ * The database type still lists the retired `PURGED` value; nothing writes it.
  */
 export enum DeleteStatus {
     ACTIVE = "ACTIVE",
     DELETED = "DELETED",
-    PURGED = "PURGED",
 }
-export const DeleteStatusEnum = pgEnum("delete_status", [DeleteStatus.ACTIVE, DeleteStatus.DELETED, DeleteStatus.PURGED]);
+export const DeleteStatusEnum = pgEnum("delete_status", [DeleteStatus.ACTIVE, DeleteStatus.DELETED, "PURGED"]);
 
 export enum TagStatus {
     ACTIVE = "ACTIVE",

@@ -79,7 +79,7 @@ async function importPost(eid: string, media: ImportedMedia) {
             },
         ],
     });
-    const saved = await db.transaction((tx) => saveIngestMetadata(post, libraryId, "run", tx));
+    const saved = await db.transaction((tx) => saveIngestMetadata(post, libraryId, tx));
     return { postId: saved.postId, mediaId: saved.mediaIds[0]! };
 }
 

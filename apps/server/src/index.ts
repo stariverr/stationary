@@ -59,10 +59,6 @@ process.on("unhandledRejection", (reason) => {
 
 const app = new Hono();
 
-app.get("/", (c) => {
-    return c.text("Hello Hono!");
-});
-
 app.use(
     "*",
     cors({

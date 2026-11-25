@@ -77,9 +77,6 @@ export const usePosts = () => {
             if (params.media_type !== undefined) store.mediaType = params.media_type;
             await store.refetchPosts();
         },
-        generateMockData: async () => {
-            await store.refetchPosts();
-        },
         isLoading: computed(() => store.isLoadingPosts),
         total: computed(() => store.total),
         page: computed({

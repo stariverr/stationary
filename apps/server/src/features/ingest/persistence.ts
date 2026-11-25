@@ -13,7 +13,7 @@ import { syncImportedSources, type ImportTarget } from "./media-sources";
 import type { PostItemData, MediaItemData } from "./schema";
 import { loadTagLookup, syncEntityTags } from "./tag-sync";
 
-export async function saveIngestMetadata(postData: PostItemData, targetLibraryId: string, workflowRunId: string, tx: Transaction) {
+export async function saveIngestMetadata(postData: PostItemData, targetLibraryId: string, tx: Transaction) {
     const postExternalId = normalizeExternalId(postData.external_id, "post.external_id");
     const mediaItems = postData.media.map((media, index) => ({
         ...media,
@@ -93,8 +93,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         };
     }
 
-    let hasPendingTasks = false;
-
     if (existingPost) {
         postId = existingPost.id;
         // Fields the user edited stay as they set them (docs/failure_handling.zh-Hans.md, 8.2).
@@ -131,11 +129,9 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             update_time: Temporal.Now.instant(),
             url: postData.url,
             sync_status: SyncStatus.PENDING,
-            workflow_run_id: workflowRunId,
         };
         const results = await tx.insert(Post).values(postInsertData).returning({ id: Post.id, eid: Post.eid });
         postId = results[0].id;
-        hasPendingTasks = true;
     }
 
     const tagLookup =
@@ -166,8 +162,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             .where(and(inArray(Media.id, deletedMediaIds), eq(Media.delete_status, DeleteStatus.ACTIVE)));
 
         await releaseMediaAssets(tx, deletedMediaIds);
-
-        hasPendingTasks = true;
     }
 
     const deletedMediaRecords = [...previouslyDeletedMediaRecords, ...mediaToDelete];
@@ -205,7 +199,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
                 })
                 .returning({ id: Media.id });
             target = { id: insertedMedia[0].id, type: mediaData.type, excluded_source_keys: [] };
-            hasPendingTasks = true;
         } else {
             // Fields the user edited stay as they set them, the type included, which then decides what sources the
             // media takes (docs/failure_handling.zh-Hans.md, 8.2, 8.3).
@@ -237,12 +230,9 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         mediaIds.push(target.id);
         await syncEntityTags(targetLibraryId, "media", target.id, mediaData.tags || [], TagSource.SCRAPER, "media.tags", tagLookup, tx);
 
-        if (await syncImportedSources(tx, target, mediaData)) hasPendingTasks = true;
+        await syncImportedSources(tx, target, mediaData);
     }
 
-    if (hasPendingTasks && existingPost) {
-        await tx.update(Post).set({ workflow_run_id: workflowRunId }).where(eq(Post.id, postId));
-    }
     // The media's sources changed with the import; their status and the post's follow.
     await refreshMediaSyncStatus(tx, mediaIds);
     await refreshPostSyncStatus(tx, [postId]);

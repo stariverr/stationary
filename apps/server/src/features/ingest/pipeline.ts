@@ -6,7 +6,6 @@ import type { PostItemData } from "./schema";
 import { saveIngestMetadata } from "./persistence";
 
 export interface IngestProcessResult {
-    workflowRunId: string;
     postId: string;
     skipped: boolean;
 }
@@ -14,20 +13,13 @@ export interface IngestProcessResult {
 export interface IngestPostCommand {
     postData: PostItemData;
     targetLibraryId: string;
-    workflowRunId?: string;
 }
 
 export const IngestPipeline = {
     /** Saves one post's metadata and reports its media sources and metadata as changed, which queues their downloads and search documents. */
-    async processPostIngest({
-        postData,
-        targetLibraryId,
-        workflowRunId: customWorkflowRunId,
-    }: IngestPostCommand): Promise<IngestProcessResult> {
-        const workflowRunId = customWorkflowRunId ?? crypto.randomUUID();
-
+    async processPostIngest({ postData, targetLibraryId }: IngestPostCommand): Promise<IngestProcessResult> {
         const saveResult = await db.transaction(async (tx) => {
-            const saved = await saveIngestMetadata(postData, targetLibraryId, workflowRunId, tx);
+            const saved = await saveIngestMetadata(postData, targetLibraryId, tx);
             if (saved.skipUpdate) return saved;
             if (saved.mediaIds.length > 0) {
                 await markChanged(tx, Aspect.MEDIA_SOURCE, saved.mediaIds, Priority.CHANGE);
@@ -37,6 +29,6 @@ export const IngestPipeline = {
             return saved;
         });
 
-        return { workflowRunId, postId: saveResult.postId, skipped: saveResult.skipUpdate };
+        return { postId: saveResult.postId, skipped: saveResult.skipUpdate };
     },
 };

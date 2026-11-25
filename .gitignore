@@ -8,7 +8,6 @@ dist/
 .nuxt/
 .nitro/
 .cache/
-.wrangler/
 tsconfig.tsbuildinfo
 
 # Env files
