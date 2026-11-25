@@ -38,21 +38,14 @@ taskApp.post("/create", requireAuth, validate("json", CreateTaskSchema), async (
         return c.json(error(Code.NOT_FOUND, "Library not found"), 404);
     }
 
-    const results = [];
     for (const postData of payload.posts) {
-        results.push(
-            await IngestPipeline.processPostIngest({
-                postData,
-                targetLibraryId: payload.library_id,
-            }),
-        );
+        await IngestPipeline.processPostIngest({ postData, targetLibraryId: payload.library_id });
     }
 
     return c.json(
         success(Code.SUCCESS, {
             message: "Tasks received and metadata processed",
             count: payload.posts.length,
-            processedCount: results.filter((result) => !result.skipped).length,
         }),
     );
 });

@@ -364,7 +364,10 @@ export const Post = pgTable(
     (table) => [
         check("post_eid_non_empty", sql`btrim(${table.eid}) <> ''`),
         editedFieldsCheck("post_user_edited_fields", table.user_edited_fields, POST_EDITABLE_FIELDS),
-        uniqueIndex("post_source_eid_unique").on(table.source, table.eid),
+        // One live post per source item in each library; deleted rows stay as history, so a re-import creates a new post.
+        uniqueIndex("post_library_source_eid_active_unique")
+            .on(table.library_id, table.source, table.eid)
+            .where(sql`${table.delete_status} = 'ACTIVE'`),
         index("post_library_delete_time_idx").on(table.library_id, table.delete_time),
     ],
 );

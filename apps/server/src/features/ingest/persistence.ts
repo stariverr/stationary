@@ -71,27 +71,15 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
 
     // 2. Post logic
     let postId: string;
-    let existingPost = null;
-
-    existingPost = await tx.query.Post.findFirst({
+    // A deleted post is history: importing it again creates a new post. One in the recycle bin is restored below.
+    const existingPost = await tx.query.Post.findFirst({
         where: {
-            eid: postExternalId,
+            library_id: targetLibraryId,
             source: postData.platform,
+            eid: postExternalId,
+            delete_status: DeleteStatus.ACTIVE,
         },
     });
-
-    if (existingPost && existingPost.library_id !== targetLibraryId) {
-        throw new Error(`Post ${postExternalId} belongs to a different library`);
-    }
-
-    if (existingPost && (existingPost.delete_status === "DELETED" || existingPost.recycle_time !== null)) {
-        return {
-            postId: existingPost.id,
-            authorId,
-            mediaIds: [],
-            skipUpdate: true,
-        };
-    }
 
     if (existingPost) {
         postId = existingPost.id;
@@ -109,8 +97,9 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             tags: postData.tags,
             author_name: postData.author.name,
             media_count: mediaItems.length,
-            library_id: targetLibraryId,
             update_time: Temporal.Now.instant(),
+            // Importing a post from the recycle bin restores it; its media are restored as the import reaches them.
+            recycle_time: null,
         };
 
         await tx.update(Post).set(postUpdateData).where(eq(Post.id, postId));
@@ -142,9 +131,11 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
 
     // 3. Media sync
     const mediaEidSet = new Set(mediaItems.map((media) => media.external_id));
-    const postMediaRecords = await tx.select().from(Media).where(eq(Media.post_id, postId));
-    const activeMediaRecords = postMediaRecords.filter((media) => media.delete_status === DeleteStatus.ACTIVE);
-    const previouslyDeletedMediaRecords = postMediaRecords.filter((media) => media.delete_status === DeleteStatus.DELETED);
+    // Deleted media are history like deleted posts: a media the import still lists comes back as a new row.
+    const activeMediaRecords = await tx
+        .select()
+        .from(Media)
+        .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)));
 
     const mediaToDelete = activeMediaRecords.filter((media) => !mediaEidSet.has(media.eid));
 
@@ -165,7 +156,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         await releaseMediaAssets(tx, deletedMediaIds);
     }
 
-    const deletedMediaRecords = [...previouslyDeletedMediaRecords, ...mediaToDelete];
     const retainedActiveMedia = activeMediaRecords.filter((media) => !mediaToDeleteIds.has(media.id));
     const findMedia = (records: (typeof Media.$inferSelect)[], mediaData: MediaItemData) =>
         records.find((media) => media.eid === mediaData.external_id);
@@ -175,10 +165,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         const incomingPublishedTime = mediaData.published_time;
         const fallbackPublishedTime = incomingPublishedTime ?? postData.published_time;
         const media = findMedia(retainedActiveMedia, mediaData);
-
-        if (!media && findMedia(deletedMediaRecords, mediaData)) {
-            continue;
-        }
 
         let target: ImportTarget;
 
@@ -217,8 +203,9 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
                     edited,
                 ),
                 sort_order: index,
-                library_id: targetLibraryId,
                 update_time: Temporal.Now.instant(),
+                // Importing a media from the recycle bin restores it.
+                recycle_time: null,
             };
             await tx.update(Media).set(updateData).where(eq(Media.id, media.id));
             target = {
@@ -242,6 +229,5 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         postId,
         authorId,
         mediaIds,
-        skipUpdate: false,
     };
 }

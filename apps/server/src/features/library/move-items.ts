@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { Author, DeleteStatus, Library, Media, MediaTag, Post, PostTag, Tag } from "@/db/schema";
 import { db } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
@@ -33,13 +33,32 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
         const selectedPosts =
             input.post_ids.length > 0
                 ? await tx
-                      .select({ id: Post.id, author_id: Post.author_id, library_id: Post.library_id })
+                      .select({ id: Post.id, author_id: Post.author_id, library_id: Post.library_id, source: Post.source, eid: Post.eid })
                       .from(Post)
                       .where(and(inArray(Post.id, input.post_ids), eq(Post.delete_status, DeleteStatus.ACTIVE)))
                 : [];
 
         if (selectedPosts.length !== input.post_ids.length) {
             throw new LibraryMoveError("INVALID_PARAMETER", "One or more posts were not found or not active");
+        }
+
+        // A library holds one live post per source item, so a post the target already has cannot move in.
+        const incomingPosts = selectedPosts.filter((post) => post.library_id !== input.target_library_id);
+        if (incomingPosts.length > 0) {
+            const [duplicate] = await tx
+                .select({ id: Post.id })
+                .from(Post)
+                .where(
+                    and(
+                        eq(Post.library_id, input.target_library_id),
+                        eq(Post.delete_status, DeleteStatus.ACTIVE),
+                        or(...incomingPosts.map((post) => and(eq(Post.source, post.source), eq(Post.eid, post.eid)))),
+                    ),
+                )
+                .limit(1);
+            if (duplicate) {
+                throw new LibraryMoveError("INVALID_PARAMETER", "One or more posts already exist in the target library");
+            }
         }
 
         const selectedMedia =
