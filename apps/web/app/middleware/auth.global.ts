@@ -7,29 +7,30 @@ const loginRoute = (fullPath: string) => (fullPath === "/" ? "/login" : { path: 
 export default defineNuxtRouteMiddleware(async (to) => {
     const { $auth } = useNuxtApp();
 
-    try {
-        const headers = import.meta.server ? (useRequestHeaders(["cookie"]) as HeadersInit) : undefined;
-        const { data: session } = await $auth.getSession({
-            fetchOptions: {
-                headers,
-            },
-        });
-        const isAuthed = !!session?.user;
+    const headers = import.meta.server ? (useRequestHeaders(["cookie"]) as HeadersInit) : undefined;
+    const result = await $auth.getSession({ fetchOptions: { headers } }).catch((cause: unknown) => {
+        console.error("Session check failed:", cause);
+        return null;
+    });
 
-        if (!isAuthed) {
-            if (publicRoutes.includes(to.path)) {
-                return;
-            }
-            return navigateTo(loginRoute(to.fullPath));
-        }
+    // No response or a server error means the API is unreachable, not that the user is signed out:
+    // show that, instead of a sign-in form that cannot work either.
+    const status = result?.error?.status ?? 0;
+    if (!result || (result.error && !(status >= 400 && status < 500))) {
+        if (publicRoutes.includes(to.path)) return;
+        throw createError({ status: 503, statusText: "Service Unavailable", fatal: true });
+    }
 
-        if (authOnlyRoutes.includes(to.path)) {
-            return navigateTo(authRedirectTarget(to.query.redirect));
+    const isAuthed = !!result.data?.user;
+
+    if (!isAuthed) {
+        if (publicRoutes.includes(to.path)) {
+            return;
         }
-    } catch (e) {
-        console.error("Middleware Error:", e);
-        if (!publicRoutes.includes(to.path)) {
-            return navigateTo(loginRoute(to.fullPath));
-        }
+        return navigateTo(loginRoute(to.fullPath));
+    }
+
+    if (authOnlyRoutes.includes(to.path)) {
+        return navigateTo(authRedirectTarget(to.query.redirect));
     }
 });

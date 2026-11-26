@@ -36,7 +36,7 @@ const { selectedPostId, keyword, source, page, count, sortBy, sortOrder, authorI
     storeToRefs(postStore);
 const { selectPost } = postStore;
 const postListQuery = usePostListQuery();
-const { posts, total, isLoading, refetch: refetchPosts } = postListQuery;
+const { posts, total, isLoading, isLoadingError, refetch: refetchPosts } = postListQuery;
 const { authors, authorById, selectedAuthorsQuery } = usePostAuthors();
 const tagsQuery = useTagsQuery();
 const { tags, activeTags } = tagsQuery;
@@ -1103,6 +1103,8 @@ onUnmounted(() => {
                     </div>
                 </div>
 
+                <LoadError v-else-if="isLoadingError" :message="$t('common.load_error.posts')" @retry="refetchPosts()" />
+
                 <!-- Empty State -->
                 <div
                     v-else-if="!posts || posts.length === 0"
@@ -1193,6 +1195,7 @@ onUnmounted(() => {
                                 </PaginationPrev>
                                 <NumberField v-if="isEditingPage" v-model="mobileJumpPage" :min="1" :max="totalPages" class="w-12 h-6">
                                     <NumberFieldInput
+                                        :aria-label="$t('grid.page_number')"
                                         ref="mobileInputRef"
                                         class="w-12 h-6 text-center p-0 bg-muted/50 border-border text-xs font-semibold tabular-nums"
                                         @blur="finishEditingPage"
@@ -1271,6 +1274,7 @@ onUnmounted(() => {
                             <template #current>
                                 <NumberField v-model="jumpPage" :min="1" :max="totalPages" class="w-10 h-7">
                                     <NumberFieldInput
+                                        :aria-label="$t('grid.page_number')"
                                         class="w-10 h-7 text-center p-0 bg-muted/25 border-border text-sm tabular-nums"
                                         @keyup.enter="handleJump"
                                         @blur="handleJump"

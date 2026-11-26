@@ -51,7 +51,7 @@ const { isMultiSelectClick } = useMultiSelectModifier();
 
 const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
 const draftFilesQuery = useDraftFilesQuery();
-const { draftFiles, isLoading: isLoadingDrafts } = draftFilesQuery;
+const { draftFiles, isLoading: isLoadingDrafts, isLoadingError: isDraftsLoadError, refetch: refetchDrafts } = draftFilesQuery;
 useServerPrefetch(draftFilesQuery);
 const uploadDraftFile = useUploadDraftFile();
 const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
@@ -748,6 +748,8 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </div>
+
+                <LoadError v-else-if="isDraftsLoadError" :message="$t('common.load_error.drafts')" @retry="refetchDrafts()" />
 
                 <!-- 2. Empty State -->
                 <div

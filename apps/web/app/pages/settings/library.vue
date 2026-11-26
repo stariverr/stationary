@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import LibraryAiBindings from "@/components/settings/LibraryAiBindings.vue";
-import { useActiveLibrary } from "@/queries/libraries";
+import { useActiveLibrary, useLibrariesQuery } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 import type { LibraryPipelines, PipelineStatus } from "@/types/pipeline";
 
@@ -18,7 +18,13 @@ interface FetchErrorLike {
 const { t } = useI18n();
 const { libraries, activeLibraryId } = useActiveLibrary();
 
+const { isLoadingError: isLibrariesLoadError, refetch: refetchLibraries } = useLibrariesQuery();
+
 const selectedLibraryId = ref(activeLibraryId.value || libraries.value[0]?.id || "");
+// The list may arrive after this page opens, e.g. once a failed load is retried.
+watch(activeLibraryId, (id) => {
+    if (!selectedLibraryId.value && id) selectedLibraryId.value = id;
+});
 
 const previewStatus = ref<PipelineStatus | null>(null);
 const libraryPaused = ref(false);
@@ -110,7 +116,8 @@ const retryFailedPreviews = async () => {
 
 <template>
     <Card class="py-0">
-        <CardContent class="grid grid-cols-1 gap-6 p-5">
+        <LoadError v-if="isLibrariesLoadError" :message="$t('common.load_error.libraries')" @retry="refetchLibraries()" />
+        <CardContent v-else class="grid grid-cols-1 gap-6 p-5">
             <div class="grid gap-2">
                 <Label>{{ $t("settings.library_config.library_select") }}</Label>
                 <Select v-model="selectedLibraryId">

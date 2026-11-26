@@ -35,7 +35,7 @@ import PageHeader from "@/components/PageHeader.vue";
 
 const { activeLibrary } = useActiveLibrary();
 const tagsQuery = useTagsQuery();
-const { tags, activeTags, candidateTags, ignoredTags, isLoading } = tagsQuery;
+const { tags, activeTags, candidateTags, ignoredTags, isLoading, isLoadingError, refetch: refetchTags } = tagsQuery;
 useServerPrefetch(tagsQuery);
 const { mutateAsync: createTag, isPending: isCreating } = useCreateTag();
 const { mutateAsync: updateTag, isPending: isUpdating } = useUpdateTag();
@@ -892,6 +892,8 @@ const groupedTags = computed(() => {
                         <Loader2 class="w-6 h-6 animate-spin text-muted-foreground" />
                         <span class="text-xs text-muted-foreground mt-2 font-medium">{{ t("tags.loading") }}</span>
                     </div>
+
+                    <LoadError v-else-if="isLoadingError" :message="t('common.load_error.tags')" @retry="refetchTags()" />
 
                     <div
                         v-else-if="currentFilteredTags.length === 0"

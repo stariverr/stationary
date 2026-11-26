@@ -41,7 +41,7 @@ const { t, te } = useI18n();
 useHead({ title: () => t("trash.title") });
 const trashStore = useTrashStore();
 const trashQuery = useTrashListQuery();
-const { items, total, isLoading } = trashQuery;
+const { items, total, isLoading, isLoadingError, refetch: refetchTrash } = trashQuery;
 useServerPrefetch(trashQuery);
 const { mutateAsync: restoreItems } = useRestoreTrashItems();
 const { mutateAsync: deleteItems } = useDeleteTrashItems();
@@ -357,6 +357,8 @@ const confirmEmptyTrash = async () => {
                     </div>
                 </div>
 
+                <LoadError v-else-if="isLoadingError" :message="$t('common.load_error.trash')" @retry="refetchTrash()" />
+
                 <!-- Empty State -->
                 <div v-else-if="items.length === 0" class="h-full min-h-[360px] flex flex-col items-center justify-center p-8 text-center">
                     <div
@@ -404,7 +406,7 @@ const confirmEmptyTrash = async () => {
 
                                 <!-- Hover Quick Actions (Top Right) -->
                                 <div
-                                    class="absolute top-4 right-4 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    class="absolute top-4 right-4 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
                                     @click.stop
                                 >
                                     <button

@@ -318,7 +318,7 @@ const handleSubmit = async () => {
                     <form @submit.prevent="handleSubmit" class="space-y-3.5">
                         <!-- Email Address -->
                         <div class="space-y-1">
-                            <label class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{
+                            <label for="auth-email" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{
                                 $t("auth.email_label")
                             }}</label>
                             <div class="relative">
@@ -326,8 +326,10 @@ const handleSubmit = async () => {
                                     <Mail class="w-4 h-4" />
                                 </span>
                                 <input
+                                    id="auth-email"
                                     v-model="email"
                                     type="email"
+                                    autocomplete="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
                                     class="w-full pl-9 pr-3 py-2.5 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
@@ -337,22 +339,28 @@ const handleSubmit = async () => {
 
                         <!-- Password -->
                         <div class="grid grid-cols-2 gap-y-1">
-                            <label class="text-xs font-bold text-muted-foreground uppercase tracking-wider col-start-1 row-start-1">{{
-                                $t("auth.password_label")
-                            }}</label>
+                            <label
+                                for="auth-password"
+                                class="text-xs font-bold text-muted-foreground uppercase tracking-wider col-start-1 row-start-1"
+                                >{{ $t("auth.password_label") }}</label
+                            >
                             <div class="relative col-span-2 col-start-1 row-start-2">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Lock class="w-4 h-4" />
                                 </span>
                                 <input
+                                    id="auth-password"
                                     v-model="password"
                                     :type="showPassword ? 'text' : 'password'"
+                                    :autocomplete="currentMode === 'register' ? 'new-password' : 'current-password'"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
                                     class="w-full pl-9 pr-9 py-2.5 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                                 <button
                                     type="button"
+                                    :aria-label="$t('auth.show_password')"
+                                    :aria-pressed="showPassword"
                                     @click="showPassword = !showPassword"
                                     class="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
                                 >

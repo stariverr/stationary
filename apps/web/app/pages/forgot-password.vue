@@ -190,7 +190,7 @@ const handleResetPassword = async () => {
 
                     <form @submit.prevent="handleRequestReset" class="space-y-4">
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
+                            <label for="reset-email" class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
                                 $t("auth.email_label")
                             }}</label>
                             <div class="relative">
@@ -198,8 +198,10 @@ const handleResetPassword = async () => {
                                     <Mail class="w-5 h-5" />
                                 </span>
                                 <input
+                                    id="reset-email"
                                     v-model="email"
                                     type="email"
+                                    autocomplete="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
                                     class="w-full pl-10 pr-4 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
@@ -236,12 +238,17 @@ const handleResetPassword = async () => {
 
                     <form @submit.prevent="handleResetPassword" class="space-y-4">
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider block text-center mb-1">{{
-                                $t("auth.verification_code_label")
-                            }}</label>
+                            <label
+                                for="reset-code"
+                                class="text-xs font-semibold text-muted-foreground uppercase tracking-wider block text-center mb-1"
+                                >{{ $t("auth.verification_code_label") }}</label
+                            >
                             <input
+                                id="reset-code"
                                 v-model="otp"
                                 type="text"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
                                 maxLength="6"
                                 placeholder="123456"
                                 required
@@ -250,7 +257,7 @@ const handleResetPassword = async () => {
                         </div>
 
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
+                            <label for="reset-password" class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
                                 $t("auth.new_password_label")
                             }}</label>
                             <div class="relative">
@@ -258,14 +265,18 @@ const handleResetPassword = async () => {
                                     <Lock class="w-5 h-5" />
                                 </span>
                                 <input
+                                    id="reset-password"
                                     v-model="newPassword"
                                     :type="showPassword ? 'text' : 'password'"
+                                    autocomplete="new-password"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
                                     class="w-full pl-10 pr-10 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                                 <button
                                     type="button"
+                                    :aria-label="$t('auth.show_password')"
+                                    :aria-pressed="showPassword"
                                     @click="showPassword = !showPassword"
                                     class="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground"
                                 >

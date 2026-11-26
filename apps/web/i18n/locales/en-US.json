@@ -76,7 +76,27 @@
         "create_library": "Create Library",
         "log_out": "Log out",
         "select_item": "Select {name}",
-        "clear_filters": "Clear filters"
+        "clear_filters": "Clear filters",
+        "load_error": {
+            "hint": "Check your connection, then try again.",
+            "try_again": "Try again",
+            "libraries": "Couldn't load your libraries.",
+            "media": "Couldn't load media.",
+            "posts": "Couldn't load posts.",
+            "post": "Couldn't load this post.",
+            "drafts": "Couldn't load the draft box.",
+            "tags": "Couldn't load tags.",
+            "trash": "Couldn't load the recycle bin."
+        },
+        "error_page": {
+            "unreachable_title": "Can't reach the server",
+            "unreachable_desc": "Stationary couldn't connect to its server. Check your connection, then try again.",
+            "not_found_title": "Page not found",
+            "not_found_desc": "This link may be broken, or the page may have moved.",
+            "generic_title": "Something went wrong",
+            "generic_desc": "Try again. If it keeps happening, reload the page.",
+            "home": "Go to Media Assets"
+        }
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -90,7 +110,8 @@
         "layout_mode": "Layout Mode",
         "layout_grid": "Grid View",
         "layout_list": "List View",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Page number"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -174,7 +195,8 @@
             "last_used_label": "Last used: {date}",
             "never_used": "Never used",
             "revoke_title": "Revoke API key?",
-            "revoke_btn": "Revoke"
+            "revoke_btn": "Revoke",
+            "revoke_named": "Revoke {name}"
         },
         "library_config": {
             "title": "Library settings",
@@ -929,7 +951,8 @@
         "toast_code_resent": "Verification code resent!",
         "toast_invalid_credentials": "Invalid email or password.",
         "toast_unexpected_error": "An unexpected error occurred.",
-        "toast_registration_failed": "Registration failed."
+        "toast_registration_failed": "Registration failed.",
+        "show_password": "Show password"
     },
     "post_detail": {
         "title": "Post details",
@@ -1057,7 +1080,8 @@
             "add_tag_failed": "Could not add tag",
             "remove_tag_failed": "Could not remove tag",
             "download_failed": "Download failed"
-        }
+        },
+        "loading": "Loading post…"
     },
     "jobs": {
         "nav_title": "Background Tasks",

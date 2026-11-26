@@ -31,7 +31,14 @@ const { keyword, source, displayMode, page, count, selectedMediaId, useAiSearch,
     storeToRefs(store);
 const { selectMedia, clearAiCoverage } = store;
 const mediaListQuery = useMediaListQuery();
-const { medias, total, searchDegraded, isLoading: isLoadingMedia, refetch: refetchMedia } = mediaListQuery;
+const {
+    medias,
+    total,
+    searchDegraded,
+    isLoading: isLoadingMedia,
+    isLoadingError: isMediaLoadError,
+    refetch: refetchMedia,
+} = mediaListQuery;
 useServerPrefetch(mediaListQuery);
 
 /** The media whose sync failure is being fixed in the editor, opened from its card. */
@@ -566,6 +573,8 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                     </div>
                 </div>
 
+                <LoadError v-else-if="isMediaLoadError" :message="$t('common.load_error.media')" @retry="refetchMedia()" />
+
                 <!-- Empty State -->
                 <div
                     v-else-if="!medias || medias.length === 0"
@@ -656,6 +665,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                 </PaginationPrev>
                                 <NumberField v-if="isEditingPage" v-model="mobileJumpPage" :min="1" :max="totalPages" class="w-12 h-6">
                                     <NumberFieldInput
+                                        :aria-label="$t('grid.page_number')"
                                         ref="mobileInputRef"
                                         class="w-12 h-6 text-center p-0 bg-muted/50 border-border text-xs font-semibold tabular-nums"
                                         @blur="finishEditingPage"
@@ -737,6 +747,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             <template #current>
                                 <NumberField v-model="jumpPage" :min="1" :max="totalPages" class="w-10 h-7">
                                     <NumberFieldInput
+                                        :aria-label="$t('grid.page_number')"
                                         class="w-10 h-7 text-center p-0 bg-muted/25 border-border text-sm tabular-nums"
                                         @keyup.enter="handleJump"
                                         @blur="handleJump"

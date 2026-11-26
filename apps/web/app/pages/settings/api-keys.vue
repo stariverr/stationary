@@ -40,6 +40,7 @@ const { libraries } = useActiveLibrary();
 
 const apiTokens = ref<ApiToken[]>([]);
 const isLoading = ref(false);
+const loadFailed = ref(false);
 const isGenerating = ref(false);
 const isRevoking = ref<string | null>(null);
 const pendingRevokeId = ref<string | null>(null);
@@ -57,9 +58,10 @@ const fetchTokens = async () => {
     try {
         const res = await useApi<ApiResponse<ApiToken[]>>("/user/tokens");
         if (res?.success && res.data) apiTokens.value = res.data;
+        loadFailed.value = false;
     } catch (err) {
         console.error("Failed to fetch tokens", err);
-        toast.error(t("settings.api_keys.err_load"), { description: errorDescription(err) });
+        loadFailed.value = true;
     } finally {
         isLoading.value = false;
     }
@@ -159,7 +161,12 @@ const formatDate = (dateStr: string | null | undefined) => {
             <CardContent class="grid gap-4">
                 <div class="flex items-center gap-2">
                     <Input readonly :model-value="generatedToken" class="select-all font-mono text-base md:text-sm" />
-                    <Button variant="outline" size="icon" @click="copyToClipboard(generatedToken)">
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        :aria-label="$t('settings.api_keys.copy_title')"
+                        @click="copyToClipboard(generatedToken)"
+                    >
                         <Check v-if="justCopied" class="size-4 text-success" />
                         <Copy v-else class="size-4" />
                     </Button>
@@ -241,6 +248,8 @@ const formatDate = (dateStr: string | null | undefined) => {
                         <p class="text-sm">{{ $t("settings.api_keys.loading") }}</p>
                     </div>
 
+                    <LoadError v-else-if="loadFailed" :message="$t('settings.api_keys.err_load')" @retry="fetchTokens" />
+
                     <div
                         v-else-if="apiTokens.length === 0"
                         class="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground"
@@ -278,6 +287,7 @@ const formatDate = (dateStr: string | null | undefined) => {
                                 variant="ghost"
                                 size="icon"
                                 class="shrink-0 text-destructive hover:text-destructive"
+                                :aria-label="$t('settings.api_keys.revoke_named', { name: token.name })"
                                 :disabled="isRevoking === token.id"
                                 @click="pendingRevokeId = token.id"
                             >

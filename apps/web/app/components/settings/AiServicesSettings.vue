@@ -18,6 +18,7 @@ const templates = ref<AiProviderTemplate[]>([]);
 const providers = ref<AiProvider[]>([]);
 const models = ref<AiModel[]>([]);
 const isLoading = ref(true);
+const loadFailed = ref(false);
 const createOpen = ref(false);
 
 /** Connection checks of this session, by provider id; they also tell the model picker what a provider serves. */
@@ -50,10 +51,20 @@ const refresh = async () => {
     }
 };
 
-onMounted(async () => {
-    await refresh();
-    isLoading.value = false;
-});
+const load = async () => {
+    isLoading.value = true;
+    try {
+        await fetchAll();
+        loadFailed.value = false;
+    } catch (err) {
+        console.error("Failed to load AI services", err);
+        loadFailed.value = true;
+    } finally {
+        isLoading.value = false;
+    }
+};
+
+onMounted(load);
 
 const runCheck = async (providerId: string) => {
     checking.value = new Set(checking.value).add(providerId);
@@ -102,6 +113,8 @@ const statusDot = (providerId: string) => {
         <div v-if="isLoading" class="flex justify-center py-16 text-muted-foreground">
             <Loader2 class="size-6 animate-spin" />
         </div>
+
+        <LoadError v-else-if="loadFailed" :message="t('settings.ai_config.err_load')" @retry="load" />
 
         <!-- First run: one clear action instead of an empty two-pane layout. -->
         <div

@@ -628,7 +628,7 @@ const handleAddTag = async (tagToAdd: string) => {
                         <!-- Navigation Arrows -->
                         <button
                             v-if="displayMode === 'stacked' || currentIndex > 0"
-                            class="absolute left-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 transition-all hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
+                            class="absolute left-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-all hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
                             @pointerdown.stop
                             @click.stop="scrollPrev"
                         >
@@ -636,7 +636,7 @@ const handleAddTag = async (tagToAdd: string) => {
                         </button>
                         <button
                             v-if="displayMode === 'stacked' || currentIndex < postSiblings.length - 1"
-                            class="absolute right-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 transition-all hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
+                            class="absolute right-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-all hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
                             @pointerdown.stop
                             @click.stop="scrollNext"
                         >

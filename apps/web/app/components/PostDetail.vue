@@ -21,6 +21,7 @@ import {
     ZoomIn,
     ZoomOut,
 } from "@lucide/vue";
+import { FocusScope } from "reka-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/vue-query";
@@ -54,6 +55,7 @@ const queryClient = useQueryClient();
 // The grid on /posts shows the same list, so this shares its query rather than loading it again.
 const { posts } = usePostListQuery({ enabled: () => !!selectedPostId.value });
 const detailQuery = usePostDetailQuery(selectedPostId);
+const { isLoadingError: isPostLoadError, refetch: refetchPost } = detailQuery;
 const listPost = computed(() => posts.value.find((post) => post.id === selectedPostId.value) ?? null);
 const selectedPost = computed(() => {
     const detailPost = detailQuery.data.value;
@@ -409,6 +411,8 @@ const stripSlots = computed(() => {
 });
 
 const swipeAreaRef = ref<HTMLElement | null>(null);
+// The open panel: the post, or the loading / error state of a linked post.
+const panelRef = ref<HTMLElement | null>(null);
 const {
     style: swipeStyle,
     isDragging: isSwiping,
@@ -456,14 +460,13 @@ const handleKeydown = (event: KeyboardEvent) => {
     handleStageActivity();
     if (event.defaultPrevented || isEditingMedia.value || isOrphanPickerOpen.value || isCreateMediaOpen.value) return;
     const target = event.target;
-    if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        target instanceof HTMLButtonElement
-    ) {
+    // Menus and dialogs opened from the panel are portaled outside it and handle their own keys.
+    if (target instanceof Node && target !== document.body && !panelRef.value?.contains(target)) return;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
         return;
     }
+    // Focus sits on a button inside the panel most of the time: Escape still closes, arrows stay with the button.
+    if (target instanceof HTMLButtonElement && event.key !== "Escape") return;
 
     if (event.key === "Escape") {
         if (isMediaOnly.value) leaveMediaOnly();
@@ -476,7 +479,10 @@ const handleKeydown = (event: KeyboardEvent) => {
 };
 
 onMounted(() => {
+    // FocusScope sets up its trap and initial focus only for panels opened in the browser. For a panel
+    // the server rendered, trapping starts here, and focus moves in once.
     isMounted.value = true;
+    if (panelRef.value && !panelRef.value.contains(document.activeElement)) panelRef.value.focus();
     handleResize();
     window.addEventListener("resize", handleResize);
     window.addEventListener("keydown", handleKeydown);
@@ -650,269 +656,32 @@ const confirmTrashMedia = async () => {
 </script>
 
 <template>
-    <div
-        v-if="selectedPost"
-        class="fixed inset-0 z-[150] flex flex-col md:flex-row bg-zinc-950 text-zinc-100 pointer-events-auto"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="$t('post_detail.title')"
-    >
-        <!-- Mobile Top Bar (< 768px): Sits at the top on narrow screens -->
-        <header
-            v-if="!isMediaOnly"
-            class="flex md:hidden shrink-0 items-center justify-between border-b bg-background px-4 pt-[env(safe-area-inset-top)] h-[calc(3.5rem+env(safe-area-inset-top))] text-foreground"
+    <!-- Focus moves into the panel, stays there, and returns to what opened it on close.
+         tabindex=-1 lets the panel itself hold focus when nothing inside has taken it yet. -->
+    <FocusScope v-if="selectedPost" as-child loop :trapped="isMounted">
+        <div
+            ref="panelRef"
+            tabindex="-1"
+            class="fixed inset-0 z-[150] flex flex-col overflow-y-auto md:flex-row md:overflow-hidden bg-zinc-950 text-zinc-100 pointer-events-auto outline-none"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="$t('post_detail.title')"
         >
-            <div class="flex min-w-0 items-center gap-3">
-                <button
-                    type="button"
-                    class="-ml-1.5 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
-                    :title="$t('post_detail.close')"
-                    :aria-label="$t('post_detail.close')"
-                    @click="closeDetail"
-                >
-                    <ChevronLeft class="h-5 w-5" />
-                </button>
-                <div
-                    class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground"
-                >
-                    <img
-                        v-if="selectedPost.author_avatar_url"
-                        :src="selectedPost.author_avatar_url"
-                        :alt="selectedPost.author"
-                        class="h-full w-full object-cover"
-                    />
-                    <User v-else class="h-4 w-4" />
-                </div>
-                <div class="min-w-0">
-                    <h2 class="truncate text-sm font-semibold text-foreground">
-                        {{ $t("common.post_info") }}
-                    </h2>
-                    <p class="truncate text-xs text-muted-foreground">
-                        {{ selectedPost.author }} <span class="text-muted-foreground">·</span> {{ platformLabel }}
-                    </p>
-                </div>
-            </div>
-            <div class="flex items-center gap-1">
-                <button
-                    type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
-                    :title="$t('common.copy_link')"
-                    :aria-label="$t('common.copy_link')"
-                    @click="copyLink"
-                >
-                    <LinkIcon class="h-4 w-4" />
-                </button>
-                <button
-                    type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
-                    :title="$t('post_detail.media_fullscreen')"
-                    :aria-label="$t('post_detail.media_fullscreen')"
-                    @click="enterMediaOnly"
-                >
-                    <Maximize2 class="h-4 w-4" />
-                </button>
-            </div>
-        </header>
-
-        <!-- Media stage: split view, or immersive when the details inspector is hidden -->
-        <section
-            class="relative flex min-w-0 flex-1 flex-col bg-zinc-950 group/stage overflow-hidden select-none"
-            :class="[!isMediaOnly ? 'h-[42vh] shrink-0 md:h-full md:flex-1' : 'h-full flex-1']"
-            @pointermove="handleStageActivity"
-            @pointerdown="handleStageActivity"
-        >
-            <!-- The swipe surface stays put while only the content inside it slides, so it keeps every event of a gesture -->
-            <div
-                ref="swipeAreaRef"
-                class="relative flex min-h-0 flex-1 overflow-hidden touch-pan-y"
-                :class="{ 'cursor-grabbing **:cursor-grabbing': isSwiping }"
-            >
-                <div class="absolute inset-0" :style="swipeStyle">
-                    <!-- Each slot positions its own wrapper: the viewer's root is relative and would win over a passed class -->
-                    <div
-                        v-for="slot in stripSlots"
-                        :key="slot.key"
-                        class="absolute inset-0"
-                        :style="
-                            slot.position
-                                ? { transform: `translateX(calc(${slot.position * 100}% + ${slot.position * SWIPE_GAP_PX}px))` }
-                                : undefined
-                        "
-                        :inert="slot.position !== 0"
-                        :aria-hidden="slot.position !== 0 || undefined"
-                    >
-                        <!-- Previews emit nothing: they have no player, no gestures, and report their fit scale once current -->
-                        <UniversalMediaViewer
-                            :media="slot.media"
-                            :preview="slot.position !== 0"
-                            :is-loading="slot.position === 0 && isLoadingMediaList"
-                            :interactive="slot.position === 0 && isZoomableMedia"
-                            :hide-badge="false"
-                            :zoom="slot.position === 0 ? zoomLevel : 1"
-                            :rotation="slot.position === 0 ? rotationAngle : 0"
-                            :max-zoom="maxZoom"
-                            @zoom-change="handleZoomChange"
-                            @fit-scale-change="fitScale = $event"
-                            @click-media="handleMediaClick"
-                            @play="handlePlayerPlay"
-                            @pause="handlePlayerPause"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <!-- Item navigation sits above every media type, so it never depends on the current viewer's state -->
-            <button
-                v-if="canPrevious"
-                type="button"
-                class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[opacity,background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer left-3 md:left-4 pointer-coarse:hidden"
-                :class="isChromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
-                :title="$t('post_detail.previous_media')"
-                :aria-label="$t('post_detail.previous_media')"
-                @click="previousMedia"
-            >
-                <ChevronLeft class="h-5 w-5 -translate-x-px" />
-            </button>
-            <button
-                v-if="canNext"
-                type="button"
-                class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[opacity,background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer right-3 md:right-4 pointer-coarse:hidden"
-                :class="isChromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
-                :title="$t('post_detail.next_media')"
-                :aria-label="$t('post_detail.next_media')"
-                @click="nextMedia"
-            >
-                <ChevronRight class="h-5 w-5 translate-x-px" />
-            </button>
-
-            <!-- Stage title bar, shared by every media type. Type-specific tools live at the bottom. -->
+            <!-- Mobile Top Bar (< 768px): Sits at the top on narrow screens -->
             <header
-                class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-3 md:px-4 pt-[max(12px,env(safe-area-inset-top))] transition-all duration-300 ease-out"
-                :class="isChromeVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'"
+                v-if="!isMediaOnly"
+                class="sticky top-0 z-10 flex md:hidden shrink-0 items-center justify-between border-b bg-background px-4 pt-[env(safe-area-inset-top)] h-[calc(3.5rem+env(safe-area-inset-top))] text-foreground"
             >
-                <!-- The split view already shows the post beside the stage, so the title only appears when immersive -->
-                <div v-if="isMediaOnly" class="flex min-w-0 items-center gap-2">
-                    <button
-                        type="button"
-                        class="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer"
-                        :title="$t('post_detail.exit_fullscreen')"
-                        :aria-label="$t('post_detail.exit_fullscreen')"
-                        @click="leaveMediaOnly"
-                    >
-                        <Minimize2 class="h-4 w-4" />
-                    </button>
-                    <div
-                        v-if="currentMedia"
-                        class="flex h-9 min-w-0 items-center gap-2 rounded-full bg-black/45 px-3.5 text-xs text-white/90 backdrop-blur-md"
-                    >
-                        <span class="truncate font-medium">{{ displayMediaTitle }}</span>
-                        <span class="shrink-0 text-white/55">{{ formatMediaType(currentMedia.type) }}</span>
-                    </div>
-                </div>
-                <span v-else />
-
-                <div
-                    v-if="mediaTotal > 1 || currentOriginal"
-                    class="pointer-events-auto flex h-9 shrink-0 items-center rounded-full bg-black/45 px-1 text-white/90 backdrop-blur-md"
-                >
-                    <span v-if="mediaTotal > 1" class="px-2.5 font-mono text-xs font-medium tabular-nums">{{ mediaCounter }}</span>
-                    <template v-if="currentOriginal">
-                        <span v-if="mediaTotal > 1" class="h-4 w-px bg-white/20" />
-                        <a
-                            :href="currentOriginal.url ?? undefined"
-                            target="_blank"
-                            rel="noopener"
-                            class="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white"
-                            :title="$t('post_detail.viewer.open_original')"
-                            :aria-label="$t('post_detail.viewer.open_original')"
-                        >
-                            <ExternalLink class="h-4 w-4" />
-                        </a>
-                        <button
-                            type="button"
-                            class="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white disabled:opacity-50 cursor-pointer disabled:cursor-default"
-                            :disabled="isDownloading"
-                            :title="$t('post_detail.viewer.download')"
-                            :aria-label="$t('post_detail.viewer.download')"
-                            @click="downloadCurrentMedia"
-                        >
-                            <Loader2 v-if="isDownloading" class="h-4 w-4 animate-spin" />
-                            <Download v-else class="h-4 w-4" />
-                        </button>
-                    </template>
-                </div>
-            </header>
-
-            <!-- Bottom Action Toolbar (Desktop only; mobile uses native pinch & double-tap gestures) -->
-            <footer
-                v-if="isZoomableMedia"
-                class="absolute bottom-0 inset-x-0 z-40 pb-[max(20px,env(safe-area-inset-bottom))] hidden md:flex items-center justify-center pointer-events-none select-none transition-all duration-300 ease-out"
-                :class="
-                    isMediaOnly
-                        ? isChromeVisible
-                            ? 'opacity-100 translate-y-0'
-                            : 'opacity-0 translate-y-4'
-                        : 'opacity-0 group-hover/stage:opacity-100 translate-y-0'
-                "
-            >
-                <div
-                    class="flex h-10 items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-3 backdrop-blur-xl shadow-2xl pointer-events-auto"
-                >
-                    <button
-                        type="button"
-                        @click="zoomOut"
-                        :disabled="zoomLevel <= MIN_ZOOM"
-                        class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
-                        :title="$t('post_detail.viewer.zoom_out')"
-                        :aria-label="$t('post_detail.viewer.zoom_out')"
-                    >
-                        <ZoomOut class="h-4 w-4" />
-                    </button>
-                    <button
-                        type="button"
-                        @click="toggleActualSize"
-                        class="h-8 min-w-14 px-2 flex items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums text-white/85 hover:bg-white/15 hover:text-white transition-all cursor-pointer active:scale-95"
-                        :title="
-                            isFitZoom && actualSizeZoom
-                                ? $t('post_detail.viewer.zoom_reset_original')
-                                : $t('post_detail.viewer.zoom_reset_fit')
-                        "
-                    >
-                        {{ zoomPercent }}%
-                    </button>
-                    <button
-                        type="button"
-                        @click="zoomIn"
-                        :disabled="zoomLevel >= maxZoom"
-                        class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
-                        :title="$t('post_detail.viewer.zoom_in')"
-                        :aria-label="$t('post_detail.viewer.zoom_in')"
-                    >
-                        <ZoomIn class="h-4 w-4" />
-                    </button>
-
-                    <span class="h-4 w-px bg-white/15 mx-1"></span>
-
-                    <button
-                        type="button"
-                        @click="rotateClockwise"
-                        class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white transition-all cursor-pointer active:scale-95"
-                        :title="$t('post_detail.viewer.rotate_right')"
-                        :aria-label="$t('post_detail.viewer.rotate_right')"
-                    >
-                        <RotateCw class="h-4 w-4" />
-                    </button>
-                </div>
-            </footer>
-        </section>
-
-        <!-- Details inspector. It is the right rail in full-screen mode, or bottom panel on mobile. -->
-        <section
-            v-if="!isMediaOnly"
-            class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-0 md:flex-none md:w-[480px] xl:w-[520px]"
-        >
-            <header class="hidden md:flex h-16 shrink-0 items-center justify-between border-b bg-background px-4 md:px-5">
                 <div class="flex min-w-0 items-center gap-3">
+                    <button
+                        type="button"
+                        class="-ml-1.5 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                        :title="$t('post_detail.close')"
+                        :aria-label="$t('post_detail.close')"
+                        @click="closeDetail"
+                    >
+                        <ChevronLeft class="h-5 w-5" />
+                    </button>
                     <div
                         class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground"
                     >
@@ -952,165 +721,430 @@ const confirmTrashMedia = async () => {
                     >
                         <Maximize2 class="h-4 w-4" />
                     </button>
-                    <button
-                        type="button"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
-                        :title="$t('post_detail.close')"
-                        :aria-label="$t('post_detail.close')"
-                        @click="closeDetail"
-                    >
-                        <X class="h-4 w-4" />
-                    </button>
                 </div>
             </header>
 
-            <!-- Segmented Tabs Switcher (Vercel / Linear style) -->
-            <div class="px-5 py-2.5 shrink-0 select-none border-b bg-background">
-                <div class="bg-muted/70 p-0.5 rounded-lg flex items-center border">
-                    <button
-                        type="button"
-                        @click="activeTab = 'details'"
-                        class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
-                        :class="[
-                            activeTab === 'details'
-                                ? 'bg-background text-foreground shadow-2xs'
-                                : 'text-muted-foreground hover:text-foreground',
-                        ]"
-                    >
-                        {{ $t("common.post_info") }}
-                    </button>
-                    <button
-                        type="button"
-                        @click="activeTab = 'management'"
-                        class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
-                        :class="[
-                            activeTab === 'management'
-                                ? 'bg-background text-foreground shadow-2xs'
-                                : 'text-muted-foreground hover:text-foreground',
-                        ]"
-                    >
-                        {{ $t("post_detail.show_media_browser") }}
-                    </button>
-                </div>
-            </div>
-
-            <!-- Tab 1: Embedded details flow -->
-            <div
-                v-show="activeTab === 'details'"
-                class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-background text-foreground"
+            <!-- Media stage: split view, or immersive when the details inspector is hidden -->
+            <section
+                class="relative isolate flex min-w-0 flex-col bg-zinc-950 group/stage overflow-hidden select-none"
+                :class="[!isMediaOnly ? 'h-[42vh] flex-none md:h-full md:flex-1' : 'h-full flex-1']"
+                @pointermove="handleStageActivity"
+                @pointerdown="handleStageActivity"
             >
-                <PostSyncProblems
-                    v-if="selectedPost"
-                    :post="selectedPost"
-                    :media="postMediaList"
-                    @edit="openMediaEditor"
-                    @retried="refreshPostData(selectedPost.id)"
-                />
-
-                <!-- Playlist Swiper (Linear / Apple style inspector row) -->
-                <section v-if="postMediaList.length" class="space-y-3" aria-labelledby="post-media-heading">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex min-w-0 items-center gap-2">
-                            <Layers class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <h3 id="post-media-heading" class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                {{ $t("common.media_assets") }}
-                            </h3>
-                            <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
-                                {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
-                            </span>
+                <!-- The swipe surface stays put while only the content inside it slides, so it keeps every event of a gesture -->
+                <div
+                    ref="swipeAreaRef"
+                    class="relative flex min-h-0 flex-1 overflow-hidden touch-pan-y"
+                    :class="{ 'cursor-grabbing **:cursor-grabbing': isSwiping }"
+                >
+                    <div class="absolute inset-0" :style="swipeStyle">
+                        <!-- Each slot positions its own wrapper: the viewer's root is relative and would win over a passed class -->
+                        <div
+                            v-for="slot in stripSlots"
+                            :key="slot.key"
+                            class="absolute inset-0"
+                            :style="
+                                slot.position
+                                    ? { transform: `translateX(calc(${slot.position * 100}% + ${slot.position * SWIPE_GAP_PX}px))` }
+                                    : undefined
+                            "
+                            :inert="slot.position !== 0"
+                            :aria-hidden="slot.position !== 0 || undefined"
+                        >
+                            <!-- Previews emit nothing: they have no player, no gestures, and report their fit scale once current -->
+                            <UniversalMediaViewer
+                                :media="slot.media"
+                                :preview="slot.position !== 0"
+                                :is-loading="slot.position === 0 && isLoadingMediaList"
+                                :interactive="slot.position === 0 && isZoomableMedia"
+                                :hide-badge="false"
+                                :zoom="slot.position === 0 ? zoomLevel : 1"
+                                :rotation="slot.position === 0 ? rotationAngle : 0"
+                                :max-zoom="maxZoom"
+                                @zoom-change="handleZoomChange"
+                                @fit-scale-change="fitScale = $event"
+                                @click-media="handleMediaClick"
+                                @play="handlePlayerPlay"
+                                @pause="handlePlayerPause"
+                            />
                         </div>
-                        <button
-                            type="button"
-                            class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-foreground underline-offset-2 hover:underline"
-                            @click="activeTab = 'management'"
-                        >
-                            <ListFilter class="h-3.5 w-3.5" />
-                            <span>{{ $t("post_detail.show_media_browser") }}</span>
-                        </button>
                     </div>
-
-                    <!-- Sleek Horizontal Swiper Cards -->
-                    <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none select-none -mx-1 px-1">
-                        <button
-                            v-for="item in postMediaListWithPreview"
-                            :key="item.id"
-                            type="button"
-                            class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-all duration-150 cursor-pointer relative group/media-card"
-                            :class="[
-                                activeMediaId === item.id
-                                    ? 'border-primary bg-accent ring-1 ring-primary/20'
-                                    : 'border-border bg-card hover:bg-accent hover:border-foreground/20',
-                            ]"
-                            @click="selectMedia(item.id)"
-                        >
-                            <!-- Card Thumbnail -->
-                            <div class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border">
-                                <img
-                                    v-if="item.previewUrl"
-                                    :src="item.previewUrl"
-                                    class="w-full h-full object-cover transition-transform duration-200 group-hover/media-card:scale-105"
-                                    loading="lazy"
-                                />
-                                <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground bg-muted">
-                                    <component
-                                        :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
-                                        class="w-3.5 h-3.5"
-                                    />
-                                </div>
-                            </div>
-
-                            <!-- Card Metadata Text -->
-                            <div class="min-w-0 space-y-0.5 pl-0.5">
-                                <h5
-                                    class="text-xs font-semibold truncate leading-tight tracking-tight"
-                                    :class="[activeMediaId === item.id ? 'text-foreground' : 'text-foreground']"
-                                >
-                                    {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
-                                </h5>
-                                <div class="flex items-center justify-between text-xs font-mono text-muted-foreground font-medium">
-                                    <span>#{{ item.position + 1 }}</span>
-                                    <span class="text-xs font-bold text-muted-foreground">
-                                        {{ formatMediaType(item.type) }}
-                                    </span>
-                                </div>
-                            </div>
-                        </button>
-                    </div>
-                </section>
-                <div v-else class="border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-                    {{ $t("post_detail.manage.no_media_attached") }}
                 </div>
 
-                <div v-if="postMediaList.length" class="h-[1px] bg-muted/50" />
+                <!-- Item navigation sits above every media type, so it never depends on the current viewer's state -->
+                <button
+                    v-if="canPrevious"
+                    type="button"
+                    class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[opacity,background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer left-3 md:left-4 pointer-coarse:hidden"
+                    :class="isChromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+                    :title="$t('post_detail.previous_media')"
+                    :aria-label="$t('post_detail.previous_media')"
+                    @click="previousMedia"
+                >
+                    <ChevronLeft class="h-5 w-5 -translate-x-px" />
+                </button>
+                <button
+                    v-if="canNext"
+                    type="button"
+                    class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[opacity,background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer right-3 md:right-4 pointer-coarse:hidden"
+                    :class="isChromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+                    :title="$t('post_detail.next_media')"
+                    :aria-label="$t('post_detail.next_media')"
+                    @click="nextMedia"
+                >
+                    <ChevronRight class="h-5 w-5 translate-x-px" />
+                </button>
 
-                <!-- Post Info Cards -->
-                <PostDetailInfo :post="selectedPost" />
-            </div>
+                <!-- Stage title bar, shared by every media type. Type-specific tools live at the bottom. -->
+                <header
+                    class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-3 md:px-4 pt-[max(12px,env(safe-area-inset-top))] transition-all duration-300 ease-out"
+                    :class="isChromeVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'"
+                >
+                    <!-- The split view already shows the post beside the stage, so the title only appears when immersive -->
+                    <div v-if="isMediaOnly" class="flex min-w-0 items-center gap-2">
+                        <button
+                            type="button"
+                            class="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer"
+                            :title="$t('post_detail.exit_fullscreen')"
+                            :aria-label="$t('post_detail.exit_fullscreen')"
+                            @click="leaveMediaOnly"
+                        >
+                            <Minimize2 class="h-4 w-4" />
+                        </button>
+                        <div
+                            v-if="currentMedia"
+                            class="flex h-9 min-w-0 items-center gap-2 rounded-full bg-black/45 px-3.5 text-xs text-white/90 backdrop-blur-md"
+                        >
+                            <span class="truncate font-medium">{{ displayMediaTitle }}</span>
+                            <span class="shrink-0 text-white/55">{{ formatMediaType(currentMedia.type) }}</span>
+                        </div>
+                    </div>
+                    <span v-else />
 
-            <!-- Tab 2: Advanced Media Browser Management -->
-            <div v-show="activeTab === 'management'" class="flex-1 min-h-0 p-5 flex flex-col bg-background text-foreground">
-                <PostMediaBrowser
-                    :list="postMediaList"
-                    :active-media-id="activeMediaId"
-                    :is-loading="isLoadingMediaList"
-                    :total="mediaTotal"
-                    :page="mediaPage"
-                    :total-pages="mediaTotalPages"
-                    @select-media="selectMedia"
-                    @prev-page="mediaPage--"
-                    @next-page="mediaPage++"
-                    @search-change="(value) => filterMedia({ keyword: value })"
-                    @type-change="(value) => filterMedia({ type: value })"
-                    @upload-media="isCreateMediaOpen = true"
-                    @link-orphan="isOrphanPickerOpen = true"
-                    @shift-media="handleShiftMedia"
-                    @unlink-media="requestUnlinkMedia"
-                    @trash-media="requestTrashMedia"
-                    @edit-media="openMediaEditor"
-                />
+                    <div
+                        v-if="mediaTotal > 1 || currentOriginal"
+                        class="pointer-events-auto flex h-9 shrink-0 items-center rounded-full bg-black/45 px-1 text-white/90 backdrop-blur-md"
+                    >
+                        <span v-if="mediaTotal > 1" class="px-2.5 font-mono text-xs font-medium tabular-nums">{{ mediaCounter }}</span>
+                        <template v-if="currentOriginal">
+                            <span v-if="mediaTotal > 1" class="h-4 w-px bg-white/20" />
+                            <a
+                                :href="currentOriginal.url ?? undefined"
+                                target="_blank"
+                                rel="noopener"
+                                class="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white"
+                                :title="$t('post_detail.viewer.open_original')"
+                                :aria-label="$t('post_detail.viewer.open_original')"
+                            >
+                                <ExternalLink class="h-4 w-4" />
+                            </a>
+                            <button
+                                type="button"
+                                class="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white disabled:opacity-50 cursor-pointer disabled:cursor-default"
+                                :disabled="isDownloading"
+                                :title="$t('post_detail.viewer.download')"
+                                :aria-label="$t('post_detail.viewer.download')"
+                                @click="downloadCurrentMedia"
+                            >
+                                <Loader2 v-if="isDownloading" class="h-4 w-4 animate-spin" />
+                                <Download v-else class="h-4 w-4" />
+                            </button>
+                        </template>
+                    </div>
+                </header>
+
+                <!-- Bottom Action Toolbar (Desktop only; mobile uses native pinch & double-tap gestures) -->
+                <footer
+                    v-if="isZoomableMedia"
+                    class="absolute bottom-0 inset-x-0 z-40 pb-[max(20px,env(safe-area-inset-bottom))] hidden md:flex items-center justify-center pointer-events-none select-none transition-all duration-300 ease-out"
+                    :class="
+                        isMediaOnly
+                            ? isChromeVisible
+                                ? 'opacity-100 translate-y-0'
+                                : 'opacity-0 translate-y-4'
+                            : 'opacity-0 group-hover/stage:opacity-100 translate-y-0'
+                    "
+                >
+                    <div
+                        class="flex h-10 items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-3 backdrop-blur-xl shadow-2xl pointer-events-auto"
+                    >
+                        <button
+                            type="button"
+                            @click="zoomOut"
+                            :disabled="zoomLevel <= MIN_ZOOM"
+                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
+                            :title="$t('post_detail.viewer.zoom_out')"
+                            :aria-label="$t('post_detail.viewer.zoom_out')"
+                        >
+                            <ZoomOut class="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            @click="toggleActualSize"
+                            class="h-8 min-w-14 px-2 flex items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums text-white/85 hover:bg-white/15 hover:text-white transition-all cursor-pointer active:scale-95"
+                            :title="
+                                isFitZoom && actualSizeZoom
+                                    ? $t('post_detail.viewer.zoom_reset_original')
+                                    : $t('post_detail.viewer.zoom_reset_fit')
+                            "
+                        >
+                            {{ zoomPercent }}%
+                        </button>
+                        <button
+                            type="button"
+                            @click="zoomIn"
+                            :disabled="zoomLevel >= maxZoom"
+                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
+                            :title="$t('post_detail.viewer.zoom_in')"
+                            :aria-label="$t('post_detail.viewer.zoom_in')"
+                        >
+                            <ZoomIn class="h-4 w-4" />
+                        </button>
+
+                        <span class="h-4 w-px bg-white/15 mx-1"></span>
+
+                        <button
+                            type="button"
+                            @click="rotateClockwise"
+                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white transition-all cursor-pointer active:scale-95"
+                            :title="$t('post_detail.viewer.rotate_right')"
+                            :aria-label="$t('post_detail.viewer.rotate_right')"
+                        >
+                            <RotateCw class="h-4 w-4" />
+                        </button>
+                    </div>
+                </footer>
+            </section>
+
+            <!-- Details inspector. It is the right rail in full-screen mode, or bottom panel on mobile. -->
+            <section
+                v-if="!isMediaOnly"
+                class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-96 md:min-h-0 md:flex-none md:w-[480px] xl:w-[520px]"
+            >
+                <header class="hidden md:flex h-16 shrink-0 items-center justify-between border-b bg-background px-4 md:px-5">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div
+                            class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground"
+                        >
+                            <img
+                                v-if="selectedPost.author_avatar_url"
+                                :src="selectedPost.author_avatar_url"
+                                :alt="selectedPost.author"
+                                class="h-full w-full object-cover"
+                            />
+                            <User v-else class="h-4 w-4" />
+                        </div>
+                        <div class="min-w-0">
+                            <h2 class="truncate text-sm font-semibold text-foreground">
+                                {{ $t("common.post_info") }}
+                            </h2>
+                            <p class="truncate text-xs text-muted-foreground">
+                                {{ selectedPost.author }} <span class="text-muted-foreground">·</span> {{ platformLabel }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button
+                            type="button"
+                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                            :title="$t('common.copy_link')"
+                            :aria-label="$t('common.copy_link')"
+                            @click="copyLink"
+                        >
+                            <LinkIcon class="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                            :title="$t('post_detail.media_fullscreen')"
+                            :aria-label="$t('post_detail.media_fullscreen')"
+                            @click="enterMediaOnly"
+                        >
+                            <Maximize2 class="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                            :title="$t('post_detail.close')"
+                            :aria-label="$t('post_detail.close')"
+                            @click="closeDetail"
+                        >
+                            <X class="h-4 w-4" />
+                        </button>
+                    </div>
+                </header>
+
+                <!-- Segmented Tabs Switcher (Vercel / Linear style) -->
+                <div class="px-5 py-2.5 shrink-0 select-none border-b bg-background">
+                    <div class="bg-muted/70 p-0.5 rounded-lg flex items-center border">
+                        <button
+                            type="button"
+                            @click="activeTab = 'details'"
+                            class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
+                            :class="[
+                                activeTab === 'details'
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            {{ $t("common.post_info") }}
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'management'"
+                            class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
+                            :class="[
+                                activeTab === 'management'
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            {{ $t("post_detail.show_media_browser") }}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab 1: Embedded details flow -->
+                <div
+                    v-show="activeTab === 'details'"
+                    class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-background text-foreground"
+                >
+                    <PostSyncProblems
+                        v-if="selectedPost"
+                        :post="selectedPost"
+                        :media="postMediaList"
+                        @edit="openMediaEditor"
+                        @retried="refreshPostData(selectedPost.id)"
+                    />
+
+                    <!-- Playlist Swiper (Linear / Apple style inspector row) -->
+                    <section v-if="postMediaList.length" class="space-y-3" aria-labelledby="post-media-heading">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-2">
+                                <Layers class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                <h3 id="post-media-heading" class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                    {{ $t("common.media_assets") }}
+                                </h3>
+                                <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
+                                    {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-foreground underline-offset-2 hover:underline"
+                                @click="activeTab = 'management'"
+                            >
+                                <ListFilter class="h-3.5 w-3.5" />
+                                <span>{{ $t("post_detail.show_media_browser") }}</span>
+                            </button>
+                        </div>
+
+                        <!-- Sleek Horizontal Swiper Cards -->
+                        <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none select-none -mx-1 px-1">
+                            <button
+                                v-for="item in postMediaListWithPreview"
+                                :key="item.id"
+                                type="button"
+                                class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-all duration-150 cursor-pointer relative group/media-card"
+                                :class="[
+                                    activeMediaId === item.id
+                                        ? 'border-primary bg-accent ring-1 ring-primary/20'
+                                        : 'border-border bg-card hover:bg-accent hover:border-foreground/20',
+                                ]"
+                                @click="selectMedia(item.id)"
+                            >
+                                <!-- Card Thumbnail -->
+                                <div class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border">
+                                    <img
+                                        v-if="item.previewUrl"
+                                        :src="item.previewUrl"
+                                        class="w-full h-full object-cover transition-transform duration-200 group-hover/media-card:scale-105"
+                                        loading="lazy"
+                                    />
+                                    <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground bg-muted">
+                                        <component
+                                            :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
+                                            class="w-3.5 h-3.5"
+                                        />
+                                    </div>
+                                </div>
+
+                                <!-- Card Metadata Text -->
+                                <div class="min-w-0 space-y-0.5 pl-0.5">
+                                    <h5
+                                        class="text-xs font-semibold truncate leading-tight tracking-tight"
+                                        :class="[activeMediaId === item.id ? 'text-foreground' : 'text-foreground']"
+                                    >
+                                        {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
+                                    </h5>
+                                    <div class="flex items-center justify-between text-xs font-mono text-muted-foreground font-medium">
+                                        <span>#{{ item.position + 1 }}</span>
+                                        <span class="text-xs font-bold text-muted-foreground">
+                                            {{ formatMediaType(item.type) }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                    </section>
+                    <div v-else class="border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                        {{ $t("post_detail.manage.no_media_attached") }}
+                    </div>
+
+                    <div v-if="postMediaList.length" class="h-[1px] bg-muted/50" />
+
+                    <!-- Post Info Cards -->
+                    <PostDetailInfo :post="selectedPost" />
+                </div>
+
+                <!-- Tab 2: Advanced Media Browser Management -->
+                <div v-show="activeTab === 'management'" class="flex-1 min-h-0 p-5 flex flex-col bg-background text-foreground">
+                    <PostMediaBrowser
+                        :list="postMediaList"
+                        :active-media-id="activeMediaId"
+                        :is-loading="isLoadingMediaList"
+                        :total="mediaTotal"
+                        :page="mediaPage"
+                        :total-pages="mediaTotalPages"
+                        @select-media="selectMedia"
+                        @prev-page="mediaPage--"
+                        @next-page="mediaPage++"
+                        @search-change="(value) => filterMedia({ keyword: value })"
+                        @type-change="(value) => filterMedia({ type: value })"
+                        @upload-media="isCreateMediaOpen = true"
+                        @link-orphan="isOrphanPickerOpen = true"
+                        @shift-media="handleShiftMedia"
+                        @unlink-media="requestUnlinkMedia"
+                        @trash-media="requestTrashMedia"
+                        @edit-media="openMediaEditor"
+                    />
+                </div>
+            </section>
+        </div>
+    </FocusScope>
+
+    <!-- A linked post that is not in the loaded list: loading, or failed to load. -->
+    <FocusScope v-else-if="selectedPostId" as-child loop :trapped="isMounted">
+        <div
+            ref="panelRef"
+            tabindex="-1"
+            class="fixed inset-0 z-[150] flex flex-col bg-background text-foreground outline-none"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="$t('post_detail.title')"
+        >
+            <header class="flex h-14 shrink-0 items-center justify-end border-b px-4">
+                <Button variant="ghost" size="icon" :aria-label="$t('post_detail.close')" @click="closeDetail">
+                    <X />
+                </Button>
+            </header>
+            <LoadError v-if="isPostLoadError" class="flex-1" :message="$t('common.load_error.post')" @retry="refetchPost()" />
+            <div v-else role="status" class="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                {{ $t("post_detail.loading") }}
             </div>
-        </section>
-    </div>
+        </div>
+    </FocusScope>
 
     <MediaEditorDialog
         :open="isEditingMedia"

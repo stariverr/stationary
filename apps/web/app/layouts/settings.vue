@@ -59,7 +59,7 @@ useServerPrefetch(librariesQuery, userProfileQuery);
 <template>
     <div class="flex min-h-screen w-full flex-col bg-background font-sans text-foreground md:h-screen md:flex-row md:overflow-hidden">
         <!-- Desktop: settings navigation in place of the app sidebar -->
-        <aside class="hidden w-64 shrink-0 flex-col border-r bg-muted/40 text-sm select-none md:flex">
+        <aside class="hidden w-64 shrink-0 flex-col border-r bg-sidebar text-sm select-none md:flex">
             <div class="flex h-14 shrink-0 items-center border-b px-3.5">
                 <Button as-child variant="ghost" size="sm" class="-ml-1 gap-2 text-muted-foreground hover:text-foreground">
                     <NuxtLink :to="returnTo">

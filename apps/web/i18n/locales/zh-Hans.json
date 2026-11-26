@@ -76,7 +76,27 @@
         "create_library": "新建媒体库",
         "log_out": "退出登录",
         "select_item": "选择 {name}",
-        "clear_filters": "清除筛选"
+        "clear_filters": "清除筛选",
+        "load_error": {
+            "hint": "请检查网络连接，然后重试。",
+            "try_again": "重试",
+            "libraries": "无法加载媒体库。",
+            "media": "无法加载媒体素材。",
+            "posts": "无法加载帖子。",
+            "post": "无法加载此帖子。",
+            "drafts": "无法加载草稿箱。",
+            "tags": "无法加载标签。",
+            "trash": "无法加载回收站。"
+        },
+        "error_page": {
+            "unreachable_title": "无法连接服务器",
+            "unreachable_desc": "Stationary 无法连接到服务器。请检查网络连接，然后重试。",
+            "not_found_title": "页面不存在",
+            "not_found_desc": "链接可能已失效，或页面已被移动。",
+            "generic_title": "出了点问题",
+            "generic_desc": "请重试。如果问题持续出现，请刷新页面。",
+            "home": "前往媒体素材"
+        }
     },
     "grid": {
         "showing_items": "显示 {count} 项",
@@ -90,7 +110,8 @@
         "layout_mode": "布局方式",
         "layout_grid": "网格视图",
         "layout_list": "列表视图",
-        "aspect_auto": "自适应"
+        "aspect_auto": "自适应",
+        "page_number": "页码"
     },
     "platforms": {
         "XHS": "小红书",
@@ -174,7 +195,8 @@
             "last_used_label": "最后使用: {date}",
             "never_used": "从未使用",
             "revoke_title": "吊销 API 密钥？",
-            "revoke_btn": "吊销"
+            "revoke_btn": "吊销",
+            "revoke_named": "吊销 {name}"
         },
         "library_config": {
             "title": "媒体库设置",
@@ -929,7 +951,8 @@
         "toast_code_resent": "验证码已重新发送！",
         "toast_invalid_credentials": "电子邮箱或密码错误。",
         "toast_unexpected_error": "发生未知错误。",
-        "toast_registration_failed": "注册失败。"
+        "toast_registration_failed": "注册失败。",
+        "show_password": "显示密码"
     },
     "post_detail": {
         "title": "帖子详情",
@@ -1057,7 +1080,8 @@
             "add_tag_failed": "无法添加标签",
             "remove_tag_failed": "无法移除标签",
             "download_failed": "下载失败"
-        }
+        },
+        "loading": "正在加载帖子…"
     },
     "jobs": {
         "nav_title": "后台任务",

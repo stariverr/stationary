@@ -71,6 +71,7 @@ const selection = ref<Record<AiRoleKey, string>>({ describe: NONE, textEmbedding
 const savedSelection = ref("");
 const savedDescribe = ref(NONE);
 const isLoading = ref(false);
+const loadFailed = ref(false);
 const isSaving = ref(false);
 
 const status = ref<AiLibraryStatus | null>(null);
@@ -176,7 +177,11 @@ const showMedia = (filter: "incomplete" | "unprocessable") => {
     router.push({ path: "/", query: { ai_coverage: filter } });
 };
 
-const isDirty = computed(() => JSON.stringify(selection.value) !== savedSelection.value || language.value !== savedLanguage.value);
+// Nothing is saved until the bindings have loaded, so a failed load never offers to overwrite them.
+const isDirty = computed(
+    () =>
+        savedSelection.value !== "" && (JSON.stringify(selection.value) !== savedSelection.value || language.value !== savedLanguage.value),
+);
 
 const providerName = (providerId: string) => providers.value.find((provider) => provider.id === providerId)?.name ?? "";
 const modelProvider = (modelId: string) => providerName(models.value.find((model) => model.id === modelId)?.provider_id ?? "");
@@ -203,9 +208,10 @@ const load = async () => {
         };
         savedSelection.value = JSON.stringify(selection.value);
         savedDescribe.value = selection.value.describe;
+        loadFailed.value = false;
     } catch (err) {
         console.error("Failed to load library AI bindings", err);
-        toast.error(t("settings.ai_config.err_load"));
+        loadFailed.value = true;
     } finally {
         isLoading.value = false;
     }
@@ -364,6 +370,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
         <div v-if="isLoading" class="flex justify-center py-6 text-muted-foreground">
             <Loader2 class="size-5 animate-spin" />
         </div>
+        <LoadError v-else-if="loadFailed" class="rounded-xl border" :message="t('settings.ai_config.err_load')" @retry="load" />
         <div v-else class="divide-y rounded-xl border">
             <div class="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center sm:gap-4">
                 <div class="space-y-0.5">

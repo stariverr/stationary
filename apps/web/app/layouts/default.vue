@@ -35,6 +35,8 @@ function handleKeydown(event: KeyboardEvent) {
 const librariesQuery = useLibrariesQuery();
 const userProfileQuery = useUserProfileQuery();
 useServerPrefetch(librariesQuery, userProfileQuery);
+// Every workspace page works in the active library, so without the list there is nothing to show.
+const { isLoadingError: isLibrariesLoadError, refetch: refetchLibraries } = librariesQuery;
 
 onMounted(() => {
     window.addEventListener("keydown", handleKeydown);
@@ -107,7 +109,13 @@ watch(windowWidth, (width) => {
             <main id="main-content" class="flex-1 flex w-full min-h-0 relative">
                 <!-- Main View Container -->
                 <div class="flex-1 min-w-0 min-h-0 flex flex-col relative">
-                    <slot />
+                    <LoadError
+                        v-if="isLibrariesLoadError"
+                        class="flex-1"
+                        :message="$t('common.load_error.libraries')"
+                        @retry="refetchLibraries()"
+                    />
+                    <slot v-else />
                 </div>
             </main>
 

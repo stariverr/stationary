@@ -44,7 +44,7 @@ function triggerCreateMedia() {
 </script>
 
 <template>
-    <aside class="h-full bg-muted/40 border-r flex flex-col text-sm select-none" :aria-label="$t('common.navigation', 'Navigation')">
+    <aside class="h-full bg-sidebar border-r flex flex-col text-sm select-none" :aria-label="$t('common.navigation', 'Navigation')">
         <!-- Sidebar Header: Library Switcher & Collapse Toggle -->
         <div class="h-14 border-b px-3.5 flex items-center justify-between gap-2 shrink-0 bg-muted/25">
             <div class="flex-1 min-w-0">
