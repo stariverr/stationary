@@ -24,7 +24,10 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
-import { usePostMediaQuery } from "@/composables/usePostMediaQuery";
+import { usePostDetailQuery, usePostListQuery, usePostMediaQuery } from "@/queries/posts";
+import { postKeys } from "@/queries/keys";
+import { usePostStore } from "@/stores/posts";
+import { storeToRefs } from "pinia";
 import { SWIPE_GAP_PX } from "@/composables/useSwipeNavigation";
 import { useApi } from "@/composables/useApi";
 import type { ApiResponse } from "@/types/api";
@@ -41,25 +44,50 @@ import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaEditorDialog from "./MediaEditorDialog.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
 
-const { selectedPost, selectedPostId, closePost } = usePosts();
+const postStore = usePostStore();
+const { selectedPostId } = storeToRefs(postStore);
+const { closePost } = postStore;
 const { t } = useI18n();
 const queryClient = useQueryClient();
 
+// The grid on /posts shows the same list, so this shares its query rather than loading it again.
+const { posts } = usePostListQuery({ enabled: () => !!selectedPostId.value });
+const detailQuery = usePostDetailQuery(selectedPostId);
+const listPost = computed(() => posts.value.find((post) => post.id === selectedPostId.value) ?? null);
+const selectedPost = computed(() => {
+    const detailPost = detailQuery.data.value;
+    if (!detailPost || !listPost.value || (listPost.value.media?.length ?? 0) === 0) {
+        return detailPost || listPost.value || null;
+    }
+    // The detail endpoint intentionally omits media. Keep the list preview mounted
+    // while the full media query upgrades it to the original asset.
+    return { ...listPost.value, ...detailPost, media: listPost.value.media };
+});
+
+const mediaQuery = usePostMediaQuery(selectedPostId, () => listPost.value?.media);
 const {
     list: postMediaList,
     page: mediaPage,
     total: mediaTotal,
     totalPages: mediaTotalPages,
     isLoading: isLoadingMediaList,
-    fetchPage,
-} = usePostMediaQuery(selectedPostId, () => selectedPost.value);
+    keyword: mediaKeyword,
+    type: mediaTypeFilter,
+} = mediaQuery;
+
+const filterMedia = (filter: { keyword?: string; type?: MediaType | "" }) => {
+    if (filter.keyword !== undefined) mediaKeyword.value = filter.keyword;
+    if (filter.type !== undefined) mediaTypeFilter.value = filter.type || undefined;
+    mediaPage.value = 1;
+};
+useServerPrefetch(detailQuery, mediaQuery);
 
 const refreshPostData = async (postId: string) => {
     await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["post", postId] }),
-        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+        queryClient.invalidateQueries({ queryKey: postKeys.detail(postId) }),
+        queryClient.invalidateQueries({ queryKey: postKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: postKeys.media(postId) }),
     ]);
-    await fetchPage();
 };
 
 const activeMediaId = ref<string | null>(null);
@@ -266,7 +294,30 @@ watch(
 
 watch(isMediaOnly, showChrome);
 
+/** Which end of the media page being loaded to show once it arrives, when navigation crossed a page boundary. */
+const landOnEdge = ref<"first" | "last" | null>(null);
+
+const showPageEdge = (targetPage: number, edge: "first" | "last") => {
+    if (targetPage !== mediaPage.value) {
+        landOnEdge.value = edge;
+        mediaPage.value = targetPage;
+        return;
+    }
+    const list = postMediaList.value;
+    const media = edge === "first" ? list[0] : list[list.length - 1];
+    if (media) selectMedia(media.id);
+};
+
 watch(postMediaList, (newList) => {
+    const edge = landOnEdge.value;
+    if (edge && newList.length > 0 && !mediaQuery.isPlaceholderData.value) {
+        landOnEdge.value = null;
+        const media = edge === "first" ? newList[0] : newList[newList.length - 1];
+        activeMediaId.value = media?.id ?? null;
+        currentIndex.value = edge === "first" ? 0 : newList.length - 1;
+        return;
+    }
+
     if (newList.length === 0) {
         activeMediaId.value = null;
         currentIndex.value = 0;
@@ -301,18 +352,12 @@ const previousMedia = async () => {
     }
 
     if (mediaPage.value > 1) {
-        await fetchPage({ page: mediaPage.value - 1 });
-        const last = postMediaList.value[postMediaList.value.length - 1];
-        if (last) selectMedia(last.id);
+        showPageEdge(mediaPage.value - 1, "last");
         return;
     }
 
     // Before the first item: loop to the last one.
-    if (mediaTotal.value > 1) {
-        if (mediaPage.value !== mediaTotalPages.value) await fetchPage({ page: mediaTotalPages.value });
-        const last = postMediaList.value[postMediaList.value.length - 1];
-        if (last) selectMedia(last.id);
-    }
+    if (mediaTotal.value > 1) showPageEdge(mediaTotalPages.value, "last");
 };
 
 const nextMedia = async () => {
@@ -325,18 +370,12 @@ const nextMedia = async () => {
     }
 
     if (mediaPage.value < mediaTotalPages.value) {
-        await fetchPage({ page: mediaPage.value + 1 });
-        const first = postMediaList.value[0];
-        if (first) selectMedia(first.id);
+        showPageEdge(mediaPage.value + 1, "first");
         return;
     }
 
     // Past the last item: loop to the first one.
-    if (mediaTotal.value > 1) {
-        if (mediaPage.value !== 1) await fetchPage({ page: 1 });
-        const first = postMediaList.value[0];
-        if (first) selectMedia(first.id);
-    }
+    if (mediaTotal.value > 1) showPageEdge(1, "first");
 };
 
 /**
@@ -1079,10 +1118,10 @@ const confirmTrashMedia = async () => {
                     :page="mediaPage"
                     :total-pages="mediaTotalPages"
                     @select-media="selectMedia"
-                    @prev-page="fetchPage({ page: mediaPage - 1 })"
-                    @next-page="fetchPage({ page: mediaPage + 1 })"
-                    @search-change="(value) => fetchPage({ keyword: value, page: 1 })"
-                    @type-change="(value) => fetchPage({ type: value, page: 1 })"
+                    @prev-page="mediaPage--"
+                    @next-page="mediaPage++"
+                    @search-change="(value) => filterMedia({ keyword: value })"
+                    @type-change="(value) => filterMedia({ type: value })"
                     @upload-media="isCreateMediaOpen = true"
                     @link-orphan="isOrphanPickerOpen = true"
                     @shift-media="handleShiftMedia"

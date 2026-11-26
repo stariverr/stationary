@@ -9,7 +9,7 @@ import { CheckSquare, Loader2, MoveRight, X, FileImage, RotateCcw, Sparkles, Lin
 import { useQueryClient } from "@tanstack/vue-query";
 import { useQueueMediaAi, useRetryMediaSync, type MappedMediaItem } from "@/queries/media";
 import { mediaKeys, postKeys } from "@/queries/keys";
-import { usePostStore } from "@/stores/posts";
+import { useQueuePostAi, useRetryPostSync } from "@/queries/posts";
 import { canRetry } from "@/utils/source-errors";
 import type { Post, PostMedia } from "@/types/post";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -43,7 +43,8 @@ const emit = defineEmits<{
 
 const { libraries, activeLibraryId } = useActiveLibrary();
 const { mutateAsync: moveItems } = useMoveItems();
-const postStore = usePostStore();
+const { mutateAsync: retryPostSync } = useRetryPostSync();
+const { mutateAsync: queuePostAi } = useQueuePostAi();
 const queryClient = useQueryClient();
 const { mutateAsync: retryMediaSync } = useRetryMediaSync();
 const { mutateAsync: queueMediaAi } = useQueueMediaAi();
@@ -118,7 +119,7 @@ const handleBatchRetrySync = async () => {
     if (props.postIds.length === 0 && props.mediaIds.length === 0) return;
     isRetryingSync.value = true;
     try {
-        const response = props.postIds.length > 0 ? await postStore.retrySync(props.postIds) : await retryMediaSync(props.mediaIds);
+        const response = props.postIds.length > 0 ? await retryPostSync(props.postIds) : await retryMediaSync(props.mediaIds);
         if (!response?.success) throw new Error();
         const count = response.data?.retriedCount ?? 0;
         if (count > 0) toast.success(t("sync.retry_queued", { count }));
@@ -137,7 +138,7 @@ const handleBatchQueueAi = async () => {
     try {
         let response;
         if (props.postIds.length > 0) {
-            response = await postStore.queueAi(props.postIds);
+            response = await queuePostAi(props.postIds);
         } else if (props.mediaIds.length > 0) {
             response = await queueMediaAi(props.mediaIds);
         }

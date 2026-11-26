@@ -27,28 +27,28 @@ import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
 import { useActiveLibrary } from "@/queries/libraries";
 import { useTagsQuery } from "@/queries/tags";
+import { usePostAuthors, usePostListQuery } from "@/queries/posts";
+import { usePostStore } from "@/stores/posts";
+import { storeToRefs } from "pinia";
 
-const {
-    posts,
-    selectedPostId,
-    selectPost,
-    fetchPosts,
-    isLoading,
-    keyword,
-    source,
-    total,
-    page,
-    count,
-    sortBy,
-    sortOrder,
-    authorIds,
-    tagIds,
-    mediaType,
-    syncStatus,
-    authors,
-    authorSearchKeyword,
-    authorCache,
-} = usePosts();
+const postStore = usePostStore();
+const { selectedPostId, keyword, source, page, count, sortBy, sortOrder, authorIds, tagIds, mediaType, syncStatus, authorSearchKeyword } =
+    storeToRefs(postStore);
+const { selectPost } = postStore;
+const postListQuery = usePostListQuery();
+const { posts, total, isLoading, refetch: refetchPosts } = postListQuery;
+useServerPrefetch(postListQuery);
+const { authors, authorById } = usePostAuthors();
+
+// A platform filter keeps only the selected authors from that platform.
+watch(source, (newSource) => {
+    if (newSource) {
+        authorIds.value = authorIds.value.filter((id) => {
+            const author = authorById.value.get(id);
+            return !author || author.platform === newSource;
+        });
+    }
+});
 const { toggleSidebar, isSidebarCollapsed, isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } =
     useAppLayout();
 const { activeLibraryId } = useActiveLibrary();
@@ -66,9 +66,9 @@ const totalPages = computed(() => Math.ceil((total.value || 0) / (count.value ||
 
 const pageSize = computed({
     get: () => count.value,
-    set: async (val) => {
+    set: (val) => {
         page.value = 1;
-        await fetchPosts({ page: 1, count: val });
+        count.value = val;
     },
 });
 const selectedPostIds = ref<Set<string>>(new Set());
@@ -123,12 +123,12 @@ const removeAuthor = (id: string) => {
 };
 
 const getAuthorName = (id: string) => {
-    const auth = authorCache.value[id];
+    const auth = authorById.value.get(id);
     return auth ? auth.nickname : "Loading...";
 };
 
 const getAuthorPlatform = (id: string) => {
-    const auth = authorCache.value[id];
+    const auth = authorById.value.get(id);
     return auth ? auth.platform : "";
 };
 
@@ -437,9 +437,8 @@ const toggleVisiblePosts = () => {
     }
 };
 
-const handleMoved = async () => {
+const handleMoved = () => {
     exitSelectionMode();
-    await fetchPosts({ page: page.value, count: count.value });
 };
 
 const handlePostClick = (post: Post, event: MouseEvent) => {
@@ -1351,6 +1350,6 @@ onUnmounted(() => {
             @cancel="exitSelectionMode"
         />
 
-        <PostCreateDialog v-model:open="isCreatePostOpen" @created="fetchPosts" />
+        <PostCreateDialog v-model:open="isCreatePostOpen" @created="refetchPosts()" />
     </div>
 </template>

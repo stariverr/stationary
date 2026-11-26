@@ -3,8 +3,9 @@ import { ref, watch } from "vue";
 import { Edit3, Link as LinkIcon, Loader2, Tag as TagIcon, User } from "@lucide/vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
-import { type Post } from "@/types/post";
-import { usePostStore } from "@/stores/posts";
+import type { ApiPostDetail, Post } from "@/types/post";
+import { usePostDetailQuery, useReplacePostTags, useUpdatePostInfo } from "@/queries/posts";
+import { postKeys } from "@/queries/keys";
 
 const props = withDefaults(
     defineProps<{
@@ -15,8 +16,10 @@ const props = withDefaults(
         isDark: false,
     },
 );
-const postStore = usePostStore();
 const queryClient = useQueryClient();
+const { isLoading: isLoadingDetail } = usePostDetailQuery(() => props.post.id);
+const { mutateAsync: replacePostTags } = useReplacePostTags();
+const { mutateAsync: updatePostInfo } = useUpdatePostInfo();
 const { t } = useI18n();
 
 const isEditing = ref(false);
@@ -58,8 +61,8 @@ const cancelEditing = () => {
 };
 
 const updateCachedTags = (tags: string[]) => {
-    const postKey = ["post", String(props.post.id)];
-    const cachedPost = queryClient.getQueryData<any>(postKey);
+    const postKey = postKeys.detail(props.post.id);
+    const cachedPost = queryClient.getQueryData<ApiPostDetail>(postKey);
     if (cachedPost) queryClient.setQueryData(postKey, { ...cachedPost, tags });
     return cachedPost;
 };
@@ -71,11 +74,10 @@ const handleRemoveTag = async (tagToRemove: string) => {
     const cachedPost = updateCachedTags(nextTags);
 
     try {
-        const response = await postStore.replacePostTags(props.post.id, nextTags);
-        if (!response?.success) throw new Error(t("post_detail.toasts.remove_tag_failed"));
+        await replacePostTags({ id: props.post.id, tags: nextTags });
     } catch (error: any) {
         props.post.tags = previousTags;
-        if (cachedPost) queryClient.setQueryData(["post", String(props.post.id)], cachedPost);
+        if (cachedPost) queryClient.setQueryData(postKeys.detail(props.post.id), cachedPost);
         toast.error(t("post_detail.toasts.remove_tag_failed"), { description: error.message || String(error) });
     }
 };
@@ -88,11 +90,10 @@ const handleAddTag = async (tagToAdd: string) => {
     const cachedPost = updateCachedTags(nextTags);
 
     try {
-        const response = await postStore.replacePostTags(props.post.id, nextTags);
-        if (!response?.success) throw new Error(t("post_detail.toasts.add_tag_failed"));
+        await replacePostTags({ id: props.post.id, tags: nextTags });
     } catch (error: any) {
         props.post.tags = previousTags;
-        if (cachedPost) queryClient.setQueryData(["post", String(props.post.id)], cachedPost);
+        if (cachedPost) queryClient.setQueryData(postKeys.detail(props.post.id), cachedPost);
         toast.error(t("post_detail.toasts.add_tag_failed"), { description: error.message || String(error) });
     }
 };
@@ -100,13 +101,13 @@ const handleAddTag = async (tagToAdd: string) => {
 const saveEditing = async () => {
     isSaving.value = true;
     try {
-        const response = await postStore.updatePostInfo(props.post.id, {
+        await updatePostInfo({
+            id: props.post.id,
             title: editTitle.value.trim(),
             description: editDescription.value.trim(),
             published_time: fromLocalDatetimeString(editPublishedTime.value),
             url: editUrl.value.trim() || null,
         });
-        if (!response?.success) throw new Error(t("post_detail.toasts.update_failed"));
         toast.success(t("post_detail.toasts.update_success"));
         isEditing.value = false;
     } catch (error: any) {
@@ -171,7 +172,7 @@ watch(
                 </button>
             </div>
 
-            <div v-if="postStore.isLoadingDetail" class="space-y-2 py-1" aria-busy="true">
+            <div v-if="isLoadingDetail" class="space-y-2 py-1" aria-busy="true">
                 <div class="h-3 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800"></div>
                 <div class="h-3 w-4/5 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800"></div>
             </div>

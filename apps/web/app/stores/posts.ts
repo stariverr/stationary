@@ -1,20 +1,12 @@
 import { defineStore } from "pinia";
-import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/vue-query";
-import { type Post, type Platform, type ApiPostListItem, type ApiPostDetail } from "@/types/post";
-import { previewLargestUrl, previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
+import { useLibraryStore } from "@/stores/library";
 
-import { useActiveLibrary } from "@/queries/libraries";
-import type { ApiResponse } from "@/types/api";
-
+/** The post grid's filters and pagination (mirrored in the URL) and the open post, which lives in the URL (/posts/:id). */
 export const usePostStore = defineStore("posts", () => {
     const route = useRoute();
     const router = useRouter();
-    const queryClient = useQueryClient();
+    const libraryStore = useLibraryStore();
 
-    const { activeLibraryId: libraryId } = useActiveLibrary();
-
-    // Pinia State for UI - Initialized from URL
-    // The open post lives in the URL (/posts/:id), so it survives reloads and can be shared.
     const selectedPostId = computed(() => {
         const id = route.name === "posts-id" ? route.params.id : undefined;
         return typeof id === "string" && id ? id : null;
@@ -37,7 +29,6 @@ export const usePostStore = defineStore("posts", () => {
     const syncStatus = ref<string | undefined>((route.query.sync_status as string) || undefined);
     const tagIds = ref<string[]>((route.query.tag_ids as string) ? (route.query.tag_ids as string).split(",").filter(Boolean) : []);
     const authorSearchKeyword = ref("");
-    const authorCache = ref<Record<string, { id: string; nickname: string; platform: Platform; avatar_url: string | null }>>({});
 
     // Debounce keyword search to prevent spamming backend requests
     let debounceTimeout: any = null;
@@ -62,54 +53,14 @@ export const usePostStore = defineStore("posts", () => {
         },
     );
 
-    // Resolve missing authors in cache
-    watch(
-        [authorIds, () => libraryId.value],
-        async () => {
-            const missingIds = authorIds.value.filter((id) => !authorCache.value[id]);
-            if (missingIds.length > 0 && libraryId.value) {
-                try {
-                    const response = await useApi<{
-                        success: boolean;
-                        data: { id: string; nickname: string; platform: Platform; avatar_url: string | null }[];
-                    }>("/post/authors", {
-                        query: {
-                            library_id: libraryId.value,
-                            author_ids: missingIds.join(","),
-                        },
-                    });
-                    if (response && response.success && response.data) {
-                        for (const auth of response.data) {
-                            authorCache.value[auth.id] = auth;
-                        }
-                    }
-                } catch (err) {
-                    console.error("Failed to resolve missing authors:", err);
-                }
-            }
-        },
-        { immediate: true, deep: true },
-    );
-
     // Reset page to 1 when library changes
     watch(
-        () => libraryId.value,
+        () => libraryStore.selectedLibraryId,
         () => {
             page.value = 1;
         },
     );
 
-    // Filter out author selections when platform (source) changes
-    watch(source, (newSource) => {
-        if (newSource) {
-            authorIds.value = authorIds.value.filter((id) => {
-                const author = authorCache.value[id];
-                return !author || author.platform === newSource;
-            });
-        }
-    });
-
-    // Synchronize URL query parameters with internal state
     // Synchronize URL query parameters with internal state
     watch(
         () => ({
@@ -236,191 +187,6 @@ export const usePostStore = defineStore("posts", () => {
         { deep: true },
     );
 
-    const mapApiPostToUiPost = (apiPost: ApiPostListItem): Post => {
-        const displayTime = apiPost.published_time ?? apiPost.create_time;
-
-        const uiMedia = apiPost.media.map((m) => ({
-            ...m,
-            // Post cards play a video from its main original and show every other type by its largest preview.
-            url: m.type === "VIDEO" ? m.url : previewLargestUrl(m.previews),
-            thumbnail: previewThumbnailUrl(m.previews),
-            poster: previewPosterUrl(m.previews),
-            srcset: previewSrcset(m.previews),
-        }));
-
-        return {
-            ...apiPost,
-            id: apiPost.id,
-            title: apiPost.title || "Untitled",
-            author: apiPost.author_name || "Unknown",
-            tags: apiPost.tags || undefined,
-            create_time: apiPost.create_time || undefined,
-            published_time: apiPost.published_time || undefined,
-            date: displayTime
-                ? Temporal.Instant.from(displayTime).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                  })
-                : "Unknown",
-            platform: (apiPost.source || "UNKNOWN") as Platform,
-            type: apiPost.type as "TEXT" | "MULTI_MEDIA",
-            url: apiPost.url,
-            sync_status: apiPost.sync_status || "PENDING",
-            media: uiMedia,
-        };
-    };
-
-    const isListEnabled = computed(() => !!libraryId.value && route.path.startsWith("/posts"));
-
-    // TanStack Query for Posts List
-    const {
-        data: postsData,
-        isLoading: isLoadingPostsQuery,
-        refetch: refetchPosts,
-    } = useQuery({
-        queryKey: computed(() => [
-            "posts",
-            {
-                page: page.value,
-                count: count.value,
-                keyword: searchKeyword.value,
-                source: source.value,
-                library_id: libraryId.value,
-                sort_by: sortBy.value,
-                sort_order: sortOrder.value,
-                author_ids: authorIds.value.join(","),
-                tag_ids: tagIds.value.join(","),
-                media_type: mediaType.value,
-                sync_status: syncStatus.value,
-            },
-        ]),
-        enabled: isListEnabled,
-        placeholderData: keepPreviousData,
-        queryFn: async () => {
-            const response = await useApi<{
-                success: boolean;
-                data: { list: ApiPostListItem[]; total?: number };
-            }>("/post/list", {
-                query: {
-                    page: page.value,
-                    count: count.value,
-                    keyword: searchKeyword.value,
-                    source: source.value,
-                    library_id: libraryId.value,
-                    sort_by: sortBy.value,
-                    sort_order: sortOrder.value,
-                    author_ids: authorIds.value.join(","),
-                    tag_ids: tagIds.value.join(","),
-                    media_type: mediaType.value,
-                    sync_status: syncStatus.value,
-                },
-            });
-            if (response && response.success && response.data) {
-                return {
-                    list: response.data.list.map(mapApiPostToUiPost),
-                    total: response.data.total || 0,
-                };
-            }
-            return { list: [], total: 0 };
-        },
-    });
-
-    // TanStack Query for Authors List
-    const { data: authorsData } = useQuery({
-        queryKey: computed(() => ["authors", libraryId.value, authorSearchKeyword.value, source.value]),
-        enabled: isListEnabled,
-        queryFn: async () => {
-            const response = await useApi<{
-                success: boolean;
-                data: { id: string; nickname: string; platform: Platform; avatar_url: string | null }[];
-            }>("/post/authors", {
-                query: {
-                    library_id: libraryId.value,
-                    keyword: authorSearchKeyword.value || undefined,
-                    platform: source.value || undefined,
-                },
-            });
-            if (response && response.success && response.data) {
-                for (const auth of response.data) {
-                    authorCache.value[auth.id] = auth;
-                }
-                return response.data;
-            }
-            return [];
-        },
-    });
-
-    const authors = computed(() => authorsData.value || []);
-
-    const isLoadingPosts = computed(() => isLoadingPostsQuery.value);
-
-    // TanStack Query for Post Detail
-    const { data: detailData, isLoading: isLoadingDetailQuery } = useQuery({
-        queryKey: computed(() => ["post", selectedPostId.value]),
-        enabled: computed(() => !!selectedPostId.value),
-        staleTime: 5 * 60 * 1000,
-        gcTime: 30 * 60 * 1000,
-        queryFn: async () => {
-            if (!selectedPostId.value) return null;
-            const response = await useApi<{ success: boolean; data: ApiPostDetail }>(`/post/detail/${selectedPostId.value}`);
-
-            if (response && response.success && response.data) {
-                const detail = response.data;
-                const displayTime = detail.published_time ?? detail.create_time;
-
-                return {
-                    ...detail,
-                    id: detail.id || "",
-                    library_id: detail.library_id || "",
-                    eid: detail.eid || "",
-                    source: detail.source || "UNKNOWN",
-                    title: detail.title || "Untitled",
-                    description: detail.description || "",
-                    platform: (detail.source || "UNKNOWN") as Platform,
-                    author: detail.author_name || "Unknown",
-                    date: displayTime
-                        ? Temporal.Instant.from(displayTime).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, {
-                              year: "numeric",
-                              month: "2-digit",
-                              day: "2-digit",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              second: "2-digit",
-                          })
-                        : "Unknown",
-                    width: 1080,
-                    height: 1920,
-                    type: detail.type as "TEXT" | "MULTI_MEDIA",
-                    originalUrl: detail.url || "",
-                    sync_status: detail.sync_status || "PENDING",
-                    error_kind: detail.error_kind,
-                } as Post;
-            }
-            return null;
-        },
-    });
-
-    const isLoadingDetail = computed(() => isLoadingDetailQuery.value);
-
-    const posts = computed(() => postsData.value?.list || []);
-    const total = computed(() => postsData.value?.total || 0);
-    const selectedPost = computed(() => {
-        const listPost = posts.value.find((p) => p.id == selectedPostId.value);
-        const detailPost = detailData.value;
-
-        if (!detailPost || !listPost || (listPost.media?.length ?? 0) === 0) {
-            return detailPost || listPost || null;
-        }
-
-        // The detail endpoint intentionally omits media. Keep the list preview mounted
-        // while the full media query upgrades it to the original asset.
-        return { ...listPost, ...detailPost, media: listPost.media };
-    });
-
     // Keep the list filters (query) when moving between the list and a post.
     const selectPost = (id: string | number, options: { replace?: boolean } = {}) => {
         return router[options.replace ? "replace" : "push"]({ path: `/posts/${id}`, query: route.query });
@@ -428,57 +194,6 @@ export const usePostStore = defineStore("posts", () => {
 
     const closePost = () => {
         return router.push({ path: "/posts", query: route.query });
-    };
-
-    /** Retries the sources of the posts' media that failed for a network or server error; `retriedCount` is how many media had one. */
-    const retrySync = async (postIds: string[]) => {
-        const response = await useApi<ApiResponse<{ retriedCount: number }>>("/task/retry-sync", {
-            method: "POST",
-            body: { post_ids: postIds },
-        });
-        if (response && response.success) {
-            refetchPosts();
-        }
-        return response;
-    };
-
-    const queueAi = async (postIds: string[]) => {
-        const response = await useApi<any>("/ai/media/process", {
-            method: "POST",
-            body: { post_ids: postIds },
-        });
-        if (response && response.success) {
-            refetchPosts();
-        }
-        return response;
-    };
-
-    const updatePostInfo = async (
-        id: string | number,
-        fields: { title?: string; description?: string; published_time?: string | null; url?: string | null },
-    ) => {
-        const response = await useApi<any>(`/post/update-info/${id}`, {
-            method: "POST",
-            body: fields,
-        });
-        if (response && response.success) {
-            queryClient.invalidateQueries({ queryKey: ["post", String(id)] });
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-        }
-        return response;
-    };
-
-    const replacePostTags = async (id: string | number, tags: string[]) => {
-        const response = await useApi<any>(`/post/${id}/tags/replace`, {
-            method: "POST",
-            body: { tags },
-        });
-        if (response && response.success) {
-            // Do not invalidate the single post detail query to avoid resetting component states (e.g. carousel slide position).
-            // The tags are updated optimistically in the components.
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-        }
-        return response;
     };
 
     return {
@@ -495,21 +210,8 @@ export const usePostStore = defineStore("posts", () => {
         mediaType,
         syncStatus,
         authorSearchKeyword,
-        authorCache,
-        // Computed
-        posts,
-        total,
-        selectedPost,
-        isLoadingPosts,
-        isLoadingDetail,
-        authors,
-        // Actions
+        searchKeyword,
         selectPost,
         closePost,
-        refetchPosts,
-        retrySync,
-        queueAi,
-        updatePostInfo,
-        replacePostTags,
     };
 });

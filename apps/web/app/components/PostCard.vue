@@ -6,7 +6,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { toast } from "vue-sonner";
 import { useApi } from "@/composables/useApi";
-import { usePostStore } from "@/stores/posts";
+import { useQueryClient } from "@tanstack/vue-query";
+import { useQueuePostAi, useRetryPostSync } from "@/queries/posts";
+import { postKeys, trashKeys } from "@/queries/keys";
 import { useAppLayout } from "@/composables/useAppLayout";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import { canRetry } from "@/utils/source-errors";
@@ -26,7 +28,9 @@ const emit = defineEmits<{
 const videoRef = ref<HTMLVideoElement | null>(null);
 const isHovered = ref(false);
 const isRegenerating = ref(false);
-const postStore = usePostStore();
+const queryClient = useQueryClient();
+const { mutateAsync: retrySync, isPending: isRetryingSync } = useRetryPostSync();
+const { mutateAsync: queueAi, isPending: isQueueingAi } = useQueuePostAi();
 const { postItemAspectRatio, postLayoutMode } = useAppLayout();
 const { t } = useI18n();
 
@@ -97,7 +101,8 @@ const handleDelete = async () => {
         const response = await useApi<ApiResponse>(`/post/trash/${post.id}`, { method: "POST" });
         if (response && response.success) {
             toast.success(t("toasts.post_trashed", "Post moved to trash."));
-            postStore.refetchPosts();
+            void queryClient.invalidateQueries({ queryKey: postKeys.lists() });
+            void queryClient.invalidateQueries({ queryKey: trashKeys.all });
         } else {
             throw new Error();
         }
@@ -106,37 +111,23 @@ const handleDelete = async () => {
     }
 };
 
-const isRetryingSync = ref(false);
-const isQueueingAi = ref(false);
-
 const handleRetrySync = async () => {
-    isRetryingSync.value = true;
     try {
-        const res = await postStore.retrySync([post.id]);
-        if (!res?.success) throw new Error();
+        const res = await retrySync([post.id]);
         const count = res.data?.retriedCount ?? 0;
         if (count > 0) toast.success(t("sync.retry_queued", { count }));
         else toast.info(t("sync.nothing_to_retry"));
     } catch {
         toast.error(t("sync.retry_failed"));
-    } finally {
-        isRetryingSync.value = false;
     }
 };
 
 const handleQueueAi = async () => {
-    isQueueingAi.value = true;
     try {
-        const res = await postStore.queueAi([post.id]);
-        if (res && res.success) {
-            toast.success(t("toasts.ai_queued", "AI enrichment queued."));
-        } else {
-            throw new Error();
-        }
+        await queueAi([post.id]);
+        toast.success(t("toasts.ai_queued", "AI enrichment queued."));
     } catch {
         toast.error(t("toasts.ai_queue_failed", "Unable to queue AI enrichment. Try again."));
-    } finally {
-        isQueueingAi.value = false;
     }
 };
 const handleMouseEnter = () => {

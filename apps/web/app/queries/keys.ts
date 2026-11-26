@@ -25,6 +25,8 @@ export const postKeys = {
     list: (params: object) => [...postKeys.lists(), params] as const,
     detail: (id: string | null) => [...postKeys.all, "detail", id] as const,
     authors: (params: object) => [...postKeys.all, "authors", params] as const,
+    media: (id: string | null) => [...postKeys.all, "media", id] as const,
+    mediaPage: (id: string | null, params: object) => [...postKeys.media(id), params] as const,
 };
 
 export const mediaKeys = {

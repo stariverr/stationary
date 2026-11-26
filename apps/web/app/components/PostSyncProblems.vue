@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { ExternalLink, Loader2, Pencil, RotateCcw, TriangleAlert } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
-import { usePostStore } from "@/stores/posts";
+import { useRetryPostSync } from "@/queries/posts";
 import type { MediaDetail, Post } from "@/types/post";
 import { canRetry } from "@/utils/source-errors";
 
@@ -26,7 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const postStore = usePostStore();
+const { mutateAsync: retrySync } = useRetryPostSync();
 
 const failedMedia = computed(() => props.media.filter((item) => item.error_kind));
 const needsReshare = computed(
@@ -41,8 +41,7 @@ const isRetrying = ref(false);
 const retry = async () => {
     isRetrying.value = true;
     try {
-        const res = await postStore.retrySync([props.post.id]);
-        if (!res?.success) throw new Error();
+        const res = await retrySync([props.post.id]);
         const count = res.data?.retriedCount ?? 0;
         if (count > 0) toast.success(t("sync.retry_queued", { count }));
         else toast.info(t("sync.nothing_to_retry"));
