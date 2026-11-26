@@ -1037,9 +1037,7 @@ const groupedTags = computed(() => {
                         <!-- Inspector Header -->
                         <div class="px-6 py-4 border-b bg-background flex items-center justify-between shrink-0 h-11">
                             <div class="flex items-center gap-2">
-                                <span class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{
-                                    t("tags.batch_inspector_title")
-                                }}</span>
+                                <span class="text-xs font-medium text-muted-foreground">{{ t("tags.batch_inspector_title") }}</span>
                                 <span class="text-xs font-bold bg-muted text-foreground border rounded-md px-2 py-0.5 tabular-nums">
                                     {{ checkedTagIds.length }}
                                 </span>
@@ -1063,7 +1061,7 @@ const groupedTags = computed(() => {
                         <div class="flex-1 overflow-y-auto p-6 space-y-6 bg-background">
                             <!-- List of selected tags -->
                             <div class="space-y-2">
-                                <span class="text-xs text-muted-foreground font-bold block uppercase tracking-wider">{{
+                                <span class="text-xs text-muted-foreground font-medium block">{{
                                     t("tags.selected_count", { count: checkedTagIds.length })
                                 }}</span>
                                 <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-muted/25 border rounded-xl">
@@ -1081,9 +1079,7 @@ const groupedTags = computed(() => {
 
                             <!-- Accent color for batch -->
                             <div class="space-y-2.5 border-t pt-4">
-                                <Label class="text-xs font-semibold text-foreground uppercase tracking-wider">{{
-                                    t("tags.batch_edit_color")
-                                }}</Label>
+                                <Label class="text-xs font-medium text-foreground">{{ t("tags.batch_edit_color") }}</Label>
                                 <div class="flex flex-wrap gap-2">
                                     <button
                                         v-for="preset in colorPresets"
@@ -1138,9 +1134,7 @@ const groupedTags = computed(() => {
 
                             <!-- Batch Actions -->
                             <div class="border-t pt-4 space-y-3">
-                                <Label class="text-xs font-semibold text-foreground uppercase tracking-wider block">{{
-                                    t("tags.batch_actions")
-                                }}</Label>
+                                <Label class="text-xs font-medium text-foreground block">{{ t("tags.batch_actions") }}</Label>
 
                                 <div class="flex flex-col gap-2">
                                     <template v-if="activeTab === 'active'">
@@ -1203,12 +1197,8 @@ const groupedTags = computed(() => {
                         <!-- Inspector Header -->
                         <div class="px-6 py-4 border-b bg-background flex items-center justify-between shrink-0 h-11">
                             <div class="flex items-center gap-2">
-                                <span class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{
-                                    t("tags.inspector_title")
-                                }}</span>
-                                <span
-                                    class="text-xs font-bold bg-muted text-foreground border rounded-md px-2 py-0.5 tracking-wider uppercase tabular-nums"
-                                >
+                                <span class="text-xs font-medium text-muted-foreground">{{ t("tags.inspector_title") }}</span>
+                                <span class="text-xs font-medium bg-muted text-foreground border rounded-md px-2 py-0.5 tabular-nums">
                                     {{ activeInspectorTag.status }}
                                 </span>
                             </div>
@@ -1242,18 +1232,14 @@ const groupedTags = computed(() => {
 
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="border rounded-xl p-3 bg-muted/15">
-                                    <span class="text-xs text-muted-foreground font-bold block uppercase tracking-wider">{{
-                                        t("tags.post_links")
-                                    }}</span>
+                                    <span class="text-xs text-muted-foreground font-medium block">{{ t("tags.post_links") }}</span>
                                     <div class="flex items-center gap-1.5 mt-1 font-mono font-bold text-foreground text-base">
                                         <FileText class="w-4 h-4 text-muted-foreground" />
                                         {{ activeInspectorTag.post_count }}
                                     </div>
                                 </div>
                                 <div class="border rounded-xl p-3 bg-muted/15">
-                                    <span class="text-xs text-muted-foreground font-bold block uppercase tracking-wider">{{
-                                        t("tags.media_links")
-                                    }}</span>
+                                    <span class="text-xs text-muted-foreground font-medium block">{{ t("tags.media_links") }}</span>
                                     <div class="flex items-center gap-1.5 mt-1 font-mono font-bold text-foreground text-base">
                                         <Layers class="w-4 h-4 text-muted-foreground" />
                                         {{ activeInspectorTag.media_count }}
@@ -1262,7 +1248,7 @@ const groupedTags = computed(() => {
                             </div>
 
                             <div class="space-y-2">
-                                <Label for="inspector-rename" class="text-xs font-semibold text-foreground uppercase tracking-wider">{{
+                                <Label for="inspector-rename" class="text-xs font-medium text-foreground">{{
                                     t("tags.rename_label")
                                 }}</Label>
                                 <Input
@@ -1275,9 +1261,7 @@ const groupedTags = computed(() => {
                             </div>
 
                             <div class="space-y-2.5">
-                                <Label class="text-xs font-semibold text-foreground uppercase tracking-wider">{{
-                                    t("tags.accent_color")
-                                }}</Label>
+                                <Label class="text-xs font-medium text-foreground">{{ t("tags.accent_color") }}</Label>
                                 <div class="flex flex-wrap gap-2">
                                     <button
                                         v-for="preset in colorPresets"
@@ -1474,9 +1458,7 @@ const groupedTags = computed(() => {
 
                 <form @submit.prevent="handleCreateTag" class="space-y-5 py-2">
                     <div class="space-y-2">
-                        <Label for="tag-name" class="text-xs font-bold text-foreground uppercase tracking-wider">{{
-                            t("tags.name_label")
-                        }}</Label>
+                        <Label for="tag-name" class="text-xs font-medium text-foreground">{{ t("tags.name_label") }}</Label>
                         <Input
                             id="tag-name"
                             v-model="newTagName"
@@ -1489,7 +1471,7 @@ const groupedTags = computed(() => {
 
                     <!-- Accent Color Picker -->
                     <div class="space-y-3">
-                        <Label class="text-xs font-bold text-foreground uppercase tracking-wider">{{ t("tags.color_label") }}</Label>
+                        <Label class="text-xs font-medium text-foreground">{{ t("tags.color_label") }}</Label>
                         <div class="flex flex-wrap gap-2">
                             <button
                                 v-for="preset in colorPresets"

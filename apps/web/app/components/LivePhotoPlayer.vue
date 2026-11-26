@@ -215,9 +215,7 @@ const innerContainerClass = computed(() => {
                 @click.stop="togglePlay"
             >
                 <CircleDotDashed class="w-3.5 h-3.5 text-white select-none live-photo-icon" :class="{ 'is-playing': videoPlaying }" />
-                <span class="text-xs font-bold uppercase tracking-[0.18em] select-none text-white/95 leading-none">{{
-                    $t("media.live")
-                }}</span>
+                <span class="text-xs font-semibold select-none text-white/95 leading-none">{{ $t("media.live") }}</span>
             </div>
 
             <!-- Static Cover Image (Supports HEIC via HeicImage wrapper, inherits dimensions/fit from parent) -->

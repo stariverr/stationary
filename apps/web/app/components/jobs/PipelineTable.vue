@@ -45,12 +45,12 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                 }}
             </caption>
             <thead class="bg-muted/20">
-                <tr class="h-9 border-b text-[10px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
-                    <th scope="col" class="w-full pl-4 md:pl-6 text-left font-semibold">{{ $t("jobs.table.pipeline") }}</th>
-                    <th scope="col" class="w-16 sm:w-24 px-2 text-right font-semibold">{{ $t("jobs.table.queued") }}</th>
-                    <th scope="col" class="hidden sm:table-cell w-24 px-2 text-right font-semibold">{{ $t("jobs.table.running") }}</th>
-                    <th scope="col" class="w-16 sm:w-24 px-2 text-right font-semibold">{{ $t("jobs.table.failed") }}</th>
-                    <th scope="col" class="hidden sm:table-cell w-32 px-2 text-right font-semibold">{{ $t("jobs.table.oldest") }}</th>
+                <tr class="h-9 border-b text-xs font-medium text-muted-foreground whitespace-nowrap">
+                    <th scope="col" class="w-full pl-4 md:pl-6 text-left font-medium">{{ $t("jobs.table.pipeline") }}</th>
+                    <th scope="col" class="w-16 sm:w-24 px-2 text-right font-medium">{{ $t("jobs.table.queued") }}</th>
+                    <th scope="col" class="hidden sm:table-cell w-24 px-2 text-right font-medium">{{ $t("jobs.table.running") }}</th>
+                    <th scope="col" class="w-16 sm:w-24 px-2 text-right font-medium">{{ $t("jobs.table.failed") }}</th>
+                    <th scope="col" class="hidden sm:table-cell w-32 px-2 text-right font-medium">{{ $t("jobs.table.oldest") }}</th>
                     <th scope="col" class="w-8 pr-4 md:pr-6" aria-hidden="true" />
                 </tr>
             </thead>

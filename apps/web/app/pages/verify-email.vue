@@ -129,7 +129,7 @@ const handleResendOTP = async () => {
 
                     <form @submit.prevent="handleVerifyEmail" class="space-y-5">
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider block text-center mb-2">{{
+                            <label class="text-xs font-medium text-muted-foreground block text-center mb-2">{{
                                 $t("auth.verification_code_label")
                             }}</label>
                             <input

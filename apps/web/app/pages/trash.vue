@@ -573,7 +573,7 @@ const confirmEmptyTrash = async () => {
                 <div v-else class="w-full overflow-x-auto border rounded-xl overflow-hidden shadow-xs">
                     <table class="w-full text-left border-collapse text-xs min-w-[640px]">
                         <thead>
-                            <tr class="tracking-wider text-xs uppercase font-bold text-muted-foreground bg-muted/35 border-b">
+                            <tr class="text-xs font-medium text-muted-foreground bg-muted/35 border-b">
                                 <th class="w-10 px-4 py-2.5 text-center">
                                     <Checkbox
                                         :model-value="areAllVisibleSelected"

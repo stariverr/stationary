@@ -1015,10 +1015,7 @@ const confirmTrashMedia = async () => {
                             <div class="flex items-center justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-2">
                                     <Layers class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                    <h3
-                                        id="post-media-heading"
-                                        class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                                    >
+                                    <h3 id="post-media-heading" class="text-xs font-medium text-muted-foreground">
                                         {{ $t("common.media_assets") }}
                                     </h3>
                                     <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">

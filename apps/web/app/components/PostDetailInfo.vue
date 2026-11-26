@@ -195,7 +195,7 @@ watch(
         </section>
 
         <section class="border-t border-border pt-5">
-            <h2 class="mb-3 text-xs font-bold uppercase tracking-[0.08em] text-foreground">
+            <h2 class="mb-3 text-xs font-medium text-muted-foreground">
                 {{ $t("post_detail.properties") }}
             </h2>
             <dl class="divide-y divide-border border-y border-border">
@@ -287,7 +287,7 @@ watch(
         </section>
 
         <section class="border-t border-border pt-5">
-            <h2 class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+            <h2 class="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <TagIcon class="h-3.5 w-3.5 text-muted-foreground" />
                 {{ $t("common.tags") }}
             </h2>

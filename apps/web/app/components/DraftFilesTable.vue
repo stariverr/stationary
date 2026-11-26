@@ -31,7 +31,7 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
         <div class="hidden overflow-x-auto rounded-lg border bg-muted/10 text-xs @2xl:block">
             <table class="w-full table-fixed border-collapse text-left">
                 <thead>
-                    <tr class="bg-muted/50 text-muted-foreground font-semibold border-b text-xs uppercase tracking-wider">
+                    <tr class="bg-muted/50 text-muted-foreground font-medium border-b text-xs">
                         <th class="w-[34%] p-3">{{ $t("media.headers.file") }}</th>
                         <th class="w-[16%] p-3">{{ $t("media.headers.role") }}</th>
                         <th class="w-[22%] p-3">{{ $t("media.headers.label") }}</th>

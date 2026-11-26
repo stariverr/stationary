@@ -30,7 +30,7 @@ const signOut = useSignOut();
                 <div class="space-y-1">
                     <h4 class="text-lg font-bold leading-none">{{ displayName }}</h4>
                     <p class="text-sm text-muted-foreground">{{ userEmail }}</p>
-                    <Badge variant="secondary" class="uppercase tracking-wider">{{ $t("settings.account.verified") }}</Badge>
+                    <Badge variant="secondary">{{ $t("settings.account.verified") }}</Badge>
                 </div>
             </div>
             <div v-else class="py-10 text-center text-muted-foreground">

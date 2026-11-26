@@ -712,7 +712,7 @@ const handleAddTag = async (tagToAdd: string) => {
                         <div class="flex border-b bg-card px-5 gap-6 h-12 items-center text-xs shrink-0 select-none">
                             <button
                                 @click="activeTab = 'details'"
-                                class="font-semibold uppercase tracking-wider transition-colors relative h-full flex items-center cursor-pointer"
+                                class="font-medium transition-colors relative h-full flex items-center cursor-pointer"
                                 :class="
                                     activeTab === 'details'
                                         ? 'text-foreground border-b-2 border-primary'
@@ -723,7 +723,7 @@ const handleAddTag = async (tagToAdd: string) => {
                             </button>
                             <button
                                 @click="activeTab = 'files'"
-                                class="font-semibold uppercase tracking-wider transition-colors relative h-full flex items-center cursor-pointer"
+                                class="font-medium transition-colors relative h-full flex items-center cursor-pointer"
                                 :class="
                                     activeTab === 'files'
                                         ? 'text-foreground border-b-2 border-primary'
@@ -738,9 +738,7 @@ const handleAddTag = async (tagToAdd: string) => {
                             <!-- Basic Info -->
                             <div class="space-y-4">
                                 <div>
-                                    <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
-                                        >Title</label
-                                    >
+                                    <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Title</label>
                                     <input
                                         v-if="isEditingMedia"
                                         type="text"
@@ -755,9 +753,7 @@ const handleAddTag = async (tagToAdd: string) => {
 
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
-                                            >Type</label
-                                        >
+                                        <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Type</label>
                                         <div
                                             class="flex items-center gap-1.5 text-xs font-medium text-foreground bg-muted border w-fit px-2.5 py-0.5 rounded-md"
                                         >
@@ -766,9 +762,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                         </div>
                                     </div>
                                     <div>
-                                        <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
-                                            >Source</label
-                                        >
+                                        <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Source</label>
                                         <div class="text-xs font-semibold text-foreground">
                                             {{ currentMediaItem?.source || "Local" }}
                                         </div>
@@ -776,9 +770,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                 </div>
 
                                 <div>
-                                    <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
-                                        >Published Time</label
-                                    >
+                                    <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Published Time</label>
                                     <input
                                         v-if="isEditingMedia"
                                         type="datetime-local"
@@ -814,7 +806,7 @@ const handleAddTag = async (tagToAdd: string) => {
 
                             <!-- Tags -->
                             <div class="space-y-3">
-                                <label class="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5">
+                                <label class="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                                     <Tag class="w-3.5 h-3.5 text-muted-foreground" /> {{ $t("common.tags", "Tags") }}
                                 </label>
                                 <div v-if="isLoadingMediaDetails" class="text-xs text-muted-foreground flex items-center gap-1.5 py-1">
@@ -833,7 +825,7 @@ const handleAddTag = async (tagToAdd: string) => {
 
                             <!-- Match Details -->
                             <div v-if="currentMediaItem?.matched_details" class="space-y-4 bg-card/60 p-4 rounded-xl border">
-                                <h4 class="text-xs font-semibold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                <h4 class="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
                                     <Sparkles class="w-3.5 h-3.5 text-warning fill-warning/20" />
                                     {{ $t("search.matched_reason") }}
                                 </h4>
@@ -927,7 +919,7 @@ const handleAddTag = async (tagToAdd: string) => {
 
                             <!-- Actions (Regenerate Previews) -->
                             <div class="space-y-3">
-                                <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider flex items-center gap-1.5">
+                                <label class="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                                     <Info class="w-3.5 h-3.5" />
                                     {{ $t("media.actions.regenerate_previews") }}
                                 </label>
@@ -955,7 +947,7 @@ const handleAddTag = async (tagToAdd: string) => {
 
                             <!-- Provenance / Part of Post (The Wormhole) -->
                             <div v-if="postDetail || isLoadingPost" class="space-y-3">
-                                <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider flex items-center gap-1.5">
+                                <label class="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                                     <Layers class="w-3.5 h-3.5" /> Part of Post
                                 </label>
 

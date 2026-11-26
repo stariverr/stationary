@@ -192,9 +192,7 @@ const handleResetPassword = async () => {
 
                     <form @submit.prevent="handleRequestReset" class="space-y-4">
                         <div class="space-y-1">
-                            <label for="reset-email" class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
-                                $t("auth.email_label")
-                            }}</label>
+                            <label for="reset-email" class="text-xs font-medium text-muted-foreground">{{ $t("auth.email_label") }}</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Mail class="w-5 h-5" />
@@ -240,11 +238,9 @@ const handleResetPassword = async () => {
 
                     <form @submit.prevent="handleResetPassword" class="space-y-4">
                         <div class="space-y-1">
-                            <label
-                                for="reset-code"
-                                class="text-xs font-semibold text-muted-foreground uppercase tracking-wider block text-center mb-1"
-                                >{{ $t("auth.verification_code_label") }}</label
-                            >
+                            <label for="reset-code" class="text-xs font-medium text-muted-foreground block text-center mb-1">{{
+                                $t("auth.verification_code_label")
+                            }}</label>
                             <input
                                 id="reset-code"
                                 v-model="otp"
@@ -259,7 +255,7 @@ const handleResetPassword = async () => {
                         </div>
 
                         <div class="space-y-1">
-                            <label for="reset-password" class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
+                            <label for="reset-password" class="text-xs font-medium text-muted-foreground">{{
                                 $t("auth.new_password_label")
                             }}</label>
                             <div class="relative">

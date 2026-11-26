@@ -251,7 +251,7 @@ const handleSubmit = async () => {
                         {{ currentMode === "login" ? $t("auth.welcome_back") : $t("auth.create_account") }}
                     </h1>
 
-                    <p class="text-xs text-muted-foreground text-center mb-2 font-bold uppercase tracking-wider">
+                    <p class="text-xs text-muted-foreground text-center mb-2 font-medium">
                         {{ currentMode === "login" ? $t("auth.social_sign_in") : $t("auth.social_sign_up") }}
                     </p>
 
@@ -283,8 +283,8 @@ const handleSubmit = async () => {
                         <div class="absolute inset-0 flex items-center">
                             <div class="w-full border-t"></div>
                         </div>
-                        <div class="relative flex justify-center text-xs uppercase">
-                            <span class="bg-card px-3 text-muted-foreground font-semibold tracking-wider">{{ $t("auth.or_divider") }}</span>
+                        <div class="relative flex justify-center text-xs">
+                            <span class="bg-card px-3 text-muted-foreground font-medium">{{ $t("auth.or_divider") }}</span>
                         </div>
                     </div>
 
@@ -320,9 +320,7 @@ const handleSubmit = async () => {
                     <form @submit.prevent="handleSubmit" class="space-y-3.5">
                         <!-- Email Address -->
                         <div class="space-y-1">
-                            <label for="auth-email" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{
-                                $t("auth.email_label")
-                            }}</label>
+                            <label for="auth-email" class="text-xs font-medium text-muted-foreground">{{ $t("auth.email_label") }}</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Mail class="w-4 h-4" />
@@ -341,11 +339,9 @@ const handleSubmit = async () => {
 
                         <!-- Password -->
                         <div class="grid grid-cols-2 gap-y-1">
-                            <label
-                                for="auth-password"
-                                class="text-xs font-bold text-muted-foreground uppercase tracking-wider col-start-1 row-start-1"
-                                >{{ $t("auth.password_label") }}</label
-                            >
+                            <label for="auth-password" class="text-xs font-medium text-muted-foreground col-start-1 row-start-1">{{
+                                $t("auth.password_label")
+                            }}</label>
                             <div class="relative col-span-2 col-start-1 row-start-2">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Lock class="w-4 h-4" />

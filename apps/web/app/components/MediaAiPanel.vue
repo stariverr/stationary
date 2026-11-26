@@ -45,7 +45,7 @@ const copyOcr = async () => {
 <template>
     <section v-if="result || ai.status === 'FAILED'" class="space-y-3">
         <div class="flex items-center justify-between gap-2">
-            <label class="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5">
+            <label class="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                 <Sparkles class="w-3.5 h-3.5 tone-violet-500" /> {{ $t("media.ai.title", "AI generated") }}
             </label>
         </div>

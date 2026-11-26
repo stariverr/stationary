@@ -986,7 +986,7 @@ onBeforeUnmount(() => {
                                         </p>
                                         <div
                                             v-if="activeSettingsTab === 'playback' && settingsOptions"
-                                            class="settings-subheading px-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                                            class="settings-subheading px-1 pt-2 text-xs font-medium text-muted-foreground"
                                         >
                                             {{ $t("post_detail.viewer.player.protocol") }}
                                         </div>
@@ -1015,9 +1015,7 @@ onBeforeUnmount(() => {
                                         <section v-if="activeSettingsTab === 'subtitles'" class="settings-section">
                                             <template v-if="loadedCaptions.length > 0">
                                                 <div class="settings-subgroup mt-3 pt-2 border-t">
-                                                    <div
-                                                        class="settings-subheading px-1 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                                                    >
+                                                    <div class="settings-subheading px-1 py-1 text-xs font-medium text-muted-foreground">
                                                         {{ $t("post_detail.viewer.player.subtitle_size") }}
                                                     </div>
                                                     <div class="settings-chip-group flex flex-wrap gap-1">
@@ -1038,9 +1036,7 @@ onBeforeUnmount(() => {
                                                 </div>
 
                                                 <div class="settings-subgroup mt-2.5">
-                                                    <div
-                                                        class="settings-subheading px-1 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                                                    >
+                                                    <div class="settings-subheading px-1 py-1 text-xs font-medium text-muted-foreground">
                                                         {{ $t("post_detail.viewer.player.subtitle_bg") }}
                                                     </div>
                                                     <div class="settings-chip-group flex flex-wrap gap-1">

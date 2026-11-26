@@ -606,7 +606,7 @@ onUnmounted(() => {
                     <!-- 1. Aspect Ratio Options -->
                     <div class="flex flex-col gap-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            <span class="text-xs font-medium text-muted-foreground">
                                 {{ $t("grid.aspect_ratio") }}
                             </span>
                         </div>
@@ -630,7 +630,7 @@ onUnmounted(() => {
                     <!-- 2. Discrete Card Size Segmented Control Bar -->
                     <div class="flex flex-col gap-2 border-t pt-3.5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                            <span class="text-xs font-medium text-muted-foreground">
                                 {{ $t("grid.card_size") }}
                             </span>
                             <span class="text-xs font-bold text-foreground bg-muted px-2.5 py-0.5 rounded-full border tabular-nums">
@@ -661,7 +661,7 @@ onUnmounted(() => {
                     <!-- 3. Layout Mode Options -->
                     <div class="flex flex-col gap-2 border-t pt-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            <span class="text-xs font-medium text-muted-foreground">
                                 {{ $t("grid.layout_mode") }}
                             </span>
                         </div>

@@ -636,7 +636,7 @@ onUnmounted(() => {
                         <h3 class="max-w-xs truncate text-sm font-semibold text-foreground">
                             {{ media.title || $t("post_detail.viewer.untitled_audio") }}
                         </h3>
-                        <p class="mt-0.5 text-xs uppercase tracking-wider text-muted-foreground">
+                        <p class="mt-0.5 text-xs font-medium text-muted-foreground">
                             {{ $t("post_detail.viewer.audio_asset") }}
                         </p>
                     </div>
@@ -654,7 +654,7 @@ onUnmounted(() => {
                         <h3 class="max-w-xs truncate text-sm font-semibold text-foreground">
                             {{ media.title || $t("post_detail.viewer.untitled_pdf") }}
                         </h3>
-                        <p class="mt-0.5 text-xs uppercase tracking-wider text-muted-foreground">
+                        <p class="mt-0.5 text-xs font-medium text-muted-foreground">
                             {{ $t("post_detail.viewer.pdf_document") }}
                         </p>
                     </div>
