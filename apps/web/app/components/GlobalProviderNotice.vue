@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { TriangleAlert, X } from "@lucide/vue";
-import { useQuery } from "@tanstack/vue-query";
+import { usePipelineStatusQuery } from "@/composables/useLibraryPipelines";
 import { useActiveLibrary } from "@/queries/libraries";
-import type { ApiResponse } from "@/types/api";
-import type { LibraryPipelines } from "@/types/pipeline";
 
 /** Every open tab polls this on every page, so it stays far slower than the jobs page, which shows the same numbers itself. */
 const POLL_INTERVAL_MS = 60_000;
@@ -14,16 +12,11 @@ const route = useRoute();
 const { activeLibraryId: libraryId } = useActiveLibrary();
 const onJobsPage = computed(() => route.path.startsWith("/jobs"));
 
-const { data: blockedSeconds } = useQuery({
-    queryKey: computed(() => ["provider-blocked", libraryId.value]),
-    enabled: computed(() => libraryId.value !== null && !onJobsPage.value),
-    // Stops while the tab is hidden.
+const { data: blockedSeconds } = usePipelineStatusQuery(libraryId, {
+    enabled: computed(() => !onJobsPage.value),
     refetchInterval: POLL_INTERVAL_MS,
     retry: false,
-    queryFn: async () => {
-        const res = await useApi<ApiResponse<LibraryPipelines>>("/jobs/pipelines", { query: { library_id: libraryId.value } });
-        return Math.max(0, ...(res?.data?.pipelines ?? []).map((status) => status.blocked_seconds));
-    },
+    select: (data) => Math.max(0, ...data.pipelines.map((status) => status.blocked_seconds)),
 });
 
 const isBlocked = computed(() => (blockedSeconds.value ?? 0) >= MIN_BLOCKED_SECONDS);

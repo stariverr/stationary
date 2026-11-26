@@ -1,11 +1,34 @@
 import type { Ref } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
+import { pipelineKeys } from "@/queries/keys";
 import type { ApiResponse } from "@/types/api";
 import type { LibraryPipelines, PipelineFailureGroup, PipelineName } from "@/types/pipeline";
+import { useApiClient } from "./useApi";
 
 const STATUS_POLL_MS = 5000;
 
-const statusKey = (libraryId: string | null) => ["pipelines", libraryId];
+/**
+ * Pipeline status of a library, polled every `refetchInterval` while the tab is visible. The jobs page and the
+ * provider notice share it, each polling at its own pace.
+ */
+export function usePipelineStatusQuery<T = LibraryPipelines>(
+    libraryId: Ref<string | null>,
+    options: { enabled?: Ref<boolean>; refetchInterval: number; retry?: boolean; select?: (data: LibraryPipelines) => T },
+) {
+    const api = useApiClient();
+    return useQuery({
+        queryKey: computed(() => pipelineKeys.status(libraryId.value)),
+        enabled: computed(() => libraryId.value !== null && (options.enabled?.value ?? true)),
+        refetchInterval: options.refetchInterval,
+        retry: options.retry,
+        select: options.select,
+        queryFn: async () => {
+            const res = await api<ApiResponse<LibraryPipelines>>("/jobs/pipelines", { query: { library_id: libraryId.value } });
+            if (!res?.data) throw new Error(res?.message);
+            return res.data;
+        },
+    });
+}
 
 export interface RetryFailuresOptions {
     subjectIds?: string[];
@@ -16,20 +39,11 @@ export interface RetryFailuresOptions {
 export function useLibraryPipelines(libraryId: Ref<string | null>) {
     const queryClient = useQueryClient();
 
-    const query = useQuery({
-        queryKey: computed(() => statusKey(libraryId.value)),
-        enabled: computed(() => libraryId.value !== null),
-        refetchInterval: STATUS_POLL_MS,
-        queryFn: async () => {
-            const res = await useApi<ApiResponse<LibraryPipelines>>("/jobs/pipelines", { query: { library_id: libraryId.value } });
-            if (!res?.data) throw new Error(res?.message);
-            return res.data;
-        },
-    });
+    const query = usePipelineStatusQuery(libraryId, { refetchInterval: STATUS_POLL_MS });
 
     const refresh = async () => {
-        await queryClient.invalidateQueries({ queryKey: statusKey(libraryId.value) });
-        await queryClient.invalidateQueries({ queryKey: ["pipeline-failures", libraryId.value] });
+        await queryClient.invalidateQueries({ queryKey: pipelineKeys.status(libraryId.value) });
+        await queryClient.invalidateQueries({ queryKey: pipelineKeys.failures(libraryId.value) });
     };
 
     const setPaused = async (paused: boolean) => {
@@ -57,13 +71,14 @@ export const PIPELINE_FAILURE_PAGE_SIZE = 50;
 
 /** Recent failures of one pipeline grouped by kind; refetched whenever the failure count it was loaded for changes. */
 export function usePipelineFailures(libraryId: Ref<string | null>, pipeline: Ref<PipelineName | null>, failedCount: Ref<number>) {
+    const api = useApiClient();
     return useQuery({
-        queryKey: computed(() => ["pipeline-failures", libraryId.value, pipeline.value, failedCount.value]),
+        queryKey: computed(() => [...pipelineKeys.failures(libraryId.value), pipeline.value, failedCount.value]),
         enabled: computed(() => libraryId.value !== null && pipeline.value !== null && failedCount.value > 0),
         // Keeps the list in place while a changed count reloads it, but not across pipelines.
-        placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === pipeline.value ? previous : undefined),
+        placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[3] === pipeline.value ? previous : undefined),
         queryFn: async () => {
-            const res = await useApi<ApiResponse<{ groups: PipelineFailureGroup[] }>>(
+            const res = await api<ApiResponse<{ groups: PipelineFailureGroup[] }>>(
                 `/jobs/pipelines/${libraryId.value}/${pipeline.value}/failures`,
                 { query: { limit: PIPELINE_FAILURE_PAGE_SIZE } },
             );

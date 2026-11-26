@@ -8,6 +8,7 @@ import PipelineInspector from "@/components/jobs/PipelineInspector.vue";
 import PipelineTable from "@/components/jobs/PipelineTable.vue";
 import { useAppLayout } from "@/composables/useAppLayout";
 import { useLibraryPipelines, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
+import { pipelineKeys } from "@/queries/keys";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useActiveLibrary } from "@/queries/libraries";
 import type { PipelineName } from "@/types/pipeline";
@@ -67,8 +68,8 @@ async function togglePaused() {
 const editingMediaId = ref<string | null>(null);
 const queryClient = useQueryClient();
 const refreshFailures = () => {
-    void queryClient.invalidateQueries({ queryKey: ["pipelines", libraryId.value] });
-    void queryClient.invalidateQueries({ queryKey: ["pipeline-failures"] });
+    void queryClient.invalidateQueries({ queryKey: pipelineKeys.status(libraryId.value) });
+    void queryClient.invalidateQueries({ queryKey: pipelineKeys.failures(libraryId.value) });
 };
 
 const retryingKey = ref<string | null>(null);
