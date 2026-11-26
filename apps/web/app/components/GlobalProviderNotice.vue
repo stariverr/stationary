@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TriangleAlert, X } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
 import { usePipelineStatusQuery } from "@/composables/useLibraryPipelines";
 import { useActiveLibrary } from "@/queries/libraries";
 
@@ -46,13 +47,15 @@ watch(isBlocked, (blocked) => {
         >
             {{ $t("jobs.provider_blocked.view") }}
         </NuxtLink>
-        <button
+        <Button
             type="button"
-            class="shrink-0 rounded-sm p-0.5 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            variant="ghost"
+            size="icon-sm"
+            class="-my-1.5 -mr-1.5 shrink-0 text-warning hover:bg-warning/15 hover:text-foreground cursor-pointer"
             :aria-label="$t('jobs.provider_blocked.dismiss')"
             @click="dismissed = true"
         >
             <X class="size-3.5" />
-        </button>
+        </Button>
     </div>
 </template>

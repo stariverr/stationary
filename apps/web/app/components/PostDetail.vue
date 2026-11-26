@@ -824,32 +824,37 @@ const confirmTrashMedia = async () => {
 
                     <div
                         v-if="mediaTotal > 1 || currentOriginal"
-                        class="pointer-events-auto flex h-9 shrink-0 items-center rounded-full bg-black/45 px-1 text-white/90 backdrop-blur-md"
+                        class="pointer-events-auto flex h-9 shrink-0 items-center rounded-full bg-black/45 px-0.5 text-white/90 backdrop-blur-md"
                     >
                         <span v-if="mediaTotal > 1" class="px-2.5 font-mono text-xs font-medium tabular-nums">{{ mediaCounter }}</span>
                         <template v-if="currentOriginal">
                             <span v-if="mediaTotal > 1" class="h-4 w-px bg-white/20" />
-                            <a
+                            <Button
+                                as="a"
                                 :href="currentOriginal.url ?? undefined"
                                 target="_blank"
                                 rel="noopener"
-                                class="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="rounded-full text-white/90 hover:bg-white/15 hover:text-white"
                                 :title="$t('post_detail.viewer.open_original')"
                                 :aria-label="$t('post_detail.viewer.open_original')"
                             >
-                                <ExternalLink class="h-4 w-4" />
-                            </a>
-                            <button
+                                <ExternalLink />
+                            </Button>
+                            <Button
                                 type="button"
-                                class="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 hover:text-white disabled:opacity-50 cursor-pointer disabled:cursor-default"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="rounded-full text-white/90 hover:bg-white/15 hover:text-white cursor-pointer"
                                 :disabled="isDownloading"
                                 :title="$t('post_detail.viewer.download')"
                                 :aria-label="$t('post_detail.viewer.download')"
                                 @click="downloadCurrentMedia"
                             >
-                                <Loader2 v-if="isDownloading" class="h-4 w-4 animate-spin" />
-                                <Download v-else class="h-4 w-4" />
-                            </button>
+                                <Loader2 v-if="isDownloading" class="animate-spin" />
+                                <Download v-else />
+                            </Button>
                         </template>
                     </div>
                 </header>

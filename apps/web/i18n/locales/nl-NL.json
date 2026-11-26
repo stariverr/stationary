@@ -54,7 +54,9 @@
         },
         "skip_to_content": "Naar inhoud gaan",
         "navigation": "Navigatie",
-        "close_navigation": "Navigatie sluiten"
+        "close_navigation": "Navigatie sluiten",
+        "close": "Sluiten",
+        "back": "Terug"
     },
     "grid": {
         "showing_items": "Toont {count} items",

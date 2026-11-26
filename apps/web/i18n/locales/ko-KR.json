@@ -54,7 +54,9 @@
         },
         "skip_to_content": "본문으로 건너뛰기",
         "navigation": "탐색",
-        "close_navigation": "탐색 닫기"
+        "close_navigation": "탐색 닫기",
+        "close": "닫기",
+        "back": "뒤로"
     },
     "grid": {
         "showing_items": "{count}개 항목 표시",

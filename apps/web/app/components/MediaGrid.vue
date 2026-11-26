@@ -303,31 +303,34 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                     type="text"
                     :aria-label="$t('common.search_media', 'Search media')"
                     :placeholder="$t('common.search', 'Search...')"
-                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-16 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    :class="keyword ? 'pr-18' : 'pr-10'"
                 />
-                <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
-                    <button
+                <div class="absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                    <Button
                         v-if="keyword"
-                        @click="clearSearch"
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
                         :aria-label="$t('common.clear_search', 'Clear search')"
-                        class="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                        @click="clearSearch"
                     >
-                        <X class="w-3 h-3" />
-                    </button>
-                    <button
-                        @click="useAiSearch = !useAiSearch"
+                        <X class="size-3.5" />
+                    </Button>
+                    <Button
+                        type="button"
+                        :variant="useAiSearch ? 'default' : 'ghost'"
+                        size="icon-sm"
+                        class="rounded-full cursor-pointer"
+                        :class="!useAiSearch && 'text-muted-foreground hover:text-foreground'"
                         :aria-pressed="useAiSearch"
                         :aria-label="$t('common.ai_search', 'AI Search')"
                         :title="$t('common.ai_search', 'AI Search')"
-                        :class="
-                            useAiSearch
-                                ? 'bg-primary text-primary-foreground'
-                                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                        "
-                        class="flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer"
+                        @click="useAiSearch = !useAiSearch"
                     >
-                        <Sparkles class="w-3.5 h-3.5" :class="useAiSearch ? 'fill-white/20' : ''" />
-                    </button>
+                        <Sparkles class="size-3.5" :class="useAiSearch ? 'fill-current/20' : ''" />
+                    </Button>
                 </div>
             </div>
 

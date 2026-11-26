@@ -494,9 +494,11 @@ async function handleSubmit() {
                         <template v-else-if="mediaView === 'library'">
                             <div class="flex items-center gap-2">
                                 <Button
+                                    type="button"
                                     variant="ghost"
-                                    size="icon"
-                                    class="w-7 h-7 -ml-1 text-muted-foreground hover:text-foreground"
+                                    size="icon-sm"
+                                    class="-ml-1 text-muted-foreground hover:text-foreground"
+                                    :aria-label="$t('common.back')"
                                     @click="mediaView = 'attached'"
                                 >
                                     <ArrowLeft class="w-4.5 h-4.5" />
@@ -511,9 +513,11 @@ async function handleSubmit() {
                         <template v-else-if="mediaView === 'upload'">
                             <div class="flex items-center gap-2">
                                 <Button
+                                    type="button"
                                     variant="ghost"
-                                    size="icon"
-                                    class="w-7 h-7 -ml-1 text-muted-foreground hover:text-foreground"
+                                    size="icon-sm"
+                                    class="-ml-1 text-muted-foreground hover:text-foreground"
+                                    :aria-label="$t('common.back')"
                                     @click="
                                         mediaView = 'attached';
                                         editingDraft = null;

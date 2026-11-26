@@ -539,12 +539,16 @@ onUnmounted(() => {
                                 <div class="truncate font-semibold max-w-[150px] text-foreground">{{ file.name }}</div>
                                 <div class="text-xs text-muted-foreground mt-0.5">{{ formatBytes(file.size) }}</div>
                             </div>
-                            <button
-                                class="ml-1 p-0.5 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="ml-1 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                                :aria-label="$t('post.remove')"
                                 @click="removeFile(file.id)"
                             >
-                                <X class="w-3.5 h-3.5" />
-                            </button>
+                                <X class="size-3.5" />
+                            </Button>
                         </div>
                     </div>
                 </div>

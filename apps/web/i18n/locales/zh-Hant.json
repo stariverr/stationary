@@ -81,7 +81,9 @@
         },
         "skip_to_content": "跳至主要內容",
         "navigation": "導覽",
-        "close_navigation": "關閉導覽"
+        "close_navigation": "關閉導覽",
+        "close": "關閉",
+        "back": "返回"
     },
     "grid": {
         "showing_items": "顯示 {count} 項",

@@ -54,7 +54,9 @@
         },
         "skip_to_content": "Ir al contenido",
         "navigation": "Navegación",
-        "close_navigation": "Cerrar navegación"
+        "close_navigation": "Cerrar navegación",
+        "close": "Cerrar",
+        "back": "Volver"
     },
     "grid": {
         "showing_items": "Mostrando {count} elementos",

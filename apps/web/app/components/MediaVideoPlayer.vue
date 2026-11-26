@@ -41,6 +41,7 @@ import "@videojs/html/ui/hotkey";
 import "@videojs/html/media/dash-video";
 import "@videojs/html/media/hlsjs-video";
 import { useStorage } from "@vueuse/core";
+import { Button } from "@/components/ui/button";
 import type { MediaPlayback } from "@/types/post";
 import { bridgeDashAudioTracks } from "@/utils/dash-audio-tracks";
 import { isCodecSupported } from "@/utils/media";
@@ -801,23 +802,29 @@ onBeforeUnmount(() => {
 
                                 <div class="flex items-center justify-between border-b px-3.5 py-2.5">
                                     <div class="flex items-center gap-1.5 font-semibold text-foreground text-xs">
-                                        <button
+                                        <Button
                                             v-if="activeSettingsTab !== 'all'"
                                             type="button"
-                                            class="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            class="-my-1 -ml-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                                            :aria-label="$t('common.back')"
                                             @click.stop="activeSettingsTab = 'all'"
                                         >
-                                            <ChevronLeft class="h-4 w-4" />
-                                        </button>
+                                            <ChevronLeft />
+                                        </Button>
                                         <span>{{ settingsTitle }}</span>
                                     </div>
-                                    <button
+                                    <Button
                                         type="button"
-                                        class="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        class="-my-1 -mr-1.5 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                        :aria-label="$t('common.close')"
                                         @click.stop="closeSettings"
                                     >
-                                        <X class="h-4 w-4" />
-                                    </button>
+                                        <X />
+                                    </Button>
                                 </div>
 
                                 <div class="overflow-y-auto p-3 max-h-[280px] space-y-2">
@@ -914,9 +921,11 @@ onBeforeUnmount(() => {
                                             </div>
 
                                             <div class="flex items-center gap-2.5 px-0.5">
-                                                <button
+                                                <Button
                                                     type="button"
-                                                    class="control-button grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-foreground hover:bg-accent/90 transition-colors"
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    class="control-button shrink-0 text-foreground hover:bg-accent/90 cursor-pointer"
                                                     :aria-label="
                                                         isMuted
                                                             ? $t('post_detail.viewer.player.unmute')
@@ -924,9 +933,9 @@ onBeforeUnmount(() => {
                                                     "
                                                     @click.stop="toggleMute"
                                                 >
-                                                    <VolumeX v-if="isMuted" class="h-4 w-4 text-muted-foreground" />
-                                                    <Volume2 v-else class="h-4 w-4 text-foreground" />
-                                                </button>
+                                                    <VolumeX v-if="isMuted" class="text-muted-foreground" />
+                                                    <Volume2 v-else class="text-foreground" />
+                                                </Button>
 
                                                 <input
                                                     type="range"

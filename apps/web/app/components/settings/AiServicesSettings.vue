@@ -138,7 +138,13 @@ const statusDot = (providerId: string) => {
             <nav class="grid content-start gap-1" :aria-label="t('settings.ai_config.providers_title')">
                 <div class="mb-1 flex items-center justify-between px-1">
                     <span class="text-xs font-medium text-muted-foreground">{{ t("settings.ai_config.providers_title") }}</span>
-                    <Button variant="ghost" size="icon-xs" :aria-label="t('settings.ai_config.provider_add')" @click="createOpen = true">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        :aria-label="t('settings.ai_config.provider_add')"
+                        @click="createOpen = true"
+                    >
                         <Plus />
                     </Button>
                 </div>

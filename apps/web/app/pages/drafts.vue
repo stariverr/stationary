@@ -483,16 +483,19 @@ onUnmounted(() => {
                     type="text"
                     :aria-label="$t('draft_box.search_placeholder')"
                     :placeholder="$t('draft_box.search_placeholder')"
-                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
-                <button
+                <Button
                     v-if="searchQuery"
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     :aria-label="$t('common.clear_search')"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     @click="searchQuery = ''"
                 >
-                    <X class="w-3.5 h-3.5" />
-                </button>
+                    <X class="size-3.5" />
+                </Button>
             </div>
 
             <Button
@@ -574,12 +577,14 @@ onUnmounted(() => {
 
                     <!-- View Switcher -->
                     <div class="flex items-center bg-muted p-0.5 rounded-lg border">
-                        <button
+                        <Button
                             type="button"
-                            class="p-1 rounded-md text-xs transition-colors cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="cursor-pointer"
                             :class="
                                 viewMode === 'grid'
-                                    ? 'bg-background text-foreground shadow-2xs'
+                                    ? 'bg-background text-foreground shadow-2xs hover:bg-background dark:hover:bg-background'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('grid.layout_grid')"
@@ -587,14 +592,16 @@ onUnmounted(() => {
                             :aria-pressed="viewMode === 'grid'"
                             @click="viewMode = 'grid'"
                         >
-                            <LayoutGrid class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
+                            <LayoutGrid aria-hidden="true" />
+                        </Button>
+                        <Button
                             type="button"
-                            class="p-1 rounded-md text-xs transition-colors cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="cursor-pointer"
                             :class="
                                 viewMode === 'table'
-                                    ? 'bg-background text-foreground shadow-2xs'
+                                    ? 'bg-background text-foreground shadow-2xs hover:bg-background dark:hover:bg-background'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('grid.layout_list')"
@@ -602,8 +609,8 @@ onUnmounted(() => {
                             :aria-pressed="viewMode === 'table'"
                             @click="viewMode = 'table'"
                         >
-                            <List class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                            <List aria-hidden="true" />
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -615,14 +622,17 @@ onUnmounted(() => {
             >
                 <!-- Left: Cancel X, Checkbox, Selection Count -->
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <button
+                    <Button
                         type="button"
-                        class="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent/70 hover:text-foreground transition-colors cursor-pointer shrink-0"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                         :title="$t('draft_box.unselect_all_btn') + ' (Esc)'"
+                        :aria-label="$t('draft_box.unselect_all_btn')"
                         @click="clearSelection"
                     >
-                        <X class="w-4 h-4" />
-                    </button>
+                        <X />
+                    </Button>
 
                     <div class="flex items-center gap-2 select-none cursor-pointer whitespace-nowrap" @click="toggleSelectAll">
                         <Checkbox
@@ -715,12 +725,14 @@ onUnmounted(() => {
 
                     <!-- View Switcher -->
                     <div class="flex items-center bg-muted p-0.5 rounded-lg border">
-                        <button
+                        <Button
                             type="button"
-                            class="p-1 rounded-md text-xs transition-colors cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="cursor-pointer"
                             :class="
                                 viewMode === 'grid'
-                                    ? 'bg-background text-foreground shadow-2xs'
+                                    ? 'bg-background text-foreground shadow-2xs hover:bg-background dark:hover:bg-background'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('grid.layout_grid')"
@@ -728,14 +740,16 @@ onUnmounted(() => {
                             :aria-pressed="viewMode === 'grid'"
                             @click="viewMode = 'grid'"
                         >
-                            <LayoutGrid class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
+                            <LayoutGrid aria-hidden="true" />
+                        </Button>
+                        <Button
                             type="button"
-                            class="p-1 rounded-md text-xs transition-colors cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="cursor-pointer"
                             :class="
                                 viewMode === 'table'
-                                    ? 'bg-background text-foreground shadow-2xs'
+                                    ? 'bg-background text-foreground shadow-2xs hover:bg-background dark:hover:bg-background'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('grid.layout_list')"
@@ -743,8 +757,8 @@ onUnmounted(() => {
                             :aria-pressed="viewMode === 'table'"
                             @click="viewMode = 'table'"
                         >
-                            <List class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                            <List aria-hidden="true" />
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -1012,31 +1026,37 @@ onUnmounted(() => {
                                 <td class="p-3 text-right" @click.stop>
                                     <div class="flex items-center justify-end gap-1">
                                         <Button
+                                            type="button"
                                             variant="ghost"
-                                            size="icon"
-                                            class="w-7 h-7 text-muted-foreground hover:text-foreground cursor-pointer"
+                                            size="icon-sm"
+                                            class="text-muted-foreground hover:text-foreground cursor-pointer"
                                             :title="$t('draft_box.preview')"
+                                            :aria-label="$t('draft_box.preview')"
                                             @click="openPreview(file)"
                                         >
-                                            <Eye class="w-3.5 h-3.5" />
+                                            <Eye />
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant="ghost"
-                                            size="icon"
-                                            class="w-7 h-7 text-muted-foreground hover:text-foreground cursor-pointer"
+                                            size="icon-sm"
+                                            class="text-muted-foreground hover:text-foreground cursor-pointer"
                                             :title="$t('draft_box.quick_import')"
+                                            :aria-label="$t('draft_box.quick_import')"
                                             @click="handleCommitSingle(file)"
                                         >
-                                            <FileDown class="w-3.5 h-3.5" />
+                                            <FileDown />
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant="ghost"
-                                            size="icon"
-                                            class="w-7 h-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                                            size="icon-sm"
+                                            class="text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                                             :title="$t('draft_box.delete_btn')"
+                                            :aria-label="$t('draft_box.delete_btn')"
                                             @click="openSingleDeleteConfirm(file)"
                                         >
-                                            <Trash2 class="w-3.5 h-3.5" />
+                                            <Trash2 />
                                         </Button>
                                     </div>
                                 </td>

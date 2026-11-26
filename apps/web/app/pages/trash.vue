@@ -237,16 +237,19 @@ const confirmEmptyTrash = async () => {
                     type="text"
                     :aria-label="$t('trash.search_placeholder')"
                     :placeholder="$t('trash.search_placeholder')"
-                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
-                <button
+                <Button
                     v-if="trashStore.keyword"
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     :aria-label="$t('common.clear_search')"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     @click="trashStore.keyword = ''"
                 >
-                    <X class="w-3.5 h-3.5" />
-                </button>
+                    <X class="size-3.5" />
+                </Button>
             </div>
 
             <Button variant="destructive" class="shrink-0" :disabled="total === 0 || isActionLoading" @click="isEmptyTrashOpen = true">
@@ -325,12 +328,14 @@ const confirmEmptyTrash = async () => {
 
                     <!-- View Switcher (Grid vs Table) -->
                     <div class="flex items-center bg-muted p-0.5 rounded-lg border">
-                        <button
+                        <Button
                             type="button"
-                            class="p-1.5 rounded-md text-xs transition-colors cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="cursor-pointer"
                             :class="
                                 viewMode === 'grid'
-                                    ? 'bg-background text-foreground shadow-xs'
+                                    ? 'bg-background text-foreground shadow-xs hover:bg-background dark:hover:bg-background'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('trash.views.grid')"
@@ -338,14 +343,16 @@ const confirmEmptyTrash = async () => {
                             :aria-pressed="viewMode === 'grid'"
                             @click="viewMode = 'grid'"
                         >
-                            <LayoutGrid class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
+                            <LayoutGrid aria-hidden="true" />
+                        </Button>
+                        <Button
                             type="button"
-                            class="p-1.5 rounded-md text-xs transition-colors cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="cursor-pointer"
                             :class="
                                 viewMode === 'table'
-                                    ? 'bg-background text-foreground shadow-xs'
+                                    ? 'bg-background text-foreground shadow-xs hover:bg-background dark:hover:bg-background'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('trash.views.table')"
@@ -353,8 +360,8 @@ const confirmEmptyTrash = async () => {
                             :aria-pressed="viewMode === 'table'"
                             @click="viewMode = 'table'"
                         >
-                            <List class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                            <List aria-hidden="true" />
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -424,32 +431,41 @@ const confirmEmptyTrash = async () => {
                                     class="absolute top-4 right-4 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
                                     @click.stop
                                 >
-                                    <button
+                                    <Button
                                         type="button"
-                                        class="w-6.5 h-6.5 rounded-md bg-background/95 hover:bg-background text-foreground hover:text-foreground shadow-xs border flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                                        variant="outline"
+                                        size="icon-sm"
+                                        class="bg-background/95 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
                                         :title="$t('trash.actions.preview')"
+                                        :aria-label="$t('trash.actions.preview')"
                                         @click="openPreview(item)"
                                     >
-                                        <Eye class="w-3 h-3 text-muted-foreground" />
-                                    </button>
-                                    <button
+                                        <Eye class="size-3.5" />
+                                    </Button>
+                                    <Button
                                         type="button"
-                                        class="w-6.5 h-6.5 rounded-md bg-background/95 hover:bg-background text-foreground hover:text-foreground shadow-xs border flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                                        variant="outline"
+                                        size="icon-sm"
+                                        class="bg-background/95 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
                                         :title="$t('trash.actions.restore')"
+                                        :aria-label="$t('trash.actions.restore')"
                                         :disabled="isActionLoading"
                                         @click="handleSingleRestore(item)"
                                     >
-                                        <RotateCcw class="w-3 h-3 text-muted-foreground" />
-                                    </button>
-                                    <button
+                                        <RotateCcw class="size-3.5" />
+                                    </Button>
+                                    <Button
                                         type="button"
-                                        class="w-6.5 h-6.5 rounded-md bg-background/95 hover:bg-background text-destructive hover:text-destructive shadow-xs border flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                                        variant="outline"
+                                        size="icon-sm"
+                                        class="bg-background/95 hover:bg-destructive/10 text-destructive hover:text-destructive cursor-pointer"
                                         :title="$t('trash.actions.permanent_delete')"
+                                        :aria-label="$t('trash.actions.permanent_delete')"
                                         :disabled="isActionLoading"
                                         @click="openSingleDeleteModal(item)"
                                     >
-                                        <Trash2 class="w-3 h-3 text-destructive" />
-                                    </button>
+                                        <Trash2 class="size-3.5" />
+                                    </Button>
                                 </div>
 
                                 <!-- Preview Image / Poster Container -->

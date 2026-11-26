@@ -235,7 +235,7 @@ const confirmDelete = async () => {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            class="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
+                            class="absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground"
                             :aria-label="t('settings.ai_config.api_key_toggle')"
                             @click="showKey = !showKey"
                         >

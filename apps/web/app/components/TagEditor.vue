@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from "vue";
 import { Tag, X, Plus, Search, Check, Loader2 } from "@lucide/vue";
 import { useTagsQuery } from "@/queries/tags";
 import { onClickOutside } from "@vueuse/core";
+import { Button } from "@/components/ui/button";
 import { tagBadgeStyle } from "@/utils/tag-color";
 
 const props = withDefaults(
@@ -219,17 +220,20 @@ const scrollIntoView = () => {
                         v-model="searchQuery"
                         type="text"
                         :placeholder="placeholder"
-                        class="w-full pl-8 pr-7 py-1.5 text-base md:text-xs rounded-lg outline-none transition-all focus:ring-1 text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50"
+                        class="h-8 w-full pl-8 pr-9 text-base md:text-xs rounded-lg outline-none transition-all focus:ring-1 text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50"
                         @keydown="onKeyDown"
                     />
-                    <button
+                    <Button
                         v-if="searchQuery"
                         type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="absolute right-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                        :aria-label="$t('common.clear_search')"
                         @click="searchQuery = ''"
-                        class="absolute right-2 cursor-pointer transition-colors text-muted-foreground hover:text-foreground"
                     >
-                        <X class="w-3.5 h-3.5" />
-                    </button>
+                        <X class="size-3.5" />
+                    </Button>
                 </div>
 
                 <!-- Dropdown items list -->

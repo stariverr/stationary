@@ -175,15 +175,18 @@ onUnmounted(() => {
 
                     <div class="flex items-center gap-1">
                         <span class="font-semibold text-foreground tabular-nums"> {{ overallProgress }}% </span>
-                        <button
+                        <Button
                             type="button"
-                            class="p-1 text-muted-foreground hover:text-foreground rounded-md transition-colors"
-                            :title="isExpanded ? 'Collapse' : 'Expand'"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="-mr-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                            :title="isExpanded ? $t('common.collapse') : $t('common.expand')"
+                            :aria-label="isExpanded ? $t('common.collapse') : $t('common.expand')"
                             @click="isExpanded = !isExpanded"
                         >
-                            <ChevronUp v-if="!isExpanded" class="w-3.5 h-3.5" />
-                            <ChevronDown v-else class="w-3.5 h-3.5" />
-                        </button>
+                            <ChevronUp v-if="!isExpanded" class="size-3.5" />
+                            <ChevronDown v-else class="size-3.5" />
+                        </Button>
                     </div>
                 </div>
 
@@ -223,13 +226,16 @@ onUnmounted(() => {
                         <span>{{ $t("draft_box.view_in_drafts") }}</span>
                         <ArrowRight class="w-3 h-3" />
                     </Button>
-                    <button
+                    <Button
                         type="button"
-                        class="p-1 text-zinc-400 hover:text-white rounded-md transition-colors cursor-pointer"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        :aria-label="$t('common.close')"
                         @click="dismissNotice"
                     >
-                        <X class="w-3.5 h-3.5" />
-                    </button>
+                        <X class="size-3.5" />
+                    </Button>
                 </div>
             </div>
         </div>

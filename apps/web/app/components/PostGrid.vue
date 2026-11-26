@@ -511,16 +511,19 @@ onUnmounted(() => {
                     type="text"
                     :aria-label="$t('common.search_posts', 'Search posts')"
                     :placeholder="$t('common.search', 'Search...')"
-                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-8 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-9 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
                 />
-                <button
+                <Button
                     v-if="keyword"
-                    @click="clearSearch"
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="absolute right-0.5 top-1/2 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
                     :aria-label="$t('common.clear_search', 'Clear search')"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-accent rounded-full transition-colors text-muted-foreground"
+                    @click="clearSearch"
                 >
-                    <X class="w-3 h-3" />
-                </button>
+                    <X class="size-3.5" />
+                </Button>
             </div>
 
             <!-- Toggle Filters Button (Unified height and border radius, remove shadow-sm) -->
@@ -588,12 +591,16 @@ onUnmounted(() => {
                             <SlidersHorizontal class="w-3.5 h-3.5 text-muted-foreground" />
                             {{ $t("grid.view_options") }}
                         </span>
-                        <button
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="-my-1 -mr-1.5 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                            :aria-label="$t('common.close')"
                             @click="showViewOptions = false"
-                            class="text-muted-foreground hover:text-foreground p-0.5 rounded-full hover:bg-accent cursor-pointer"
                         >
-                            <X class="w-3.5 h-3.5" />
-                        </button>
+                            <X />
+                        </Button>
                     </div>
 
                     <!-- 1. Aspect Ratio Options -->
@@ -822,14 +829,17 @@ onUnmounted(() => {
                                             :placeholder="$t('common.search_authors_placeholder', 'Search authors...')"
                                             class="w-full text-base md:text-xs font-semibold bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground"
                                         />
-                                        <button
+                                        <Button
                                             v-if="localAuthorSearch"
-                                            @click="localAuthorSearch = ''"
                                             type="button"
-                                            class="text-muted-foreground hover:text-foreground cursor-pointer p-0.5 rounded-full hover:bg-accent"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            class="-mr-2 shrink-0 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                            :aria-label="$t('common.clear_search', 'Clear search')"
+                                            @click="localAuthorSearch = ''"
                                         >
-                                            <X class="w-3 h-3" />
-                                        </button>
+                                            <X class="size-3.5" />
+                                        </Button>
                                     </div>
                                     <div class="max-h-48 overflow-y-auto flex flex-col gap-0.5 pr-0.5 scrollbar-thin">
                                         <div
@@ -945,14 +955,17 @@ onUnmounted(() => {
                                             :placeholder="$t('common.search_tags_placeholder', 'Search tags...')"
                                             class="w-full text-base md:text-xs font-semibold bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground"
                                         />
-                                        <button
+                                        <Button
                                             v-if="localTagSearch"
-                                            @click="localTagSearch = ''"
                                             type="button"
-                                            class="text-muted-foreground hover:text-foreground active:scale-[0.96] cursor-pointer p-0.5 rounded-full hover:bg-accent"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            class="-mr-2 shrink-0 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                            :aria-label="$t('common.clear_search', 'Clear search')"
+                                            @click="localTagSearch = ''"
                                         >
-                                            <X class="w-3 h-3" />
-                                        </button>
+                                            <X class="size-3.5" />
+                                        </Button>
                                     </div>
                                     <div class="max-h-48 overflow-y-auto flex flex-col gap-0.5 pr-0.5 scrollbar-thin">
                                         <div

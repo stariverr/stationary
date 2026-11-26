@@ -105,7 +105,9 @@
         "link_media_failed": "关联媒体到帖子失败",
         "skip_to_content": "跳到主要内容",
         "navigation": "导航",
-        "close_navigation": "关闭导航"
+        "close_navigation": "关闭导航",
+        "close": "关闭",
+        "back": "返回"
     },
     "grid": {
         "showing_items": "显示 {count} 项",

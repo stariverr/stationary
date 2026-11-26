@@ -21,6 +21,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { useDeleteDraftFile, useUploadDraftFile } from "@/queries/drafts";
 import { draftKeys } from "@/queries/keys";
 import { useActiveLibrary } from "@/queries/libraries";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import MediaChangeTypeDialog from "@/components/MediaChangeTypeDialog.vue";
 import MediaCoverPanel from "@/components/MediaCoverPanel.vue";
@@ -387,7 +388,7 @@ const skeletonBgClass = "bg-muted";
                         v-if="canAddOriginal"
                         type="button"
                         :disabled="!!busyKey"
-                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
+                        class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
                         :class="buttonClass"
                         @click="addOriginal"
                     >
@@ -432,22 +433,23 @@ const skeletonBgClass = "bg-muted";
                                     class="w-3.5 h-3.5 animate-spin"
                                     :class="mutedClass"
                                 />
-                                <button
+                                <Button
                                     v-if="original.url"
                                     type="button"
+                                    variant="outline"
+                                    size="icon-sm"
                                     :disabled="!!busyKey"
-                                    class="inline-flex items-center justify-center size-7 rounded-lg border text-xs transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
-                                    :class="buttonClass"
+                                    class="cursor-pointer"
                                     :title="$t('post_detail.viewer.download')"
                                     :aria-label="$t('post_detail.viewer.download')"
                                     @click="downloadOriginal(original)"
                                 >
-                                    <Download class="w-3.5 h-3.5" />
-                                </button>
+                                    <Download class="size-3.5" />
+                                </Button>
                                 <button
                                     type="button"
                                     :disabled="!!busyKey"
-                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                    class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
                                     :class="
                                         original.error_kind === 'UNREADABLE' && original.status === 'FAILED'
                                             ? emphasisButtonClass
@@ -458,17 +460,18 @@ const skeletonBgClass = "bg-muted";
                                     <Upload class="w-3.5 h-3.5" />
                                     {{ $t("media.editor.replace") }}
                                 </button>
-                                <button
+                                <Button
                                     type="button"
+                                    variant="outline"
+                                    size="icon-sm"
                                     :disabled="!!busyKey"
-                                    class="inline-flex items-center justify-center size-7 rounded-lg border text-xs transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
-                                    :class="dangerButtonClass"
+                                    class="text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                                     :title="$t('media.editor.delete')"
                                     :aria-label="$t('media.editor.delete')"
                                     @click="deleteOriginal(original)"
                                 >
-                                    <Trash2 class="w-3.5 h-3.5" />
-                                </button>
+                                    <Trash2 class="size-3.5" />
+                                </Button>
                             </div>
                         </div>
 
@@ -553,20 +556,20 @@ const skeletonBgClass = "bg-muted";
                                 v-model="trackInfoDrafts[track.id]!.label"
                                 :placeholder="$t('media.editor.label')"
                                 :aria-label="$t('media.editor.label')"
-                                class="h-7 flex-1 min-w-[120px] text-base md:text-xs"
+                                class="h-8 flex-1 min-w-[120px] text-base md:text-xs"
                             />
                             <Input
                                 v-model="trackInfoDrafts[track.id]!.language"
                                 :placeholder="$t('media.editor.language')"
                                 :aria-label="$t('media.editor.language')"
-                                class="h-7 w-20 text-base md:text-xs"
+                                class="h-8 w-20 text-base md:text-xs"
                             />
                         </template>
                         <button
                             v-if="infoChanged(track)"
                             type="button"
                             :disabled="!!busyKey"
-                            class="h-7 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                            class="h-8 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
                             :class="emphasisButtonClass"
                             @click="saveAudioTrack(track)"
                         >
@@ -575,7 +578,7 @@ const skeletonBgClass = "bg-muted";
                         <button
                             type="button"
                             :disabled="!!busyKey || track.is_default"
-                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium disabled:cursor-default cursor-pointer active:scale-[0.96]"
+                            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium disabled:cursor-default cursor-pointer active:scale-[0.96]"
                             :class="[buttonClass, track.is_default ? 'opacity-100' : 'disabled:opacity-50']"
                             @click="makeDefaultAudioTrack(track)"
                         >
@@ -597,7 +600,7 @@ const skeletonBgClass = "bg-muted";
                     <button
                         type="button"
                         :disabled="!!busyKey"
-                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
+                        class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96]"
                         :class="buttonClass"
                         @click="addCaption"
                     >
@@ -621,13 +624,13 @@ const skeletonBgClass = "bg-muted";
                                     v-model="trackInfoDrafts[caption.id]!.label"
                                     :placeholder="$t('media.editor.label')"
                                     :aria-label="$t('media.editor.label')"
-                                    class="h-7 flex-1 min-w-[120px] text-base md:text-xs"
+                                    class="h-8 flex-1 min-w-[120px] text-base md:text-xs"
                                 />
                                 <Input
                                     v-model="trackInfoDrafts[caption.id]!.language"
                                     :placeholder="$t('media.editor.language')"
                                     :aria-label="$t('media.editor.language')"
-                                    class="h-7 w-20 text-base md:text-xs"
+                                    class="h-8 w-20 text-base md:text-xs"
                                 />
                             </template>
                             <span v-if="caption.origin === 'EMBEDDED'" class="text-xs" :class="mutedClass">
@@ -644,7 +647,7 @@ const skeletonBgClass = "bg-muted";
                                 v-if="infoChanged(caption)"
                                 type="button"
                                 :disabled="!!busyKey"
-                                class="h-7 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                class="h-8 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
                                 :class="emphasisButtonClass"
                                 @click="saveCaption(caption)"
                             >
@@ -653,7 +656,7 @@ const skeletonBgClass = "bg-muted";
                             <button
                                 type="button"
                                 :disabled="!!busyKey"
-                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium disabled:opacity-50 cursor-pointer active:scale-[0.96]"
                                 :class="buttonClass"
                                 :aria-pressed="caption.is_default"
                                 @click="toggleDefaultCaption(caption)"
@@ -666,7 +669,7 @@ const skeletonBgClass = "bg-muted";
                                 v-if="caption.origin === 'FILE'"
                                 type="button"
                                 :disabled="!!busyKey"
-                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
+                                class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
                                 :class="
                                     caption.error_kind === 'UNREADABLE' && caption.status === 'FAILED' ? emphasisButtonClass : buttonClass
                                 "
@@ -675,17 +678,18 @@ const skeletonBgClass = "bg-muted";
                                 <Upload class="w-3.5 h-3.5" />
                                 {{ $t("media.editor.replace") }}
                             </button>
-                            <button
+                            <Button
                                 type="button"
+                                variant="outline"
+                                size="icon-sm"
                                 :disabled="!!busyKey"
-                                class="inline-flex items-center justify-center size-7 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.96]"
-                                :class="dangerButtonClass"
+                                class="text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                                 :title="$t('media.editor.delete')"
                                 :aria-label="$t('media.editor.delete')"
                                 @click="deleteCaption(caption)"
                             >
-                                <Trash2 class="w-3.5 h-3.5" />
-                            </button>
+                                <Trash2 class="size-3.5" />
+                            </Button>
                         </div>
 
                         <div

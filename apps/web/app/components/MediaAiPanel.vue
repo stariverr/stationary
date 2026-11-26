@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { Copy, Sparkles } from "@lucide/vue";
 import { toast } from "vue-sonner";
+import { Button } from "@/components/ui/button";
 import type { MediaAiView } from "@/types/ai";
 
 const props = defineProps<{ ai: MediaAiView }>();
@@ -81,15 +82,17 @@ const copyOcr = async () => {
             <div v-if="result.ocr_text" class="space-y-1">
                 <div class="flex items-center justify-between">
                     <div class="text-xs text-muted-foreground">{{ $t("media.ai.ocr", "Text in image") }}</div>
-                    <button
+                    <Button
                         type="button"
-                        class="p-1 -m-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="-my-1 -mr-1 text-muted-foreground hover:text-foreground cursor-pointer"
                         :aria-label="$t('media.ai.copy', 'Copy')"
                         :title="$t('media.ai.copy', 'Copy')"
                         @click="copyOcr"
                     >
-                        <Copy class="w-3.5 h-3.5" />
-                    </button>
+                        <Copy class="size-3.5" />
+                    </Button>
                 </div>
                 <pre
                     class="text-xs text-foreground/90 whitespace-pre-wrap break-words font-sans leading-relaxed bg-muted/50 border border-border rounded-md p-2 max-h-48 overflow-y-auto custom-scrollbar select-text"

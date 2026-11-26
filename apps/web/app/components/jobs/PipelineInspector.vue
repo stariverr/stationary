@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { ExternalLink, Loader2, Pencil, RotateCcw, Settings, TriangleAlert, X } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
 import TechnicalErrorToggle from "@/components/TechnicalErrorToggle.vue";
 import { fetchPipelineFailureGroupPage, usePipelineFailures, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import type { PipelineFailure, PipelineFailureGroup, PipelineStatus } from "@/types/pipeline";
@@ -132,14 +133,16 @@ const stats = computed(() => [
                 <span class="size-2 shrink-0 rounded-full" :class="PIPELINE_STATE_DOT[state]" aria-hidden="true" />
                 <span class="truncate">{{ $t(`jobs.pipelines.names.${status.pipeline}`) }}</span>
             </h2>
-            <button
+            <Button
                 type="button"
-                class="size-7 -mr-1.5 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                variant="ghost"
+                size="icon-sm"
+                class="-mr-1.5 shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                 :aria-label="$t('jobs.inspector.close')"
                 @click="emit('close')"
             >
-                <X class="size-4" />
-            </button>
+                <X />
+            </Button>
         </div>
 
         <div class="flex-1 min-h-0 overflow-y-auto">

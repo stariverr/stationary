@@ -54,7 +54,9 @@
         },
         "skip_to_content": "メインコンテンツへ移動",
         "navigation": "ナビゲーション",
-        "close_navigation": "ナビゲーションを閉じる"
+        "close_navigation": "ナビゲーションを閉じる",
+        "close": "閉じる",
+        "back": "戻る"
     },
     "grid": {
         "showing_items": "{count} 件を表示中",

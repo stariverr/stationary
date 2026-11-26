@@ -105,7 +105,9 @@
         "link_media_failed": "Failed to link media to post",
         "skip_to_content": "Skip to content",
         "navigation": "Navigation",
-        "close_navigation": "Close navigation"
+        "close_navigation": "Close navigation",
+        "close": "Close",
+        "back": "Back"
     },
     "grid": {
         "showing_items": "Showing {count} items",

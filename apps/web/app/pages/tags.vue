@@ -782,16 +782,19 @@ const groupedTags = computed(() => {
                     type="text"
                     :aria-label="searchPlaceholder"
                     :placeholder="searchPlaceholder"
-                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
-                <button
+                <Button
                     v-if="searchQuery"
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     :aria-label="$t('common.clear_search')"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                     @click="searchQuery = ''"
                 >
-                    <X class="w-3.5 h-3.5" />
-                </button>
+                    <X class="size-3.5" />
+                </Button>
             </div>
 
             <Button class="shrink-0" @click="isCreateOpen = true">
@@ -1041,15 +1044,19 @@ const groupedTags = computed(() => {
                                     {{ checkedTagIds.length }}
                                 </span>
                             </div>
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="-mr-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                :aria-label="$t('common.close')"
                                 @click="
                                     checkedTagIds = [];
                                     showSidebar = false;
                                 "
-                                class="p-1 hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             >
-                                <X class="w-4 h-4" />
-                            </button>
+                                <X />
+                            </Button>
                         </div>
 
                         <!-- Inspector Content -->
@@ -1205,16 +1212,20 @@ const groupedTags = computed(() => {
                                     {{ activeInspectorTag.status }}
                                 </span>
                             </div>
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="-mr-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                :aria-label="$t('common.close')"
                                 @click="
                                     selectedTag = null;
                                     checkedTagIds = [];
                                     showSidebar = false;
                                 "
-                                class="p-1 hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             >
-                                <X class="w-4 h-4" />
-                            </button>
+                                <X />
+                            </Button>
                         </div>
 
                         <!-- Inspector Content -->

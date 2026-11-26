@@ -18,6 +18,7 @@ import {
     Unlink,
     X,
 } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -115,18 +116,20 @@ const mediaListWithPreview = computed(() =>
                         v-model="searchValue"
                         type="search"
                         :placeholder="$t('post_detail.manage.search_placeholder')"
-                        class="w-full rounded-md border bg-background py-2 pl-8 pr-7 text-base md:text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/10"
+                        class="w-full rounded-md border bg-background py-2 pl-8 pr-9 text-base md:text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/10"
                     />
-                    <button
+                    <Button
                         v-if="searchValue"
                         type="button"
-                        class="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-foreground cursor-pointer"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="absolute right-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
                         :title="$t('post_detail.manage.clear_search')"
                         :aria-label="$t('post_detail.manage.clear_search')"
                         @click="clearSearch"
                     >
-                        <X class="h-3 w-3" />
-                    </button>
+                        <X class="size-3.5" />
+                    </Button>
                 </div>
                 <button
                     type="button"
@@ -236,14 +239,16 @@ const mediaListWithPreview = computed(() =>
                     <span class="relative shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                         <DropdownMenu>
                             <DropdownMenuTrigger as-child>
-                                <button
+                                <Button
                                     type="button"
-                                    class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground cursor-pointer"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="text-muted-foreground hover:text-foreground cursor-pointer"
                                     :title="$t('post_detail.manage.actions')"
                                     :aria-label="$t('post_detail.manage.actions')"
                                 >
-                                    <MoreVertical class="h-4 w-4" />
-                                </button>
+                                    <MoreVertical />
+                                </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" class="z-[200] w-48">
                                 <DropdownMenuItem
@@ -292,26 +297,30 @@ const mediaListWithPreview = computed(() =>
         <div class="flex shrink-0 items-center justify-between gap-3 border-t pt-3 text-xs">
             <span class="font-mono text-xs text-muted-foreground">{{ displayRange }}</span>
             <div class="flex items-center gap-1">
-                <button
+                <Button
                     type="button"
-                    class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="text-muted-foreground hover:text-foreground cursor-pointer"
                     :disabled="!(page && page > 1) || isLoading"
                     :title="$t('post_detail.previous_page')"
                     :aria-label="$t('post_detail.previous_page')"
                     @click="emit('prev-page')"
                 >
-                    <ChevronLeft class="h-4 w-4" />
-                </button>
-                <button
+                    <ChevronLeft />
+                </Button>
+                <Button
                     type="button"
-                    class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="text-muted-foreground hover:text-foreground cursor-pointer"
                     :disabled="!(page && totalPages && page < totalPages) || isLoading"
                     :title="$t('post_detail.next_page')"
                     :aria-label="$t('post_detail.next_page')"
                     @click="emit('next-page')"
                 >
-                    <ChevronRight class="h-4 w-4" />
-                </button>
+                    <ChevronRight />
+                </Button>
             </div>
         </div>
     </div>
