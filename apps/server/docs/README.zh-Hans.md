@@ -80,3 +80,10 @@ bun run db:migrate
 2. **鉴权中间件**：
    - `authMiddleware`：非强制校验，若 Request Header 中携带有效 Cookie/Token，则解析 Session 并在 Context 中注入 `c.get("authUser")` 及业务 `c.get("user")` 实体。
    - `requireAuth`：强制鉴权。如未登录或业务用户档案不存在，则返回 `1004` (UNAUTHORIZED) 错误响应。
+3. **密码长度**：8–20 位（`src/lib/auth/index.ts` 里的 `minPasswordLength` / `maxPasswordLength`）。⏸️ **暂缓**：最长放宽到 32 位的改动先不做，之后待改造。改的时候，网页 `AuthCard.vue` 和 `forgot-password.vue` 里的校验要在同一个提交里一起改，否则网页和服务端对允许的长度判断不一致。
+
+---
+
+## 📄 接口文档（暂缓）
+
+⏸️ **暂缓**（2026-11-25 决定）：目前没有生成的 HTTP 接口文档。手写的 OpenAPI 生成器已删除，hono-openapi 也没有采用，之后待改造。在那之前，以 `src/api` 里的路由和它们的 valibot schema（`validate` 中间件）为准；外部同步程序的契约见 [external_api.contract.zh-Hans.md](../../../docs/external_api.contract.zh-Hans.md)。

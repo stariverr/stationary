@@ -56,3 +56,21 @@ Sharing alone is not enough for teams because it cannot answer:
 - When teams are introduced, `library.owner_id` and `ai_provider.owner_id` are replaced by `account_id` together (existing rows point to the owner's personal account). Because both columns follow one rule, this is a mechanical migration.
 - A team library can never use a personal provider. Personal keys would break when the member leaves and could not be rotated by admins.
 - Moving a library to another account requires choosing models from the new owner's providers. Existing vectors stay valid when the new provider serves the same model, because embedding space IDs do not include the provider (see [ai_hybrid_search.md §2.1](ai_hybrid_search.md)).
+
+## 5. Library Visibility (planned, deferred)
+
+> ⏸️ **Deferred** (decided 2026-11-25): the direction is set, nothing is built yet; to be reworked later.
+
+A library will be able to choose who can see it, at one of three levels:
+
+- **Public**: anyone, including signed-out visitors and search engines.
+- **Signed-in users**: any signed-in user.
+- **Specific orgs or users**: only the orgs and users granted access, through today's `LibraryUserAccess` and `LibraryGroupAccess`.
+
+Every library is at the third level today: only the owner and the people granted access can reach it.
+
+What stays fixed until then:
+
+- The web app keeps SSR and does not become a static SPA: public library pages must be indexable by search engines, and shared links must render previews.
+- The four access tables stay as they are; the third level uses them directly.
+- Visibility only decides who can **see** a library; editing, deleting and other actions still follow the roles in the access tables.

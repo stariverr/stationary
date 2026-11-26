@@ -80,3 +80,10 @@ The system uses **Better Auth** for session authentication (supporting credentia
 2. **Auth Middlewares**:
    - `authMiddleware`: Non-blocking. Parses cookies/headers and attaches `authUser` (Better Auth session) and the business `user` record to the Hono context (`c.get("user")`).
    - `requireAuth`: Blocking. Rejects requests with a `1004` (UNAUTHORIZED) response code if no active session is present.
+3. **Password length**: 8–20 characters (`minPasswordLength` / `maxPasswordLength` in `src/lib/auth/index.ts`). ⏸️ **Deferred**: raising the maximum to 32 is put off; to be reworked later. When it happens, the checks in the web app's `AuthCard.vue` and `forgot-password.vue` change in the same commit, or the web app and the server disagree on what is allowed.
+
+---
+
+## 📄 API Documentation (deferred)
+
+⏸️ **Deferred** (decided 2026-11-25): there is no generated HTTP API document. The hand-written OpenAPI generator was removed and hono-openapi was not adopted; to be reworked later. Until then the routes in `src/api` and their valibot schemas (`validate` middleware) are the reference, and the sync client's contract is [external_api.contract.md](../../docs/external_api.contract.md).

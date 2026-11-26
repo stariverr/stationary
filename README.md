@@ -73,7 +73,7 @@ stationary/
 │   ├── server/       # Bun + Hono API backend, Drizzle ORM, DB Task Queue Engine
 │   ├── web/          # Nuxt 4 + Vue 3 SPA/SSR, Tailwind CSS v4, Swiper, Plyr
 │   ├── flutter/      # Flutter multi-platform client application
-│   └── apple/        # Native iOS 18+/iPadOS/macOS app (SwiftUI, Liquid Glass, Swift 6)
+│   └── apple/        # Native iOS 18+/iPadOS/macOS app (SwiftUI, Liquid Glass, Swift 6) — paused
 └── docs/             # Technical specifications & architecture blueprints
 ```
 
@@ -82,7 +82,7 @@ stationary/
 | **`apps/server`** | Bun, Hono, Drizzle ORM, PostgreSQL, Redis, `@ai-sdk/google` | REST APIs, authentication (Better Auth), task execution engine, S3 asset handling |
 | **`apps/web`** | Nuxt 4, Vue 3, Pinia, Vue Query, Tailwind CSS v4, Video.js, hls.js, dash.js | Web desktop client, Card-on-Canvas layout, video player (direct, HLS, DASH), HEIC renderer |
 | **`apps/flutter`** | Flutter, Dart, Chewie, PhotoView | Mobile and desktop cross-platform application |
-| **`apps/apple`** | SwiftUI, Swift 6, AVKit, Liquid Glass Theme | Native iOS/iPadOS/macOS multiplatform app with Liquid Glass UI, Post List & Detail |
+| **`apps/apple`** | SwiftUI, Swift 6, AVKit, Liquid Glass Theme | Native iOS/iPadOS/macOS multiplatform app with Liquid Glass UI, Post List & Detail. ⏸️ **Deferred**: development is paused and the app does not follow server changes; to be reworked later. Before it resumes it has to catch up with the current API and drop the Turnstile test key hard-coded in `LoginView.swift`. |
 
 ---
 

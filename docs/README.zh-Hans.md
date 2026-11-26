@@ -72,7 +72,8 @@ stationary/
 ├── apps/
 │   ├── server/       # Bun + Hono 后端 API 服务，Drizzle ORM，自研 DB 任务队列引擎
 │   ├── web/          # Nuxt 4 + Vue 3 桌面端 Web 应用，Tailwind CSS v4，Swiper，Plyr
-│   └── flutter/      # Flutter 多端跨平台客户端应用
+│   ├── flutter/      # Flutter 多端跨平台客户端应用
+│   └── apple/        # 原生 iOS/iPadOS/macOS 应用（SwiftUI、Swift 6），已暂停
 └── docs/             # 系统设计规范与架构流转文档
 ```
 
@@ -81,6 +82,7 @@ stationary/
 | **`apps/server`** | Bun, Hono, Drizzle ORM, PostgreSQL, Redis, `@ai-sdk/google` | RESTful API、Better Auth 鉴权、异步任务引擎、S3 资产管理 |
 | **`apps/web`** | Nuxt 4, Vue 3, Pinia, Vue Query, Tailwind CSS v4, Video.js, hls.js, dash.js | Web 客户端、Card-on-Canvas 布局系统、视频播放器（直接播放、HLS、DASH）、HEIC 渲染 |
 | **`apps/flutter`** | Flutter, Dart, Chewie, PhotoView | 移动端与桌面端跨平台客户端 |
+| **`apps/apple`** | SwiftUI, Swift 6, AVKit | 原生 iOS/iPadOS/macOS 客户端。⏸️ **暂缓**：暂停开发，不跟随服务端改动更新，之后待改造。恢复前要对齐当前 API，并去掉 `LoginView.swift` 里写死的 Turnstile 测试 key。 |
 
 ---
 
