@@ -240,7 +240,7 @@ export function usePostAuthors() {
     });
 
     const selectedParams = computed(() => ({ library_id: activeLibraryId.value, author_ids: store.authorIds.join(",") }));
-    const selectedQuery = useQuery({
+    const selectedAuthorsQuery = useQuery({
         queryKey: computed(() => postKeys.authors(selectedParams.value)),
         enabled: computed(() => !!activeLibraryId.value && store.authorIds.length > 0),
         placeholderData: keepPreviousData,
@@ -248,9 +248,13 @@ export function usePostAuthors() {
     });
 
     return {
+        selectedAuthorsQuery,
         authors: computed(() => searchQuery.data.value ?? []),
         authorById: computed(
-            () => new Map([...(selectedQuery.data.value ?? []), ...(searchQuery.data.value ?? [])].map((author) => [author.id, author])),
+            () =>
+                new Map(
+                    [...(selectedAuthorsQuery.data.value ?? []), ...(searchQuery.data.value ?? [])].map((author) => [author.id, author]),
+                ),
         ),
     };
 }

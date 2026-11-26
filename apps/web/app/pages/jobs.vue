@@ -19,6 +19,7 @@ const { t } = useI18n();
 const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
 
 const { query, setPaused, retryFailed } = useLibraryPipelines(libraryId);
+useServerPrefetch(query);
 const pipelines = computed(() => query.data.value?.pipelines);
 const paused = computed(() => query.data.value?.paused ?? false);
 

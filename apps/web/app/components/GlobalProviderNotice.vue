@@ -12,12 +12,14 @@ const route = useRoute();
 const { activeLibraryId: libraryId } = useActiveLibrary();
 const onJobsPage = computed(() => route.path.startsWith("/jobs"));
 
-const { data: blockedSeconds } = usePipelineStatusQuery(libraryId, {
+const statusQuery = usePipelineStatusQuery(libraryId, {
     enabled: computed(() => !onJobsPage.value),
     refetchInterval: POLL_INTERVAL_MS,
     retry: false,
     select: (data) => Math.max(0, ...data.pipelines.map((status) => status.blocked_seconds)),
 });
+const blockedSeconds = statusQuery.data;
+useServerPrefetch(statusQuery);
 
 const isBlocked = computed(() => (blockedSeconds.value ?? 0) >= MIN_BLOCKED_SECONDS);
 const dismissed = ref(false);

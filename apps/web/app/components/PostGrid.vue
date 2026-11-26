@@ -37,8 +37,11 @@ const { selectedPostId, keyword, source, page, count, sortBy, sortOrder, authorI
 const { selectPost } = postStore;
 const postListQuery = usePostListQuery();
 const { posts, total, isLoading, refetch: refetchPosts } = postListQuery;
-useServerPrefetch(postListQuery);
-const { authors, authorById } = usePostAuthors();
+const { authors, authorById, selectedAuthorsQuery } = usePostAuthors();
+const tagsQuery = useTagsQuery();
+const { tags, activeTags } = tagsQuery;
+// The filter chips name the selected authors and tags.
+useServerPrefetch(postListQuery, selectedAuthorsQuery, tagsQuery);
 
 // A platform filter keeps only the selected authors from that platform.
 watch(source, (newSource) => {
@@ -52,7 +55,6 @@ watch(source, (newSource) => {
 const { toggleSidebar, isSidebarCollapsed, isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } =
     useAppLayout();
 const { activeLibraryId } = useActiveLibrary();
-const { tags, activeTags } = useTagsQuery();
 
 const showViewOptions = ref(false);
 const viewOptionsRef = ref<HTMLElement | null>(null);

@@ -51,7 +51,7 @@ const { isMultiSelectClick } = useMultiSelectModifier();
 
 const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
 const draftFilesQuery = useDraftFilesQuery();
-const { draftFiles, isLoading: isLoadingDrafts, isFetching: isFetchingDrafts } = draftFilesQuery;
+const { draftFiles, isLoading: isLoadingDrafts } = draftFilesQuery;
 useServerPrefetch(draftFilesQuery);
 const uploadDraftFile = useUploadDraftFile();
 const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
@@ -440,8 +440,15 @@ function openPreview(item: DraftFileItem) {
     isPreviewOpen.value = true;
 }
 
+/** Only the user's refresh spins the button: a background refetch can start while the page hydrates, which the server never rendered. */
+const refreshing = ref(false);
 async function handleRefresh() {
-    await draftFilesQuery.refetch();
+    refreshing.value = true;
+    try {
+        await draftFilesQuery.refetch();
+    } finally {
+        refreshing.value = false;
+    }
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -541,7 +548,7 @@ onUnmounted(() => {
                     :title="$t('draft_box.refresh')"
                     @click="handleRefresh"
                 >
-                    <RotateCcw class="w-4 h-4" :class="isFetchingDrafts ? 'animate-spin' : ''" />
+                    <RotateCcw class="w-4 h-4" :class="refreshing ? 'animate-spin' : ''" />
                 </Button>
 
                 <Button
