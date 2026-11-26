@@ -16,7 +16,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useActiveLibrary } from "@/queries/libraries";
-import { useImportStore } from "@/stores/import";
+import { useDeleteDraftFile } from "@/queries/drafts";
 import { useApi } from "@/composables/useApi";
 import { toast } from "vue-sonner";
 import {
@@ -49,7 +49,7 @@ const emit = defineEmits<{
 
 import { useCreateTag, useTagsQuery } from "@/queries/tags";
 
-const importStore = useImportStore();
+const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 const { tags } = useTagsQuery();
@@ -156,7 +156,7 @@ function cleanupAllDraftFiles() {
             for (const file of item.draftGroup.files) {
                 const isPreExisting = item.preExistingDraftFileIds?.includes(file.draft_file_id);
                 if (!isPreExisting && libraryId.value) {
-                    importStore.deleteDraftFile(libraryId.value, file.draft_file_id).catch(() => undefined);
+                    deleteDraftFile(file.draft_file_id).catch(() => undefined);
                 }
             }
         }
@@ -350,7 +350,7 @@ function removeStagedItem(idx: number) {
         for (const file of item.draftGroup.files) {
             const isPreExisting = item.preExistingDraftFileIds?.includes(file.draft_file_id);
             if (!isPreExisting && libraryId.value) {
-                importStore.deleteDraftFile(libraryId.value, file.draft_file_id).catch(() => undefined);
+                deleteDraftFile(file.draft_file_id).catch(() => undefined);
             }
         }
     }

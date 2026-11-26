@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useImportStore } from "@/stores/import";
+import { useUploadDraftFile } from "@/queries/drafts";
 import { useActiveLibrary } from "@/queries/libraries";
 import { Button } from "@/components/ui/button";
 import { Upload, Loader2, CheckCircle2, ChevronUp, ChevronDown, X, ArrowRight } from "@lucide/vue";
 
 const importStore = useImportStore();
+const uploadDraftFile = useUploadDraftFile();
 const router = useRouter();
 const { t } = useI18n();
 
@@ -76,7 +78,7 @@ async function uploadFilesWithLimit(files: FileList) {
     const worker = async () => {
         for (const file of iterator) {
             try {
-                await importStore.uploadFile(libId, file);
+                await uploadDraftFile(libId, file);
             } catch (err) {
                 console.error(`Failed to upload ${file.name}:`, err);
             }

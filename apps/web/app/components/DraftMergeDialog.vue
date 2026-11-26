@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { useQueryClient } from "@tanstack/vue-query";
-import { useImportStore, type DraftFileItem } from "@/stores/import";
+import { useCommitMedia, type DraftFileItem } from "@/queries/drafts";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,8 +31,7 @@ const emit = defineEmits<{
     (e: "merged", title: string): void;
 }>();
 
-const importStore = useImportStore();
-const queryClient = useQueryClient();
+const { mutateAsync: commitMedia } = useCommitMedia();
 const { t } = useI18n();
 
 const mergeTitle = ref("");
@@ -79,16 +77,15 @@ async function handleCommitMerge() {
         return;
     }
 
-    const payload = { media_drafts: [buildMediaDraft(mergeTitle.value.trim(), mergeType.value, mergeFiles.value)] };
+    const mediaDrafts = [buildMediaDraft(mergeTitle.value.trim(), mergeType.value, mergeFiles.value)];
 
     try {
-        await importStore.commitMedia(props.libraryId, payload);
+        await commitMedia({ libraryId: props.libraryId, mediaDrafts });
         emit("update:open", false);
         emit("merged", mergeTitle.value.trim());
         toast.success(t("draft_box.toasts.merge_success"), {
             description: t("draft_box.toasts.merge_success_desc", { title: mergeTitle.value.trim() }),
         });
-        queryClient.invalidateQueries({ queryKey: ["media"] });
     } catch (e: unknown) {
         toast.error(t("draft_box.toasts.merge_failed"), {
             description: apiErrorMessage(e),

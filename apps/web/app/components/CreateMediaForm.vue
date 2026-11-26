@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from "vue";
-import { useQueryClient } from "@tanstack/vue-query";
-import { useImportStore, type DraftFileItem } from "@/stores/import";
+import { useImportStore } from "@/stores/import";
+import { useCommitMedia, useDeleteDraftFile, useDraftFilesQuery, useUploadDraftFile, type DraftFileItem } from "@/queries/drafts";
 import { useActiveLibrary } from "@/queries/libraries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +44,10 @@ const emit = defineEmits<{
 }>();
 
 const importStore = useImportStore();
-const queryClient = useQueryClient();
+const uploadDraftFile = useUploadDraftFile();
+const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
+const { mutateAsync: commitMedia } = useCommitMedia();
+const { draftFiles, refetch: refetchDraftFiles } = useDraftFilesQuery();
 const { activeLibraryId: libraryId } = useActiveLibrary();
 const { t } = useI18n();
 
@@ -69,7 +72,7 @@ const preExistingDraftIds = ref<Set<string>>(new Set());
 const isLoadingDrafts = ref(false);
 
 const filteredDraftFiles = computed(() => {
-    const list = importStore.draftFiles;
+    const list = draftFiles.value;
     if (!draftSearchQuery.value.trim()) return list;
     const query = draftSearchQuery.value.toLowerCase();
     return list.filter((item) => item.name.toLowerCase().includes(query));
@@ -89,7 +92,7 @@ async function openDraftSelection() {
     if (libraryId.value) {
         isLoadingDrafts.value = true;
         try {
-            await importStore.fetchDraftFiles(libraryId.value);
+            await refetchDraftFiles();
         } finally {
             isLoadingDrafts.value = false;
         }
@@ -108,7 +111,7 @@ function confirmDraftSelection() {
         if (currentSessionMap.has(id)) {
             newSessionFiles.push(currentSessionMap.get(id)!);
         } else {
-            const draft = importStore.draftFiles.find((d) => d.id === id);
+            const draft = draftFiles.value.find((d) => d.id === id);
             if (draft) {
                 newSessionFiles.push(draft);
                 preExistingDraftIds.value.add(id);
@@ -121,7 +124,7 @@ function confirmDraftSelection() {
         if (!newSelectedSet.has(file.id)) {
             const isNew = newlyUploadedFileIds.value.includes(file.id);
             if (isNew && libraryId.value) {
-                importStore.deleteDraftFile(libraryId.value, file.id).catch(() => undefined);
+                deleteDraftFile(file.id).catch(() => undefined);
                 newlyUploadedFileIds.value = newlyUploadedFileIds.value.filter((fid) => fid !== file.id);
             }
             preExistingDraftIds.value.delete(file.id);
@@ -225,7 +228,7 @@ async function uploadFiles(files: File[]) {
 
     isUploading.value = true;
     try {
-        const uploaded = await Promise.all(filesToUpload.map((file) => importStore.uploadFile(libraryId.value!, file)));
+        const uploaded = await Promise.all(filesToUpload.map((file) => uploadDraftFile(libraryId.value!, file)));
         for (const [index, draft] of uploaded.entries()) {
             const fileKey = getFileKey(filesToUpload[index]!);
             uploadedFileKeys.add(fileKey);
@@ -271,7 +274,7 @@ async function removeFile(id: string) {
     try {
         if (isNewUpload) {
             // Newly uploaded files can be physically deleted immediately
-            if (libraryId.value) await importStore.deleteDraftFile(libraryId.value, id);
+            if (libraryId.value) await deleteDraftFile(id);
             newlyUploadedFileIds.value = newlyUploadedFileIds.value.filter((fid) => fid !== id);
         } else if (!isPreExistingSelected) {
             // Old files are only marked for deletion
@@ -316,7 +319,7 @@ async function handleCreate() {
     // Execute actual file deletions for pending removals
     if (pendingDeleteFileIds.value.length > 0) {
         for (const id of pendingDeleteFileIds.value) {
-            importStore.deleteDraftFile(libraryId.value, id).catch((e) => {
+            deleteDraftFile(id).catch((e) => {
                 console.error("Failed to clean up removed old file:", e);
             });
         }
@@ -346,14 +349,14 @@ async function handleCreate() {
 
     isCommitting.value = true;
     try {
-        const result = await importStore.commitMedia(libraryId.value, {
-            media_drafts: [buildMediaDraft(mediaTitle.value.trim(), mediaType.value, filesConfig.value)],
+        const result = await commitMedia({
+            libraryId: libraryId.value,
+            mediaDrafts: [buildMediaDraft(mediaTitle.value.trim(), mediaType.value, filesConfig.value)],
         });
         const createdId = result?.media_ids?.[0];
         toast.success(t("media.toast_create_success"), {
             description: t("media.toast_create_success_desc", { name: mediaTitle.value.trim() }),
         });
-        queryClient.invalidateQueries({ queryKey: ["media"] });
         hasCommitted.value = true;
 
         emit("created", {
@@ -373,7 +376,7 @@ function resetAndClose() {
     // If not committed, physically delete newly uploaded files in this session
     if (!hasCommitted.value && newlyUploadedFileIds.value.length > 0 && libraryId.value) {
         for (const id of newlyUploadedFileIds.value) {
-            importStore.deleteDraftFile(libraryId.value, id).catch(() => undefined);
+            deleteDraftFile(id).catch(() => undefined);
         }
     }
     filesConfig.value = [];
@@ -430,7 +433,7 @@ onUnmounted(() => {
     if (!hasCommitted.value && newlyUploadedFileIds.value.length > 0) {
         for (const id of newlyUploadedFileIds.value) {
             if (libraryId.value) {
-                importStore.deleteDraftFile(libraryId.value, id).catch(() => undefined);
+                deleteDraftFile(id).catch(() => undefined);
             }
         }
     }

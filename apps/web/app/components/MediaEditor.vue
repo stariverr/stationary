@@ -17,6 +17,9 @@ import {
 import { toast } from "vue-sonner";
 import { apiErrorMessage, useApi } from "@/composables/useApi";
 import { useImportStore } from "@/stores/import";
+import { useQueryClient } from "@tanstack/vue-query";
+import { useDeleteDraftFile, useUploadDraftFile } from "@/queries/drafts";
+import { draftKeys } from "@/queries/keys";
 import { useActiveLibrary } from "@/queries/libraries";
 import { Input } from "@/components/ui/input";
 import MediaChangeTypeDialog from "@/components/MediaChangeTypeDialog.vue";
@@ -46,6 +49,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const importStore = useImportStore();
+const queryClient = useQueryClient();
+const uploadDraftFile = useUploadDraftFile();
+const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
 const { activeLibraryId } = useActiveLibrary();
 
 const detail = ref<MediaDetail | null>(null);
@@ -105,15 +111,16 @@ const post = <T>(path: string, body?: Record<string, unknown>) =>
 const withDraftFile = async (file: File, use: (draftFileId: string) => Promise<unknown>) => {
     const libraryId = activeLibraryId.value;
     if (!libraryId) throw new Error(t("media.editor.no_library"));
-    const draft = await importStore.uploadFile(libraryId, file);
+    const draft = await uploadDraftFile(libraryId, file);
     importStore.isTrayOpen = false;
     try {
         await use(draft.id);
     } catch (error) {
-        await importStore.deleteDraftFile(libraryId, draft.id).catch(() => undefined);
+        await deleteDraftFile(draft.id).catch(() => undefined);
         throw error;
     }
-    importStore.draftFiles = importStore.draftFiles.filter((item) => item.id !== draft.id);
+    // The draft file now belongs to the media.
+    void queryClient.invalidateQueries({ queryKey: draftKeys.all });
 };
 
 // File picking: one hidden input, told what the picked file is for.

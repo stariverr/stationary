@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import { useQueryClient } from "@tanstack/vue-query";
-import { useImportStore, type DraftFileItem } from "@/stores/import";
+import { useCommitMedia, useDeleteDraftFile, useDraftFilesQuery, useUploadDraftFile, type DraftFileItem } from "@/queries/drafts";
 import { useActiveLibrary } from "@/queries/libraries";
 import { useAppLayout } from "@/composables/useAppLayout";
 import { useMultiSelectModifier } from "@/composables/useMultiSelectModifier";
@@ -47,12 +46,16 @@ import { formatBytes } from "@/utils/media";
 import { toast } from "vue-sonner";
 
 const { t, locale } = useI18n();
-const importStore = useImportStore();
-const queryClient = useQueryClient();
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 const { isMultiSelectClick } = useMultiSelectModifier();
 
 const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
+const draftFilesQuery = useDraftFilesQuery();
+const { draftFiles, isLoading: isLoadingDrafts, isFetching: isFetchingDrafts } = draftFilesQuery;
+useServerPrefetch(draftFilesQuery);
+const uploadDraftFile = useUploadDraftFile();
+const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
+const { mutateAsync: commitMedia } = useCommitMedia();
 const subtitleText = computed(() => {
     const name = activeLibrary.value?.name;
     if (!name || name === "Default Library") return "";
@@ -111,7 +114,7 @@ const categoryFilters = computed(() => [
 
 const categoryCounts = computed(() => {
     const counts = { all: 0, image: 0, video: 0, audio: 0, subtitle: 0, other: 0 };
-    for (const f of importStore.draftFiles) {
+    for (const f of draftFiles.value) {
         counts.all++;
         const cat = getFileCategory(f.mime_type, f.name);
         if (cat in counts) {
@@ -158,7 +161,7 @@ async function uploadFiles(files: FileList) {
     const fileArray = Array.from(files);
     for (const file of fileArray) {
         try {
-            await importStore.uploadFile(libraryId.value, file);
+            await uploadDraftFile(libraryId.value, file);
         } catch (err) {
             console.error(`Upload error for ${file.name}:`, err);
         }
@@ -192,7 +195,7 @@ async function handleCardDrop(e: DragEvent) {
 
 // Filtered items
 const filteredDraftFiles = computed(() => {
-    let list = importStore.draftFiles;
+    let list = draftFiles.value;
     if (selectedCategory.value !== "all") {
         list = list.filter((f) => getFileCategory(f.mime_type, f.name) === selectedCategory.value);
     }
@@ -205,11 +208,11 @@ const filteredDraftFiles = computed(() => {
 
 // Storage stats
 const totalStorageBytes = computed(() => {
-    return importStore.draftFiles.reduce((acc, curr) => acc + (curr.size || 0), 0);
+    return draftFiles.value.reduce((acc, curr) => acc + (curr.size || 0), 0);
 });
 
 const selectedDraftFiles = computed(() => {
-    return importStore.draftFiles.filter((d) => selectedFileIds.value.includes(d.id));
+    return draftFiles.value.filter((d) => selectedFileIds.value.includes(d.id));
 });
 
 const totalSelectedBytes = computed(() => {
@@ -344,10 +347,9 @@ async function handleCommitSingle(draft: DraftFileItem) {
     }
 
     try {
-        await importStore.commitMedia(libraryId.value, { media_drafts: [singleFileDraft(draft)] });
+        await commitMedia({ libraryId: libraryId.value, mediaDrafts: [singleFileDraft(draft)] });
         selectedFileIds.value = selectedFileIds.value.filter((id) => id !== draft.id);
         toast.success(t("draft_box.toasts.import_success", { count: 1 }));
-        queryClient.invalidateQueries({ queryKey: ["media"] });
     } catch (e: unknown) {
         toast.error(t("draft_box.toasts.commit_failed"), { description: apiErrorMessage(e) });
     }
@@ -375,10 +377,9 @@ async function handleCommitSeparate() {
     }
 
     try {
-        await importStore.commitMedia(libraryId.value, { media_drafts: drafts.map(singleFileDraft) });
+        await commitMedia({ libraryId: libraryId.value, mediaDrafts: drafts.map(singleFileDraft) });
         clearSelection();
         toast.success(t("draft_box.toasts.import_success", { count: drafts.length }));
-        queryClient.invalidateQueries({ queryKey: ["media"] });
     } catch (e: unknown) {
         toast.error(t("draft_box.toasts.commit_failed"), { description: apiErrorMessage(e) });
     }
@@ -416,12 +417,12 @@ async function confirmDelete() {
     try {
         if (isBatchDelete.value) {
             const idsToDelete = [...selectedFileIds.value];
-            await Promise.all(idsToDelete.map((id) => importStore.deleteDraftFile(libraryId.value!, id)));
+            await Promise.all(idsToDelete.map((id) => deleteDraftFile(id)));
             clearSelection();
             toast.success(t("draft_box.toasts.delete_files_success"));
         } else if (itemToDelete.value) {
             const id = itemToDelete.value.id;
-            await importStore.deleteDraftFile(libraryId.value, id);
+            await deleteDraftFile(id);
             selectedFileIds.value = selectedFileIds.value.filter((i) => i !== id);
             toast.success(t("draft_box.toasts.delete_files_success"));
         }
@@ -440,9 +441,7 @@ function openPreview(item: DraftFileItem) {
 }
 
 async function handleRefresh() {
-    if (libraryId.value) {
-        await importStore.fetchDraftFiles(libraryId.value);
-    }
+    await draftFilesQuery.refetch();
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -467,11 +466,8 @@ function handleKeydown(e: KeyboardEvent) {
     }
 }
 
-onMounted(async () => {
+onMounted(() => {
     window.addEventListener("keydown", handleKeydown);
-    if (libraryId.value) {
-        await importStore.fetchDraftFiles(libraryId.value);
-    }
 });
 
 onUnmounted(() => {
@@ -506,7 +502,7 @@ onUnmounted(() => {
                             {{ $t("draft_box.title", "草稿箱") }}
                         </h1>
                         <span class="text-xs bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-full font-semibold tabular-nums">
-                            {{ importStore.draftFiles.length }}
+                            {{ draftFiles.length }}
                         </span>
                         <span v-if="totalStorageBytes > 0" class="text-xs text-zinc-400 font-medium tabular-nums">
                             ({{ formatBytes(totalStorageBytes) }})
@@ -545,7 +541,7 @@ onUnmounted(() => {
                     :title="$t('draft_box.refresh')"
                     @click="handleRefresh"
                 >
-                    <RotateCcw class="w-4 h-4" :class="importStore.isLoadingDrafts ? 'animate-spin' : ''" />
+                    <RotateCcw class="w-4 h-4" :class="isFetchingDrafts ? 'animate-spin' : ''" />
                 </Button>
 
                 <Button
@@ -768,7 +764,7 @@ onUnmounted(() => {
             <!-- Main Content Area: Grid or Table -->
             <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-white" @click="handleCanvasClick">
                 <!-- 1. Skeleton Loading -->
-                <div v-if="importStore.isLoadingDrafts" class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 sm:gap-5">
+                <div v-if="isLoadingDrafts" class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 sm:gap-5">
                     <div
                         v-for="i in 12"
                         :key="i"

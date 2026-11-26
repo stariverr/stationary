@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onServerPrefetch } from "vue";
+import { ref, computed, watch } from "vue";
 import { useCreateTag, useDeleteTag, useMergeTags, useTagsQuery, useUpdateTag, type TagItem } from "@/queries/tags";
 import { useActiveLibrary } from "@/queries/libraries";
 import {
@@ -35,12 +35,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "vue-sonner";
 import { useAppLayout } from "@/composables/useAppLayout";
 
-const { activeLibrary, activeLibraryId } = useActiveLibrary();
+const { activeLibrary } = useActiveLibrary();
 const tagsQuery = useTagsQuery();
 const { tags, activeTags, candidateTags, ignoredTags, isLoading } = tagsQuery;
-onServerPrefetch(async () => {
-    if (activeLibraryId.value) await tagsQuery.suspense();
-});
+useServerPrefetch(tagsQuery);
 const { mutateAsync: createTag, isPending: isCreating } = useCreateTag();
 const { mutateAsync: updateTag, isPending: isUpdating } = useUpdateTag();
 const { mutateAsync: deleteTag } = useDeleteTag();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FileText, Tag, Trash2, Box, Settings, Sidebar, FolderPlus, Plus, Upload, Activity } from "@lucide/vue";
-import { useImportStore } from "@/stores/import";
+import { useDraftFilesQuery } from "@/queries/drafts";
 import { useLayoutStore } from "@/stores/layout";
 import { Button } from "@/components/ui/button";
 
@@ -9,6 +9,9 @@ const router = useRouter();
 
 const { toggleSidebar } = useAppLayout();
 const layoutStore = useLayoutStore();
+const draftFilesQuery = useDraftFilesQuery();
+const { draftFiles } = draftFilesQuery;
+useServerPrefetch(draftFilesQuery);
 
 const menuItems = computed(() => [
     { icon: Box, label: "common.media_assets", path: "/", active: route.path === "/" },
@@ -18,14 +21,12 @@ const menuItems = computed(() => [
         label: "draft_box.title",
         path: "/drafts",
         active: route.path.startsWith("/drafts"),
-        badge: importStore.draftFiles.length,
+        badge: draftFiles.value.length,
     },
     { icon: Tag, label: "common.tags", path: "/tags", active: route.path.startsWith("/tags") },
     { icon: Trash2, label: "common.trash", path: "/trash", active: route.path.startsWith("/trash") },
     { icon: Activity, label: "jobs.nav_title", path: "/jobs", active: route.path.startsWith("/jobs") },
 ]);
-
-const importStore = useImportStore();
 
 function triggerCreatePost() {
     layoutStore.isCreatePostOpen = true;

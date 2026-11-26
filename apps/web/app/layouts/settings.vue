@@ -50,7 +50,7 @@ watch(() => route.path, scrollToCurrent);
 // Pages read the active library, so the libraries are loaded before the page renders on the server.
 const librariesQuery = useLibrariesQuery();
 const userProfileQuery = useUserProfileQuery();
-onServerPrefetch(() => Promise.all([librariesQuery.suspense(), userProfileQuery.suspense()]));
+useServerPrefetch(librariesQuery, userProfileQuery);
 </script>
 
 <template>
