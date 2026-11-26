@@ -22,6 +22,8 @@ export function useLibrariesQuery() {
     const api = useApiClient();
     return useQuery({
         queryKey: libraryKeys.list(),
+        // Libraries change only through this app, which invalidates them, so the server-rendered list stays fresh.
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const res = await api<ApiResponse<{ list: LibraryItem[]; total?: number }>>("/library/list");
             if (!res?.data) throw new Error(res?.message || "Failed to load libraries");
