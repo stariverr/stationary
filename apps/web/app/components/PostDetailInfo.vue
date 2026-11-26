@@ -298,7 +298,7 @@ watch(
                                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 focus:border-zinc-500 dark:focus:border-zinc-700 focus:ring-zinc-900/10',
                             ]"
                         />
-                        <span v-else class="font-medium">{{ post.date }}</span>
+                        <LocalTime v-else class="font-medium" :value="post.published_time ?? post.create_time" />
                     </dd>
                 </div>
                 <div

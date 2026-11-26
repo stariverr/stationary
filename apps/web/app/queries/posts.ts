@@ -15,19 +15,6 @@ export interface PostAuthor {
     avatar_url: string | null;
 }
 
-/** Formats in the viewer's time zone, so it runs in `select` on the cached API data rather than in the query. */
-const formatDisplayTime = (time: string | null | undefined) =>
-    time
-        ? Temporal.Instant.from(time).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, {
-              year: "numeric",
-              month: "2-digit",
-              day: "2-digit",
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-          })
-        : "Unknown";
-
 const toPost = (apiPost: ApiPostListItem): Post => ({
     ...apiPost,
     id: apiPost.id,
@@ -36,7 +23,6 @@ const toPost = (apiPost: ApiPostListItem): Post => ({
     tags: apiPost.tags || undefined,
     create_time: apiPost.create_time || undefined,
     published_time: apiPost.published_time || undefined,
-    date: formatDisplayTime(apiPost.published_time ?? apiPost.create_time),
     platform: (apiPost.source || "UNKNOWN") as Platform,
     type: apiPost.type as "TEXT" | "MULTI_MEDIA",
     url: apiPost.url,
@@ -62,7 +48,6 @@ const toPostFromDetail = (detail: ApiPostDetail): Post =>
         description: detail.description || "",
         platform: (detail.source || "UNKNOWN") as Platform,
         author: detail.author_name || "Unknown",
-        date: formatDisplayTime(detail.published_time ?? detail.create_time),
         width: 1080,
         height: 1920,
         type: detail.type as "TEXT" | "MULTI_MEDIA",

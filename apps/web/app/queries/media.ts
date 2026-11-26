@@ -78,7 +78,6 @@ export interface MappedMediaItem {
     ai_error: string | null;
     matched_details?: MatchedDetails;
     score?: number | null;
-    date: string;
     tags?: string[];
 }
 
@@ -105,32 +104,18 @@ interface MediaListPage {
     degraded: SearchDegradation[];
 }
 
-/** Display fields depend on the viewer's time zone, so they are derived from the cached API items rather than cached. */
-const toMappedMedia = (item: MediaListItem): MappedMediaItem => {
-    const displayTime = item.published_time ?? item.create_time;
-    return {
-        ...item,
-        mime_type: item.mime_type || null,
-        thumbnail: previewThumbnailUrl(item.previews),
-        poster: previewPosterUrl(item.previews),
-        srcset: previewSrcset(item.previews),
-        sync_status: item.sync_status || "PENDING",
-        error_kind: item.error_kind ?? null,
-        ai_status: item.ai_status || "PENDING",
-        ai_error: item.ai_error || null,
-        matched_details: (item.matched_details as MatchedDetails) || undefined,
-        date: displayTime
-            ? Temporal.Instant.from(displayTime).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, {
-                  year: "numeric",
-                  month: "2-digit",
-                  day: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-              })
-            : "Unknown",
-    };
-};
+const toMappedMedia = (item: MediaListItem): MappedMediaItem => ({
+    ...item,
+    mime_type: item.mime_type || null,
+    thumbnail: previewThumbnailUrl(item.previews),
+    poster: previewPosterUrl(item.previews),
+    srcset: previewSrcset(item.previews),
+    sync_status: item.sync_status || "PENDING",
+    error_kind: item.error_kind ?? null,
+    ai_status: item.ai_status || "PENDING",
+    ai_error: item.ai_error || null,
+    matched_details: (item.matched_details as MatchedDetails) || undefined,
+});
 
 const selectMediaPage = (page: MediaListPage) => ({ ...page, list: page.list.map(toMappedMedia) });
 

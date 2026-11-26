@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { useQueueMediaAi, useRetryMediaSync, type MappedMediaItem } from "@/queries/media";
 import { mediaKeys, trashKeys } from "@/queries/keys";
 import { Play, Layers, Loader2, FileImage, Trash, Clock, AlertCircle, Sparkles, RotateCcw } from "@lucide/vue";
+import LocalTime from "@/components/LocalTime.vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import { canRetry } from "@/utils/source-errors";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -219,7 +220,7 @@ const handleQueueAi = async () => {
                         {{ media.title || "Untitled" }}
                     </h2>
                     <div class="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
-                        <span>{{ media.date }}</span>
+                        <LocalTime :value="media.published_time ?? media.create_time" />
                     </div>
                     <div class="flex items-center gap-2 mt-1">
                         <!-- Media Sync Status (Low Presence): a failure opens the editor, where it is fixed -->

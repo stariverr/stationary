@@ -96,7 +96,6 @@ interface MappedSiblingMedia {
     playback?: MediaPlayback | null;
     matched_details?: MatchedDetails;
     score?: number;
-    date?: string;
     create_time?: string;
     published_time?: string | null;
     tags?: string[];
@@ -301,7 +300,7 @@ const currentMediaItem = computed(() => {
 });
 
 const currentPublishedTime = computed(() => {
-    return currentMediaItem.value?.published_time || currentMediaItem.value?.date || currentMediaItem.value?.create_time;
+    return currentMediaItem.value?.published_time || currentMediaItem.value?.create_time;
 });
 
 const isVideo = computed(() => currentMediaItem.value?.type?.toLowerCase() === "video");

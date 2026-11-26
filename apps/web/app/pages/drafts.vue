@@ -5,6 +5,7 @@ import { useActiveLibrary } from "@/queries/libraries";
 import { useAppLayout } from "@/composables/useAppLayout";
 import { useMultiSelectModifier } from "@/composables/useMultiSelectModifier";
 import DraftMergeDialog from "@/components/DraftMergeDialog.vue";
+import LocalTime from "@/components/LocalTime.vue";
 import HeicImage from "@/components/HeicImage.vue";
 import { isHeic } from "@/utils/heic-decoder";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -45,7 +46,7 @@ import { apiErrorMessage } from "@/composables/useApi";
 import { formatBytes } from "@/utils/media";
 import { toast } from "vue-sonner";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 const { isMultiSelectClick } = useMultiSelectModifier();
 
@@ -227,21 +228,7 @@ function isFileSelected(id: string): boolean {
     return selectedFileIds.value.includes(id);
 }
 
-function formatRelativeTime(isoString?: string | null): string {
-    if (!isoString) return "";
-    try {
-        const instant = Temporal.Instant.from(isoString);
-        const zonedDateTime = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId());
-        return zonedDateTime.toLocaleString(locale.value, {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-        });
-    } catch {
-        return isoString;
-    }
-}
+const DRAFT_TIME_FORMAT: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
 
 // Selection handlers
 function toggleFileSelection(id: string, index?: number) {
@@ -922,7 +909,7 @@ onUnmounted(() => {
                                     </span>
                                     <div class="flex items-center justify-between text-xs text-zinc-400 tabular-nums">
                                         <span>{{ formatBytes(file.size) }}</span>
-                                        <span>{{ formatRelativeTime(file.create_time) }}</span>
+                                        <LocalTime :value="file.create_time" :options="DRAFT_TIME_FORMAT" />
                                     </div>
                                 </div>
                             </div>
@@ -1023,7 +1010,7 @@ onUnmounted(() => {
                                     {{ formatBytes(file.size) }}
                                 </td>
                                 <td class="p-3 text-zinc-400 tabular-nums">
-                                    {{ formatRelativeTime(file.create_time) }}
+                                    <LocalTime :value="file.create_time" :options="DRAFT_TIME_FORMAT" />
                                 </td>
                                 <td class="p-3 text-right" @click.stop>
                                     <div class="flex items-center justify-end gap-1">

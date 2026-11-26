@@ -26,6 +26,7 @@ import {
     Sidebar,
     Eye,
 } from "@lucide/vue";
+import LocalTime from "@/components/LocalTime.vue";
 import TrashPostPreviewDialog from "@/components/TrashPostPreviewDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,7 @@ import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, Pag
 import { toast } from "vue-sonner";
 import { getMediaTypeLabel } from "@/utils/media";
 
-const { t, te, locale } = useI18n();
+const { t, te } = useI18n();
 const trashStore = useTrashStore();
 const trashQuery = useTrashListQuery();
 const { items, total, isLoading } = trashQuery;
@@ -80,22 +81,6 @@ const getItemTitle = (item: TrashItem | null): string => {
     const desc = item.description?.trim();
     if (desc) return desc;
     return item.item_type === "post" ? t("trash.untitled_post") : t("trash.untitled_media");
-};
-
-const formatRecycleTime = (isoString: string | null | undefined): string => {
-    if (!isoString) return "";
-    try {
-        return Temporal.Instant.from(isoString).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(locale.value, {
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-        });
-    } catch {
-        return isoString;
-    }
 };
 
 // View Mode: grid or table
@@ -547,7 +532,9 @@ const confirmEmptyTrash = async () => {
                                     </div>
 
                                     <div class="text-xs text-zinc-400 mt-2 font-medium font-mono tabular-nums">
-                                        {{ $t("trash.recycled_at", { time: formatRecycleTime(item.recycle_time) }) }}
+                                        <i18n-t keypath="trash.recycled_at" scope="global">
+                                            <template #time><LocalTime :value="item.recycle_time" /></template>
+                                        </i18n-t>
                                     </div>
                                 </div>
                             </div>
@@ -670,7 +657,7 @@ const confirmEmptyTrash = async () => {
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-zinc-400 font-mono text-xs tabular-nums">
-                                    {{ formatRecycleTime(item.recycle_time) }}
+                                    <LocalTime :value="item.recycle_time" />
                                 </td>
                                 <td class="px-4 py-2.5 text-right" @click.stop>
                                     <div class="flex items-center justify-end gap-1">

@@ -289,7 +289,6 @@ export const PostSchema = v.object({
 
     // Mapped fields for UI / Legacy compatibility
     platform: v.enum(Platform),
-    date: v.string(),
     width: v.optional(v.number()),
     height: v.optional(v.number()),
     size: v.optional(v.string()),
