@@ -38,3 +38,5 @@ xcuserdata/
 *.xcarchive
 .build/
 .build*/
+
+.claude
