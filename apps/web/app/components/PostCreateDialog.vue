@@ -15,7 +15,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { useImportStore } from "@/stores/import";
 import { useApi } from "@/composables/useApi";
 import { toast } from "vue-sonner";
@@ -49,12 +49,11 @@ const emit = defineEmits<{
 
 import { useTagStore } from "@/stores/tag";
 
-const libraryStore = useLibraryStore();
 const importStore = useImportStore();
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 const tagStore = useTagStore();
-const libraryId = computed(() => libraryStore.activeLibraryId);
+const { activeLibraryId: libraryId } = useActiveLibrary();
 
 const title = ref("");
 const description = ref("");

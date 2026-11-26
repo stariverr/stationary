@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useTagStore, type TagItem } from "@/stores/tag";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import {
     Tag as TagIcon,
     Plus,
@@ -36,10 +36,9 @@ import { toast } from "vue-sonner";
 import { useAppLayout } from "@/composables/useAppLayout";
 
 const tagStore = useTagStore();
-const libraryStore = useLibraryStore();
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 
-const activeLibrary = computed(() => libraryStore.activeLibrary);
+const { activeLibrary } = useActiveLibrary();
 const searchQuery = ref("");
 const activeTab = ref("active");
 

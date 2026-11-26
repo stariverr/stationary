@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 
 interface ApiToken {
@@ -36,7 +36,7 @@ interface FetchErrorLike {
 }
 
 const { t } = useI18n();
-const libraryStore = useLibraryStore();
+const { libraries } = useActiveLibrary();
 
 const apiTokens = ref<ApiToken[]>([]);
 const isLoading = ref(false);
@@ -127,7 +127,7 @@ const copyToClipboard = async (text: string) => {
 
 const getLibraryName = (libId: string | null) => {
     if (!libId) return t("settings.api_keys.scope_all");
-    const lib = libraryStore.libraries.find((l) => l.id === libId);
+    const lib = libraries.value.find((l) => l.id === libId);
     return lib ? t("settings.api_keys.scope_single", { name: lib.name }) : t("settings.api_keys.unknown_library");
 };
 
@@ -196,7 +196,7 @@ const formatDate = (dateStr: string | null | undefined) => {
                                 <SelectContent>
                                     <SelectGroup>
                                         <SelectItem value="all">{{ $t("settings.api_keys.scope_all") }}</SelectItem>
-                                        <SelectItem v-for="lib in libraryStore.libraries" :key="lib.id" :value="lib.id">
+                                        <SelectItem v-for="lib in libraries" :key="lib.id" :value="lib.id">
                                             {{ $t("settings.api_keys.scope_single", { name: lib.name }) }}
                                         </SelectItem>
                                     </SelectGroup>

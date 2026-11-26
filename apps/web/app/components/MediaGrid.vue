@@ -22,7 +22,7 @@ import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
 import { useMediaStore, type MappedMediaItem } from "@/stores/media";
 import MediaEditorDialog from "@/components/MediaEditorDialog.vue";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { storeToRefs } from "pinia";
 
 const store = useMediaStore();
@@ -50,7 +50,7 @@ const { refetchMedia, selectMedia, clearAiCoverage } = store;
 const editingMediaId = ref<string | null>(null);
 const { t } = useI18n();
 const { toggleSidebar, isSidebarCollapsed, isCreateMediaOpen } = useAppLayout();
-const libraryStore = useLibraryStore();
+const { activeLibraryId } = useActiveLibrary();
 const { isMultiSelectClick } = useMultiSelectModifier();
 const visualViewportBottomOffsetStyle = useVisualViewportBottomOffset();
 
@@ -138,7 +138,7 @@ watch(
         keyword.value,
         source.value,
         displayMode.value,
-        libraryStore.activeLibraryId,
+        activeLibraryId.value,
         sortBy.value,
         sortOrder.value,
         mediaType.value,

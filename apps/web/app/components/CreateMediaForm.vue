@@ -2,7 +2,7 @@
 import { ref, computed, watch, onUnmounted } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useImportStore, type DraftFileItem } from "@/stores/import";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,9 +44,8 @@ const emit = defineEmits<{
 }>();
 
 const importStore = useImportStore();
-const libraryStore = useLibraryStore();
 const queryClient = useQueryClient();
-const libraryId = computed(() => libraryStore.activeLibraryId);
+const { activeLibraryId: libraryId } = useActiveLibrary();
 const { t } = useI18n();
 
 // Uploaded draft files for this creation session

@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useImportStore, type DraftFileItem } from "@/stores/import";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { useAppLayout } from "@/composables/useAppLayout";
 import { useMultiSelectModifier } from "@/composables/useMultiSelectModifier";
 import DraftMergeDialog from "@/components/DraftMergeDialog.vue";
@@ -48,13 +48,11 @@ import { toast } from "vue-sonner";
 
 const { t, locale } = useI18n();
 const importStore = useImportStore();
-const libraryStore = useLibraryStore();
 const queryClient = useQueryClient();
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 const { isMultiSelectClick } = useMultiSelectModifier();
 
-const libraryId = computed(() => libraryStore.activeLibraryId);
-const activeLibrary = computed(() => libraryStore.activeLibrary);
+const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
 const subtitleText = computed(() => {
     const name = activeLibrary.value?.name;
     if (!name || name === "Default Library") return "";

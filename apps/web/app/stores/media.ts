@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/vue-query";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
 
 import * as v from "valibot";
@@ -84,7 +84,7 @@ export const useMediaStore = defineStore("media", () => {
     const router = useRouter();
     const queryClient = useQueryClient();
 
-    const libraryStore = useLibraryStore();
+    const { activeLibraryId: libraryId } = useActiveLibrary();
 
     // State
     const keyword = ref((route.query.keyword as string) || "");
@@ -132,7 +132,7 @@ export const useMediaStore = defineStore("media", () => {
 
     // Reset page to 1 when library changes
     watch(
-        () => libraryStore.activeLibraryId,
+        () => libraryId.value,
         () => {
             page.value = 1;
         },
@@ -291,7 +291,7 @@ export const useMediaStore = defineStore("media", () => {
         score?: number | null;
     }
 
-    const isListEnabled = computed(() => !!libraryStore.activeLibraryId && (route.path.startsWith("/media") || route.path === "/"));
+    const isListEnabled = computed(() => !!libraryId.value && (route.path.startsWith("/media") || route.path === "/"));
 
     const {
         data: mediaData,
@@ -310,7 +310,7 @@ export const useMediaStore = defineStore("media", () => {
                 mediaType: mediaType.value,
                 syncStatus: syncStatus.value,
                 display_mode: displayMode.value,
-                library_id: libraryStore.activeLibraryId,
+                library_id: libraryId.value,
                 ai: useAiSearch.value,
                 aiCoverage: aiCoverage.value,
             },
@@ -333,7 +333,7 @@ export const useMediaStore = defineStore("media", () => {
                         count: count.value,
                         keyword: searchKeyword.value,
                         source: source.value,
-                        library_id: libraryStore.activeLibraryId,
+                        library_id: libraryId.value,
                     },
                 });
 
@@ -401,7 +401,7 @@ export const useMediaStore = defineStore("media", () => {
                         type: mediaType.value,
                         sync_status: syncStatus.value,
                         display_mode: displayMode.value,
-                        library_id: libraryStore.activeLibraryId,
+                        library_id: libraryId.value,
                         ai_coverage: aiCoverage.value,
                     },
                 });

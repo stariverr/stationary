@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useImportStore } from "@/stores/import";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { Button } from "@/components/ui/button";
 import { Upload, Loader2, CheckCircle2, ChevronUp, ChevronDown, X, ArrowRight } from "@lucide/vue";
 
 const importStore = useImportStore();
-const libraryStore = useLibraryStore();
 const router = useRouter();
 const { t } = useI18n();
 
@@ -16,7 +15,7 @@ const showCompletedNotice = ref(false);
 const completedCount = ref(0);
 let dismissTimer: ReturnType<typeof setTimeout> | null = null;
 
-const libraryId = computed(() => libraryStore.activeLibraryId);
+const { activeLibraryId: libraryId } = useActiveLibrary();
 
 const activeUploads = computed(() => importStore.uploadQueue.filter((q) => q.status === "uploading" || q.status === "pending"));
 

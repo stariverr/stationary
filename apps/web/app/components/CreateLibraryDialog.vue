@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { useLibraryStore } from "@/stores/library";
+import { useCreateLibrary } from "@/queries/libraries";
 import { Loader2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
@@ -17,7 +17,7 @@ const emit = defineEmits<{
     "update:open": [value: boolean];
 }>();
 
-const libraryStore = useLibraryStore();
+const { mutateAsync: createLibrary } = useCreateLibrary();
 const { locale } = useI18n();
 
 const name = ref("");
@@ -78,7 +78,7 @@ const handleSubmit = async () => {
 
     try {
         isCreating.value = true;
-        await libraryStore.createLibrary(name.value.trim(), description.value.trim(), locale.value);
+        await createLibrary({ name: name.value.trim(), description: description.value.trim(), aiLanguage: locale.value });
         emit("update:open", false);
         toast.success("Library created", {
             description: `${name.value.trim()} is now your active library.`,

@@ -17,7 +17,7 @@ import {
 import { toast } from "vue-sonner";
 import { apiErrorMessage, useApi } from "@/composables/useApi";
 import { useImportStore } from "@/stores/import";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { Input } from "@/components/ui/input";
 import MediaChangeTypeDialog from "@/components/MediaChangeTypeDialog.vue";
 import MediaCoverPanel from "@/components/MediaCoverPanel.vue";
@@ -46,7 +46,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const importStore = useImportStore();
-const libraryStore = useLibraryStore();
+const { activeLibraryId } = useActiveLibrary();
 
 const detail = ref<MediaDetail | null>(null);
 const isLoading = ref(false);
@@ -103,7 +103,7 @@ const post = <T>(path: string, body?: Record<string, unknown>) =>
 
 /** Uploads a file as a draft file and hands it to `use`; a draft the server refused is removed again. */
 const withDraftFile = async (file: File, use: (draftFileId: string) => Promise<unknown>) => {
-    const libraryId = libraryStore.activeLibraryId;
+    const libraryId = activeLibraryId.value;
     if (!libraryId) throw new Error(t("media.editor.no_library"));
     const draft = await importStore.uploadFile(libraryId, file);
     importStore.isTrayOpen = false;

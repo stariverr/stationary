@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { watch, onMounted, onBeforeUnmount, onServerPrefetch } from "vue";
+import { useLibrariesQuery } from "@/queries/libraries";
 import { useUserProfileQuery } from "@/queries/user";
 import { useWindowSize } from "@vueuse/core";
 import { FocusScope } from "reka-ui";
@@ -30,8 +31,10 @@ function handleKeydown(event: KeyboardEvent) {
     }
 }
 
+// Pages read the active library, so the libraries are loaded before the page renders on the server.
+const librariesQuery = useLibrariesQuery();
 const userProfileQuery = useUserProfileQuery();
-onServerPrefetch(() => userProfileQuery.suspense());
+onServerPrefetch(() => Promise.all([librariesQuery.suspense(), userProfileQuery.suspense()]));
 
 onMounted(() => {
     window.addEventListener("keydown", handleKeydown);

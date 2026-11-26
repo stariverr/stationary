@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, Globe, Palette, UserRound, Key, Library, Sparkles } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
+import { useLibrariesQuery } from "@/queries/libraries";
 import { useUserProfileQuery } from "@/queries/user";
 import { cn } from "@/lib/utils";
 
@@ -46,8 +47,10 @@ const scrollToCurrent = async () => {
 onMounted(scrollToCurrent);
 watch(() => route.path, scrollToCurrent);
 
+// Pages read the active library, so the libraries are loaded before the page renders on the server.
+const librariesQuery = useLibrariesQuery();
 const userProfileQuery = useUserProfileQuery();
-onServerPrefetch(() => userProfileQuery.suspense());
+onServerPrefetch(() => Promise.all([librariesQuery.suspense(), userProfileQuery.suspense()]));
 </script>
 
 <template>

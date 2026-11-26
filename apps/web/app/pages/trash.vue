@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useTrashStore, type TrashItem, type TrashType } from "@/stores/trash";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import {
     Trash2,
     RotateCcw,
@@ -38,7 +38,6 @@ import { getMediaTypeLabel } from "@/utils/media";
 
 const { t, te, locale } = useI18n();
 const trashStore = useTrashStore();
-const libraryStore = useLibraryStore();
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 
 const formatTrashItemType = (item: TrashItem): string => {
@@ -120,7 +119,7 @@ const tabs: Array<{ key: TrashType; label: string }> = [
     { key: "media", label: "trash.tabs.media" },
 ];
 
-const activeLibrary = computed(() => libraryStore.activeLibrary);
+const { activeLibrary } = useActiveLibrary();
 const subtitleText = computed(() => {
     const libName = activeLibrary.value?.name;
     if (!libName || libName === "Default Library") {

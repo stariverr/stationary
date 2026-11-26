@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { TriangleAlert, X } from "@lucide/vue";
 import { useQuery } from "@tanstack/vue-query";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 import type { LibraryPipelines } from "@/types/pipeline";
 
@@ -11,8 +11,7 @@ const POLL_INTERVAL_MS = 60_000;
 const MIN_BLOCKED_SECONDS = 120;
 
 const route = useRoute();
-const libraryStore = useLibraryStore();
-const libraryId = computed(() => libraryStore.activeLibrary?.id ?? null);
+const { activeLibraryId: libraryId } = useActiveLibrary();
 const onJobsPage = computed(() => route.path.startsWith("/jobs"));
 
 const { data: blockedSeconds } = useQuery({

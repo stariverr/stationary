@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
-import { useLibraryStore } from "./library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { useApi } from "@/composables/useApi";
 import { computed } from "vue";
 
@@ -17,10 +17,10 @@ export interface TagItem {
 }
 
 export const useTagStore = defineStore("tags", () => {
-    const libraryStore = useLibraryStore();
+    const { activeLibraryId: libraryId } = useActiveLibrary();
     const queryClient = useQueryClient();
 
-    const activeLibraryId = computed(() => libraryStore.activeLibraryId);
+    const activeLibraryId = libraryId;
 
     // TanStack Query to fetch tags for the active library
     const {

@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { toast } from "vue-sonner";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary, useMoveItems } from "@/queries/libraries";
 import { CheckSquare, Loader2, MoveRight, X, FileImage, RotateCcw, Sparkles, Link } from "@lucide/vue";
 import { useMediaStore, type MappedMediaItem } from "@/stores/media";
 import { usePostStore } from "@/stores/posts";
@@ -33,7 +33,8 @@ const emit = defineEmits<{
     toggleVisible: [];
 }>();
 
-const libraryStore = useLibraryStore();
+const { libraries, activeLibraryId } = useActiveLibrary();
+const { mutateAsync: moveItems } = useMoveItems();
 const mediaStore = useMediaStore();
 const postStore = usePostStore();
 const { t } = useI18n();
@@ -55,9 +56,7 @@ async function openPostPicker() {
     isPostPickerOpen.value = true;
     isLoadingPosts.value = true;
     try {
-        const res = await useApi<{ success: boolean; data: { list: Post[] } }>(
-            `/post/list?library_id=${libraryStore.activeLibraryId}&count=100`,
-        );
+        const res = await useApi<{ success: boolean; data: { list: Post[] } }>(`/post/list?library_id=${activeLibraryId.value}&count=100`);
         if (res && res.success) {
             postsList.value = res.data.list;
             if (postsList.value.length > 0) {
@@ -184,7 +183,7 @@ const handleBatchRegenerate = async () => {
         return;
     }
 
-    const currentLibId = libraryStore.activeLibraryId || libIds[0];
+    const currentLibId = activeLibraryId.value || libIds[0];
     if (!currentLibId) {
         toast.warning(t("media.previews.library_required"));
         return;
@@ -224,7 +223,7 @@ const handleBatchRegenerate = async () => {
     }
 };
 
-const targetLibraries = computed(() => libraryStore.libraries.filter((library) => library.id !== libraryStore.activeLibraryId));
+const targetLibraries = computed(() => libraries.value.filter((library) => library.id !== activeLibraryId.value));
 
 const itemCount = computed(() => props.postIds.length + props.mediaIds.length);
 const hasTargetLibrary = computed(() => targetLibraries.value.length > 0);
@@ -294,7 +293,7 @@ const handleMove = async () => {
 
     try {
         isMoving.value = true;
-        await libraryStore.moveItems({
+        await moveItems({
             postIds: props.postIds,
             mediaIds: props.mediaIds,
             targetLibraryId: targetLibraryId.value,

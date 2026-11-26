@@ -3,7 +3,7 @@ import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/vue-query"
 import { type Post, type Platform, type ApiPostListItem, type ApiPostDetail } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
 
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 
 export const usePostStore = defineStore("posts", () => {
@@ -11,7 +11,7 @@ export const usePostStore = defineStore("posts", () => {
     const router = useRouter();
     const queryClient = useQueryClient();
 
-    const libraryStore = useLibraryStore();
+    const { activeLibraryId: libraryId } = useActiveLibrary();
 
     // Pinia State for UI - Initialized from URL
     // The open post lives in the URL (/posts/:id), so it survives reloads and can be shared.
@@ -64,17 +64,17 @@ export const usePostStore = defineStore("posts", () => {
 
     // Resolve missing authors in cache
     watch(
-        [authorIds, () => libraryStore.activeLibraryId],
+        [authorIds, () => libraryId.value],
         async () => {
             const missingIds = authorIds.value.filter((id) => !authorCache.value[id]);
-            if (missingIds.length > 0 && libraryStore.activeLibraryId) {
+            if (missingIds.length > 0 && libraryId.value) {
                 try {
                     const response = await useApi<{
                         success: boolean;
                         data: { id: string; nickname: string; platform: Platform; avatar_url: string | null }[];
                     }>("/post/authors", {
                         query: {
-                            library_id: libraryStore.activeLibraryId,
+                            library_id: libraryId.value,
                             author_ids: missingIds.join(","),
                         },
                     });
@@ -93,7 +93,7 @@ export const usePostStore = defineStore("posts", () => {
 
     // Reset page to 1 when library changes
     watch(
-        () => libraryStore.activeLibraryId,
+        () => libraryId.value,
         () => {
             page.value = 1;
         },
@@ -274,7 +274,7 @@ export const usePostStore = defineStore("posts", () => {
         };
     };
 
-    const isListEnabled = computed(() => !!libraryStore.activeLibraryId && route.path.startsWith("/posts"));
+    const isListEnabled = computed(() => !!libraryId.value && route.path.startsWith("/posts"));
 
     // TanStack Query for Posts List
     const {
@@ -289,7 +289,7 @@ export const usePostStore = defineStore("posts", () => {
                 count: count.value,
                 keyword: searchKeyword.value,
                 source: source.value,
-                library_id: libraryStore.activeLibraryId,
+                library_id: libraryId.value,
                 sort_by: sortBy.value,
                 sort_order: sortOrder.value,
                 author_ids: authorIds.value.join(","),
@@ -310,7 +310,7 @@ export const usePostStore = defineStore("posts", () => {
                     count: count.value,
                     keyword: searchKeyword.value,
                     source: source.value,
-                    library_id: libraryStore.activeLibraryId,
+                    library_id: libraryId.value,
                     sort_by: sortBy.value,
                     sort_order: sortOrder.value,
                     author_ids: authorIds.value.join(","),
@@ -331,7 +331,7 @@ export const usePostStore = defineStore("posts", () => {
 
     // TanStack Query for Authors List
     const { data: authorsData } = useQuery({
-        queryKey: computed(() => ["authors", libraryStore.activeLibraryId, authorSearchKeyword.value, source.value]),
+        queryKey: computed(() => ["authors", libraryId.value, authorSearchKeyword.value, source.value]),
         enabled: isListEnabled,
         queryFn: async () => {
             const response = await useApi<{
@@ -339,7 +339,7 @@ export const usePostStore = defineStore("posts", () => {
                 data: { id: string; nickname: string; platform: Platform; avatar_url: string | null }[];
             }>("/post/authors", {
                 query: {
-                    library_id: libraryStore.activeLibraryId,
+                    library_id: libraryId.value,
                     keyword: authorSearchKeyword.value || undefined,
                     platform: source.value || undefined,
                 },

@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import LibraryAiBindings from "@/components/settings/LibraryAiBindings.vue";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 import type { LibraryPipelines, PipelineStatus } from "@/types/pipeline";
 
@@ -16,9 +16,9 @@ interface FetchErrorLike {
 }
 
 const { t } = useI18n();
-const libraryStore = useLibraryStore();
+const { libraries, activeLibraryId } = useActiveLibrary();
 
-const selectedLibraryId = ref(libraryStore.activeLibraryId || libraryStore.libraries[0]?.id || "");
+const selectedLibraryId = ref(activeLibraryId.value || libraries.value[0]?.id || "");
 
 const previewStatus = ref<PipelineStatus | null>(null);
 const libraryPaused = ref(false);
@@ -119,7 +119,7 @@ const retryFailedPreviews = async () => {
                     </SelectTrigger>
                     <SelectContent>
                         <SelectGroup>
-                            <SelectItem v-for="lib in libraryStore.libraries" :key="lib.id" :value="lib.id">
+                            <SelectItem v-for="lib in libraries" :key="lib.id" :value="lib.id">
                                 {{ lib.name }}
                             </SelectItem>
                         </SelectGroup>

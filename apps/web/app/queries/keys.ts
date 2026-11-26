@@ -1,0 +1,50 @@
+/**
+ * Query keys of all server data, one factory per resource. Every key starts with the resource name,
+ * then the kind of query (`list`, `detail`, ...), then its parameters, so invalidating a prefix
+ * (`postKeys.all`, `postKeys.lists()`) reaches every query below it.
+ */
+
+export const userKeys = {
+    all: ["user"] as const,
+    profile: () => [...userKeys.all, "profile"] as const,
+};
+
+export const libraryKeys = {
+    all: ["libraries"] as const,
+    list: () => [...libraryKeys.all, "list"] as const,
+};
+
+export const tagKeys = {
+    all: ["tags"] as const,
+    list: (libraryId: string | null) => [...tagKeys.all, "list", libraryId] as const,
+};
+
+export const postKeys = {
+    all: ["posts"] as const,
+    lists: () => [...postKeys.all, "list"] as const,
+    list: (params: object) => [...postKeys.lists(), params] as const,
+    detail: (id: string | null) => [...postKeys.all, "detail", id] as const,
+    authors: (params: object) => [...postKeys.all, "authors", params] as const,
+};
+
+export const mediaKeys = {
+    all: ["media"] as const,
+    lists: () => [...mediaKeys.all, "list"] as const,
+    list: (params: object) => [...mediaKeys.lists(), params] as const,
+};
+
+export const trashKeys = {
+    all: ["trash"] as const,
+    list: (params: object) => [...trashKeys.all, "list", params] as const,
+};
+
+export const draftKeys = {
+    all: ["drafts"] as const,
+    files: (libraryId: string | null) => [...draftKeys.all, "files", libraryId] as const,
+};
+
+export const pipelineKeys = {
+    all: ["pipelines"] as const,
+    status: (libraryId: string | null) => [...pipelineKeys.all, "status", libraryId] as const,
+    failures: (libraryId: string | null) => [...pipelineKeys.all, "failures", libraryId] as const,
+};

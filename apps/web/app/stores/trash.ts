@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/vue-query";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { useApi } from "@/composables/useApi";
 import type { MediaPreviews } from "@/types/post";
 
@@ -49,9 +49,9 @@ export const useTrashStore = defineStore("trash", () => {
     const route = useRoute();
     const router = useRouter();
     const queryClient = useQueryClient();
-    const libraryStore = useLibraryStore();
+    const { activeLibraryId: libraryId } = useActiveLibrary();
 
-    const activeLibraryId = computed(() => libraryStore.activeLibraryId);
+    const activeLibraryId = libraryId;
 
     // Filter & Pagination state
     const activeTab = ref<TrashType>((route.query.tab as TrashType) || "all");
@@ -80,7 +80,7 @@ export const useTrashStore = defineStore("trash", () => {
     });
 
     // Reset pagination and clear selection on filter changes
-    watch([activeTab, () => libraryStore.activeLibraryId], () => {
+    watch([activeTab, () => libraryId.value], () => {
         page.value = 1;
         selectedItemIds.value.clear();
     });

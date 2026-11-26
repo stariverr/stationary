@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/vue-query";
 import { useApiClient } from "@/composables/useApi";
 import type { ApiResponse } from "@/types/api";
+import { userKeys } from "./keys";
 
 export interface BusinessUser {
     id: string;
@@ -11,11 +12,6 @@ export interface BusinessUser {
     create_time?: string;
     update_time?: string;
 }
-
-export const userKeys = {
-    all: ["user"] as const,
-    profile: () => [...userKeys.all, "profile"] as const,
-};
 
 /** The signed-in user's business profile (name, avatar, email). */
 export function useUserProfileQuery() {

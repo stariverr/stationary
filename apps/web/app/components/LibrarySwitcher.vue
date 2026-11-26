@@ -10,17 +10,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChevronsUpDown, LogOut, Settings, Plus, Check } from "@lucide/vue";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { useUserProfileQuery } from "@/queries/user";
-import { storeToRefs } from "pinia";
 import CreateLibraryDialog from "@/components/CreateLibraryDialog.vue";
 
 const { $auth } = useNuxtApp();
 const session = $auth.useSession();
 const signOut = useSignOut();
 
-const libraryStore = useLibraryStore();
-const { libraries, activeLibrary } = storeToRefs(libraryStore);
+const { libraries, activeLibrary, setActiveLibrary } = useActiveLibrary();
 
 const { data: userProfile } = useUserProfileQuery();
 
@@ -79,7 +77,7 @@ const showCreateDialog = ref(false);
                     v-for="lib in libraries"
                     :key="lib.id"
                     class="cursor-pointer flex items-center justify-between"
-                    @click="libraryStore.setActiveLibrary(lib.id)"
+                    @click="setActiveLibrary(lib.id)"
                 >
                     <div class="flex items-center gap-2 overflow-hidden flex-1">
                         <Avatar class="h-5 w-5 rounded-sm shrink-0">

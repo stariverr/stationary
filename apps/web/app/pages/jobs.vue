@@ -9,14 +9,13 @@ import PipelineTable from "@/components/jobs/PipelineTable.vue";
 import { useAppLayout } from "@/composables/useAppLayout";
 import { useLibraryPipelines, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import { useQueryClient } from "@tanstack/vue-query";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import type { PipelineName } from "@/types/pipeline";
 import { hasWork } from "@/utils/pipelines";
 
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 const { t } = useI18n();
-const libraryStore = useLibraryStore();
-const libraryId = computed(() => libraryStore.activeLibrary?.id ?? null);
+const { activeLibraryId: libraryId, activeLibrary } = useActiveLibrary();
 
 const { query, setPaused, retryFailed } = useLibraryPipelines(libraryId);
 const pipelines = computed(() => query.data.value?.pipelines);
@@ -103,8 +102,8 @@ async function retrySelected(options?: RetryFailuresOptions) {
                 </button>
                 <h1 class="text-sm font-bold tracking-tight text-zinc-900 leading-none truncate">
                     {{ $t("jobs.nav_title") }}
-                    <span v-if="libraryStore.activeLibrary" class="font-medium text-zinc-500">
-                        <span class="mx-1" aria-hidden="true">/</span>{{ libraryStore.activeLibrary.name }}
+                    <span v-if="activeLibrary" class="font-medium text-zinc-500">
+                        <span class="mx-1" aria-hidden="true">/</span>{{ activeLibrary.name }}
                     </span>
                 </h1>
             </div>

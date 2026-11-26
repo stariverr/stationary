@@ -25,7 +25,7 @@ import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, Pag
 import { Button } from "@/components/ui/button";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
-import { useLibraryStore } from "@/stores/library";
+import { useActiveLibrary } from "@/queries/libraries";
 import { useTagStore } from "@/stores/tag";
 
 const {
@@ -51,7 +51,7 @@ const {
 } = usePosts();
 const { toggleSidebar, isSidebarCollapsed, isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } =
     useAppLayout();
-const libraryStore = useLibraryStore();
+const { activeLibraryId } = useActiveLibrary();
 const tagStore = useTagStore();
 
 const showViewOptions = ref(false);
@@ -243,7 +243,7 @@ watch(
         [...tagIds.value],
         mediaType.value,
         syncStatus.value,
-        libraryStore.activeLibraryId,
+        activeLibraryId.value,
     ],
     () => {
         exitSelectionMode();
