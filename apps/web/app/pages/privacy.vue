@@ -8,7 +8,7 @@ useHead({ title: "Privacy Policy" });
 </script>
 
 <template>
-    <div class="min-h-screen bg-muted/50 text-foreground py-12 px-4 sm:px-6 lg:px-8 font-sans">
+    <main class="min-h-screen bg-muted/50 text-foreground py-12 px-4 sm:px-6 lg:px-8 font-sans">
         <div class="max-w-3xl mx-auto bg-card rounded-2xl shadow-sm border overflow-hidden">
             <!-- Header -->
             <div class="p-8 border-b flex items-center justify-between">
@@ -103,5 +103,5 @@ useHead({ title: "Privacy Policy" });
                 <p class="text-xs text-muted-foreground">&copy; 2026 Stationary. All rights reserved.</p>
             </div>
         </div>
-    </div>
+    </main>
 </template>

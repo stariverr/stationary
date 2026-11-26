@@ -24,6 +24,7 @@ watch(activeLibraryId, (id) => {
 });
 
 const previewStatus = ref<PipelineStatus | null>(null);
+const previewStatusError = ref(false);
 const libraryPaused = ref(false);
 const isRegenerating = ref(false);
 const isRetryingPreviews = ref(false);
@@ -52,6 +53,7 @@ const fetchPreviewStatus = async (libId: string) => {
         });
 
         if (statusRes?.data && libId === selectedLibraryId.value) {
+            previewStatusError.value = false;
             previewStatus.value = statusRes.data.pipelines.find((item) => item.pipeline === "preview") ?? null;
             libraryPaused.value = statusRes.data.paused;
             if (isPreviewBusy.value) {
@@ -62,6 +64,10 @@ const fetchPreviewStatus = async (libId: string) => {
         }
     } catch (e) {
         console.error("Failed to fetch preview status:", e);
+        if (libId === selectedLibraryId.value) {
+            previewStatusError.value = true;
+            stopPolling();
+        }
     }
 };
 
@@ -70,6 +76,7 @@ watch(
     (libId) => {
         stopPolling();
         previewStatus.value = null;
+        previewStatusError.value = false;
         if (libId) fetchPreviewStatus(libId);
     },
     { immediate: true },
@@ -183,6 +190,18 @@ const retryFailedPreviews = async () => {
                                 {{ $t("settings.library_config.preview_retry") }}
                             </Button>
                         </span>
+                    </div>
+
+                    <div
+                        v-if="previewStatusError"
+                        role="alert"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+                    >
+                        <span>{{ $t("settings.library_config.preview_status_error") }}</span>
+                        <Button variant="outline" size="xs" @click="fetchPreviewStatus(selectedLibraryId)">
+                            <RotateCcw class="size-3" aria-hidden="true" />
+                            {{ $t("common.load_error.try_again") }}
+                        </Button>
                     </div>
                 </div>
 

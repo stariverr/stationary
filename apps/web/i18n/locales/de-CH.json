@@ -51,7 +51,10 @@
             "generic_title": "Etwas ist schiefgelaufen",
             "generic_desc": "Versuche es erneut. Wenn das Problem weiterhin auftritt, lade die Seite neu.",
             "home": "Zu den Medienelementen"
-        }
+        },
+        "skip_to_content": "Zum Inhalt springen",
+        "navigation": "Navigation",
+        "close_navigation": "Navigation schliessen"
     },
     "grid": {
         "showing_items": "Zeige {count} Elemente",
@@ -62,7 +65,9 @@
         "aspect_ratio": "Seitenverhältnis",
         "card_size": "Kartengröße",
         "aspect_auto": "Auto",
-        "page_number": "Seitenzahl"
+        "page_number": "Seitenzahl",
+        "layout_grid": "Rasteransicht",
+        "layout_list": "Listenansicht"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -360,6 +365,9 @@
     "settings": {
         "api_keys": {
             "revoke_named": "{name} widerrufen"
+        },
+        "library_config": {
+            "preview_status_error": "Vorschaustatus konnte nicht abgerufen werden."
         }
     },
     "auth": {

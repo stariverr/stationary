@@ -78,7 +78,10 @@
             "generic_title": "發生錯誤",
             "generic_desc": "請重試。如果問題持續發生，請重新整理頁面。",
             "home": "前往媒體素材"
-        }
+        },
+        "skip_to_content": "跳至主要內容",
+        "navigation": "導覽",
+        "close_navigation": "關閉導覽"
     },
     "grid": {
         "showing_items": "顯示 {count} 項",
@@ -90,7 +93,9 @@
         "card_size": "卡片大小",
         "columns_count": "{count} 列",
         "aspect_auto": "自適應",
-        "page_number": "頁碼"
+        "page_number": "頁碼",
+        "layout_grid": "網格檢視",
+        "layout_list": "清單檢視"
     },
     "platforms": {
         "XHS": "小紅書",
@@ -187,7 +192,8 @@
             "preview_failed": "{count} 個媒體產生失敗",
             "preview_retry": "重試",
             "preview_retry_done": "已將 {count} 個媒體加入重試",
-            "preview_retry_error": "重試預覽圖失敗"
+            "preview_retry_error": "重試預覽圖失敗",
+            "preview_status_error": "無法取得預覽圖狀態。"
         },
         "ai_config": {
             "coverage_empty": "媒體庫中還沒有媒體",

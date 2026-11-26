@@ -51,7 +51,10 @@
             "generic_title": "Something went wrong",
             "generic_desc": "Try again. If it keeps happening, reload the page.",
             "home": "Go to Media Assets"
-        }
+        },
+        "skip_to_content": "Skip to content",
+        "navigation": "Navigation",
+        "close_navigation": "Close navigation"
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -62,7 +65,9 @@
         "aspect_ratio": "Aspect Ratio",
         "card_size": "Card Size",
         "aspect_auto": "Auto",
-        "page_number": "Page number"
+        "page_number": "Page number",
+        "layout_grid": "Grid View",
+        "layout_list": "List View"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -82,6 +87,9 @@
         },
         "api_keys": {
             "revoke_named": "Revoke {name}"
+        },
+        "library_config": {
+            "preview_status_error": "Couldn't check preview status."
         }
     },
     "media": {

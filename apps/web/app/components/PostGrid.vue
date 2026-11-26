@@ -500,7 +500,7 @@ onUnmounted(() => {
 
 <template>
     <div :style="visualViewportBottomOffsetStyle" class="flex-1 min-h-0 flex flex-col bg-background md:overflow-hidden relative">
-        <PageHeader :title="$t('common.post_collections')" :count="total || undefined" title-hidden-on-mobile class="z-30">
+        <PageHeader :title="$t('common.post_collections')" :count="total || undefined" class="z-30">
             <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
             <div class="relative min-w-24 flex-1 sm:max-w-55 group transition-all duration-300">
                 <Search

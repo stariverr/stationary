@@ -102,7 +102,10 @@
         "no_library": "暂无媒体库",
         "clear_search": "清除搜索",
         "move_items_failed": "移动项目失败",
-        "link_media_failed": "关联媒体到帖子失败"
+        "link_media_failed": "关联媒体到帖子失败",
+        "skip_to_content": "跳到主要内容",
+        "navigation": "导航",
+        "close_navigation": "关闭导航"
     },
     "grid": {
         "showing_items": "显示 {count} 项",
@@ -219,7 +222,8 @@
             "preview_failed": "{count} 个媒体生成失败",
             "preview_retry": "重试",
             "preview_retry_done": "已将 {count} 个媒体加入重试",
-            "preview_retry_error": "重试预览图失败"
+            "preview_retry_error": "重试预览图失败",
+            "preview_status_error": "无法获取预览图状态。"
         },
         "ai_config": {
             "coverage_empty": "媒体库中还没有媒体",

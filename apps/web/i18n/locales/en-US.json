@@ -102,7 +102,10 @@
         "no_library": "No library",
         "clear_search": "Clear search",
         "move_items_failed": "Failed to move items",
-        "link_media_failed": "Failed to link media to post"
+        "link_media_failed": "Failed to link media to post",
+        "skip_to_content": "Skip to content",
+        "navigation": "Navigation",
+        "close_navigation": "Close navigation"
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -219,7 +222,8 @@
             "preview_failed": "{count} media failed",
             "preview_retry": "Retry",
             "preview_retry_done": "Queued {count} media to retry",
-            "preview_retry_error": "Failed to retry previews"
+            "preview_retry_error": "Failed to retry previews",
+            "preview_status_error": "Couldn't check preview status."
         },
         "ai_config": {
             "coverage_empty": "This library has no media yet",

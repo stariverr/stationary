@@ -575,28 +575,34 @@ onUnmounted(() => {
                     <!-- View Switcher -->
                     <div class="flex items-center bg-muted p-0.5 rounded-lg border">
                         <button
+                            type="button"
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
                             :class="
                                 viewMode === 'grid'
                                     ? 'bg-background text-foreground shadow-2xs'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
-                            :title="$t('draft_box.grid_view', '网格视图')"
+                            :title="$t('grid.layout_grid')"
+                            :aria-label="$t('grid.layout_grid')"
+                            :aria-pressed="viewMode === 'grid'"
                             @click="viewMode = 'grid'"
                         >
-                            <LayoutGrid class="w-3.5 h-3.5" />
+                            <LayoutGrid class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
+                            type="button"
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
                             :class="
                                 viewMode === 'table'
                                     ? 'bg-background text-foreground shadow-2xs'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
-                            :title="$t('draft_box.table_view', '列表视图')"
+                            :title="$t('grid.layout_list')"
+                            :aria-label="$t('grid.layout_list')"
+                            :aria-pressed="viewMode === 'table'"
                             @click="viewMode = 'table'"
                         >
-                            <List class="w-3.5 h-3.5" />
+                            <List class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                     </div>
                 </div>
@@ -710,26 +716,34 @@ onUnmounted(() => {
                     <!-- View Switcher -->
                     <div class="flex items-center bg-muted p-0.5 rounded-lg border">
                         <button
+                            type="button"
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
                             :class="
                                 viewMode === 'grid'
                                     ? 'bg-background text-foreground shadow-2xs'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
+                            :title="$t('grid.layout_grid')"
+                            :aria-label="$t('grid.layout_grid')"
+                            :aria-pressed="viewMode === 'grid'"
                             @click="viewMode = 'grid'"
                         >
-                            <LayoutGrid class="w-3.5 h-3.5" />
+                            <LayoutGrid class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
+                            type="button"
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
                             :class="
                                 viewMode === 'table'
                                     ? 'bg-background text-foreground shadow-2xs'
                                     : 'text-muted-foreground hover:text-foreground'
                             "
+                            :title="$t('grid.layout_list')"
+                            :aria-label="$t('grid.layout_list')"
+                            :aria-pressed="viewMode === 'table'"
                             @click="viewMode = 'table'"
                         >
-                            <List class="w-3.5 h-3.5" />
+                            <List class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                     </div>
                 </div>

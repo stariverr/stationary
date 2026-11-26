@@ -8,6 +8,7 @@ import { X } from "@lucide/vue";
 
 const { isSidebarOpen, isSidebarCollapsed, toggleSidebar, closeSidebar } = useAppLayout();
 const route = useRoute();
+const { t } = useI18n();
 
 function handleKeydown(event: KeyboardEvent) {
     if (event.key === "Escape" && isSidebarOpen.value) {
@@ -37,6 +38,18 @@ const userProfileQuery = useUserProfileQuery();
 useServerPrefetch(librariesQuery, userProfileQuery);
 // Every workspace page works in the active library, so without the list there is nothing to show.
 const { isLoadingError: isLibrariesLoadError, refetch: refetchLibraries } = librariesQuery;
+
+const routeTitleKey = computed(() => {
+    if (route.path === "/") return "common.media_assets";
+    if (route.path.startsWith("/posts")) return "common.post_collections";
+    if (route.path.startsWith("/drafts")) return "draft_box.title";
+    if (route.path.startsWith("/tags")) return "tags.title";
+    if (route.path.startsWith("/trash")) return "trash.title";
+    if (route.path.startsWith("/jobs")) return "jobs.nav_title";
+    return "common.error_page.generic_title";
+});
+
+useHead(() => (isLibrariesLoadError.value ? { title: t(routeTitleKey.value) } : {}));
 
 onMounted(() => {
     window.addEventListener("keydown", handleKeydown);
@@ -70,7 +83,7 @@ watch(windowWidth, (width) => {
             href="#main-content"
             class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg"
         >
-            {{ $t("common.skip_to_content", "Skip to content") }}
+            {{ $t("common.skip_to_content") }}
         </a>
 
         <!-- Left Sidebar (Desktop) -->
@@ -82,17 +95,12 @@ watch(windowWidth, (width) => {
 
         <!-- Left Sidebar (Mobile Overlay) -->
         <FocusScope v-if="isSidebarOpen" as-child :trapped="true" :loop="true">
-            <div
-                class="fixed inset-0 z-40 flex md:hidden"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="$t('common.navigation', 'Navigation')"
-            >
+            <div class="fixed inset-0 z-40 flex md:hidden" role="dialog" aria-modal="true" :aria-label="$t('common.navigation')">
                 <div class="fixed inset-0 bg-black/50" @click="closeSidebar"></div>
                 <LeftSidebar class="relative z-50 w-64 h-full shadow-xl" />
                 <button
                     type="button"
-                    :aria-label="$t('common.close_navigation', 'Close navigation')"
+                    :aria-label="$t('common.close_navigation')"
                     class="absolute left-[calc(16rem+0.75rem)] top-3 z-50 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-lg hover:bg-background active:scale-95 transition"
                     @click="closeSidebar"
                 >

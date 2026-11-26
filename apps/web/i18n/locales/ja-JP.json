@@ -51,7 +51,10 @@
             "generic_title": "エラーが発生しました",
             "generic_desc": "もう一度お試しください。解決しない場合はページを再読み込みしてください。",
             "home": "メディア素材へ"
-        }
+        },
+        "skip_to_content": "メインコンテンツへ移動",
+        "navigation": "ナビゲーション",
+        "close_navigation": "ナビゲーションを閉じる"
     },
     "grid": {
         "showing_items": "{count} 件を表示中",
@@ -62,7 +65,9 @@
         "aspect_ratio": "アスペクト比",
         "card_size": "カードサイズ",
         "aspect_auto": "自動",
-        "page_number": "ページ番号"
+        "page_number": "ページ番号",
+        "layout_grid": "グリッド表示",
+        "layout_list": "リスト表示"
     },
     "platforms": {
         "XHS": "小紅書 (RED)",
@@ -360,6 +365,9 @@
     "settings": {
         "api_keys": {
             "revoke_named": "{name} を取り消す"
+        },
+        "library_config": {
+            "preview_status_error": "プレビューの状態を確認できませんでした。"
         }
     },
     "auth": {

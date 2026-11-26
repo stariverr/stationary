@@ -26,13 +26,22 @@ import {
 } from "@lucide/vue";
 import LocalTime from "@/components/LocalTime.vue";
 import TrashPostPreviewDialog from "@/components/TrashPostPreviewDialog.vue";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PageHeader from "@/components/PageHeader.vue";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { toast } from "vue-sonner";
 import { getMediaTypeLabel } from "@/utils/media";
@@ -317,6 +326,7 @@ const confirmEmptyTrash = async () => {
                     <!-- View Switcher (Grid vs Table) -->
                     <div class="flex items-center bg-muted p-0.5 rounded-lg border">
                         <button
+                            type="button"
                             class="p-1.5 rounded-md text-xs transition-colors cursor-pointer"
                             :class="
                                 viewMode === 'grid'
@@ -324,11 +334,14 @@ const confirmEmptyTrash = async () => {
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('trash.views.grid')"
+                            :aria-label="$t('trash.views.grid')"
+                            :aria-pressed="viewMode === 'grid'"
                             @click="viewMode = 'grid'"
                         >
-                            <LayoutGrid class="w-3.5 h-3.5" />
+                            <LayoutGrid class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
+                            type="button"
                             class="p-1.5 rounded-md text-xs transition-colors cursor-pointer"
                             :class="
                                 viewMode === 'table'
@@ -336,9 +349,11 @@ const confirmEmptyTrash = async () => {
                                     : 'text-muted-foreground hover:text-foreground'
                             "
                             :title="$t('trash.views.table')"
+                            :aria-label="$t('trash.views.table')"
+                            :aria-pressed="viewMode === 'table'"
                             @click="viewMode = 'table'"
                         >
-                            <List class="w-3.5 h-3.5" />
+                            <List class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                     </div>
                 </div>
@@ -725,127 +740,106 @@ const confirmEmptyTrash = async () => {
         </div>
 
         <!-- Modal: Single Permanent Delete Confirmation -->
-        <Dialog v-model:open="isSingleDeleteOpen">
-            <DialogContent class="sm:max-w-md rounded-xl p-5">
-                <DialogHeader>
+        <AlertDialog v-model:open="isSingleDeleteOpen">
+            <AlertDialogContent class="sm:max-w-md rounded-xl p-5">
+                <AlertDialogHeader>
                     <div
                         class="w-8 h-8 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center mb-2"
                     >
-                        <AlertTriangle class="w-4 h-4 text-destructive" />
+                        <AlertTriangle class="w-4 h-4 text-destructive" aria-hidden="true" />
                     </div>
-                    <DialogTitle class="text-base font-semibold text-foreground">
+                    <AlertDialogTitle class="text-base font-semibold text-foreground">
                         {{ $t("trash.dialogs.delete_single_title") }}
-                    </DialogTitle>
-                    <DialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    </AlertDialogTitle>
+                    <AlertDialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.delete_single_desc") }}
-                    </DialogDescription>
-                </DialogHeader>
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
 
-                <DialogFooter class="mt-4 flex gap-2 sm:justify-end">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        class="text-xs h-8.5 rounded-lg border-border"
-                        :disabled="isActionLoading"
-                        @click="isSingleDeleteOpen = false"
-                    >
+                <AlertDialogFooter class="mt-4 flex gap-2 sm:justify-end">
+                    <AlertDialogCancel :disabled="isActionLoading" class="text-xs h-8.5 rounded-lg border-border mt-0">
                         {{ $t("common.cancel") }}
-                    </Button>
-                    <Button
-                        variant="destructive"
-                        size="sm"
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        :class="buttonVariants({ variant: 'destructive', size: 'sm' })"
                         class="text-xs h-8.5 rounded-lg shadow-xs active:scale-[0.96] transition-transform"
                         :disabled="isActionLoading"
-                        @click="confirmSingleDelete"
+                        @click.prevent="confirmSingleDelete"
                     >
-                        <Loader2 v-if="isActionLoading" class="w-3.5 h-3.5 animate-spin mr-1" />
+                        <Loader2 v-if="isActionLoading" class="w-3.5 h-3.5 animate-spin mr-1" aria-hidden="true" />
                         <span>{{ $t("trash.dialogs.confirm_delete") }}</span>
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
 
         <!-- Modal: Batch Permanent Delete Confirmation -->
-        <Dialog v-model:open="isBatchDeleteOpen">
-            <DialogContent class="sm:max-w-md rounded-xl p-5">
-                <DialogHeader>
+        <AlertDialog v-model:open="isBatchDeleteOpen">
+            <AlertDialogContent class="sm:max-w-md rounded-xl p-5">
+                <AlertDialogHeader>
                     <div
                         class="w-8 h-8 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center mb-2"
                     >
-                        <AlertTriangle class="w-4 h-4 text-destructive" />
+                        <AlertTriangle class="w-4 h-4 text-destructive" aria-hidden="true" />
                     </div>
-                    <DialogTitle class="text-base font-semibold text-foreground">
+                    <AlertDialogTitle class="text-base font-semibold text-foreground">
                         {{ $t("trash.dialogs.delete_batch_title", { count: trashStore.selectedItemsCount }) }}
-                    </DialogTitle>
-                    <DialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    </AlertDialogTitle>
+                    <AlertDialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.delete_batch_desc") }}
-                    </DialogDescription>
-                </DialogHeader>
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
 
-                <DialogFooter class="mt-4 flex gap-2 sm:justify-end">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        class="text-xs h-8.5 rounded-lg border-border"
-                        :disabled="isActionLoading"
-                        @click="isBatchDeleteOpen = false"
-                    >
+                <AlertDialogFooter class="mt-4 flex gap-2 sm:justify-end">
+                    <AlertDialogCancel :disabled="isActionLoading" class="text-xs h-8.5 rounded-lg border-border mt-0">
                         {{ $t("common.cancel") }}
-                    </Button>
-                    <Button
-                        variant="destructive"
-                        size="sm"
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        :class="buttonVariants({ variant: 'destructive', size: 'sm' })"
                         class="text-xs h-8.5 rounded-lg shadow-xs active:scale-[0.96] transition-transform"
                         :disabled="isActionLoading"
-                        @click="confirmBatchDelete"
+                        @click.prevent="confirmBatchDelete"
                     >
-                        <Loader2 v-if="isActionLoading" class="w-3.5 h-3.5 animate-spin mr-1" />
+                        <Loader2 v-if="isActionLoading" class="w-3.5 h-3.5 animate-spin mr-1" aria-hidden="true" />
                         <span>{{ $t("trash.dialogs.confirm_delete") }}</span>
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
 
         <!-- Modal: Empty Trash Confirmation -->
-        <Dialog v-model:open="isEmptyTrashOpen">
-            <DialogContent class="sm:max-w-md rounded-xl p-5">
-                <DialogHeader>
+        <AlertDialog v-model:open="isEmptyTrashOpen">
+            <AlertDialogContent class="sm:max-w-md rounded-xl p-5">
+                <AlertDialogHeader>
                     <div
                         class="w-8 h-8 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center mb-2"
                     >
-                        <AlertTriangle class="w-4 h-4 text-destructive" />
+                        <AlertTriangle class="w-4 h-4 text-destructive" aria-hidden="true" />
                     </div>
-                    <DialogTitle class="text-base font-semibold text-foreground">
+                    <AlertDialogTitle class="text-base font-semibold text-foreground">
                         {{ $t("trash.dialogs.empty_title") }}
-                    </DialogTitle>
-                    <DialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    </AlertDialogTitle>
+                    <AlertDialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.empty_desc") }}
-                    </DialogDescription>
-                </DialogHeader>
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
 
-                <DialogFooter class="mt-4 flex gap-2 sm:justify-end">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        class="text-xs h-8.5 rounded-lg border-border"
-                        :disabled="isActionLoading"
-                        @click="isEmptyTrashOpen = false"
-                    >
+                <AlertDialogFooter class="mt-4 flex gap-2 sm:justify-end">
+                    <AlertDialogCancel :disabled="isActionLoading" class="text-xs h-8.5 rounded-lg border-border mt-0">
                         {{ $t("common.cancel") }}
-                    </Button>
-                    <Button
-                        variant="destructive"
-                        size="sm"
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        :class="buttonVariants({ variant: 'destructive', size: 'sm' })"
                         class="text-xs h-8.5 rounded-lg shadow-xs active:scale-[0.96] transition-transform"
                         :disabled="isActionLoading"
-                        @click="confirmEmptyTrash"
+                        @click.prevent="confirmEmptyTrash"
                     >
-                        <Loader2 v-if="isActionLoading" class="w-3.5 h-3.5 animate-spin mr-1" />
+                        <Loader2 v-if="isActionLoading" class="w-3.5 h-3.5 animate-spin mr-1" aria-hidden="true" />
                         <span>{{ $t("trash.dialogs.confirm_empty") }}</span>
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
 
         <!-- Modal: Trash Post / Media Preview Dialog -->
         <TrashPostPreviewDialog

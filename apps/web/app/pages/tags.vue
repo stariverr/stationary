@@ -1012,10 +1012,10 @@ const groupedTags = computed(() => {
                 </div>
             </div>
 
-            <!-- Backdrop Overlay for Mobile -->
+            <!-- Backdrop Overlay for Mobile / Narrow Workspaces -->
             <div
                 v-if="showSidebar"
-                class="fixed inset-0 bg-black/10 backdrop-blur-xs z-30 md:hidden animate-fade-in"
+                class="fixed inset-0 bg-black/10 backdrop-blur-xs z-30 lg:hidden animate-fade-in"
                 @click="
                     selectedTag = null;
                     checkedTagIds = [];
@@ -1027,7 +1027,7 @@ const groupedTags = computed(() => {
             <transition name="side-panel">
                 <div
                     v-if="showSidebar"
-                    class="fixed inset-y-0 right-0 md:relative z-45 w-full sm:w-96 bg-background border-l shadow-2xl md:shadow-none flex flex-col select-none overflow-hidden shrink-0 h-full"
+                    class="fixed inset-y-0 right-0 lg:relative z-45 w-full sm:w-96 bg-background border-l shadow-2xl lg:shadow-none flex flex-col select-none overflow-hidden shrink-0 h-full"
                 >
                     <!-- BATCH INSPECTOR TEMPLATE -->
                     <template v-if="isBatchInspector">

@@ -51,7 +51,10 @@
             "generic_title": "Er is iets misgegaan",
             "generic_desc": "Probeer het opnieuw. Laad de pagina opnieuw als dit blijft gebeuren.",
             "home": "Ga naar mediabestanden"
-        }
+        },
+        "skip_to_content": "Naar inhoud gaan",
+        "navigation": "Navigatie",
+        "close_navigation": "Navigatie sluiten"
     },
     "grid": {
         "showing_items": "Toont {count} items",
@@ -62,7 +65,9 @@
         "aspect_ratio": "Beeldverhouding",
         "card_size": "Kaartformaat",
         "aspect_auto": "Auto",
-        "page_number": "Paginanummer"
+        "page_number": "Paginanummer",
+        "layout_grid": "Rasterweergave",
+        "layout_list": "Lijstweergave"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -360,6 +365,9 @@
     "settings": {
         "api_keys": {
             "revoke_named": "{name} intrekken"
+        },
+        "library_config": {
+            "preview_status_error": "Kan voorbeeldstatus niet controleren."
         }
     },
     "auth": {

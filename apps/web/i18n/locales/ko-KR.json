@@ -51,7 +51,10 @@
             "generic_title": "문제가 발생했습니다",
             "generic_desc": "다시 시도하세요. 문제가 계속되면 페이지를 새로고침하세요.",
             "home": "미디어 자산으로 이동"
-        }
+        },
+        "skip_to_content": "본문으로 건너뛰기",
+        "navigation": "탐색",
+        "close_navigation": "탐색 닫기"
     },
     "grid": {
         "showing_items": "{count}개 항목 표시",
@@ -62,7 +65,9 @@
         "aspect_ratio": "카드 비율",
         "card_size": "카드 크기",
         "aspect_auto": "자동",
-        "page_number": "페이지 번호"
+        "page_number": "페이지 번호",
+        "layout_grid": "그리드 보기",
+        "layout_list": "목록 보기"
     },
     "platforms": {
         "XHS": "샤오홍슈",
@@ -360,6 +365,9 @@
     "settings": {
         "api_keys": {
             "revoke_named": "{name} 폐기"
+        },
+        "library_config": {
+            "preview_status_error": "미리보기 상태를 확인할 수 없습니다."
         }
     },
     "auth": {

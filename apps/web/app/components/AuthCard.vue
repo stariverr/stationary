@@ -225,7 +225,9 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-    <div class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased">
+    <main
+        class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased"
+    >
         <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col transition-all duration-300">
             <!-- On phones the switcher takes its own row, clear of the logo. -->
             <div class="flex justify-end px-4 pt-4 sm:absolute sm:top-4 sm:right-4 sm:z-50 sm:p-0">
@@ -440,7 +442,7 @@ const handleSubmit = async () => {
                 </p>
             </div>
         </div>
-    </div>
+    </main>
 </template>
 
 <style scoped>

@@ -51,7 +51,10 @@
             "generic_title": "Une erreur s'est produite",
             "generic_desc": "Réessayez. Si le problème persiste, rechargez la page.",
             "home": "Aller aux ressources multimédias"
-        }
+        },
+        "skip_to_content": "Aller au contenu",
+        "navigation": "Navigation",
+        "close_navigation": "Fermer la navigation"
     },
     "grid": {
         "showing_items": "Affichage de {count} éléments",
@@ -62,7 +65,9 @@
         "aspect_ratio": "Proportion",
         "card_size": "Taille de carte",
         "aspect_auto": "Auto",
-        "page_number": "Numéro de page"
+        "page_number": "Numéro de page",
+        "layout_grid": "Vue en grille",
+        "layout_list": "Vue en liste"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -360,6 +365,9 @@
     "settings": {
         "api_keys": {
             "revoke_named": "Révoquer {name}"
+        },
+        "library_config": {
+            "preview_status_error": "Impossible de vérifier l'état des aperçus."
         }
     },
     "auth": {

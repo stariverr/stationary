@@ -94,7 +94,9 @@ const handleResendOTP = async () => {
 </script>
 
 <template>
-    <div class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased">
+    <main
+        class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased"
+    >
         <div
             class="relative w-full max-w-md bg-card/80 backdrop-blur-xl rounded-2xl shadow-2xl border overflow-hidden flex flex-col transition-all duration-300"
         >
@@ -183,7 +185,7 @@ const handleResendOTP = async () => {
                 </p>
             </div>
         </div>
-    </div>
+    </main>
 </template>
 
 <style scoped>
