@@ -740,7 +740,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                         v-if="isEditingMedia"
                                         type="text"
                                         v-model="editMediaTitle"
-                                        class="w-full px-3 py-1.5 text-sm border border-zinc-800 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-zinc-950 text-white"
+                                        class="w-full px-3 py-1.5 text-base md:text-sm border border-zinc-800 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-zinc-950 text-white"
                                         placeholder="Enter title"
                                     />
                                     <div v-else class="text-sm font-semibold text-zinc-100 break-words leading-relaxed">
@@ -774,7 +774,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                         v-if="isEditingMedia"
                                         type="datetime-local"
                                         v-model="editMediaPublishedTime"
-                                        class="w-full px-2.5 py-1.5 text-sm border border-zinc-800 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-zinc-950 text-white"
+                                        class="w-full px-2.5 py-1.5 text-base md:text-sm border border-zinc-800 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-zinc-950 text-white"
                                     />
                                     <div v-else class="text-xs font-semibold text-zinc-300">
                                         {{ formatDate(currentPublishedTime || "") }}

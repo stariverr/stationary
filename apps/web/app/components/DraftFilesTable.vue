@@ -51,7 +51,7 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
                                 <Input
                                     v-model="file.label"
                                     :aria-label="`${$t('media.headers.label')}: ${file.name}`"
-                                    class="h-8 text-xs"
+                                    class="h-8 text-base md:text-xs"
                                 />
                             </td>
                             <td class="p-1.5">
@@ -59,7 +59,7 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
                                     v-model="file.language"
                                     placeholder="en"
                                     :aria-label="`${$t('media.headers.language')}: ${file.name}`"
-                                    class="h-8 text-xs"
+                                    class="h-8 text-base md:text-xs"
                                 />
                             </td>
                             <td class="p-3 text-center">
@@ -93,13 +93,13 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
                         v-model="file.label"
                         :placeholder="$t('media.headers.label')"
                         :aria-label="`${$t('media.headers.label')}: ${file.name}`"
-                        class="h-9 text-xs"
+                        class="h-9 text-base md:text-xs"
                     />
                     <Input
                         v-model="file.language"
                         placeholder="en"
                         :aria-label="`${$t('media.headers.language')}: ${file.name}`"
-                        class="h-9 text-xs"
+                        class="h-9 text-base md:text-xs"
                     />
                     <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Checkbox :model-value="file.is_default" @update:model-value="(value: unknown) => setDefaultCaption(file, value)" />

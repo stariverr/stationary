@@ -202,7 +202,7 @@ const handleResetPassword = async () => {
                                     type="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
-                                    class="w-full pl-10 pr-4 py-3 bg-muted/50 border rounded-xl text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                    class="w-full pl-10 pr-4 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                             </div>
                         </div>
@@ -262,7 +262,7 @@ const handleResetPassword = async () => {
                                     :type="showPassword ? 'text' : 'password'"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
-                                    class="w-full pl-10 pr-10 py-3 bg-muted/50 border rounded-xl text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                    class="w-full pl-10 pr-10 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                                 <button
                                     type="button"

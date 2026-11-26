@@ -211,8 +211,7 @@ const handleQueueAi = async () => {
                             v-else-if="!media.poster && !isHovered"
                             class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-400 pointer-events-none"
                         >
-                            <Play class="w-8 h-8 opacity-40 mb-1" />
-                            <span class="text-xs opacity-40">Hover to play</span>
+                            <Play class="w-8 h-8 opacity-40" />
                         </div>
 
                         <div

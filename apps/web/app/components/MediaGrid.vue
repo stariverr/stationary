@@ -57,7 +57,8 @@ const degradedSummary = computed(() =>
         .join(t("search.degraded_separator")),
 );
 
-const totalPages = computed(() => Math.ceil((total.value || 0) / (count.value || 20)));
+// At least one page, so an empty result reads "1 / 1" and Next stays disabled.
+const totalPages = computed(() => Math.max(1, Math.ceil((total.value || 0) / (count.value || 20))));
 
 const pageSize = computed({
     get: () => count.value,
@@ -164,7 +165,7 @@ const changePage = async (newPage: number) => {
 };
 
 const isPrevDisabled = computed(() => page.value <= 1 || isLoadingMedia.value);
-const isNextDisabled = computed(() => (totalPages.value && page.value >= totalPages.value) || isLoadingMedia.value);
+const isNextDisabled = computed(() => page.value >= totalPages.value || isLoadingMedia.value);
 
 const jumpPage = ref(page.value);
 watch(page, (val) => {
@@ -295,7 +296,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                     type="text"
                     :aria-label="$t('common.search_media', 'Search media')"
                     :placeholder="$t('common.search', 'Search...')"
-                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-16 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-16 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
                 />
                 <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                     <button

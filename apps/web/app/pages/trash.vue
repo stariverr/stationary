@@ -228,7 +228,7 @@ const confirmEmptyTrash = async () => {
                     type="text"
                     :aria-label="$t('trash.search_placeholder')"
                     :placeholder="$t('trash.search_placeholder')"
-                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <button
                     v-if="trashStore.keyword"

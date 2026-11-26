@@ -127,39 +127,6 @@ const colorPresets = [
     { name: "OKLCH Amber", value: "oklch(0.77 0.17 76)" },
 ];
 
-// Helper to normalize any color input (hex vs OKLCH/generic CSS colors)
-const normalizeColor = (color: string | null): string => {
-    if (!color) return "";
-    const trimmed = color.trim();
-    if (trimmed.startsWith("#") || /^(oklch|rgb|hsl)/i.test(trimmed)) {
-        return trimmed;
-    }
-    // If it's a raw hex code (e.g. "6366f1"), prepend "#"
-    if (/^[0-9a-fA-F]{3,8}$/.test(trimmed)) {
-        return `#${trimmed}`;
-    }
-    return trimmed;
-};
-
-// Helper for Pill Tag badge styles based on DESIGN.md (with dynamic opacity mixing for OKLCH support)
-const getTagBadgeStyle = (color: string | null, checked = false) => {
-    if (!color) {
-        return {
-            backgroundColor: checked ? "var(--muted)" : "color-mix(in oklab, var(--muted) 50%, transparent)",
-            color: "var(--foreground)",
-            borderColor: checked ? "color-mix(in oklab, var(--foreground) 20%, transparent)" : "var(--border)",
-        };
-    }
-    const normalized = normalizeColor(color);
-    return {
-        color: normalized,
-        backgroundColor: checked
-            ? `color-mix(in srgb, ${normalized} 18%, transparent)`
-            : `color-mix(in srgb, ${normalized} 12%, transparent)`,
-        borderColor: checked ? `color-mix(in srgb, ${normalized} 44%, transparent)` : `color-mix(in srgb, ${normalized} 27%, transparent)`,
-    };
-};
-
 // Input validation handlers
 const handleColorInput = (event: Event) => {
     const target = event.target as HTMLInputElement;
@@ -808,7 +775,7 @@ const groupedTags = computed(() => {
                     type="text"
                     :aria-label="searchPlaceholder"
                     :placeholder="searchPlaceholder"
-                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <button
                     v-if="searchQuery"
@@ -954,7 +921,7 @@ const groupedTags = computed(() => {
                                             showSidebar = true;
                                         "
                                         class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all duration-150 cursor-pointer select-none group text-sm font-semibold"
-                                        :style="getTagBadgeStyle(tag.color, isChecked(tag.id))"
+                                        :style="tagBadgeStyle(tag.color, isChecked(tag.id))"
                                         :class="[
                                             activeInspectorTag?.id === tag.id
                                                 ? 'ring-2 ring-primary ring-offset-1 ring-offset-background scale-[1.02] font-bold shadow-sm'
@@ -969,7 +936,7 @@ const groupedTags = computed(() => {
                                                 class="w-3.5 h-3.5 border-input text-foreground focus-visible:ring-ring cursor-pointer"
                                             />
                                         </div>
-                                        <span class="opacity-40 font-normal">#</span>
+                                        <span aria-hidden="true" class="opacity-40 font-normal">#</span>
                                         <span>{{ tag.name }}</span>
                                         <span
                                             class="text-xs px-1.5 py-0.5 rounded-full font-mono font-bold"
@@ -997,7 +964,7 @@ const groupedTags = computed(() => {
                                     showSidebar = true;
                                 "
                                 class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all duration-150 cursor-pointer select-none group text-sm font-semibold"
-                                :style="getTagBadgeStyle(tag.color, isChecked(tag.id))"
+                                :style="tagBadgeStyle(tag.color, isChecked(tag.id))"
                                 :class="[
                                     activeInspectorTag?.id === tag.id
                                         ? 'ring-2 ring-primary ring-offset-1 ring-offset-background scale-[1.02] font-bold shadow-sm'
@@ -1012,7 +979,7 @@ const groupedTags = computed(() => {
                                         class="w-3.5 h-3.5 border-input text-foreground focus-visible:ring-ring cursor-pointer"
                                     />
                                 </div>
-                                <span class="opacity-40 font-normal">#</span>
+                                <span aria-hidden="true" class="opacity-40 font-normal">#</span>
                                 <span>{{ tag.name }}</span>
                                 <span
                                     class="text-xs px-1.5 py-0.5 rounded-full font-mono font-bold"
@@ -1082,7 +1049,7 @@ const groupedTags = computed(() => {
                                         v-for="id in checkedTagIds"
                                         :key="id"
                                         class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
-                                        :style="getTagBadgeStyle(tags.find((tag) => tag.id === id)?.color || null)"
+                                        :style="tagBadgeStyle(tags.find((tag) => tag.id === id)?.color || null)"
                                     >
                                         <span class="opacity-50">#</span>
                                         <span>{{ tags.find((tag) => tag.id === id)?.name }}</span>
@@ -1126,7 +1093,7 @@ const groupedTags = computed(() => {
                                             v-model="batchColor"
                                             type="text"
                                             :placeholder="t('tags.hex_placeholder')"
-                                            class="h-9.5 pl-3 pr-2 text-xs font-mono bg-muted/50 border-border rounded-lg placeholder:text-muted-foreground text-foreground"
+                                            class="h-9.5 pl-3 pr-2 text-base md:text-xs font-mono bg-muted/50 border-border rounded-lg placeholder:text-muted-foreground text-foreground"
                                             :disabled="isBatchLoading"
                                             @input="handleBatchColorInput"
                                         />
@@ -1240,7 +1207,7 @@ const groupedTags = computed(() => {
                             <div class="bg-muted/15 border rounded-xl p-4.5 flex items-center gap-3 justify-center">
                                 <div
                                     class="inline-flex items-center gap-1.5 px-4.5 py-1.5 rounded-full text-base font-bold border shadow-sm"
-                                    :style="getTagBadgeStyle(activeInspectorTag.color)"
+                                    :style="tagBadgeStyle(activeInspectorTag.color)"
                                 >
                                     <span class="opacity-60 font-normal">#</span>
                                     <span>{{ activeInspectorTag.name }}</span>
@@ -1276,7 +1243,7 @@ const groupedTags = computed(() => {
                                     id="inspector-rename"
                                     v-model="editName"
                                     :placeholder="t('tags.rename_placeholder')"
-                                    class="bg-muted/25 border-border h-9.5 text-sm rounded-lg placeholder:text-muted-foreground focus:ring-1 focus:ring-ring transition-all duration-200 text-foreground"
+                                    class="bg-muted/25 border-border h-9.5 text-base md:text-sm rounded-lg placeholder:text-muted-foreground focus:ring-1 focus:ring-ring transition-all duration-200 text-foreground"
                                     :disabled="isUpdating"
                                 />
                             </div>
@@ -1310,7 +1277,7 @@ const groupedTags = computed(() => {
                                             v-model="editColor"
                                             type="text"
                                             :placeholder="t('tags.hex_placeholder')"
-                                            class="h-9.5 pl-3 pr-2 text-xs font-mono bg-muted/50 border-border rounded-lg placeholder:text-muted-foreground text-foreground"
+                                            class="h-9.5 pl-3 pr-2 text-base md:text-xs font-mono bg-muted/50 border-border rounded-lg placeholder:text-muted-foreground text-foreground"
                                             :disabled="isUpdating"
                                             @input="handleColorInput"
                                         />
@@ -1489,7 +1456,7 @@ const groupedTags = computed(() => {
                             v-model="newTagName"
                             :placeholder="t('tags.name_placeholder')"
                             :disabled="isCreating"
-                            class="bg-muted/50 border-border rounded-lg focus:ring-1 focus:ring-ring w-full text-sm h-9.5 placeholder:text-muted-foreground text-foreground"
+                            class="bg-muted/50 border-border rounded-lg focus:ring-1 focus:ring-ring w-full text-base md:text-sm h-9.5 placeholder:text-muted-foreground text-foreground"
                             autofocus
                         />
                     </div>
@@ -1522,7 +1489,7 @@ const groupedTags = computed(() => {
                                     v-model="newTagColor"
                                     type="text"
                                     :placeholder="t('tags.color_placeholder')"
-                                    class="h-9.5 pl-3 pr-2 text-xs font-mono bg-muted/50 border-border rounded-lg placeholder:text-muted-foreground text-foreground"
+                                    class="h-9.5 pl-3 pr-2 text-base md:text-xs font-mono bg-muted/50 border-border rounded-lg placeholder:text-muted-foreground text-foreground"
                                     :disabled="isCreating"
                                     @input="handleNewColorInput"
                                 />

@@ -701,7 +701,7 @@ const save = async () => {
                             id="ai-model-options"
                             v-model="draft.optionsText"
                             rows="3"
-                            class="font-mono text-xs"
+                            class="font-mono text-base md:text-xs"
                             :placeholder="t('settings.ai_config.options_placeholder')"
                         />
                     </div>

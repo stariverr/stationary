@@ -584,13 +584,13 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                                 v-model="trackInfoDrafts[track.id]!.label"
                                 :placeholder="$t('media.editor.label')"
                                 :aria-label="$t('media.editor.label')"
-                                class="h-7 flex-1 min-w-[120px] text-xs"
+                                class="h-7 flex-1 min-w-[120px] text-base md:text-xs"
                             />
                             <Input
                                 v-model="trackInfoDrafts[track.id]!.language"
                                 :placeholder="$t('media.editor.language')"
                                 :aria-label="$t('media.editor.language')"
-                                class="h-7 w-20 text-xs"
+                                class="h-7 w-20 text-base md:text-xs"
                             />
                         </template>
                         <button
@@ -657,13 +657,13 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                                     v-model="trackInfoDrafts[caption.id]!.label"
                                     :placeholder="$t('media.editor.label')"
                                     :aria-label="$t('media.editor.label')"
-                                    class="h-7 flex-1 min-w-[120px] text-xs"
+                                    class="h-7 flex-1 min-w-[120px] text-base md:text-xs"
                                 />
                                 <Input
                                     v-model="trackInfoDrafts[caption.id]!.language"
                                     :placeholder="$t('media.editor.language')"
                                     :aria-label="$t('media.editor.language')"
-                                    class="h-7 w-20 text-xs"
+                                    class="h-7 w-20 text-base md:text-xs"
                                 />
                             </template>
                             <span v-if="caption.origin === 'EMBEDDED'" class="text-xs" :class="mutedClass">

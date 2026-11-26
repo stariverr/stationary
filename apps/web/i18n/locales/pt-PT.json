@@ -24,7 +24,8 @@
         "post_collections": "Coleções de publicações",
         "media_assets": "Recursos multimédia",
         "select_item": "Selecionar {name}",
-        "clear_filters": "Limpar filtros"
+        "clear_filters": "Limpar filtros",
+        "clear_all": "Limpar seleção"
     },
     "grid": {
         "showing_items": "A mostrar {count} itens",

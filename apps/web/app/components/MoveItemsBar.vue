@@ -421,7 +421,7 @@ const handleMove = async () => {
                     variant="ghost"
                     size="icon-sm"
                     :disabled="isMoving"
-                    aria-label="Cancel selection"
+                    :aria-label="$t('common.clear_all')"
                     @click="emit('cancel')"
                 >
                     <X />

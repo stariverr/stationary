@@ -146,7 +146,7 @@ watch(
                             v-model="editTitle"
                             type="text"
                             :placeholder="$t('post_detail.title_placeholder')"
-                            class="w-full rounded-md border px-3 py-2 text-sm outline-none transition focus:ring-2"
+                            class="w-full rounded-md border px-3 py-2 text-base md:text-sm outline-none transition focus:ring-2"
                             :class="[
                                 isDark
                                     ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
@@ -192,7 +192,7 @@ watch(
                     v-model="editDescription"
                     rows="4"
                     :placeholder="$t('post_detail.description_placeholder')"
-                    class="w-full resize-y rounded-md border px-3 py-2 text-sm leading-6 outline-none transition focus:ring-2"
+                    class="w-full resize-y rounded-md border px-3 py-2 text-base md:text-sm leading-6 outline-none transition focus:ring-2"
                     :class="[
                         isDark
                             ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
@@ -272,7 +272,7 @@ watch(
                             v-if="isEditing"
                             v-model="editPublishedTime"
                             type="datetime-local"
-                            class="max-w-full rounded-md border px-2 py-1 text-xs outline-none focus:ring-1"
+                            class="max-w-full rounded-md border px-2 py-1 text-base md:text-xs outline-none focus:ring-1"
                             :class="[
                                 isDark
                                     ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
@@ -311,7 +311,7 @@ watch(
                             v-model="editUrl"
                             type="url"
                             :placeholder="$t('post_detail.original_url_placeholder')"
-                            class="w-full rounded-md border px-2 py-1 text-xs outline-none focus:ring-1"
+                            class="w-full rounded-md border px-2 py-1 text-base md:text-xs outline-none focus:ring-1"
                             :class="[
                                 isDark
                                     ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'

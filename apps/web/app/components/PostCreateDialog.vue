@@ -433,7 +433,7 @@ async function handleSubmit() {
                                 v-model="title"
                                 :placeholder="$t('post.title_placeholder', 'Enter post title')"
                                 :disabled="isSubmitting"
-                                class="text-sm placeholder:text-muted-foreground text-foreground focus:bg-background focus:border-ring"
+                                class="text-base md:text-sm placeholder:text-muted-foreground text-foreground focus:bg-background focus:border-ring"
                             />
                         </div>
 
@@ -447,7 +447,7 @@ async function handleSubmit() {
                                 :placeholder="$t('post.description_placeholder', 'Write something about this post...')"
                                 :disabled="isSubmitting"
                                 rows="8"
-                                class="resize-none text-sm placeholder:text-muted-foreground text-foreground focus:bg-background"
+                                class="resize-none text-base md:text-sm placeholder:text-muted-foreground text-foreground focus:bg-background"
                             />
                         </div>
 
@@ -700,7 +700,11 @@ async function handleSubmit() {
                         <div class="shrink-0 p-3 border-b bg-muted/10">
                             <div class="relative">
                                 <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input v-model="searchOrphanQuery" :placeholder="$t('media.search_placeholder')" class="pl-9 h-9 text-xs" />
+                                <Input
+                                    v-model="searchOrphanQuery"
+                                    :placeholder="$t('media.search_placeholder')"
+                                    class="pl-9 h-9 text-base md:text-xs"
+                                />
                             </div>
                         </div>
 

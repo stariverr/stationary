@@ -63,7 +63,8 @@ onClickOutside(viewOptionsRef, () => {
 const { isMultiSelectClick } = useMultiSelectModifier();
 const visualViewportBottomOffsetStyle = useVisualViewportBottomOffset();
 
-const totalPages = computed(() => Math.ceil((total.value || 0) / (count.value || 20)));
+// At least one page, so an empty result reads "1 / 1" and Next stays disabled.
+const totalPages = computed(() => Math.max(1, Math.ceil((total.value || 0) / (count.value || 20))));
 
 const pageSize = computed({
     get: () => count.value,
@@ -192,34 +193,6 @@ const getTagColor = (id: string) => {
     return tag ? tag.color : null;
 };
 
-const normalizeColor = (color: string | null): string => {
-    if (!color) return "";
-    const trimmed = color.trim();
-    if (trimmed.startsWith("#") || /^(oklch|rgb|hsl)/i.test(trimmed)) {
-        return trimmed;
-    }
-    if (/^[0-9a-fA-F]{3,8}$/.test(trimmed)) {
-        return `#${trimmed}`;
-    }
-    return trimmed;
-};
-
-const getTagStyle = (color: string | null) => {
-    if (!color) {
-        return {
-            color: "var(--foreground)",
-            backgroundColor: "var(--muted)",
-            borderColor: "var(--border)",
-        };
-    }
-    const normalized = normalizeColor(color);
-    return {
-        color: normalized,
-        backgroundColor: `color-mix(in srgb, ${normalized} 12%, transparent)`,
-        borderColor: `color-mix(in srgb, ${normalized} 27%, transparent)`,
-    };
-};
-
 const hasActiveFilters = computed(() => {
     return !!source.value || authorIds.value.length > 0 || tagIds.value.length > 0 || !!mediaType.value || !!syncStatus.value;
 });
@@ -338,7 +311,7 @@ const changePage = async (newPage: number) => {
 };
 
 const isPrevDisabled = computed(() => page.value <= 1 || isLoading.value);
-const isNextDisabled = computed(() => (totalPages.value && page.value >= totalPages.value) || isLoading.value);
+const isNextDisabled = computed(() => page.value >= totalPages.value || isLoading.value);
 
 const jumpPage = ref(page.value);
 watch(page, (val) => {
@@ -538,7 +511,7 @@ onUnmounted(() => {
                     type="text"
                     :aria-label="$t('common.search_posts', 'Search posts')"
                     :placeholder="$t('common.search', 'Search...')"
-                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-8 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-8 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
                 />
                 <button
                     v-if="keyword"
@@ -847,7 +820,7 @@ onUnmounted(() => {
                                             v-model="localAuthorSearch"
                                             type="text"
                                             :placeholder="$t('common.search_authors_placeholder', 'Search authors...')"
-                                            class="w-full text-xs font-semibold bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground"
+                                            class="w-full text-base md:text-xs font-semibold bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground"
                                         />
                                         <button
                                             v-if="localAuthorSearch"
@@ -934,7 +907,7 @@ onUnmounted(() => {
                                                 v-for="id in tagIds"
                                                 :key="id"
                                                 class="inline-flex items-center gap-1.5 border px-2 py-1 rounded text-xs font-semibold transition-all hover:opacity-85"
-                                                :style="getTagStyle(getTagColor(id))"
+                                                :style="tagBadgeStyle(getTagColor(id))"
                                                 @click.stop
                                             >
                                                 <span class="truncate max-w-16 text-foreground">{{ getTagName(id) }}</span>
@@ -970,7 +943,7 @@ onUnmounted(() => {
                                             v-model="localTagSearch"
                                             type="text"
                                             :placeholder="$t('common.search_tags_placeholder', 'Search tags...')"
-                                            class="w-full text-xs font-semibold bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground"
+                                            class="w-full text-base md:text-xs font-semibold bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground"
                                         />
                                         <button
                                             v-if="localTagSearch"
@@ -1006,7 +979,7 @@ onUnmounted(() => {
                                             <span
                                                 v-if="tag.color"
                                                 class="w-2 h-2 rounded-full shrink-0 ml-2 shadow-[0_1px_1px_rgba(0,0,0,0.01)]"
-                                                :style="{ backgroundColor: normalizeColor(tag.color) }"
+                                                :style="{ backgroundColor: normalizeTagColor(tag.color) }"
                                             ></span>
                                         </div>
                                         <div

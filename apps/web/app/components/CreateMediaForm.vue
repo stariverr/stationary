@@ -632,7 +632,11 @@ onUnmounted(() => {
                 <div class="px-6 py-3 border-b flex items-center justify-between gap-4 bg-muted/25">
                     <div class="relative flex-1">
                         <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input v-model="draftSearchQuery" :placeholder="$t('draft_box.search_placeholder')" class="pl-9 h-9 text-xs" />
+                        <Input
+                            v-model="draftSearchQuery"
+                            :placeholder="$t('draft_box.search_placeholder')"
+                            class="pl-9 h-9 text-base md:text-xs"
+                        />
                     </div>
                     <span class="text-xs text-muted-foreground shrink-0">
                         {{ $t("draft_box.available_count", { count: filteredDraftFiles.length }) }}

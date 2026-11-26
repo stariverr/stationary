@@ -256,7 +256,7 @@ const scrollIntoView = () => {
                         v-model="searchQuery"
                         type="text"
                         :placeholder="placeholder"
-                        class="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg outline-none transition-all focus:ring-1"
+                        class="w-full pl-8 pr-7 py-1.5 text-base md:text-xs rounded-lg outline-none transition-all focus:ring-1"
                         :class="[
                             isDark
                                 ? 'text-white bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:ring-indigo-500/20'

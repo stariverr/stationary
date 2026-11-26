@@ -115,7 +115,7 @@ const mediaListWithPreview = computed(() =>
                         v-model="searchValue"
                         type="search"
                         :placeholder="$t('post_detail.manage.search_placeholder')"
-                        class="w-full rounded-md border bg-background py-2 pl-8 pr-7 text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/10"
+                        class="w-full rounded-md border bg-background py-2 pl-8 pr-7 text-base md:text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/10"
                     />
                     <button
                         v-if="searchValue"

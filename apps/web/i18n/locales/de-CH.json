@@ -24,7 +24,8 @@
         "post_collections": "Beitragssammlungen",
         "media_assets": "Medienelemente",
         "select_item": "{name} auswählen",
-        "clear_filters": "Filter zurücksetzen"
+        "clear_filters": "Filter zurücksetzen",
+        "clear_all": "Auswahl aufheben"
     },
     "grid": {
         "showing_items": "Zeige {count} Elemente",

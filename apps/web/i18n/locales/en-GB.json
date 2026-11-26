@@ -24,7 +24,8 @@
         "post_collections": "Post Collections",
         "media_assets": "Media Assets",
         "select_item": "Select {name}",
-        "clear_filters": "Clear filters"
+        "clear_filters": "Clear filters",
+        "clear_all": "Clear Selection"
     },
     "grid": {
         "showing_items": "Showing {count} items",

@@ -24,7 +24,8 @@
         "post_collections": "投稿コレクション",
         "media_assets": "メディア素材",
         "select_item": "{name} を選択",
-        "clear_filters": "フィルターをクリア"
+        "clear_filters": "フィルターをクリア",
+        "clear_all": "選択を解除"
     },
     "grid": {
         "showing_items": "{count} 件を表示中",

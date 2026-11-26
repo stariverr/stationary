@@ -158,7 +158,7 @@ const formatDate = (dateStr: string | null | undefined) => {
             </CardHeader>
             <CardContent class="grid gap-4">
                 <div class="flex items-center gap-2">
-                    <Input readonly :model-value="generatedToken" class="select-all font-mono text-sm" />
+                    <Input readonly :model-value="generatedToken" class="select-all font-mono text-base md:text-sm" />
                     <Button variant="outline" size="icon" @click="copyToClipboard(generatedToken)">
                         <Check v-if="justCopied" class="size-4 text-success" />
                         <Copy v-else class="size-4" />

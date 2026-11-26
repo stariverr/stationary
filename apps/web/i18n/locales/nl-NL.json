@@ -24,7 +24,8 @@
         "post_collections": "Berichtenverzamelingen",
         "media_assets": "Media-items",
         "select_item": "{name} selecteren",
-        "clear_filters": "Filters wissen"
+        "clear_filters": "Filters wissen",
+        "clear_all": "Selectie wissen"
     },
     "grid": {
         "showing_items": "Toont {count} items",
