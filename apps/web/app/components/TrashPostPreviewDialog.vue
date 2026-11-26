@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import HeicImage from "./HeicImage.vue";
 import { isHeic } from "@/utils/heic-decoder";
-import type { TrashItem, TrashPostItem } from "@/stores/trash";
+import type { TrashItem, TrashPostItem } from "@/queries/trash";
 import type { MediaDetail, MediaPreviews, MediaType } from "@/types/post";
 import { useApi } from "@/composables/useApi";
 import { getMediaTypeLabel, previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { useTrashStore, type TrashItem, type TrashType } from "@/stores/trash";
+import { useTrashStore, type TrashType } from "@/stores/trash";
+import { useDeleteTrashItems, useEmptyTrash, useRestoreTrashItems, useTrashListQuery, type TrashItem } from "@/queries/trash";
 import { useActiveLibrary } from "@/queries/libraries";
 import {
     Trash2,
@@ -38,6 +39,20 @@ import { getMediaTypeLabel } from "@/utils/media";
 
 const { t, te, locale } = useI18n();
 const trashStore = useTrashStore();
+const trashQuery = useTrashListQuery();
+const { items, total, isLoading } = trashQuery;
+useServerPrefetch(trashQuery);
+const { mutateAsync: restoreItems } = useRestoreTrashItems();
+const { mutateAsync: deleteItems } = useDeleteTrashItems();
+const { mutateAsync: emptyTrash } = useEmptyTrash();
+
+const selectedItems = computed(() => items.value.filter((item) => trashStore.selectedItemIds.has(item.id)));
+const areAllVisibleSelected = computed(
+    () => items.value.length > 0 && items.value.every((item) => trashStore.selectedItemIds.has(item.id)),
+);
+const selectAllVisible = () => {
+    for (const item of items.value) trashStore.selectedItemIds.add(item.id);
+};
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 
 const formatTrashItemType = (item: TrashItem): string => {
@@ -128,7 +143,7 @@ const subtitleText = computed(() => {
     return libName;
 });
 
-const totalPages = computed(() => Math.ceil((trashStore.total || 0) / (trashStore.count || 20)));
+const totalPages = computed(() => Math.ceil((total.value || 0) / (trashStore.count || 20)));
 
 const getItemCover = (item: TrashItem): string | null => previewThumbnailUrl(item.previews);
 
@@ -136,12 +151,9 @@ const getItemCover = (item: TrashItem): string | null => previewThumbnailUrl(ite
 const handleSingleRestore = async (item: TrashItem) => {
     isActionLoading.value = true;
     try {
-        const res = await trashStore.restoreSingle(item);
-        if (res && res.success) {
-            toast.success(t("trash.toasts.restore_success"));
-        } else {
-            throw new Error();
-        }
+        await restoreItems([item]);
+        trashStore.selectedItemIds.delete(item.id);
+        toast.success(t("trash.toasts.restore_success"));
     } catch {
         toast.error(t("trash.toasts.restore_failed"));
     } finally {
@@ -159,18 +171,15 @@ const confirmSingleDelete = async () => {
     isActionLoading.value = true;
     try {
         const deletedId = singleDeleteItem.value.id;
-        const res = await trashStore.deleteSingle(singleDeleteItem.value);
-        if (res && res.success) {
-            toast.success(t("trash.toasts.delete_success"));
-            if (previewItem.value?.id === deletedId) {
-                isPreviewOpen.value = false;
-                previewItem.value = null;
-            }
-            isSingleDeleteOpen.value = false;
-            singleDeleteItem.value = null;
-        } else {
-            throw new Error();
+        await deleteItems([singleDeleteItem.value]);
+        trashStore.selectedItemIds.delete(deletedId);
+        toast.success(t("trash.toasts.delete_success"));
+        if (previewItem.value?.id === deletedId) {
+            isPreviewOpen.value = false;
+            previewItem.value = null;
         }
+        isSingleDeleteOpen.value = false;
+        singleDeleteItem.value = null;
     } catch {
         toast.error(t("trash.toasts.delete_failed"));
     } finally {
@@ -183,12 +192,9 @@ const handleBatchRestore = async () => {
     if (trashStore.selectedItemsCount === 0) return;
     isActionLoading.value = true;
     try {
-        const res = await trashStore.restoreSelected();
-        if (res && res.success) {
-            toast.success(t("trash.toasts.restore_success"));
-        } else {
-            throw new Error();
-        }
+        await restoreItems(selectedItems.value);
+        trashStore.deselectAll();
+        toast.success(t("trash.toasts.restore_success"));
     } catch {
         toast.error(t("trash.toasts.restore_failed"));
     } finally {
@@ -200,13 +206,10 @@ const confirmBatchDelete = async () => {
     if (trashStore.selectedItemsCount === 0) return;
     isActionLoading.value = true;
     try {
-        const res = await trashStore.deleteSelected();
-        if (res && res.success) {
-            toast.success(t("trash.toasts.delete_success"));
-            isBatchDeleteOpen.value = false;
-        } else {
-            throw new Error();
-        }
+        await deleteItems(selectedItems.value);
+        trashStore.deselectAll();
+        toast.success(t("trash.toasts.delete_success"));
+        isBatchDeleteOpen.value = false;
     } catch {
         toast.error(t("trash.toasts.delete_failed"));
     } finally {
@@ -218,13 +221,10 @@ const confirmBatchDelete = async () => {
 const confirmEmptyTrash = async () => {
     isActionLoading.value = true;
     try {
-        const res = await trashStore.emptyTrash();
-        if (res && res.success) {
-            toast.success(t("trash.toasts.empty_success"));
-            isEmptyTrashOpen.value = false;
-        } else {
-            throw new Error();
-        }
+        await emptyTrash();
+        trashStore.deselectAll();
+        toast.success(t("trash.toasts.empty_success"));
+        isEmptyTrashOpen.value = false;
     } catch {
         toast.error(t("trash.toasts.empty_failed"));
     } finally {
@@ -281,7 +281,7 @@ const confirmEmptyTrash = async () => {
 
                 <Button
                     @click="isEmptyTrashOpen = true"
-                    :disabled="trashStore.total === 0 || isActionLoading"
+                    :disabled="total === 0 || isActionLoading"
                     class="h-9 gap-1.5 px-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors duration-200 shrink-0 active:scale-[0.96] disabled:opacity-40 disabled:pointer-events-none"
                 >
                     <Trash2 class="w-3.5 h-3.5" />
@@ -309,10 +309,10 @@ const confirmEmptyTrash = async () => {
                     >
                         <span>{{ $t(tab.label) }}</span>
                         <span
-                            v-if="trashStore.activeTab === tab.key && trashStore.total !== undefined"
+                            v-if="trashStore.activeTab === tab.key && total !== undefined"
                             class="text-xs sm:text-xs font-bold px-1.5 py-0.5 rounded-full tabular-nums bg-zinc-200 text-zinc-800 transition-colors"
                         >
-                            {{ trashStore.total }}
+                            {{ total }}
                         </span>
                         <!-- Bottom Indicator Line -->
                         <div v-if="trashStore.activeTab === tab.key" class="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-800 rounded-full" />
@@ -323,16 +323,16 @@ const confirmEmptyTrash = async () => {
                 <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 text-xs font-semibold w-full sm:w-auto">
                     <!-- Select All Checkbox -->
                     <div
-                        v-if="trashStore.items.length > 0"
+                        v-if="items.length > 0"
                         class="flex items-center gap-2 select-none cursor-pointer group"
-                        @click="trashStore.areAllVisibleSelected ? trashStore.deselectAll() : trashStore.selectAllVisible()"
+                        @click="areAllVisibleSelected ? trashStore.deselectAll() : selectAllVisible()"
                     >
                         <Checkbox
-                            :model-value="trashStore.areAllVisibleSelected"
+                            :model-value="areAllVisibleSelected"
                             class="w-4 h-4 text-zinc-950 focus-visible:ring-zinc-950 pointer-events-none"
                         />
                         <span class="text-xs sm:text-sm font-medium text-zinc-500 group-hover:text-zinc-800 transition-colors">
-                            {{ trashStore.areAllVisibleSelected ? $t("trash.actions.deselect_all") : $t("trash.actions.select_all") }}
+                            {{ areAllVisibleSelected ? $t("trash.actions.deselect_all") : $t("trash.actions.select_all") }}
                         </span>
                     </div>
 
@@ -387,7 +387,7 @@ const confirmEmptyTrash = async () => {
             <!-- Main Scroll Content Area -->
             <div class="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 bg-white">
                 <!-- Loading Skeletons -->
-                <div v-if="trashStore.isLoading" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                     <div
                         v-for="i in 10"
                         :key="i"
@@ -402,10 +402,7 @@ const confirmEmptyTrash = async () => {
                 </div>
 
                 <!-- Empty State -->
-                <div
-                    v-else-if="trashStore.items.length === 0"
-                    class="h-full min-h-[360px] flex flex-col items-center justify-center p-8 text-center"
-                >
+                <div v-else-if="items.length === 0" class="h-full min-h-[360px] flex flex-col items-center justify-center p-8 text-center">
                     <div
                         class="w-12 h-12 rounded-xl bg-zinc-50 border border-zinc-200 shadow-xs flex items-center justify-center text-zinc-400 mb-3"
                     >
@@ -424,7 +421,7 @@ const confirmEmptyTrash = async () => {
                     v-else-if="viewMode === 'grid'"
                     class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
                 >
-                    <ContextMenu v-for="item in trashStore.items" :key="item.id">
+                    <ContextMenu v-for="item in items" :key="item.id">
                         <ContextMenuTrigger as-child>
                             <div
                                 class="group relative bg-white rounded-xl p-2.5 border border-zinc-200/70 shadow-xs hover:shadow-sm hover:border-zinc-300 transition-all duration-200 flex flex-col justify-between cursor-pointer"
@@ -586,12 +583,10 @@ const confirmEmptyTrash = async () => {
                             <tr class="tracking-wider text-xs uppercase font-bold text-zinc-400 bg-zinc-50/70 border-b border-zinc-200/80">
                                 <th class="w-10 px-4 py-2.5 text-center">
                                     <Checkbox
-                                        :model-value="trashStore.areAllVisibleSelected"
+                                        :model-value="areAllVisibleSelected"
                                         :aria-label="$t('trash.actions.select_all')"
                                         class="size-4 rounded-sm"
-                                        @update:model-value="
-                                            trashStore.areAllVisibleSelected ? trashStore.deselectAll() : trashStore.selectAllVisible()
-                                        "
+                                        @update:model-value="areAllVisibleSelected ? trashStore.deselectAll() : selectAllVisible()"
                                     />
                                 </th>
                                 <th class="w-16 px-3 py-2.5">{{ $t("trash.table.preview") }}</th>
@@ -604,7 +599,7 @@ const confirmEmptyTrash = async () => {
                         </thead>
                         <tbody class="divide-y divide-zinc-100">
                             <tr
-                                v-for="item in trashStore.items"
+                                v-for="item in items"
                                 :key="item.id"
                                 class="hover:bg-zinc-50/70 transition-colors group cursor-pointer"
                                 :class="trashStore.selectedItemIds.has(item.id) ? 'bg-indigo-50/20' : ''"
@@ -722,13 +717,13 @@ const confirmEmptyTrash = async () => {
                 class="px-6 py-2.5 shrink-0 bg-[#fbfbfb] border-t border-zinc-200/80 flex items-center justify-between text-xs"
             >
                 <div class="text-zinc-500 font-medium tabular-nums">
-                    {{ $t("grid.showing_items", { count: trashStore.total }) }}
+                    {{ $t("grid.showing_items", { count: total }) }}
                 </div>
 
                 <PaginationRoot
                     :page="trashStore.page"
                     :items-per-page="trashStore.count"
-                    :total="trashStore.total"
+                    :total="total"
                     :sibling-count="1"
                     show-edges
                     @update:page="trashStore.page = $event"
