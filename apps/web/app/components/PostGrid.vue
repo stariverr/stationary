@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
 import { useActiveLibrary } from "@/queries/libraries";
-import { useTagStore } from "@/stores/tag";
+import { useTagsQuery } from "@/queries/tags";
 
 const {
     posts,
@@ -52,7 +52,7 @@ const {
 const { toggleSidebar, isSidebarCollapsed, isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } =
     useAppLayout();
 const { activeLibraryId } = useActiveLibrary();
-const tagStore = useTagStore();
+const { tags, activeTags } = useTagsQuery();
 
 const showViewOptions = ref(false);
 const viewOptionsRef = ref<HTMLElement | null>(null);
@@ -159,8 +159,8 @@ const localTagSearch = ref("");
 
 const filteredTags = computed(() => {
     const search = localTagSearch.value.trim().toLowerCase();
-    if (!search) return tagStore.activeTags;
-    return tagStore.activeTags.filter((t) => t.name.toLowerCase().includes(search));
+    if (!search) return activeTags.value;
+    return activeTags.value.filter((t) => t.name.toLowerCase().includes(search));
 });
 
 onClickOutside(tagDropdownRef, () => {
@@ -181,12 +181,12 @@ const removeTag = (id: string) => {
 };
 
 const getTagName = (id: string) => {
-    const tag = tagStore.tags.find((t) => t.id === id);
+    const tag = tags.value.find((t) => t.id === id);
     return tag ? tag.name : "Loading...";
 };
 
 const getTagColor = (id: string) => {
-    const tag = tagStore.tags.find((t) => t.id === id);
+    const tag = tags.value.find((t) => t.id === id);
     return tag ? tag.color : null;
 };
 

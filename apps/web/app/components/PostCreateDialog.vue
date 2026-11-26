@@ -47,12 +47,13 @@ const emit = defineEmits<{
     created: [];
 }>();
 
-import { useTagStore } from "@/stores/tag";
+import { useCreateTag, useTagsQuery } from "@/queries/tags";
 
 const importStore = useImportStore();
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
-const tagStore = useTagStore();
+const { tags } = useTagsQuery();
+const { mutateAsync: createTag } = useCreateTag();
 const { activeLibraryId: libraryId } = useActiveLibrary();
 
 const title = ref("");
@@ -63,14 +64,14 @@ const isSubmitting = ref(false);
 const postTagNames = computed(() => {
     return postTagIds.value
         .map((id) => {
-            const match = tagStore.tags.find((t) => t.id === id);
+            const match = tags.value.find((t) => t.id === id);
             return match ? match.name : "";
         })
         .filter((name) => name.length > 0);
 });
 
 const getTagIdByName = (name: string) => {
-    const match = tagStore.tags.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    const match = tags.value.find((t) => t.name.toLowerCase() === name.toLowerCase());
     return match ? match.id : null;
 };
 
@@ -78,18 +79,8 @@ async function handleAddTag(tagName: string) {
     let tagId = getTagIdByName(tagName);
     if (!tagId) {
         try {
-            const res = await useApi<{ success: boolean; data: any }>("/tag/create", {
-                method: "POST",
-                body: {
-                    library_id: libraryId.value,
-                    name: tagName,
-                },
-            });
-            if (res && res.success && res.data) {
-                tagId = res.data.id;
-                await tagStore.refetch();
-            }
-        } catch (e) {
+            tagId = (await createTag({ name: tagName })).id;
+        } catch {
             toast.error(`Failed to create tag "${tagName}"`);
             return;
         }

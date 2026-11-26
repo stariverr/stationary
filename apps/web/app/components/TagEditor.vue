@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from "vue";
 import { Tag, X, Plus, Search, Check, Loader2 } from "@lucide/vue";
-import { useTagStore } from "@/stores/tag";
+import { useTagsQuery } from "@/queries/tags";
 import { onClickOutside } from "@vueuse/core";
 
 const props = withDefaults(
@@ -21,7 +21,7 @@ const emit = defineEmits<{
     (e: "remove-tag", tag: string): void;
 }>();
 
-const tagStore = useTagStore();
+const { tags: libraryTags, activeTags, isLoading } = useTagsQuery();
 
 const containerRef = ref<HTMLElement | null>(null);
 const searchInputRef = ref<HTMLInputElement | null>(null);
@@ -53,7 +53,7 @@ watch(searchQuery, () => {
 
 // Dynamic styles based on tag custom colors
 const getTagStyle = (tagName: string) => {
-    const match = tagStore.tags.find((t) => t.name.toLowerCase() === tagName.toLowerCase());
+    const match = libraryTags.value.find((t) => t.name.toLowerCase() === tagName.toLowerCase());
     if (match && match.color) {
         const baseColor = match.color;
         // Hex validation & styling
@@ -84,7 +84,7 @@ const selectOptions = computed(() => {
 
     // 1. If query is non-empty, check if it already exists or is already selected
     if (query) {
-        const hasExactMatch = tagStore.activeTags.some((t) => t.name.toLowerCase() === query.toLowerCase());
+        const hasExactMatch = activeTags.value.some((t) => t.name.toLowerCase() === query.toLowerCase());
         const isAlreadySelected = props.tags.some((t) => t.toLowerCase() === query.toLowerCase());
 
         if (!hasExactMatch && !isAlreadySelected) {
@@ -96,7 +96,7 @@ const selectOptions = computed(() => {
     }
 
     // 2. Add matching existing active tags from the library
-    const filtered = tagStore.activeTags.filter((t) => {
+    const filtered = activeTags.value.filter((t) => {
         if (!query) return true;
         return t.name.toLowerCase().includes(query.toLowerCase());
     });
@@ -279,7 +279,7 @@ const scrollIntoView = () => {
                 <div class="tag-editor-popover-list max-h-48 overflow-y-auto space-y-0.5 pr-0.5 custom-scrollbar">
                     <!-- Loading state -->
                     <div
-                        v-if="tagStore.isLoading"
+                        v-if="isLoading"
                         class="flex items-center justify-center py-6 text-xs gap-1.5"
                         :class="isDark ? 'text-zinc-500' : 'text-zinc-400'"
                     >

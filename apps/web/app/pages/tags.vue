@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
-import { useTagStore, type TagItem } from "@/stores/tag";
+import { ref, computed, watch, onServerPrefetch } from "vue";
+import { useCreateTag, useDeleteTag, useMergeTags, useTagsQuery, useUpdateTag, type TagItem } from "@/queries/tags";
 import { useActiveLibrary } from "@/queries/libraries";
 import {
     Tag as TagIcon,
@@ -35,10 +35,18 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "vue-sonner";
 import { useAppLayout } from "@/composables/useAppLayout";
 
-const tagStore = useTagStore();
+const { activeLibrary, activeLibraryId } = useActiveLibrary();
+const tagsQuery = useTagsQuery();
+const { tags, activeTags, candidateTags, ignoredTags, isLoading } = tagsQuery;
+onServerPrefetch(async () => {
+    if (activeLibraryId.value) await tagsQuery.suspense();
+});
+const { mutateAsync: createTag, isPending: isCreating } = useCreateTag();
+const { mutateAsync: updateTag, isPending: isUpdating } = useUpdateTag();
+const { mutateAsync: deleteTag } = useDeleteTag();
+const { mutateAsync: mergeTags, isPending: isMerging } = useMergeTags();
 const { toggleSidebar, isSidebarCollapsed } = useAppLayout();
 
-const { activeLibrary } = useActiveLibrary();
 const searchQuery = ref("");
 const activeTab = ref("active");
 
@@ -53,7 +61,7 @@ const sortBy = ref<"name" | "post_count" | "media_count">("name");
 // Active Inspector Tag & State
 const activeInspectorTag = computed(() => {
     if (checkedTagIds.value.length === 1) {
-        return tagStore.tags.find((tag) => tag.id === checkedTagIds.value[0]) || null;
+        return tags.value.find((tag) => tag.id === checkedTagIds.value[0]) || null;
     }
     return selectedTag.value;
 });
@@ -98,7 +106,7 @@ watch(
                 showSidebar.value = false;
             }
         } else if (newIds.length === 1) {
-            const tag = tagStore.tags.find((tag) => tag.id === newIds[0]);
+            const tag = tags.value.find((tag) => tag.id === newIds[0]);
             if (tag) {
                 batchColor.value = tag.color || undefined;
                 hasBatchColorSelected.value = true;
@@ -203,31 +211,31 @@ const handleBatchColorInput = (event: Event) => {
 // Filtered tags based on search query
 const filteredActiveTags = computed(() => {
     const query = searchQuery.value.trim().toLowerCase();
-    if (!query) return tagStore.activeTags;
-    return tagStore.activeTags.filter(
+    if (!query) return activeTags.value;
+    return activeTags.value.filter(
         (t) => t.name.toLowerCase().includes(query) || (t.aliases && t.aliases.some((alias) => alias.toLowerCase().includes(query))),
     );
 });
 
 const filteredCandidateTags = computed(() => {
     const query = searchQuery.value.trim().toLowerCase();
-    if (!query) return tagStore.candidateTags;
-    return tagStore.candidateTags.filter(
+    if (!query) return candidateTags.value;
+    return candidateTags.value.filter(
         (t) => t.name.toLowerCase().includes(query) || (t.aliases && t.aliases.some((alias) => alias.toLowerCase().includes(query))),
     );
 });
 
 const filteredIgnoredTags = computed(() => {
     const query = searchQuery.value.trim().toLowerCase();
-    if (!query) return tagStore.ignoredTags;
-    return tagStore.ignoredTags.filter(
+    if (!query) return ignoredTags.value;
+    return ignoredTags.value.filter(
         (t) => t.name.toLowerCase().includes(query) || (t.aliases && t.aliases.some((alias) => alias.toLowerCase().includes(query))),
     );
 });
 
 // Total counts for summary calculations
 const totalAssociations = computed(() => {
-    return tagStore.activeTags.reduce((sum, t) => sum + (t.post_count || 0) + (t.media_count || 0), 0);
+    return activeTags.value.reduce((sum, t) => sum + (t.post_count || 0) + (t.media_count || 0), 0);
 });
 
 // CREATE TAG STATE
@@ -247,7 +255,7 @@ const handleCreateTag = async () => {
             .map((a) => a.trim())
             .filter(Boolean);
 
-        const created = await tagStore.createTag({
+        const created = await createTag({
             name: newTagName.value.trim(),
             color: newTagColor.value,
             aliases: parsedAliases,
@@ -259,7 +267,7 @@ const handleCreateTag = async () => {
         newTagAliasesStr.value = "";
 
         // Select the newly created tag automatically
-        const allTags = tagStore.tags;
+        const allTags = tags.value;
         const matched = allTags.find((tag) => tag.normalized_name === created.normalized_name);
         if (matched) {
             selectedTag.value = matched;
@@ -286,7 +294,7 @@ const handleSaveInspectorChanges = async () => {
             .map((a) => a.trim())
             .filter(Boolean);
 
-        const updated = await tagStore.updateTag({
+        const updated = await updateTag({
             id: activeInspectorTag.value.id,
             name: editName.value.trim(),
             color: editColor.value === undefined ? null : editColor.value,
@@ -354,7 +362,7 @@ const handleDeleteTag = (tagId: string) => {
         variant: "destructive",
         action: async () => {
             try {
-                await tagStore.deleteTag(tagId);
+                await deleteTag(tagId);
                 toast.success(t("tags.toast_delete_success"));
                 selectedTag.value = null;
                 checkedTagIds.value = checkedTagIds.value.filter((id) => id !== tagId);
@@ -370,7 +378,7 @@ const handleDeleteTag = (tagId: string) => {
 const executeMerge = async (targetId: string, retainAsAlias: boolean) => {
     if (!activeInspectorTag.value) return;
     try {
-        await tagStore.mergeTags({
+        await mergeTags({
             sourceTagId: activeInspectorTag.value.id,
             targetTagId: targetId,
             retainAsAlias,
@@ -399,7 +407,7 @@ const handleMergeTags = async (retainAsAlias: boolean) => {
     const targetId = retainAsAlias ? aliasTargetId.value : mergeTargetId.value;
     if (!activeInspectorTag.value || !targetId) return;
 
-    const targetTag = tagStore.tags.find((t) => t.id === targetId);
+    const targetTag = tags.value.find((t) => t.id === targetId);
     if (!targetTag) return;
 
     if (!retainAsAlias) {
@@ -423,7 +431,7 @@ const handleMergeTags = async (retainAsAlias: boolean) => {
 // QUICK ACTIONS FOR CANDIDATES & IGNORED
 const handlePromoteTag = async (tag: TagItem) => {
     try {
-        await tagStore.updateTag({
+        await updateTag({
             id: tag.id,
             status: "ACTIVE",
         });
@@ -447,7 +455,7 @@ const handleIgnoreTag = (tag: TagItem) => {
         variant: "destructive",
         action: async () => {
             try {
-                await tagStore.updateTag({
+                await updateTag({
                     id: tag.id,
                     status: "IGNORED",
                 });
@@ -467,7 +475,7 @@ const handleIgnoreTag = (tag: TagItem) => {
 
 const handleRestoreTag = async (tag: TagItem) => {
     try {
-        await tagStore.updateTag({
+        await updateTag({
             id: tag.id,
             status: "ACTIVE",
         });
@@ -486,7 +494,7 @@ const handleRestoreTag = async (tag: TagItem) => {
 // Dropdown options of other active tags for merging
 const mergeOptions = computed(() => {
     if (!activeInspectorTag.value) return [];
-    return tagStore.activeTags.filter((t) => t.id !== activeInspectorTag.value?.id);
+    return activeTags.value.filter((t) => t.id !== activeInspectorTag.value?.id);
 });
 
 const sortedFlatTags = computed(() => {
@@ -566,7 +574,7 @@ const handleBatchPromote = async () => {
     try {
         await Promise.all(
             ids.map((id) =>
-                tagStore.updateTag({
+                updateTag({
                     id,
                     status: "ACTIVE",
                 }),
@@ -597,7 +605,7 @@ const handleBatchIgnore = () => {
             try {
                 await Promise.all(
                     ids.map((id) =>
-                        tagStore.updateTag({
+                        updateTag({
                             id,
                             status: "IGNORED",
                         }),
@@ -624,7 +632,7 @@ const handleBatchRestore = async () => {
     try {
         await Promise.all(
             ids.map((id) =>
-                tagStore.updateTag({
+                updateTag({
                     id,
                     status: "ACTIVE",
                 }),
@@ -653,7 +661,7 @@ const handleBatchDelete = () => {
         action: async () => {
             isBatchLoading.value = true;
             try {
-                await Promise.all(ids.map((id) => tagStore.deleteTag(id)));
+                await Promise.all(ids.map((id) => deleteTag(id)));
                 toast.success(t("tags.toast_batch_delete_success", { count: ids.length }));
                 checkedTagIds.value = [];
                 selectedTag.value = null;
@@ -675,7 +683,7 @@ const handleBatchSaveColor = async () => {
     try {
         await Promise.all(
             ids.map((id) =>
-                tagStore.updateTag({
+                updateTag({
                     id,
                     color: batchColor.value === undefined ? null : batchColor.value,
                 }),
@@ -881,10 +889,10 @@ const groupedTags = computed(() => {
                                 >
                                     {{
                                         tab === "active"
-                                            ? tagStore.activeTags.length
+                                            ? activeTags.length
                                             : tab === "candidate"
-                                              ? tagStore.candidateTags.length
-                                              : tagStore.ignoredTags.length
+                                              ? candidateTags.length
+                                              : ignoredTags.length
                                     }}
                                 </span>
                                 <!-- Sleek bottom indicator line -->
@@ -955,7 +963,7 @@ const groupedTags = computed(() => {
                         showSidebar = false;
                     "
                 >
-                    <div v-if="tagStore.isLoading" class="h-48 flex flex-col items-center justify-center">
+                    <div v-if="isLoading" class="h-48 flex flex-col items-center justify-center">
                         <Loader2 class="w-6 h-6 animate-spin text-zinc-400" />
                         <span class="text-xs text-zinc-400 mt-2 font-medium">{{ t("tags.loading") }}</span>
                     </div>
@@ -1110,10 +1118,10 @@ const groupedTags = computed(() => {
                                         v-for="id in checkedTagIds"
                                         :key="id"
                                         class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
-                                        :style="getTagBadgeStyle(tagStore.tags.find((tag) => tag.id === id)?.color || null)"
+                                        :style="getTagBadgeStyle(tags.find((tag) => tag.id === id)?.color || null)"
                                     >
                                         <span class="opacity-50">#</span>
-                                        <span>{{ tagStore.tags.find((tag) => tag.id === id)?.name }}</span>
+                                        <span>{{ tags.find((tag) => tag.id === id)?.name }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1305,7 +1313,7 @@ const groupedTags = computed(() => {
                                     v-model="editName"
                                     :placeholder="t('tags.rename_placeholder')"
                                     class="bg-zinc-50/50 border-zinc-200 h-9.5 text-sm rounded-lg placeholder-zinc-400 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 text-zinc-800"
-                                    :disabled="tagStore.isUpdating"
+                                    :disabled="isUpdating"
                                 />
                             </div>
 
@@ -1339,7 +1347,7 @@ const groupedTags = computed(() => {
                                             type="text"
                                             :placeholder="t('tags.hex_placeholder')"
                                             class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder-zinc-400 text-zinc-800"
-                                            :disabled="tagStore.isUpdating"
+                                            :disabled="isUpdating"
                                             @input="handleColorInput"
                                         />
                                     </div>
@@ -1388,10 +1396,10 @@ const groupedTags = computed(() => {
                                             </Select>
                                             <Button
                                                 @click="handleMergeTags(true)"
-                                                :disabled="!aliasTargetId || tagStore.isMerging"
+                                                :disabled="!aliasTargetId || isMerging"
                                                 class="w-full text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg h-8 transition-colors cursor-pointer"
                                             >
-                                                <Loader2 v-if="tagStore.isMerging" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                                <Loader2 v-if="isMerging" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
                                                 {{ t("tags.alias_card_btn") }}
                                             </Button>
                                         </div>
@@ -1437,11 +1445,11 @@ const groupedTags = computed(() => {
                                             </Select>
                                             <Button
                                                 @click="handleMergeTags(false)"
-                                                :disabled="!mergeTargetId || tagStore.isMerging"
+                                                :disabled="!mergeTargetId || isMerging"
                                                 variant="outline"
                                                 class="w-full text-xs font-bold border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg h-8 transition-colors cursor-pointer"
                                             >
-                                                <Loader2 v-if="tagStore.isMerging" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                                <Loader2 v-if="isMerging" class="w-3.5 h-3.5 mr-1.5 animate-spin" />
                                                 {{ t("tags.merge_card_btn") }}
                                             </Button>
                                         </div>
@@ -1455,9 +1463,9 @@ const groupedTags = computed(() => {
                             <Button
                                 @click="handleSaveInspectorChanges"
                                 class="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white h-9.5 rounded-lg font-bold text-xs cursor-pointer shadow-sm transition-colors duration-200"
-                                :disabled="!editName.trim() || tagStore.isUpdating"
+                                :disabled="!editName.trim() || isUpdating"
                             >
-                                <Loader2 v-if="tagStore.isUpdating" class="w-4 h-4 mr-1.5 animate-spin" />
+                                <Loader2 v-if="isUpdating" class="w-4 h-4 mr-1.5 animate-spin" />
                                 {{ t("tags.save_changes") }}
                             </Button>
 
@@ -1516,7 +1524,7 @@ const groupedTags = computed(() => {
                             id="tag-name"
                             v-model="newTagName"
                             :placeholder="t('tags.name_placeholder')"
-                            :disabled="tagStore.isCreating"
+                            :disabled="isCreating"
                             class="bg-zinc-50 border-zinc-200 rounded-lg focus:ring-1 focus:ring-zinc-950 w-full text-sm h-9.5 placeholder-zinc-400 text-zinc-800"
                             autofocus
                         />
@@ -1551,7 +1559,7 @@ const groupedTags = computed(() => {
                                     type="text"
                                     :placeholder="t('tags.color_placeholder')"
                                     class="h-9.5 pl-3 pr-2 text-xs font-mono bg-zinc-50 border-zinc-200 rounded-lg placeholder-zinc-400 text-zinc-800"
-                                    :disabled="tagStore.isCreating"
+                                    :disabled="isCreating"
                                     @input="handleNewColorInput"
                                 />
                             </div>
@@ -1567,7 +1575,7 @@ const groupedTags = computed(() => {
                         <Button
                             type="button"
                             variant="outline"
-                            :disabled="tagStore.isCreating"
+                            :disabled="isCreating"
                             @click="isCreateOpen = false"
                             class="rounded-lg border-zinc-200 hover:bg-[#fafafa] cursor-pointer h-9.5 text-xs font-semibold"
                         >
@@ -1576,9 +1584,9 @@ const groupedTags = computed(() => {
                         <Button
                             type="submit"
                             class="bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg cursor-pointer h-9.5 text-xs font-bold px-4 transition-colors"
-                            :disabled="!newTagName.trim() || tagStore.isCreating"
+                            :disabled="!newTagName.trim() || isCreating"
                         >
-                            <Loader2 v-if="tagStore.isCreating" class="animate-spin mr-1.5 w-3.5 h-3.5" />
+                            <Loader2 v-if="isCreating" class="animate-spin mr-1.5 w-3.5 h-3.5" />
                             {{ t("tags.create_btn") }}
                         </Button>
                     </DialogFooter>
