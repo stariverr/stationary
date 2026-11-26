@@ -239,8 +239,8 @@ async function uploadFiles(files: File[]) {
             }
         }
         rebuildFiles();
-    } catch (e: any) {
-        toast.error(t("media.toast_upload_failed"), { description: e.message || String(e) });
+    } catch (e: unknown) {
+        toast.error(t("media.toast_upload_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
     } finally {
         for (const file of filesToUpload) uploadingFileKeys.delete(getFileKey(file));
         isUploading.value = false;
@@ -288,8 +288,8 @@ async function removeFile(id: string) {
         sessionFileKeys.delete(id);
         sessionFiles.value = sessionFiles.value.filter((item) => item.id !== id);
         rebuildFiles();
-    } catch (e: any) {
-        toast.error(t("media.toast_remove_failed"), { description: e.message || String(e) });
+    } catch (e: unknown) {
+        toast.error(t("media.toast_remove_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
     }
 }
 
@@ -365,8 +365,8 @@ async function handleCreate() {
             type: mediaType.value,
         });
         resetAndClose();
-    } catch (e: any) {
-        toast.error(t("media.toast_create_failed"), { description: apiErrorMessage(e) });
+    } catch (e: unknown) {
+        toast.error(t("media.toast_create_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
     } finally {
         isCommitting.value = false;
     }

@@ -31,6 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "vue-sonner";
+import { apiErrorMessage } from "@/composables/useApi";
 import PageHeader from "@/components/PageHeader.vue";
 
 const { activeLibrary } = useActiveLibrary();
@@ -63,6 +64,12 @@ const activeInspectorTag = computed(() => {
 
 const isBatchInspector = computed(() => checkedTagIds.value.length > 1);
 const showSidebar = ref(false);
+
+const openTagInspector = (tag: TagItem) => {
+    selectedTag.value = tag;
+    checkedTagIds.value = [];
+    showSidebar.value = true;
+};
 
 // Forms State (synchronized when activeInspectorTag changes)
 const editName = ref("");
@@ -238,7 +245,7 @@ const handleCreateTag = async () => {
         }
     } catch (e: any) {
         toast.error(t("tags.toast_create_failed"), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     }
 };
@@ -274,7 +281,7 @@ const handleSaveInspectorChanges = async () => {
         }
     } catch (e: any) {
         toast.error(t("tags.toast_update_failed"), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     }
 };
@@ -330,7 +337,7 @@ const handleDeleteTag = (tagId: string) => {
                 checkedTagIds.value = checkedTagIds.value.filter((id) => id !== tagId);
             } catch (e: any) {
                 toast.error(t("tags.toast_delete_failed"), {
-                    description: e.message || String(e),
+                    description: apiErrorMessage(e, t("common.load_error.hint")),
                 });
             }
         },
@@ -355,11 +362,11 @@ const executeMerge = async (targetId: string, retainAsAlias: boolean) => {
     } catch (e: any) {
         if (retainAsAlias) {
             toast.error(t("tags.toast_merge_failed"), {
-                description: e.message || String(e),
+                description: apiErrorMessage(e, t("common.load_error.hint")),
             });
         } else {
             toast.error(t("tags.toast_merge_delete_failed"), {
-                description: e.message || String(e),
+                description: apiErrorMessage(e, t("common.load_error.hint")),
             });
         }
     }
@@ -404,7 +411,7 @@ const handlePromoteTag = async (tag: TagItem) => {
         }
     } catch (e: any) {
         toast.error(t("tags.toast_approve_failed", { name: tag.name }), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     }
 };
@@ -428,7 +435,7 @@ const handleIgnoreTag = (tag: TagItem) => {
                 }
             } catch (e: any) {
                 toast.error(t("tags.toast_ignore_failed", { name: tag.name }), {
-                    description: e.message || String(e),
+                    description: apiErrorMessage(e, t("common.load_error.hint")),
                 });
             }
         },
@@ -448,7 +455,7 @@ const handleRestoreTag = async (tag: TagItem) => {
         }
     } catch (e: any) {
         toast.error(t("tags.toast_restore_failed", { name: tag.name }), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     }
 };
@@ -547,7 +554,7 @@ const handleBatchPromote = async () => {
         selectedTag.value = null;
     } catch (e: any) {
         toast.error(t("tags.toast_batch_approve_failed"), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     } finally {
         isBatchLoading.value = false;
@@ -578,7 +585,7 @@ const handleBatchIgnore = () => {
                 selectedTag.value = null;
             } catch (e: any) {
                 toast.error(t("tags.toast_batch_ignore_failed"), {
-                    description: e.message || String(e),
+                    description: apiErrorMessage(e, t("common.load_error.hint")),
                 });
             } finally {
                 isBatchLoading.value = false;
@@ -605,7 +612,7 @@ const handleBatchRestore = async () => {
         selectedTag.value = null;
     } catch (e: any) {
         toast.error(t("tags.toast_batch_restore_failed"), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     } finally {
         isBatchLoading.value = false;
@@ -629,7 +636,7 @@ const handleBatchDelete = () => {
                 selectedTag.value = null;
             } catch (e: any) {
                 toast.error(t("tags.toast_batch_delete_failed"), {
-                    description: e.message || String(e),
+                    description: apiErrorMessage(e, t("common.load_error.hint")),
                 });
             } finally {
                 isBatchLoading.value = false;
@@ -654,7 +661,7 @@ const handleBatchSaveColor = async () => {
         toast.success(t("tags.toast_batch_color_success", { count: ids.length }));
     } catch (e: any) {
         toast.error(t("tags.toast_batch_color_failed"), {
-            description: e.message || String(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     } finally {
         isBatchLoading.value = false;
@@ -799,10 +806,10 @@ const groupedTags = computed(() => {
             <div class="flex-1 bg-background overflow-hidden flex flex-col min-w-0 min-h-0 relative">
                 <!-- Unified Card Header (Tabs & Toolbar) -->
                 <div
-                    class="px-4 md:px-6 py-2.5 sm:py-0 border-b bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:h-12 shrink-0 select-none"
+                    class="px-4 md:px-6 min-h-12 border-b bg-background flex flex-wrap items-center justify-between gap-x-4 shrink-0 select-none"
                 >
                     <!-- Left: Underline Tab triggers using shadcn Tabs -->
-                    <Tabs :model-value="activeTab" class="h-10 min-w-0 sm:h-full" @update:model-value="activeTab = $event as string">
+                    <Tabs :model-value="activeTab" class="h-12 max-w-full min-w-0" @update:model-value="activeTab = $event as string">
                         <TabsList variant="line" class="w-full">
                             <TabsTrigger v-for="tab in ['active', 'candidate', 'ignored']" :key="tab" :value="tab">
                                 <span>{{
@@ -825,16 +832,16 @@ const groupedTags = computed(() => {
                     </Tabs>
 
                     <!-- Right: Select All & Sort Selector -->
-                    <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 text-xs font-semibold w-full sm:w-auto">
+                    <div class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-2 py-1.5 text-xs font-semibold">
                         <!-- Select All Checkbox -->
-                        <div class="flex items-center gap-2 select-none cursor-pointer group" @click="toggleSelectAll">
+                        <div class="flex items-center gap-2 select-none cursor-pointer group whitespace-nowrap" @click="toggleSelectAll">
                             <Checkbox
                                 :model-value="isAllSelected ? true : isSomeSelected ? 'indeterminate' : false"
                                 :aria-label="selectAllText"
                                 class="w-4 h-4 text-foreground focus-visible:ring-ring pointer-events-none"
                             />
                             <span
-                                class="text-xs sm:text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors"
+                                class="text-xs sm:text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors whitespace-nowrap"
                                 >{{ selectAllText }}</span
                             >
                         </div>
@@ -846,7 +853,7 @@ const groupedTags = computed(() => {
                             v-if="checkedTagIds.length > 0"
                             @click="showSidebar = true"
                             variant="outline"
-                            class="h-8 gap-1.5 px-2.5 border-border bg-muted/50 hover:bg-accent/50 text-foreground font-bold text-xs cursor-pointer shadow-sm rounded-lg animate-fade-in"
+                            class="h-8 gap-1.5 px-2.5 border-border bg-muted/50 hover:bg-accent/50 text-foreground font-bold text-xs cursor-pointer shadow-sm rounded-lg animate-fade-in whitespace-nowrap"
                         >
                             <SlidersHorizontal class="w-3.5 h-3.5 text-muted-foreground" />
                             <span>{{ t("tags.batch_inspector_title") }} ({{ checkedTagIds.length }})</span>
@@ -855,8 +862,10 @@ const groupedTags = computed(() => {
                         <div class="h-3.5 w-px bg-border"></div>
 
                         <!-- Sort By dropdown -->
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs sm:text-sm font-medium text-muted-foreground">{{ t("tags.sort_by") }}</span>
+                        <div class="flex items-center gap-2 whitespace-nowrap">
+                            <span class="text-xs sm:text-sm font-medium text-muted-foreground whitespace-nowrap">{{
+                                t("tags.sort_by")
+                            }}</span>
                             <Select v-model="sortBy">
                                 <SelectTrigger
                                     class="w-24 sm:w-32 bg-muted/50 border rounded-lg h-8 text-xs sm:text-sm text-foreground font-medium focus:ring-1 focus:ring-ring cursor-pointer hover:bg-accent/50 transition-colors"
@@ -917,12 +926,7 @@ const groupedTags = computed(() => {
                                     <div
                                         v-for="tag in group.tags"
                                         :key="tag.id"
-                                        @click="
-                                            selectedTag = tag;
-                                            checkedTagIds = [];
-                                            showSidebar = true;
-                                        "
-                                        class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all duration-150 cursor-pointer select-none group text-sm font-semibold"
+                                        class="inline-flex items-center rounded-full border transition-all duration-150 select-none group text-sm font-semibold"
                                         :style="tagBadgeStyle(tag.color, isChecked(tag.id))"
                                         :class="[
                                             activeInspectorTag?.id === tag.id
@@ -930,7 +934,7 @@ const groupedTags = computed(() => {
                                                 : '',
                                         ]"
                                     >
-                                        <div @click.stop class="flex items-center">
+                                        <div class="flex items-center pl-3 pr-1 py-1.5">
                                             <Checkbox
                                                 :model-value="isChecked(tag.id)"
                                                 @update:model-value="toggleCheck(tag.id)"
@@ -938,18 +942,25 @@ const groupedTags = computed(() => {
                                                 class="w-3.5 h-3.5 border-input text-foreground focus-visible:ring-ring cursor-pointer"
                                             />
                                         </div>
-                                        <span aria-hidden="true" class="opacity-40 font-normal">#</span>
-                                        <span>{{ tag.name }}</span>
-                                        <span
-                                            class="text-xs px-1.5 py-0.5 rounded-full font-mono font-bold"
-                                            :class="[
-                                                activeInspectorTag?.id === tag.id
-                                                    ? 'bg-primary text-primary-foreground'
-                                                    : 'bg-muted text-muted-foreground',
-                                            ]"
+                                        <button
+                                            type="button"
+                                            class="inline-flex items-center gap-2 pl-1 pr-3.5 py-1.5 rounded-r-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                                            :aria-pressed="activeInspectorTag?.id === tag.id && showSidebar"
+                                            @click="openTagInspector(tag)"
                                         >
-                                            {{ tag.post_count + tag.media_count }}
-                                        </span>
+                                            <span aria-hidden="true" class="opacity-40 font-normal">#</span>
+                                            <span>{{ tag.name }}</span>
+                                            <span
+                                                class="text-xs px-1.5 py-0.5 rounded-full font-mono font-bold tabular-nums"
+                                                :class="[
+                                                    activeInspectorTag?.id === tag.id
+                                                        ? 'bg-primary text-primary-foreground'
+                                                        : 'bg-muted text-muted-foreground',
+                                                ]"
+                                            >
+                                                {{ tag.post_count + tag.media_count }}
+                                            </span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -960,12 +971,7 @@ const groupedTags = computed(() => {
                             <div
                                 v-for="tag in sortedFlatTags"
                                 :key="tag.id"
-                                @click="
-                                    selectedTag = tag;
-                                    checkedTagIds = [];
-                                    showSidebar = true;
-                                "
-                                class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border transition-all duration-150 cursor-pointer select-none group text-sm font-semibold"
+                                class="inline-flex items-center rounded-full border transition-all duration-150 select-none group text-sm font-semibold"
                                 :style="tagBadgeStyle(tag.color, isChecked(tag.id))"
                                 :class="[
                                     activeInspectorTag?.id === tag.id
@@ -973,7 +979,7 @@ const groupedTags = computed(() => {
                                         : '',
                                 ]"
                             >
-                                <div @click.stop class="flex items-center">
+                                <div class="flex items-center pl-3 pr-1 py-1.5">
                                     <Checkbox
                                         :model-value="isChecked(tag.id)"
                                         @update:model-value="toggleCheck(tag.id)"
@@ -981,18 +987,25 @@ const groupedTags = computed(() => {
                                         class="w-3.5 h-3.5 border-input text-foreground focus-visible:ring-ring cursor-pointer"
                                     />
                                 </div>
-                                <span aria-hidden="true" class="opacity-40 font-normal">#</span>
-                                <span>{{ tag.name }}</span>
-                                <span
-                                    class="text-xs px-1.5 py-0.5 rounded-full font-mono font-bold"
-                                    :class="[
-                                        activeInspectorTag?.id === tag.id
-                                            ? 'bg-primary text-primary-foreground'
-                                            : 'bg-muted text-muted-foreground',
-                                    ]"
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-2 pl-1 pr-3.5 py-1.5 rounded-r-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                                    :aria-pressed="activeInspectorTag?.id === tag.id && showSidebar"
+                                    @click="openTagInspector(tag)"
                                 >
-                                    {{ sortBy === "post_count" ? tag.post_count : tag.media_count }}
-                                </span>
+                                    <span aria-hidden="true" class="opacity-40 font-normal">#</span>
+                                    <span>{{ tag.name }}</span>
+                                    <span
+                                        class="text-xs px-1.5 py-0.5 rounded-full font-mono font-bold tabular-nums"
+                                        :class="[
+                                            activeInspectorTag?.id === tag.id
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'bg-muted text-muted-foreground',
+                                        ]"
+                                    >
+                                        {{ sortBy === "post_count" ? tag.post_count : tag.media_count }}
+                                    </span>
+                                </button>
                             </div>
                         </div>
                     </template>

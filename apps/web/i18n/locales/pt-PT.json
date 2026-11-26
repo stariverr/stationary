@@ -25,7 +25,33 @@
         "media_assets": "Recursos multimédia",
         "select_item": "Selecionar {name}",
         "clear_filters": "Limpar filtros",
-        "clear_all": "Limpar seleção"
+        "clear_all": "Limpar seleção",
+        "loading": "A carregar…",
+        "library_unavailable": "Bibliotecas indisponíveis",
+        "no_library": "Sem biblioteca",
+        "clear_search": "Limpar pesquisa",
+        "move_items_failed": "Falha ao mover os itens",
+        "link_media_failed": "Falha ao associar os ficheiros multimédia à publicação",
+        "load_error": {
+            "hint": "Verifique a sua ligação e tente novamente.",
+            "try_again": "Tentar novamente",
+            "libraries": "Não foi possível carregar as suas bibliotecas.",
+            "media": "Não foi possível carregar os ficheiros multimédia.",
+            "posts": "Não foi possível carregar as publicações.",
+            "post": "Não foi possível carregar esta publicação.",
+            "drafts": "Não foi possível carregar a caixa de rascunhos.",
+            "tags": "Não foi possível carregar as etiquetas.",
+            "trash": "Não foi possível carregar a reciclagem."
+        },
+        "error_page": {
+            "unreachable_title": "Não foi possível contactar o servidor",
+            "unreachable_desc": "O Stationary não conseguiu ligar-se ao servidor. Verifique a sua ligação e tente novamente.",
+            "not_found_title": "Página não encontrada",
+            "not_found_desc": "Esta ligação pode estar quebrada ou a página pode ter sido movida.",
+            "generic_title": "Algo correu mal",
+            "generic_desc": "Tente novamente. Se o problema continuar, recarregue a página.",
+            "home": "Ir para Ficheiros multimédia"
+        }
     },
     "grid": {
         "showing_items": "A mostrar {count} itens",
@@ -35,7 +61,8 @@
         "view_options": "Opções de visualização",
         "aspect_ratio": "Proporção",
         "card_size": "Tamanho do cartão",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Número da página"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -124,7 +151,10 @@
             "update_failed": "Não foi possível atualizar os detalhes da publicação",
             "add_tag_failed": "Não foi possível adicionar a etiqueta",
             "remove_tag_failed": "Não foi possível remover a etiqueta"
-        }
+        },
+        "loading": "A carregar publicação…",
+        "not_found_desc": "Esta publicação pode ter sido eliminada ou a ligação pode estar incorreta.",
+        "back_to_posts": "Voltar às Publicações"
     },
     "trash": {
         "title": "Lixo",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "Combine os ficheiros selecionados numa multimédia: ficheiros originais, capa e legendas."
+        "merge_dialog_desc": "Combine os ficheiros selecionados numa multimédia: ficheiros originais, capa e legendas.",
+        "search_empty": "Nenhum ficheiro de rascunho correspondente encontrado",
+        "clear_search": "Limpar pesquisa",
+        "toasts": {
+            "select_two_to_merge": "Selecione pelo menos 2 ficheiros para combinar."
+        },
+        "external_subtitle_file": "Ficheiro de legendas externo"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "Estado da sincronização",
             "all": "Todos"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "Revogar {name}"
+        }
+    },
+    "auth": {
+        "show_password": "Mostrar palavra-passe"
     }
 }

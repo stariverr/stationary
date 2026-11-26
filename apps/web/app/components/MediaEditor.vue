@@ -98,7 +98,7 @@ const runEdit = async (key: string, action: () => Promise<unknown>, successKey: 
         await fetchDetail();
         emit("changed");
     } catch (error) {
-        toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(error) });
+        toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     } finally {
         busyKey.value = null;
     }
@@ -205,7 +205,7 @@ const downloadOriginal = async (original: MediaOriginal) => {
         link.rel = "noopener";
         link.click();
     } catch (error) {
-        toast.error(t("post_detail.toasts.download_failed"), { description: apiErrorMessage(error) });
+        toast.error(t("post_detail.toasts.download_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     } finally {
         busyKey.value = null;
     }
@@ -301,7 +301,7 @@ const trashMedia = async () => {
         confirmingTrash.value = false;
         emit("trashed");
     } catch (error) {
-        toast.error(t("media.editor.media_trash_failed"), { description: apiErrorMessage(error) });
+        toast.error(t("media.editor.media_trash_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     } finally {
         busyKey.value = null;
     }

@@ -25,7 +25,33 @@
         "media_assets": "Media-items",
         "select_item": "{name} selecteren",
         "clear_filters": "Filters wissen",
-        "clear_all": "Selectie wissen"
+        "clear_all": "Selectie wissen",
+        "loading": "Laden…",
+        "library_unavailable": "Bibliotheken niet beschikbaar",
+        "no_library": "Geen bibliotheek",
+        "clear_search": "Zoekopdracht wissen",
+        "move_items_failed": "Kan items niet verplaatsen",
+        "link_media_failed": "Kan media niet aan bericht koppelen",
+        "load_error": {
+            "hint": "Controleer je verbinding en probeer het opnieuw.",
+            "try_again": "Opnieuw proberen",
+            "libraries": "Kan je bibliotheken niet laden.",
+            "media": "Kan media niet laden.",
+            "posts": "Kan berichten niet laden.",
+            "post": "Kan dit bericht niet laden.",
+            "drafts": "Kan het conceptvak niet laden.",
+            "tags": "Kan tags niet laden.",
+            "trash": "Kan de prullenbak niet laden."
+        },
+        "error_page": {
+            "unreachable_title": "Kan de server niet bereiken",
+            "unreachable_desc": "Stationary kon geen verbinding maken met de server. Controleer je verbinding en probeer het opnieuw.",
+            "not_found_title": "Pagina niet gevonden",
+            "not_found_desc": "Deze link is mogelijk verbroken of de pagina is verplaatst.",
+            "generic_title": "Er is iets misgegaan",
+            "generic_desc": "Probeer het opnieuw. Laad de pagina opnieuw als dit blijft gebeuren.",
+            "home": "Ga naar mediabestanden"
+        }
     },
     "grid": {
         "showing_items": "Toont {count} items",
@@ -35,7 +61,8 @@
         "view_options": "Weergave-opties",
         "aspect_ratio": "Beeldverhouding",
         "card_size": "Kaartformaat",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Paginanummer"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -124,7 +151,10 @@
             "update_failed": "Berichtdetails konden niet worden bijgewerkt",
             "add_tag_failed": "Tag kon niet worden toegevoegd",
             "remove_tag_failed": "Tag kon niet worden verwijderd"
-        }
+        },
+        "loading": "Bericht laden…",
+        "not_found_desc": "Dit bericht is mogelijk verwijderd of de link is onjuist.",
+        "back_to_posts": "Terug naar berichten"
     },
     "trash": {
         "title": "Prullenbak",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "Combineer de geselecteerde bestanden tot één medium: originele bestanden, omslag en ondertitels."
+        "merge_dialog_desc": "Combineer de geselecteerde bestanden tot één medium: originele bestanden, omslag en ondertitels.",
+        "search_empty": "Geen overeenkomende conceptbestanden gevonden",
+        "clear_search": "Zoekopdracht wissen",
+        "toasts": {
+            "select_two_to_merge": "Selecteer minstens 2 bestanden om te combineren."
+        },
+        "external_subtitle_file": "Extern ondertitelbestand"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "Synchronisatiestatus",
             "all": "Alle"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "{name} intrekken"
+        }
+    },
+    "auth": {
+        "show_password": "Wachtwoord tonen"
     }
 }

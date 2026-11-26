@@ -5,6 +5,8 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -14,11 +16,19 @@ import { useActiveLibrary } from "@/queries/libraries";
 import { useUserProfileQuery } from "@/queries/user";
 import CreateLibraryDialog from "@/components/CreateLibraryDialog.vue";
 
+const { t } = useI18n();
 const { $auth } = useNuxtApp();
 const session = $auth.useSession();
 const signOut = useSignOut();
 
-const { libraries, activeLibrary, setActiveLibrary } = useActiveLibrary();
+const { libraries, activeLibrary, isLoading, isLoadingError, setActiveLibrary } = useActiveLibrary();
+
+const libraryLabel = computed(() => {
+    if (activeLibrary.value?.name) return activeLibrary.value.name;
+    if (isLoadingError.value) return t("common.library_unavailable");
+    if (isLoading.value) return t("common.loading");
+    return t("common.no_library");
+});
 
 const { data: userProfile } = useUserProfileQuery();
 
@@ -43,7 +53,7 @@ const showCreateDialog = ref(false);
                 </Avatar>
                 <div class="flex flex-col items-start overflow-hidden min-w-0">
                     <span class="text-sm font-semibold truncate w-full text-left leading-tight text-foreground">
-                        {{ activeLibrary?.name || "Loading..." }}
+                        {{ libraryLabel }}
                     </span>
                     <span class="text-xs text-muted-foreground truncate w-full text-left leading-tight mt-0.5">
                         {{ displayName }}
@@ -73,22 +83,21 @@ const showCreateDialog = ref(false);
             }}</DropdownMenuLabel>
 
             <div class="max-h-48 overflow-y-auto custom-scrollbar">
-                <DropdownMenuItem
-                    v-for="lib in libraries"
-                    :key="lib.id"
-                    class="cursor-pointer flex items-center justify-between"
-                    @click="setActiveLibrary(lib.id)"
-                >
-                    <div class="flex items-center gap-2 overflow-hidden flex-1">
-                        <Avatar class="h-5 w-5 rounded-sm shrink-0">
-                            <AvatarFallback class="rounded-sm text-xs bg-primary text-primary-foreground">
-                                {{ lib.name.charAt(0).toUpperCase() }}
-                            </AvatarFallback>
-                        </Avatar>
-                        <span class="truncate">{{ lib.name }}</span>
-                    </div>
-                    <Check v-if="activeLibrary?.id === lib.id" class="w-4 h-4 text-foreground shrink-0" />
-                </DropdownMenuItem>
+                <DropdownMenuRadioGroup :model-value="activeLibrary?.id ?? ''" @update:model-value="setActiveLibrary(String($event))">
+                    <DropdownMenuRadioItem v-for="lib in libraries" :key="lib.id" :value="lib.id" class="cursor-pointer">
+                        <template #indicator-icon>
+                            <Check class="size-4 text-foreground" />
+                        </template>
+                        <div class="flex items-center gap-2 overflow-hidden flex-1">
+                            <Avatar class="h-5 w-5 rounded-sm shrink-0">
+                                <AvatarFallback class="rounded-sm text-xs bg-primary text-primary-foreground">
+                                    {{ lib.name.charAt(0).toUpperCase() }}
+                                </AvatarFallback>
+                            </Avatar>
+                            <span class="truncate">{{ lib.name }}</span>
+                        </div>
+                    </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
             </div>
 
             <DropdownMenuSeparator />

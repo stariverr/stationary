@@ -104,7 +104,7 @@ const submit = async () => {
         emit("changed");
         emit("update:open", false);
     } catch (cause) {
-        error.value = apiErrorMessage(cause);
+        error.value = apiErrorMessage(cause, t("common.load_error.hint"));
     } finally {
         isSaving.value = false;
     }

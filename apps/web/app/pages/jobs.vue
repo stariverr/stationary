@@ -7,6 +7,7 @@ import MediaEditorDialog from "@/components/MediaEditorDialog.vue";
 import PipelineInspector from "@/components/jobs/PipelineInspector.vue";
 import PipelineTable from "@/components/jobs/PipelineTable.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { apiErrorMessage } from "@/composables/useApi";
 import { useLibraryPipelines, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import { pipelineKeys } from "@/queries/keys";
 import { useQueryClient } from "@tanstack/vue-query";
@@ -51,7 +52,7 @@ const summary = computed(() => {
 });
 
 const actionFailed = (e: unknown) =>
-    toast.error(t("jobs.toast.action_failed"), { description: e instanceof Error ? e.message : undefined });
+    toast.error(t("jobs.toast.action_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
 
 const pausing = ref(false);
 async function togglePaused() {

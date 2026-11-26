@@ -25,7 +25,33 @@
         "media_assets": "미디어 에셋",
         "select_item": "{name} 선택",
         "clear_filters": "필터 지우기",
-        "clear_all": "선택 해제"
+        "clear_all": "선택 해제",
+        "loading": "불러오는 중…",
+        "library_unavailable": "라이브러리를 불러올 수 없음",
+        "no_library": "라이브러리 없음",
+        "clear_search": "검색 지우기",
+        "move_items_failed": "항목을 이동하지 못했습니다",
+        "link_media_failed": "게시물에 미디어를 연결하지 못했습니다",
+        "load_error": {
+            "hint": "연결 상태를 확인한 후 다시 시도하세요.",
+            "try_again": "다시 시도",
+            "libraries": "라이브러리를 불러오지 못했습니다.",
+            "media": "미디어를 불러오지 못했습니다.",
+            "posts": "게시물을 불러오지 못했습니다.",
+            "post": "이 게시물을 불러오지 못했습니다.",
+            "drafts": "초안 보관함을 불러오지 못했습니다.",
+            "tags": "태그를 불러오지 못했습니다.",
+            "trash": "휴지통을 불러오지 못했습니다."
+        },
+        "error_page": {
+            "unreachable_title": "서버에 연결할 수 없습니다",
+            "unreachable_desc": "Stationary가 서버에 연결하지 못했습니다. 연결 상태를 확인한 후 다시 시도하세요.",
+            "not_found_title": "페이지를 찾을 수 없습니다",
+            "not_found_desc": "링크가 잘못되었거나 페이지가 이동되었을 수 있습니다.",
+            "generic_title": "문제가 발생했습니다",
+            "generic_desc": "다시 시도하세요. 문제가 계속되면 페이지를 새로고침하세요.",
+            "home": "미디어 자산으로 이동"
+        }
     },
     "grid": {
         "showing_items": "{count}개 항목 표시",
@@ -35,7 +61,8 @@
         "view_options": "보기 설정",
         "aspect_ratio": "카드 비율",
         "card_size": "카드 크기",
-        "aspect_auto": "자동"
+        "aspect_auto": "자동",
+        "page_number": "페이지 번호"
     },
     "platforms": {
         "XHS": "샤오홍슈",
@@ -124,7 +151,10 @@
             "update_failed": "게시물 상세를 업데이트할 수 없습니다",
             "add_tag_failed": "태그를 추가할 수 없습니다",
             "remove_tag_failed": "태그를 삭제할 수 없습니다"
-        }
+        },
+        "loading": "게시물 불러오는 중…",
+        "not_found_desc": "이 게시물이 삭제되었거나 링크가 잘못되었을 수 있습니다.",
+        "back_to_posts": "게시물 목록으로 돌아가기"
     },
     "trash": {
         "title": "휴지통",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "선택한 파일을 하나의 미디어(원본 파일, 커버, 자막)로 합칩니다."
+        "merge_dialog_desc": "선택한 파일을 하나의 미디어(원본 파일, 커버, 자막)로 합칩니다.",
+        "search_empty": "일치하는 초안 파일이 없습니다",
+        "clear_search": "검색 지우기",
+        "toasts": {
+            "select_two_to_merge": "결합하려면 파일을 2개 이상 선택하세요."
+        },
+        "external_subtitle_file": "외부 자막 파일"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "동기화 상태",
             "all": "전체"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "{name} 폐기"
+        }
+    },
+    "auth": {
+        "show_password": "비밀번호 표시"
     }
 }

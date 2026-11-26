@@ -1,6 +1,6 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { useApiClient } from "@/composables/useApi";
+import { apiErrorStatus, useApiClient } from "@/composables/useApi";
 import { usePostStore } from "@/stores/posts";
 import type { ApiResponse } from "@/types/api";
 import type { ApiPostDetail, ApiPostListItem, MediaDetail, MediaType, Platform, Post, PostMedia, PostMediaPage } from "@/types/post";
@@ -105,6 +105,10 @@ export function usePostDetailQuery(postId: MaybeRefOrGetter<string | null>) {
         enabled: computed(() => !!toValue(postId)),
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
+        retry: (failureCount, error) => {
+            const status = apiErrorStatus(error);
+            return status !== 404 && status !== 400 && failureCount < 3;
+        },
         queryFn: async () => {
             const res = await api<ApiResponse<ApiPostDetail>>(`/post/detail/${toValue(postId)}`);
             if (!res?.data) throw new Error(res?.message || "Failed to load the post");

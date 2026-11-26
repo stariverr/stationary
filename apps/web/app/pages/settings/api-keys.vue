@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiErrorMessage } from "@/composables/useApi";
 import { useActiveLibrary } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 
@@ -29,10 +30,6 @@ interface ApiToken {
     library_id: string | null;
     expires_at: string | null;
     last_used_at: string | null;
-}
-
-interface FetchErrorLike {
-    data?: { message?: string };
 }
 
 const { t } = useI18n();
@@ -50,8 +47,6 @@ const newTokenLibraryId = ref("all");
 const newTokenExpiresIn = ref("0");
 const generatedToken = ref<string | null>(null);
 const justCopied = ref(false);
-
-const errorDescription = (err: unknown) => (err as FetchErrorLike)?.data?.message || "Unknown error occurred";
 
 const fetchTokens = async () => {
     isLoading.value = true;
@@ -88,7 +83,7 @@ const generateToken = async () => {
         }
     } catch (err) {
         console.error("Failed to generate token", err);
-        toast.error(t("settings.api_keys.err_generate"), { description: errorDescription(err) });
+        toast.error(t("settings.api_keys.err_generate"), { description: apiErrorMessage(err, t("common.load_error.hint")) });
     } finally {
         isGenerating.value = false;
     }
@@ -107,7 +102,7 @@ const revokeToken = async () => {
         }
     } catch (err) {
         console.error("Failed to revoke token", err);
-        toast.error(t("settings.api_keys.err_revoke"), { description: errorDescription(err) });
+        toast.error(t("settings.api_keys.err_revoke"), { description: apiErrorMessage(err, t("common.load_error.hint")) });
     } finally {
         isRevoking.value = null;
     }

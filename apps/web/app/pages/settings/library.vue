@@ -7,13 +7,10 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import LibraryAiBindings from "@/components/settings/LibraryAiBindings.vue";
+import { apiErrorMessage } from "@/composables/useApi";
 import { useActiveLibrary, useLibrariesQuery } from "@/queries/libraries";
 import type { ApiResponse } from "@/types/api";
 import type { LibraryPipelines, PipelineStatus } from "@/types/pipeline";
-
-interface FetchErrorLike {
-    data?: { message?: string };
-}
 
 const { t } = useI18n();
 const { libraries, activeLibraryId } = useActiveLibrary();
@@ -91,7 +88,7 @@ const regeneratePreviews = async () => {
     } catch (err) {
         console.error("Failed to regenerate previews", err);
         toast.error(t("settings.library_config.preview_regenerate_error"), {
-            description: (err as FetchErrorLike)?.data?.message || "Unknown error occurred",
+            description: apiErrorMessage(err, t("common.load_error.hint")),
         });
     } finally {
         isRegenerating.value = false;

@@ -396,7 +396,7 @@ async function handleSubmit() {
         }
     } catch (e: any) {
         toast.error(t("post.toast_create_failed", "Failed to create post"), {
-            description: apiErrorMessage(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     } finally {
         isSubmitting.value = false;

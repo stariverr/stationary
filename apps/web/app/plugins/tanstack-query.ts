@@ -1,8 +1,14 @@
 import type { DehydratedState, VueQueryPluginOptions } from "@tanstack/vue-query";
 import { VueQueryPlugin, QueryClient, hydrate, dehydrate, defaultShouldDehydrateQuery } from "@tanstack/vue-query";
+import { apiErrorStatus } from "@/composables/useApi";
 
 // The payload cannot carry Error instances, and their messages name internal API addresses.
 const SERVER_ERROR = { name: "Error", message: "The request failed while the server rendered the page." };
+
+const sanitizeServerError = (error: unknown) => {
+    const statusCode = apiErrorStatus(error);
+    return statusCode !== undefined ? { ...SERVER_ERROR, statusCode } : SERVER_ERROR;
+};
 
 export default defineNuxtPlugin((nuxt) => {
     const vueQueryState = useState<DehydratedState | null>("vue-query");
@@ -25,8 +31,8 @@ export default defineNuxtPlugin((nuxt) => {
                 shouldDehydrateQuery: (query) => defaultShouldDehydrateQuery(query) || query.state.status === "error",
             });
             for (const query of state.queries) {
-                if (query.state.error) query.state.error = SERVER_ERROR;
-                if (query.state.fetchFailureReason) query.state.fetchFailureReason = SERVER_ERROR;
+                if (query.state.error) query.state.error = sanitizeServerError(query.state.error);
+                if (query.state.fetchFailureReason) query.state.fetchFailureReason = sanitizeServerError(query.state.fetchFailureReason);
             }
             vueQueryState.value = state;
         });

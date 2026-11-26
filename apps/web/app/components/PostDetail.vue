@@ -7,6 +7,7 @@ import {
     Download,
     ExternalLink,
     FileImage,
+    FileX,
     Film,
     Layers,
     Link as LinkIcon,
@@ -24,6 +25,7 @@ import {
 import { FocusScope } from "reka-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import { usePostDetailQuery, usePostListQuery, usePostMediaQuery } from "@/queries/posts";
@@ -31,7 +33,7 @@ import { postKeys } from "@/queries/keys";
 import { usePostStore } from "@/stores/posts";
 import { storeToRefs } from "pinia";
 import { SWIPE_GAP_PX } from "@/composables/useSwipeNavigation";
-import { useApi } from "@/composables/useApi";
+import { apiErrorMessage, apiErrorStatus, useApi } from "@/composables/useApi";
 import type { ApiResponse } from "@/types/api";
 import {
     MediaType,
@@ -56,6 +58,11 @@ const queryClient = useQueryClient();
 const { posts } = usePostListQuery({ enabled: () => !!selectedPostId.value });
 const detailQuery = usePostDetailQuery(selectedPostId);
 const { isLoadingError: isPostLoadError, refetch: refetchPost } = detailQuery;
+const isPostNotFound = computed(() => {
+    if (!isPostLoadError.value) return false;
+    const status = apiErrorStatus(detailQuery.error.value);
+    return status === 404 || status === 400;
+});
 const listPost = computed(() => posts.value.find((post) => post.id === selectedPostId.value) ?? null);
 const selectedPost = computed(() => {
     const detailPost = detailQuery.data.value;
@@ -174,12 +181,6 @@ const postMediaListWithPreview = computed(() =>
     })),
 );
 
-const getErrorMessage = (error: unknown): string => {
-    if (error instanceof Error) return error.message;
-    if (typeof error === "string") return error;
-    return "";
-};
-
 const currentOriginal = computed(() => (currentMedia.value ? mainOriginal(currentMedia.value) : undefined));
 const isDownloading = ref(false);
 
@@ -200,7 +201,7 @@ const downloadCurrentMedia = async () => {
         link.rel = "noopener";
         link.click();
     } catch (error: unknown) {
-        toast.error(t("post_detail.toasts.download_failed"), { description: getErrorMessage(error) });
+        toast.error(t("post_detail.toasts.download_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     } finally {
         isDownloading.value = false;
     }
@@ -523,7 +524,7 @@ async function attachMediaIds(mediaIds: string[]) {
         await refreshPostData(postId);
         return true;
     } catch (error: unknown) {
-        toast.error(t("post_detail.toasts.attach_failed"), { description: getErrorMessage(error) });
+        toast.error(t("post_detail.toasts.attach_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     }
     return false;
 }
@@ -579,7 +580,7 @@ const handleShiftMedia = async (mediaId: string, direction: "left" | "right") =>
         toast.success(t("post_detail.toasts.reorder_success"));
         await refreshPostData(postId);
     } catch (error: unknown) {
-        toast.error(t("post_detail.toasts.reorder_failed"), { description: getErrorMessage(error) });
+        toast.error(t("post_detail.toasts.reorder_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     }
 };
 
@@ -597,7 +598,7 @@ const handleUnlinkMedia = async (mediaId: string) => {
         if (activeMediaId.value === mediaId) activeMediaId.value = null;
         await refreshPostData(postId);
     } catch (error: unknown) {
-        toast.error(t("post_detail.toasts.unlink_failed"), { description: getErrorMessage(error) });
+        toast.error(t("post_detail.toasts.unlink_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     }
 };
 
@@ -615,7 +616,7 @@ const handleTrashMedia = async (mediaId: string) => {
         if (activeMediaId.value === mediaId) activeMediaId.value = null;
         await refreshPostData(postId);
     } catch (error: unknown) {
-        toast.error(t("post_detail.toasts.trash_failed"), { description: getErrorMessage(error) });
+        toast.error(t("post_detail.toasts.trash_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     }
 };
 
@@ -974,151 +975,146 @@ const confirmTrashMedia = async () => {
                     </div>
                 </header>
 
-                <!-- Segmented Tabs Switcher (Vercel / Linear style) -->
-                <div class="px-5 py-2.5 shrink-0 select-none border-b bg-background">
-                    <div class="bg-muted/70 p-0.5 rounded-lg flex items-center border">
-                        <button
-                            type="button"
-                            @click="activeTab = 'details'"
-                            class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
-                            :class="[
-                                activeTab === 'details'
-                                    ? 'bg-background text-foreground shadow-2xs'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            ]"
-                        >
-                            {{ $t("common.post_info") }}
-                        </button>
-                        <button
-                            type="button"
-                            @click="activeTab = 'management'"
-                            class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
-                            :class="[
-                                activeTab === 'management'
-                                    ? 'bg-background text-foreground shadow-2xs'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            ]"
-                        >
-                            {{ $t("post_detail.show_media_browser") }}
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Tab 1: Embedded details flow -->
-                <div
-                    v-show="activeTab === 'details'"
-                    class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-background text-foreground"
+                <Tabs
+                    :model-value="activeTab"
+                    class="flex min-h-0 flex-1 flex-col gap-0"
+                    @update:model-value="activeTab = $event as 'details' | 'management'"
                 >
-                    <PostSyncProblems
-                        v-if="selectedPost"
-                        :post="selectedPost"
-                        :media="postMediaList"
-                        @edit="openMediaEditor"
-                        @retried="refreshPostData(selectedPost.id)"
-                    />
-
-                    <!-- Playlist Swiper (Linear / Apple style inspector row) -->
-                    <section v-if="postMediaList.length" class="space-y-3" aria-labelledby="post-media-heading">
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="flex min-w-0 items-center gap-2">
-                                <Layers class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                <h3 id="post-media-heading" class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    {{ $t("common.media_assets") }}
-                                </h3>
-                                <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
-                                    {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
-                                </span>
-                            </div>
-                            <button
-                                type="button"
-                                class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-foreground underline-offset-2 hover:underline"
-                                @click="activeTab = 'management'"
-                            >
-                                <ListFilter class="h-3.5 w-3.5" />
-                                <span>{{ $t("post_detail.show_media_browser") }}</span>
-                            </button>
-                        </div>
-
-                        <!-- Sleek Horizontal Swiper Cards -->
-                        <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none select-none -mx-1 px-1">
-                            <button
-                                v-for="item in postMediaListWithPreview"
-                                :key="item.id"
-                                type="button"
-                                class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-all duration-150 cursor-pointer relative group/media-card"
-                                :class="[
-                                    activeMediaId === item.id
-                                        ? 'border-primary bg-accent ring-1 ring-primary/20'
-                                        : 'border-border bg-card hover:bg-accent hover:border-foreground/20',
-                                ]"
-                                @click="selectMedia(item.id)"
-                            >
-                                <!-- Card Thumbnail -->
-                                <div class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border">
-                                    <img
-                                        v-if="item.previewUrl"
-                                        :src="item.previewUrl"
-                                        class="w-full h-full object-cover transition-transform duration-200 group-hover/media-card:scale-105"
-                                        loading="lazy"
-                                    />
-                                    <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground bg-muted">
-                                        <component
-                                            :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
-                                            class="w-3.5 h-3.5"
-                                        />
-                                    </div>
-                                </div>
-
-                                <!-- Card Metadata Text -->
-                                <div class="min-w-0 space-y-0.5 pl-0.5">
-                                    <h5
-                                        class="text-xs font-semibold truncate leading-tight tracking-tight"
-                                        :class="[activeMediaId === item.id ? 'text-foreground' : 'text-foreground']"
-                                    >
-                                        {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
-                                    </h5>
-                                    <div class="flex items-center justify-between text-xs font-mono text-muted-foreground font-medium">
-                                        <span>#{{ item.position + 1 }}</span>
-                                        <span class="text-xs font-bold text-muted-foreground">
-                                            {{ formatMediaType(item.type) }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </button>
-                        </div>
-                    </section>
-                    <div v-else class="border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-                        {{ $t("post_detail.manage.no_media_attached") }}
+                    <div class="px-5 py-2.5 shrink-0 select-none border-b bg-background">
+                        <TabsList class="h-8 w-full border">
+                            <TabsTrigger value="details" class="cursor-pointer text-xs">
+                                {{ $t("common.post_info") }}
+                            </TabsTrigger>
+                            <TabsTrigger value="management" class="cursor-pointer text-xs">
+                                {{ $t("post_detail.show_media_browser") }}
+                            </TabsTrigger>
+                        </TabsList>
                     </div>
 
-                    <div v-if="postMediaList.length" class="h-[1px] bg-muted/50" />
+                    <!-- Tab 1: Embedded details flow -->
+                    <TabsContent
+                        value="details"
+                        force-mount
+                        class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-background text-foreground data-[state=inactive]:hidden"
+                    >
+                        <PostSyncProblems
+                            v-if="selectedPost"
+                            :post="selectedPost"
+                            :media="postMediaList"
+                            @edit="openMediaEditor"
+                            @retried="refreshPostData(selectedPost.id)"
+                        />
 
-                    <!-- Post Info Cards -->
-                    <PostDetailInfo :post="selectedPost" />
-                </div>
+                        <!-- Playlist Swiper (Linear / Apple style inspector row) -->
+                        <section v-if="postMediaList.length" class="space-y-3" aria-labelledby="post-media-heading">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <Layers class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                    <h3
+                                        id="post-media-heading"
+                                        class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                                    >
+                                        {{ $t("common.media_assets") }}
+                                    </h3>
+                                    <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
+                                        {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-foreground underline-offset-2 hover:underline"
+                                    @click="activeTab = 'management'"
+                                >
+                                    <ListFilter class="h-3.5 w-3.5" />
+                                    <span>{{ $t("post_detail.show_media_browser") }}</span>
+                                </button>
+                            </div>
 
-                <!-- Tab 2: Advanced Media Browser Management -->
-                <div v-show="activeTab === 'management'" class="flex-1 min-h-0 p-5 flex flex-col bg-background text-foreground">
-                    <PostMediaBrowser
-                        :list="postMediaList"
-                        :active-media-id="activeMediaId"
-                        :is-loading="isLoadingMediaList"
-                        :total="mediaTotal"
-                        :page="mediaPage"
-                        :total-pages="mediaTotalPages"
-                        @select-media="selectMedia"
-                        @prev-page="mediaPage--"
-                        @next-page="mediaPage++"
-                        @search-change="(value) => filterMedia({ keyword: value })"
-                        @type-change="(value) => filterMedia({ type: value })"
-                        @upload-media="isCreateMediaOpen = true"
-                        @link-orphan="isOrphanPickerOpen = true"
-                        @shift-media="handleShiftMedia"
-                        @unlink-media="requestUnlinkMedia"
-                        @trash-media="requestTrashMedia"
-                        @edit-media="openMediaEditor"
-                    />
-                </div>
+                            <!-- Sleek Horizontal Swiper Cards -->
+                            <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none select-none -mx-1 px-1">
+                                <button
+                                    v-for="item in postMediaListWithPreview"
+                                    :key="item.id"
+                                    type="button"
+                                    class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-all duration-150 cursor-pointer relative group/media-card"
+                                    :class="[
+                                        activeMediaId === item.id
+                                            ? 'border-primary bg-accent ring-1 ring-primary/20'
+                                            : 'border-border bg-card hover:bg-accent hover:border-foreground/20',
+                                    ]"
+                                    @click="selectMedia(item.id)"
+                                >
+                                    <!-- Card Thumbnail -->
+                                    <div class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border">
+                                        <img
+                                            v-if="item.previewUrl"
+                                            :src="item.previewUrl"
+                                            class="w-full h-full object-cover transition-transform duration-200 group-hover/media-card:scale-105"
+                                            loading="lazy"
+                                        />
+                                        <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground bg-muted">
+                                            <component
+                                                :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
+                                                class="w-3.5 h-3.5"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <!-- Card Metadata Text -->
+                                    <div class="min-w-0 space-y-0.5 pl-0.5">
+                                        <h5
+                                            class="text-xs font-semibold truncate leading-tight tracking-tight"
+                                            :class="[activeMediaId === item.id ? 'text-foreground' : 'text-foreground']"
+                                        >
+                                            {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
+                                        </h5>
+                                        <div class="flex items-center justify-between text-xs font-mono text-muted-foreground font-medium">
+                                            <span>#{{ item.position + 1 }}</span>
+                                            <span class="text-xs font-bold text-muted-foreground">
+                                                {{ formatMediaType(item.type) }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </button>
+                            </div>
+                        </section>
+                        <div v-else class="border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                            {{ $t("post_detail.manage.no_media_attached") }}
+                        </div>
+
+                        <div v-if="postMediaList.length" class="h-[1px] bg-muted/50" />
+
+                        <!-- Post Info Cards -->
+                        <PostDetailInfo :post="selectedPost" />
+                    </TabsContent>
+
+                    <!-- Tab 2: Advanced Media Browser Management -->
+                    <TabsContent
+                        value="management"
+                        force-mount
+                        class="flex-1 min-h-0 p-5 flex flex-col bg-background text-foreground data-[state=inactive]:hidden"
+                    >
+                        <PostMediaBrowser
+                            :list="postMediaList"
+                            :active-media-id="activeMediaId"
+                            :is-loading="isLoadingMediaList"
+                            :total="mediaTotal"
+                            :page="mediaPage"
+                            :total-pages="mediaTotalPages"
+                            @select-media="selectMedia"
+                            @prev-page="mediaPage--"
+                            @next-page="mediaPage++"
+                            @search-change="(value) => filterMedia({ keyword: value })"
+                            @type-change="(value) => filterMedia({ type: value })"
+                            @upload-media="isCreateMediaOpen = true"
+                            @link-orphan="isOrphanPickerOpen = true"
+                            @shift-media="handleShiftMedia"
+                            @unlink-media="requestUnlinkMedia"
+                            @trash-media="requestTrashMedia"
+                            @edit-media="openMediaEditor"
+                        />
+                    </TabsContent>
+                </Tabs>
             </section>
         </div>
     </FocusScope>
@@ -1138,7 +1134,17 @@ const confirmTrashMedia = async () => {
                     <X />
                 </Button>
             </header>
-            <LoadError v-if="isPostLoadError" class="flex-1" :message="$t('common.load_error.post')" @retry="refetchPost()" />
+            <div v-if="isPostNotFound" role="alert" class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+                <FileX class="size-6 text-muted-foreground" aria-hidden="true" />
+                <div class="space-y-1">
+                    <p class="text-sm font-semibold text-foreground">{{ $t("common.post_not_found") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ $t("post_detail.not_found_desc") }}</p>
+                </div>
+                <Button variant="outline" size="sm" @click="closeDetail">
+                    {{ $t("post_detail.back_to_posts") }}
+                </Button>
+            </div>
+            <LoadError v-else-if="isPostLoadError" class="flex-1" :message="$t('common.load_error.post')" @retry="refetchPost()" />
             <div v-else role="status" class="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
                 <Loader2 class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 {{ $t("post_detail.loading") }}

@@ -38,13 +38,13 @@ export function useLibrariesQuery() {
  */
 export function useActiveLibrary() {
     const store = useLibraryStore();
-    const { data, isLoading } = useLibrariesQuery();
+    const { data, isLoading, isLoadingError } = useLibrariesQuery();
 
     const libraries = computed(() => data.value ?? []);
     const activeLibrary = computed(() => libraries.value.find((l) => l.id === store.selectedLibraryId) ?? libraries.value[0] ?? null);
     const activeLibraryId = computed(() => (data.value ? (activeLibrary.value?.id ?? null) : store.selectedLibraryId));
 
-    return { libraries, activeLibrary, activeLibraryId, isLoading, setActiveLibrary: store.setActiveLibrary };
+    return { libraries, activeLibrary, activeLibraryId, isLoading, isLoadingError, setActiveLibrary: store.setActiveLibrary };
 }
 
 /** `aiLanguage` (BCP 47) is the language AI image descriptions are written in, normally the UI locale. */

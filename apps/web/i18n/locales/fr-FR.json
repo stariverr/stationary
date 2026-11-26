@@ -25,7 +25,33 @@
         "media_assets": "Médias",
         "select_item": "Sélectionner {name}",
         "clear_filters": "Effacer les filtres",
-        "clear_all": "Effacer la sélection"
+        "clear_all": "Effacer la sélection",
+        "loading": "Chargement…",
+        "library_unavailable": "Bibliothèques indisponibles",
+        "no_library": "Aucune bibliothèque",
+        "clear_search": "Effacer la recherche",
+        "move_items_failed": "Impossible de déplacer les éléments",
+        "link_media_failed": "Impossible de lier le média à la publication",
+        "load_error": {
+            "hint": "Vérifiez votre connexion, puis réessayez.",
+            "try_again": "Réessayer",
+            "libraries": "Impossible de charger vos bibliothèques.",
+            "media": "Impossible de charger les médias.",
+            "posts": "Impossible de charger les publications.",
+            "post": "Impossible de charger cette publication.",
+            "drafts": "Impossible de charger la boîte à brouillons.",
+            "tags": "Impossible de charger les étiquettes.",
+            "trash": "Impossible de charger la corbeille."
+        },
+        "error_page": {
+            "unreachable_title": "Serveur inaccessible",
+            "unreachable_desc": "Stationary n'a pas pu se connecter à son serveur. Vérifiez votre connexion, puis réessayez.",
+            "not_found_title": "Page introuvable",
+            "not_found_desc": "Ce lien est peut-être rompu ou la page a été déplacée.",
+            "generic_title": "Une erreur s'est produite",
+            "generic_desc": "Réessayez. Si le problème persiste, rechargez la page.",
+            "home": "Aller aux ressources multimédias"
+        }
     },
     "grid": {
         "showing_items": "Affichage de {count} éléments",
@@ -35,7 +61,8 @@
         "view_options": "Options d'affichage",
         "aspect_ratio": "Proportion",
         "card_size": "Taille de carte",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Numéro de page"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -124,7 +151,10 @@
             "update_failed": "Impossible de mettre à jour les détails de la publication",
             "add_tag_failed": "Impossible d’ajouter le tag",
             "remove_tag_failed": "Impossible de supprimer le tag"
-        }
+        },
+        "loading": "Chargement de la publication…",
+        "not_found_desc": "Cette publication a peut-être été supprimée ou le lien est incorrect.",
+        "back_to_posts": "Retour aux publications"
     },
     "trash": {
         "title": "Corbeille",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "Combinez les fichiers sélectionnés en un seul média : fichiers originaux, couverture et sous-titres."
+        "merge_dialog_desc": "Combinez les fichiers sélectionnés en un seul média : fichiers originaux, couverture et sous-titres.",
+        "search_empty": "Aucun fichier brouillon correspondant trouvé",
+        "clear_search": "Effacer la recherche",
+        "toasts": {
+            "select_two_to_merge": "Sélectionnez au moins 2 fichiers à combiner."
+        },
+        "external_subtitle_file": "Fichier de sous-titres externe"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "État de synchronisation",
             "all": "Tous"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "Révoquer {name}"
+        }
+    },
+    "auth": {
+        "show_password": "Afficher le mot de passe"
     }
 }

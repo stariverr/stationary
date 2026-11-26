@@ -13,6 +13,7 @@ import { useQueuePostAi, useRetryPostSync } from "@/queries/posts";
 import { canRetry } from "@/utils/source-errors";
 import type { Post, PostMedia } from "@/types/post";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { apiErrorMessage } from "@/composables/useApi";
 
 const props = withDefaults(
     defineProps<{
@@ -101,9 +102,9 @@ async function handleLinkToPost() {
             void queryClient.invalidateQueries({ queryKey: postKeys.all });
             emit("moved");
         }
-    } catch (e: any) {
-        toast.error("Failed to link media to post", {
-            description: e.message || String(e),
+    } catch (e: unknown) {
+        toast.error(t("common.link_media_failed"), {
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     } finally {
         isLinking.value = false;
@@ -257,32 +258,6 @@ const handleTargetChange = (value: AcceptableValue) => {
     }
 };
 
-interface FetchErrorLike {
-    data?: {
-        message?: string;
-        error?: string;
-    };
-    response?: {
-        _data?: {
-            message?: string;
-            error?: string;
-        };
-    };
-    message?: string;
-}
-
-const getMoveErrorDescription = (e: unknown) => {
-    const err = e as FetchErrorLike;
-    return (
-        err?.data?.message ||
-        err?.data?.error ||
-        err?.response?._data?.message ||
-        err?.response?._data?.error ||
-        err?.message ||
-        "Something went wrong while moving the selected items."
-    );
-};
-
 const handleMove = async () => {
     if (itemCount.value === 0 || isMoving.value) return;
 
@@ -305,8 +280,8 @@ const handleMove = async () => {
         });
         emit("moved");
     } catch (e: unknown) {
-        toast.error("Failed to move items", {
-            description: getMoveErrorDescription(e),
+        toast.error(t("common.move_items_failed"), {
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     } finally {
         isMoving.value = false;

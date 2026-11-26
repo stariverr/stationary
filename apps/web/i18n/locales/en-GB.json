@@ -25,7 +25,33 @@
         "media_assets": "Media Assets",
         "select_item": "Select {name}",
         "clear_filters": "Clear filters",
-        "clear_all": "Clear Selection"
+        "clear_all": "Clear Selection",
+        "loading": "Loading…",
+        "library_unavailable": "Libraries unavailable",
+        "no_library": "No library",
+        "clear_search": "Clear search",
+        "move_items_failed": "Failed to move items",
+        "link_media_failed": "Failed to link media to post",
+        "load_error": {
+            "hint": "Check your connection, then try again.",
+            "try_again": "Try again",
+            "libraries": "Couldn't load your libraries.",
+            "media": "Couldn't load media.",
+            "posts": "Couldn't load posts.",
+            "post": "Couldn't load this post.",
+            "drafts": "Couldn't load the draft box.",
+            "tags": "Couldn't load tags.",
+            "trash": "Couldn't load the recycle bin."
+        },
+        "error_page": {
+            "unreachable_title": "Can't reach the server",
+            "unreachable_desc": "Stationary couldn't connect to its server. Check your connection, then try again.",
+            "not_found_title": "Page not found",
+            "not_found_desc": "This link may be broken, or the page may have moved.",
+            "generic_title": "Something went wrong",
+            "generic_desc": "Try again. If it keeps happening, reload the page.",
+            "home": "Go to Media Assets"
+        }
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -35,7 +61,8 @@
         "view_options": "Display Options",
         "aspect_ratio": "Aspect Ratio",
         "card_size": "Card Size",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Page number"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -52,6 +79,9 @@
             "other_title": "System Tools",
             "other_desc": "System maintenance and recovery utilities.",
             "other_empty": "No other settings currently available."
+        },
+        "api_keys": {
+            "revoke_named": "Revoke {name}"
         }
     },
     "media": {
@@ -221,7 +251,10 @@
             "update_failed": "Could not update post details",
             "add_tag_failed": "Could not add tag",
             "remove_tag_failed": "Could not remove tag"
-        }
+        },
+        "loading": "Loading post…",
+        "not_found_desc": "This post may have been deleted, or the link may be incorrect.",
+        "back_to_posts": "Back to Posts"
     },
     "trash": {
         "title": "Bin",
@@ -303,7 +336,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "Combine the selected files into one media: its original files, a cover and captions."
+        "merge_dialog_desc": "Combine the selected files into one media: its original files, a cover and captions.",
+        "search_empty": "No matching draft files found",
+        "clear_search": "Clear Search",
+        "toasts": {
+            "select_two_to_merge": "Select at least 2 files to combine."
+        },
+        "external_subtitle_file": "External subtitle file"
     },
     "sync": {
         "status": {
@@ -340,5 +379,8 @@
             "label": "Sync status",
             "all": "All"
         }
+    },
+    "auth": {
+        "show_password": "Show password"
     }
 }

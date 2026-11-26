@@ -25,7 +25,33 @@
         "media_assets": "Medienelemente",
         "select_item": "{name} auswählen",
         "clear_filters": "Filter zurücksetzen",
-        "clear_all": "Auswahl aufheben"
+        "clear_all": "Auswahl aufheben",
+        "loading": "Wird geladen…",
+        "library_unavailable": "Bibliotheken nicht verfügbar",
+        "no_library": "Keine Bibliothek",
+        "clear_search": "Suche löschen",
+        "move_items_failed": "Elemente konnten nicht verschoben werden",
+        "link_media_failed": "Medien konnten nicht mit dem Beitrag verknüpft werden",
+        "load_error": {
+            "hint": "Prüfe deine Verbindung und versuche es erneut.",
+            "try_again": "Erneut versuchen",
+            "libraries": "Bibliotheken konnten nicht geladen werden.",
+            "media": "Medien konnten nicht geladen werden.",
+            "posts": "Beiträge konnten nicht geladen werden.",
+            "post": "Dieser Beitrag konnte nicht geladen werden.",
+            "drafts": "Entwürfe konnten nicht geladen werden.",
+            "tags": "Tags konnten nicht geladen werden.",
+            "trash": "Papierkorb konnte nicht geladen werden."
+        },
+        "error_page": {
+            "unreachable_title": "Server nicht erreichbar",
+            "unreachable_desc": "Stationary konnte keine Verbindung zum Server herstellen. Prüfe deine Verbindung und versuche es erneut.",
+            "not_found_title": "Seite nicht gefunden",
+            "not_found_desc": "Dieser Link ist möglicherweise defekt oder die Seite wurde verschoben.",
+            "generic_title": "Etwas ist schiefgelaufen",
+            "generic_desc": "Versuche es erneut. Wenn das Problem weiterhin auftritt, lade die Seite neu.",
+            "home": "Zu den Medienelementen"
+        }
     },
     "grid": {
         "showing_items": "Zeige {count} Elemente",
@@ -35,7 +61,8 @@
         "view_options": "Anzeigeoptionen",
         "aspect_ratio": "Seitenverhältnis",
         "card_size": "Kartengröße",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Seitenzahl"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -124,7 +151,10 @@
             "update_failed": "Beitragsdetails konnten nicht aktualisiert werden",
             "add_tag_failed": "Tag konnte nicht hinzugefügt werden",
             "remove_tag_failed": "Tag konnte nicht entfernt werden"
-        }
+        },
+        "loading": "Beitrag wird geladen…",
+        "not_found_desc": "Dieser Beitrag wurde möglicherweise gelöscht oder der Link ist falsch.",
+        "back_to_posts": "Zurück zu den Beiträgen"
     },
     "trash": {
         "title": "Papierkorb",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "Füge die ausgewählten Dateien zu einem Medium zusammen: Originaldateien, Cover und Untertitel."
+        "merge_dialog_desc": "Füge die ausgewählten Dateien zu einem Medium zusammen: Originaldateien, Cover und Untertitel.",
+        "search_empty": "Keine passenden Entwurfsdateien gefunden",
+        "clear_search": "Suche löschen",
+        "toasts": {
+            "select_two_to_merge": "Wähle mindestens 2 Dateien zum Zusammenführen aus."
+        },
+        "external_subtitle_file": "Externe Untertiteldatei"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "Synchronisierungsstatus",
             "all": "Alle"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "{name} widerrufen"
+        }
+    },
+    "auth": {
+        "show_password": "Passwort anzeigen"
     }
 }

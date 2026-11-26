@@ -339,7 +339,7 @@ async function handleCommitSingle(draft: DraftFileItem) {
         selectedFileIds.value = selectedFileIds.value.filter((id) => id !== draft.id);
         toast.success(t("draft_box.toasts.import_success", { count: 1 }));
     } catch (e: unknown) {
-        toast.error(t("draft_box.toasts.commit_failed"), { description: apiErrorMessage(e) });
+        toast.error(t("draft_box.toasts.commit_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
     }
 }
 
@@ -369,7 +369,7 @@ async function handleCommitSeparate() {
         clearSelection();
         toast.success(t("draft_box.toasts.import_success", { count: drafts.length }));
     } catch (e: unknown) {
-        toast.error(t("draft_box.toasts.commit_failed"), { description: apiErrorMessage(e) });
+        toast.error(t("draft_box.toasts.commit_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
     }
 }
 
@@ -377,7 +377,7 @@ async function handleCommitSeparate() {
 function openMergeSetup() {
     if (selectedFileIds.value.length < 2) {
         toast.info(t("draft_box.toasts.choose_media_type"), {
-            description: "请至少选择 2 个文件进行合并。",
+            description: t("draft_box.toasts.select_two_to_merge"),
         });
         return;
     }
@@ -416,8 +416,7 @@ async function confirmDelete() {
         }
         isDeleteDialogOpen.value = false;
     } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        toast.error(t("draft_box.toasts.delete_files_failed"), { description: msg });
+        toast.error(t("draft_box.toasts.delete_files_failed"), { description: apiErrorMessage(e, t("common.load_error.hint")) });
     } finally {
         isDeleting.value = false;
     }
@@ -536,11 +535,11 @@ onUnmounted(() => {
             <!-- State A: Browsing Mode (Full width for category tabs + select-all / view switcher) -->
             <div
                 v-if="selectedFileIds.length === 0"
-                class="px-4 sm:px-6 h-12 border-b bg-background flex items-center justify-between gap-4 shrink-0 select-none"
+                class="px-4 sm:px-6 min-h-12 border-b bg-background flex flex-wrap items-center justify-between gap-x-4 shrink-0 select-none"
             >
                 <Tabs
                     :model-value="selectedCategory"
-                    class="h-full min-w-0"
+                    class="h-12 max-w-full min-w-0"
                     @update:model-value="selectedCategory = $event as typeof selectedCategory"
                 >
                     <TabsList variant="line" class="w-full">
@@ -557,7 +556,7 @@ onUnmounted(() => {
                 </Tabs>
 
                 <!-- Right: Select All & View Switcher -->
-                <div class="flex items-center gap-3 sm:gap-4 shrink-0 text-xs font-semibold">
+                <div class="flex items-center gap-3 sm:gap-4 shrink-0 py-1.5 text-xs font-semibold">
                     <div
                         v-if="filteredDraftFiles.length > 0"
                         class="flex items-center gap-2 select-none cursor-pointer group whitespace-nowrap"
@@ -763,9 +762,11 @@ onUnmounted(() => {
                     </div>
 
                     <div v-if="searchQuery">
-                        <h2 class="text-sm font-semibold text-foreground tracking-tight">未找到匹配的草稿文件</h2>
+                        <h2 class="text-sm font-semibold text-foreground tracking-tight">{{ $t("draft_box.search_empty") }}</h2>
                         <p class="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed">“{{ searchQuery }}”</p>
-                        <Button size="sm" variant="outline" class="mt-4 text-xs" @click="searchQuery = ''">清除搜索</Button>
+                        <Button size="sm" variant="outline" class="mt-4 text-xs" @click="searchQuery = ''">{{
+                            $t("draft_box.clear_search")
+                        }}</Button>
                     </div>
 
                     <div v-else class="flex flex-col items-center">
@@ -1124,7 +1125,7 @@ onUnmounted(() => {
                         <FileText class="w-6 h-6" />
                     </div>
                     <span class="font-semibold text-foreground">{{ previewItem.name }}</span>
-                    <span class="text-muted-foreground text-xs">外挂字幕文件</span>
+                    <span class="text-muted-foreground text-xs">{{ $t("draft_box.external_subtitle_file") }}</span>
                 </div>
                 <div v-else class="py-12 text-center text-muted-foreground text-xs">
                     <FileText class="w-12 h-12 mx-auto mb-2 opacity-50" />

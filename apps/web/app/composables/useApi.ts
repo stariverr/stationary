@@ -15,9 +15,23 @@ export const useApi = <T>(request: string, opts?: ApiFetchOptions) => {
     return useNuxtApp().$api<T, string, AnyServerRouteMethod>(request, opts);
 };
 
-/** The message the API sent with a failed request (e.g. why a draft does not fit its media type), else the error's own. */
-export const apiErrorMessage = (error: unknown): string => {
-    const message = (error as { data?: { message?: unknown } } | null)?.data?.message;
-    if (typeof message === "string" && message) return message;
-    return error instanceof Error ? error.message : String(error);
+/** The HTTP status of a failed `$api` call, if the server answered. */
+export const apiErrorStatus = (error: unknown): number | undefined => {
+    const e = error as { statusCode?: unknown; status?: unknown; response?: { status?: unknown } } | null;
+    const status = e?.statusCode ?? e?.status ?? e?.response?.status;
+    return typeof status === "number" ? status : undefined;
+};
+
+/**
+ * User-facing description for a failed API call: returns the server's message only for 4xx responses
+ * (validation / conflict), otherwise returns the translated `fallback` recovery hint.
+ */
+export const apiErrorMessage = (error: unknown, fallback: string): string => {
+    const status = apiErrorStatus(error);
+    if (status !== undefined && status >= 400 && status < 500) {
+        const e = error as { data?: { message?: unknown }; response?: { _data?: { message?: unknown } } } | null;
+        const message = e?.data?.message ?? e?.response?._data?.message;
+        if (typeof message === "string" && message) return message;
+    }
+    return fallback;
 };

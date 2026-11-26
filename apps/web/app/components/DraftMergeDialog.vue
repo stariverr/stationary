@@ -88,7 +88,7 @@ async function handleCommitMerge() {
         });
     } catch (e: unknown) {
         toast.error(t("draft_box.toasts.merge_failed"), {
-            description: apiErrorMessage(e),
+            description: apiErrorMessage(e, t("common.load_error.hint")),
         });
     }
 }

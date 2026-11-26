@@ -96,7 +96,13 @@
             "generic_title": "Something went wrong",
             "generic_desc": "Try again. If it keeps happening, reload the page.",
             "home": "Go to Media Assets"
-        }
+        },
+        "loading": "Loading…",
+        "library_unavailable": "Libraries unavailable",
+        "no_library": "No library",
+        "clear_search": "Clear search",
+        "move_items_failed": "Failed to move items",
+        "link_media_failed": "Failed to link media to post"
     },
     "grid": {
         "showing_items": "Showing {count} items",
@@ -833,7 +839,8 @@
             "merge_success": "Merged media created",
             "merge_success_desc": "Successfully imported \"{title}\" into your library.",
             "merge_failed": "Failed to commit merged media",
-            "unsupported_files_kept": "{count} file(s) kept in the Draft Box"
+            "unsupported_files_kept": "{count} file(s) kept in the Draft Box",
+            "select_two_to_merge": "Select at least 2 files to combine."
         },
         "view_in_drafts": "View in Drafts",
         "total_size": "Total Size",
@@ -873,7 +880,8 @@
             "toggle_panel": "Inspector Panel",
             "fullscreen": "Fullscreen Gallery",
             "selected_files": "Selected Files ({count})"
-        }
+        },
+        "external_subtitle_file": "External subtitle file"
     },
     "auth": {
         "welcome_back": "Welcome Back",
@@ -1081,7 +1089,9 @@
             "remove_tag_failed": "Could not remove tag",
             "download_failed": "Download failed"
         },
-        "loading": "Loading post…"
+        "loading": "Loading post…",
+        "not_found_desc": "This post may have been deleted, or the link may be incorrect.",
+        "back_to_posts": "Back to Posts"
     },
     "jobs": {
         "nav_title": "Background Tasks",

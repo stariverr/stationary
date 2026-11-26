@@ -6,6 +6,7 @@ import { toast } from "vue-sonner";
 import type { ApiPostDetail, Post } from "@/types/post";
 import { usePostDetailQuery, useReplacePostTags, useUpdatePostInfo } from "@/queries/posts";
 import { postKeys } from "@/queries/keys";
+import { apiErrorMessage } from "@/composables/useApi";
 
 const props = withDefaults(
     defineProps<{
@@ -75,10 +76,10 @@ const handleRemoveTag = async (tagToRemove: string) => {
 
     try {
         await replacePostTags({ id: props.post.id, tags: nextTags });
-    } catch (error: any) {
+    } catch (error: unknown) {
         props.post.tags = previousTags;
         if (cachedPost) queryClient.setQueryData(postKeys.detail(props.post.id), cachedPost);
-        toast.error(t("post_detail.toasts.remove_tag_failed"), { description: error.message || String(error) });
+        toast.error(t("post_detail.toasts.remove_tag_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     }
 };
 
@@ -91,10 +92,10 @@ const handleAddTag = async (tagToAdd: string) => {
 
     try {
         await replacePostTags({ id: props.post.id, tags: nextTags });
-    } catch (error: any) {
+    } catch (error: unknown) {
         props.post.tags = previousTags;
         if (cachedPost) queryClient.setQueryData(postKeys.detail(props.post.id), cachedPost);
-        toast.error(t("post_detail.toasts.add_tag_failed"), { description: error.message || String(error) });
+        toast.error(t("post_detail.toasts.add_tag_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     }
 };
 
@@ -110,8 +111,8 @@ const saveEditing = async () => {
         });
         toast.success(t("post_detail.toasts.update_success"));
         isEditing.value = false;
-    } catch (error: any) {
-        toast.error(t("post_detail.toasts.update_failed"), { description: error.message || String(error) });
+    } catch (error: unknown) {
+        toast.error(t("post_detail.toasts.update_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
     } finally {
         isSaving.value = false;
     }

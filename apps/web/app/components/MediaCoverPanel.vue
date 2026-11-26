@@ -92,7 +92,7 @@ const handleRetry = async () => {
         toast.success(t("media.editor.source_retried"));
         emit("changed");
     } catch (err) {
-        toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(err) });
+        toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(err, t("common.load_error.hint")) });
     } finally {
         isRetrying.value = false;
     }

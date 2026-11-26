@@ -96,7 +96,13 @@
             "generic_title": "出了点问题",
             "generic_desc": "请重试。如果问题持续出现，请刷新页面。",
             "home": "前往媒体素材"
-        }
+        },
+        "loading": "加载中…",
+        "library_unavailable": "无法加载媒体库",
+        "no_library": "暂无媒体库",
+        "clear_search": "清除搜索",
+        "move_items_failed": "移动项目失败",
+        "link_media_failed": "关联媒体到帖子失败"
     },
     "grid": {
         "showing_items": "显示 {count} 项",
@@ -833,7 +839,8 @@
             "merge_success": "合并媒体已创建",
             "merge_success_desc": "成功将 “{title}” 导入到您的媒体库中。",
             "merge_failed": "提交合并媒体失败",
-            "unsupported_files_kept": "有 {count} 个文件被保留在草稿箱中"
+            "unsupported_files_kept": "有 {count} 个文件被保留在草稿箱中",
+            "select_two_to_merge": "请至少选择 2 个文件进行合并。"
         },
         "view_in_drafts": "前往草稿箱",
         "total_size": "总容量",
@@ -873,7 +880,8 @@
             "toggle_panel": "检查器面板",
             "fullscreen": "全屏画廊",
             "selected_files": "已勾选文件 ({count})"
-        }
+        },
+        "external_subtitle_file": "外挂字幕文件"
     },
     "auth": {
         "welcome_back": "欢迎回来",
@@ -1081,7 +1089,9 @@
             "remove_tag_failed": "无法移除标签",
             "download_failed": "下载失败"
         },
-        "loading": "正在加载帖子…"
+        "loading": "正在加载帖子…",
+        "not_found_desc": "该帖子可能已被删除，或链接有误。",
+        "back_to_posts": "返回帖子列表"
     },
     "jobs": {
         "nav_title": "后台任务",

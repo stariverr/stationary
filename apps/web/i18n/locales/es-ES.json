@@ -25,7 +25,33 @@
         "media_assets": "Archivos multimedia",
         "select_item": "Seleccionar {name}",
         "clear_filters": "Borrar filtros",
-        "clear_all": "Borrar selección"
+        "clear_all": "Borrar selección",
+        "loading": "Cargando…",
+        "library_unavailable": "Bibliotecas no disponibles",
+        "no_library": "Sin biblioteca",
+        "clear_search": "Borrar búsqueda",
+        "move_items_failed": "No se pudieron mover los elementos",
+        "link_media_failed": "No se pudo vincular el medio a la publicación",
+        "load_error": {
+            "hint": "Comprueba tu conexión e inténtalo de nuevo.",
+            "try_again": "Reintentar",
+            "libraries": "No se pudieron cargar tus bibliotecas.",
+            "media": "No se pudieron cargar los medios.",
+            "posts": "No se pudieron cargar las publicaciones.",
+            "post": "No se pudo cargar esta publicación.",
+            "drafts": "No se pudo cargar la caja de borradores.",
+            "tags": "No se pudieron cargar las etiquetas.",
+            "trash": "No se pudo cargar la papelera."
+        },
+        "error_page": {
+            "unreachable_title": "No se puede conectar con el servidor",
+            "unreachable_desc": "Stationary no pudo conectarse al servidor. Comprueba tu conexión e inténtalo de nuevo.",
+            "not_found_title": "Página no encontrada",
+            "not_found_desc": "Este enlace puede estar roto o la página puede haberse movido.",
+            "generic_title": "Algo salió mal",
+            "generic_desc": "Inténtalo de nuevo. Si sigue ocurriendo, recarga la página.",
+            "home": "Ir a Recursos multimedia"
+        }
     },
     "grid": {
         "showing_items": "Mostrando {count} elementos",
@@ -35,7 +61,8 @@
         "view_options": "Opciones de visualización",
         "aspect_ratio": "Relación de aspecto",
         "card_size": "Tamaño de tarjeta",
-        "aspect_auto": "Auto"
+        "aspect_auto": "Auto",
+        "page_number": "Número de página"
     },
     "platforms": {
         "XHS": "Rednote",
@@ -124,7 +151,10 @@
             "update_failed": "No se pudieron actualizar los detalles de la publicación",
             "add_tag_failed": "No se pudo añadir la etiqueta",
             "remove_tag_failed": "No se pudo eliminar la etiqueta"
-        }
+        },
+        "loading": "Cargando publicación…",
+        "not_found_desc": "Es posible que esta publicación haya sido eliminada o que el enlace sea incorrecto.",
+        "back_to_posts": "Volver a Publicaciones"
     },
     "trash": {
         "title": "Papelera",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "Combina los archivos seleccionados en un contenido: archivos originales, portada y subtítulos."
+        "merge_dialog_desc": "Combina los archivos seleccionados en un contenido: archivos originales, portada y subtítulos.",
+        "search_empty": "No se encontraron archivos de borrador coincidentes",
+        "clear_search": "Borrar búsqueda",
+        "toasts": {
+            "select_two_to_merge": "Selecciona al menos 2 archivos para combinarlos."
+        },
+        "external_subtitle_file": "Archivo de subtítulos externo"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "Estado de sincronización",
             "all": "Todos"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "Revocar {name}"
+        }
+    },
+    "auth": {
+        "show_password": "Mostrar contraseña"
     }
 }

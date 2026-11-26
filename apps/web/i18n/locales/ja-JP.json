@@ -25,7 +25,33 @@
         "media_assets": "メディア素材",
         "select_item": "{name} を選択",
         "clear_filters": "フィルターをクリア",
-        "clear_all": "選択を解除"
+        "clear_all": "選択を解除",
+        "loading": "読み込み中…",
+        "library_unavailable": "ライブラリを読み込めません",
+        "no_library": "ライブラリがありません",
+        "clear_search": "検索をクリア",
+        "move_items_failed": "項目の移動に失敗しました",
+        "link_media_failed": "投稿へのメディアの紐付けに失敗しました",
+        "load_error": {
+            "hint": "接続を確認してから、もう一度お試しください。",
+            "try_again": "再試行",
+            "libraries": "ライブラリを読み込めませんでした。",
+            "media": "メディアを読み込めませんでした。",
+            "posts": "投稿を読み込めませんでした。",
+            "post": "この投稿を読み込めませんでした。",
+            "drafts": "下書きボックスを読み込めませんでした。",
+            "tags": "タグを読み込めませんでした。",
+            "trash": "ゴミ箱を読み込めませんでした。"
+        },
+        "error_page": {
+            "unreachable_title": "サーバーに接続できません",
+            "unreachable_desc": "Stationary はサーバーに接続できませんでした。接続を確認してから、もう一度お試しください。",
+            "not_found_title": "ページが見つかりません",
+            "not_found_desc": "このリンクは無効か、ページが移動した可能性があります。",
+            "generic_title": "エラーが発生しました",
+            "generic_desc": "もう一度お試しください。解決しない場合はページを再読み込みしてください。",
+            "home": "メディア素材へ"
+        }
     },
     "grid": {
         "showing_items": "{count} 件を表示中",
@@ -35,7 +61,8 @@
         "view_options": "表示設定",
         "aspect_ratio": "アスペクト比",
         "card_size": "カードサイズ",
-        "aspect_auto": "自動"
+        "aspect_auto": "自動",
+        "page_number": "ページ番号"
     },
     "platforms": {
         "XHS": "小紅書 (RED)",
@@ -124,7 +151,10 @@
             "update_failed": "投稿の詳細を更新できませんでした",
             "add_tag_failed": "タグを追加できませんでした",
             "remove_tag_failed": "タグを削除できませんでした"
-        }
+        },
+        "loading": "投稿を読み込み中…",
+        "not_found_desc": "この投稿は削除されたか、リンクが正しくない可能性があります。",
+        "back_to_posts": "投稿一覧に戻る"
     },
     "trash": {
         "title": "ゴミ箱",
@@ -283,7 +313,13 @@
         }
     },
     "draft_box": {
-        "merge_dialog_desc": "選択したファイルを 1 つのメディア（オリジナルファイル、カバー、字幕）にまとめます。"
+        "merge_dialog_desc": "選択したファイルを 1 つのメディア（オリジナルファイル、カバー、字幕）にまとめます。",
+        "search_empty": "一致する下書きファイルが見つかりません",
+        "clear_search": "検索をクリア",
+        "toasts": {
+            "select_two_to_merge": "結合するには2つ以上のファイルを選択してください。"
+        },
+        "external_subtitle_file": "外部字幕ファイル"
     },
     "sync": {
         "status": {
@@ -320,5 +356,13 @@
             "label": "同期状態",
             "all": "すべて"
         }
+    },
+    "settings": {
+        "api_keys": {
+            "revoke_named": "{name} を取り消す"
+        }
+    },
+    "auth": {
+        "show_password": "パスワードを表示"
     }
 }

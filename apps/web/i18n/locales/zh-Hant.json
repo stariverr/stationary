@@ -52,7 +52,33 @@
         "cancel": "取消",
         "toggle_sidebar": "切換側邊欄",
         "select_item": "選擇 {name}",
-        "clear_filters": "清除篩選"
+        "clear_filters": "清除篩選",
+        "loading": "載入中…",
+        "library_unavailable": "無法載入媒體庫",
+        "no_library": "尚無媒體庫",
+        "clear_search": "清除搜尋",
+        "move_items_failed": "移動項目失敗",
+        "link_media_failed": "關聯媒體到貼文失敗",
+        "load_error": {
+            "hint": "請檢查網路連線，然後重試。",
+            "try_again": "重試",
+            "libraries": "無法載入媒體庫。",
+            "media": "無法載入媒體素材。",
+            "posts": "無法載入貼文。",
+            "post": "無法載入此貼文。",
+            "drafts": "無法載入草稿箱。",
+            "tags": "無法載入標籤。",
+            "trash": "無法載入資源回收桶。"
+        },
+        "error_page": {
+            "unreachable_title": "無法連線至伺服器",
+            "unreachable_desc": "Stationary 無法連線到伺服器。請檢查網路連線，然後重試。",
+            "not_found_title": "頁面不存在",
+            "not_found_desc": "連結可能已失效，或頁面已被移動。",
+            "generic_title": "發生錯誤",
+            "generic_desc": "請重試。如果問題持續發生，請重新整理頁面。",
+            "home": "前往媒體素材"
+        }
     },
     "grid": {
         "showing_items": "顯示 {count} 項",
@@ -63,7 +89,8 @@
         "aspect_ratio": "卡片比例",
         "card_size": "卡片大小",
         "columns_count": "{count} 列",
-        "aspect_auto": "自適應"
+        "aspect_auto": "自適應",
+        "page_number": "頁碼"
     },
     "platforms": {
         "XHS": "小紅書",
@@ -142,7 +169,8 @@
             "last_used_label": "最後使用: {date}",
             "never_used": "從未使用",
             "revoke_title": "撤銷 API 金鑰？",
-            "revoke_btn": "撤銷"
+            "revoke_btn": "撤銷",
+            "revoke_named": "撤銷 {name}"
         },
         "library_config": {
             "title": "媒體庫設定",
@@ -768,8 +796,12 @@
             "merge_success": "合併媒體已建立",
             "merge_success_desc": "成功將 「{title}」 匯入到您的媒體庫中。",
             "merge_failed": "提交合併媒體失敗",
-            "unsupported_files_kept": "有 {count} 個檔案被保留在草稿箱中"
-        }
+            "unsupported_files_kept": "有 {count} 個檔案被保留在草稿箱中",
+            "select_two_to_merge": "請至少選擇 2 個檔案進行合併。"
+        },
+        "search_empty": "找不到相符的草稿檔案",
+        "clear_search": "清除搜尋",
+        "external_subtitle_file": "外掛字幕檔案"
     },
     "auth": {
         "welcome_back": "歡迎回來",
@@ -847,7 +879,8 @@
         "toast_code_resent": "驗證碼已重新發送！",
         "toast_invalid_credentials": "電子郵件或密碼錯誤。",
         "toast_unexpected_error": "發生未知錯誤。",
-        "toast_registration_failed": "註冊失敗。"
+        "toast_registration_failed": "註冊失敗。",
+        "show_password": "顯示密碼"
     },
     "post_detail": {
         "title": "貼文詳情",
@@ -926,7 +959,10 @@
             "update_failed": "無法更新貼文詳情",
             "add_tag_failed": "無法新增標籤",
             "remove_tag_failed": "無法移除標籤"
-        }
+        },
+        "loading": "正在載入貼文…",
+        "not_found_desc": "此貼文可能已被刪除，或連結有誤。",
+        "back_to_posts": "返回貼文列表"
     },
     "trash": {
         "title": "垃圾桶",
