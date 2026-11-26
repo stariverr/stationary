@@ -663,7 +663,7 @@ const confirmTrashMedia = async () => {
         <div
             ref="panelRef"
             tabindex="-1"
-            class="fixed inset-0 z-[150] flex flex-col overflow-y-auto md:flex-row md:overflow-hidden bg-zinc-950 text-zinc-100 pointer-events-auto outline-none"
+            class="fixed inset-0 z-[150] flex flex-col overflow-y-auto md:flex-row md:overflow-hidden bg-black text-foreground pointer-events-auto outline-none"
             role="dialog"
             aria-modal="true"
             :aria-label="$t('post_detail.title')"
@@ -727,7 +727,7 @@ const confirmTrashMedia = async () => {
 
             <!-- Media stage: split view, or immersive when the details inspector is hidden -->
             <section
-                class="relative isolate flex min-w-0 flex-col bg-zinc-950 group/stage overflow-hidden select-none"
+                class="dark relative isolate flex min-w-0 flex-col bg-black text-foreground group/stage overflow-hidden select-none"
                 :class="[!isMediaOnly ? 'h-[42vh] flex-none md:h-full md:flex-1' : 'h-full flex-1']"
                 @pointermove="handleStageActivity"
                 @pointerdown="handleStageActivity"
@@ -867,7 +867,7 @@ const confirmTrashMedia = async () => {
                     "
                 >
                     <div
-                        class="flex h-10 items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-3 backdrop-blur-xl shadow-2xl pointer-events-auto"
+                        class="flex h-10 items-center gap-1 rounded-full border bg-popover/85 px-3 text-popover-foreground backdrop-blur-xl shadow-2xl pointer-events-auto"
                     >
                         <button
                             type="button"
@@ -1045,7 +1045,7 @@ const confirmTrashMedia = async () => {
                                     @click="selectMedia(item.id)"
                                 >
                                     <!-- Card Thumbnail -->
-                                    <div class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border">
+                                    <div class="w-full aspect-video bg-black rounded overflow-hidden relative border">
                                         <img
                                             v-if="item.previewUrl"
                                             :src="item.previewUrl"

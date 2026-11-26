@@ -483,21 +483,26 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="relative flex h-full w-full items-center justify-center bg-black select-none" :class="viewerCursorClass">
+    <div
+        class="dark relative flex h-full w-full items-center justify-center bg-black text-foreground select-none"
+        :class="viewerCursorClass"
+    >
         <!-- Floating Glassmorphism Loading Indicator (Only shown after 200ms delay for slow loads when no image is visible) -->
         <div
             v-if="(isLoading && !layers.length) || showLoadingSpinner"
             class="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-xs z-30 pointer-events-none transition-opacity duration-300"
         >
-            <div class="flex items-center gap-2.5 px-4 py-2 rounded-full bg-zinc-950/85 border border-white/15 shadow-2xl backdrop-blur-xl">
-                <div class="w-4 h-4 rounded-full border-2 border-blue-400/30 border-t-blue-400 animate-spin shrink-0"></div>
-                <span class="text-xs font-semibold text-white/90">{{ $t("post_detail.viewer.loading") }}</span>
+            <div
+                class="flex items-center gap-2.5 px-4 py-2 rounded-full bg-popover/85 border text-popover-foreground shadow-2xl backdrop-blur-xl"
+            >
+                <div class="w-4 h-4 rounded-full border-2 border-info/30 border-t-info animate-spin shrink-0"></div>
+                <span class="text-xs font-semibold text-foreground">{{ $t("post_detail.viewer.loading") }}</span>
             </div>
         </div>
 
         <!-- No Media Selected / Empty State -->
-        <div v-if="!media" class="text-zinc-500 flex flex-col items-center gap-2 p-8">
-            <FileImage class="w-12 h-12 text-zinc-700" />
+        <div v-if="!media" class="text-muted-foreground flex flex-col items-center gap-2 p-8">
+            <FileImage class="w-12 h-12 text-muted-foreground/70" />
             <p class="text-sm font-medium">{{ $t("post_detail.viewer.empty") }}</p>
         </div>
 
@@ -525,8 +530,8 @@ onUnmounted(() => {
                         @pause="emit('pause')"
                         class="w-full h-full"
                     />
-                    <div v-else class="text-zinc-500 flex flex-col items-center gap-2">
-                        <ShieldAlert class="w-10 h-10 text-red-500" />
+                    <div v-else class="text-muted-foreground flex flex-col items-center gap-2">
+                        <ShieldAlert class="w-10 h-10 text-destructive" />
                         <p class="text-xs">{{ $t("post_detail.viewer.video_missing") }}</p>
                     </div>
                 </div>
@@ -623,41 +628,41 @@ onUnmounted(() => {
 
             <!-- 4. AUDIO -->
             <template v-else-if="media.type === 'AUDIO'">
-                <div
-                    class="flex flex-col items-center justify-center p-8 bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md gap-4 shadow-2xl mx-4"
-                >
-                    <div class="w-16 h-16 rounded-full bg-indigo-950 flex items-center justify-center text-indigo-400">
+                <div class="flex flex-col items-center justify-center p-8 bg-card border rounded-2xl w-full max-w-md gap-4 shadow-2xl mx-4">
+                    <div class="w-16 h-16 rounded-full tone-indigo-500 bg-tone/12 flex items-center justify-center">
                         <Music class="w-8 h-8" />
                     </div>
                     <div class="text-center">
-                        <h3 class="max-w-xs truncate text-sm font-semibold text-white">
+                        <h3 class="max-w-xs truncate text-sm font-semibold text-foreground">
                             {{ media.title || $t("post_detail.viewer.untitled_audio") }}
                         </h3>
-                        <p class="mt-0.5 text-xs uppercase tracking-wider text-zinc-500">{{ $t("post_detail.viewer.audio_asset") }}</p>
+                        <p class="mt-0.5 text-xs uppercase tracking-wider text-muted-foreground">
+                            {{ $t("post_detail.viewer.audio_asset") }}
+                        </p>
                     </div>
-                    <audio v-if="contentAssetUrl" :src="contentAssetUrl" controls class="w-full mt-2 accent-indigo-600 outline-none" />
+                    <audio v-if="contentAssetUrl" :src="contentAssetUrl" controls class="w-full mt-2 accent-primary outline-none" />
                 </div>
             </template>
 
             <!-- 5. PDF -->
             <template v-else-if="media.type === 'PDF'">
-                <div
-                    class="flex flex-col items-center justify-center p-8 bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md gap-4 shadow-2xl mx-4"
-                >
-                    <div class="w-16 h-16 rounded-full bg-red-950 flex items-center justify-center text-red-400">
+                <div class="flex flex-col items-center justify-center p-8 bg-card border rounded-2xl w-full max-w-md gap-4 shadow-2xl mx-4">
+                    <div class="w-16 h-16 rounded-full tone-red-500 bg-tone/12 flex items-center justify-center">
                         <FileText class="w-8 h-8" />
                     </div>
                     <div class="text-center">
-                        <h3 class="max-w-xs truncate text-sm font-semibold text-white">
+                        <h3 class="max-w-xs truncate text-sm font-semibold text-foreground">
                             {{ media.title || $t("post_detail.viewer.untitled_pdf") }}
                         </h3>
-                        <p class="mt-0.5 text-xs uppercase tracking-wider text-zinc-500">{{ $t("post_detail.viewer.pdf_document") }}</p>
+                        <p class="mt-0.5 text-xs uppercase tracking-wider text-muted-foreground">
+                            {{ $t("post_detail.viewer.pdf_document") }}
+                        </p>
                     </div>
                     <a
                         v-if="contentAssetUrl"
                         :href="contentAssetUrl"
                         target="_blank"
-                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 transition-colors text-white font-medium text-xs rounded-lg shadow-sm"
+                        class="px-4 py-2 bg-primary hover:bg-primary/90 transition-colors text-primary-foreground font-medium text-xs rounded-lg shadow-sm"
                     >
                         {{ $t("post_detail.viewer.open_pdf") }}
                     </a>

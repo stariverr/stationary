@@ -38,7 +38,7 @@ import { canManualRetry, canRetry } from "@/utils/source-errors";
  * failed shows why and the fix for it (docs/failure_handling.zh-Hans.md, 9.2): a retry after a network or server
  * error, a replacement for a file that cannot be read, a type change for a file that is not what the import declared.
  */
-const props = withDefaults(defineProps<{ mediaId: string; isDark?: boolean }>(), { isDark: false });
+const props = defineProps<{ mediaId: string }>();
 
 const emit = defineEmits<{
     /** Something the media plays or shows changed. */
@@ -308,52 +308,26 @@ const trashMedia = async () => {
 };
 
 const statusClass = (status: string) =>
-    status === "FAILED"
-        ? props.isDark
-            ? "text-red-400"
-            : "text-destructive"
-        : status === "COMPLETED"
-          ? props.isDark
-              ? "text-zinc-500"
-              : "text-muted-foreground"
-          : props.isDark
-            ? "text-amber-400"
-            : "text-warning";
+    status === "FAILED" ? "text-destructive" : status === "COMPLETED" ? "text-muted-foreground" : "text-warning";
 
-const rowClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-border bg-background"));
-const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-foreground"));
-const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-muted-foreground"));
-const buttonClass = computed(() =>
-    props.isDark
-        ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
-        : "border-border bg-background text-foreground hover:bg-accent hover:text-foreground shadow-2xs",
-);
-const emphasisButtonClass = computed(() =>
-    props.isDark
-        ? "border-zinc-100 bg-zinc-100 text-zinc-950 hover:bg-white"
-        : "border-primary bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs",
-);
-const dangerButtonClass = computed(() =>
-    props.isDark
-        ? "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-red-900/60 hover:bg-red-950/30 hover:text-red-400"
-        : "border-border bg-background text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive shadow-2xs",
-);
-const confirmDangerButtonClass = computed(() =>
-    props.isDark
-        ? "border-red-800 bg-red-600 text-white hover:bg-red-500"
-        : // The colors of Button's destructive variant.
-          "border-transparent bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60 shadow-2xs",
-);
+const rowClass = "border-border bg-card";
+const headingClass = "text-foreground";
+const mutedClass = "text-muted-foreground";
+const buttonClass = "border-border bg-background text-foreground hover:bg-accent hover:text-foreground shadow-2xs";
+const emphasisButtonClass = "border-primary bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs";
+const dangerButtonClass =
+    "border-border bg-background text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive shadow-2xs";
+const confirmDangerButtonClass = "border-transparent bg-destructive text-white hover:bg-destructive/90 shadow-2xs";
 const calloutClass = (status: string) => {
     if (status === "FAILED") {
-        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-border bg-destructive/4";
+        return "border-border bg-destructive/10";
     }
     if (status === "PENDING") {
-        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-border bg-warning/4";
+        return "border-border bg-warning/10";
     }
-    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-border bg-muted/35";
+    return "border-border bg-muted/40";
 };
-const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted"));
+const skeletonBgClass = "bg-muted";
 </script>
 
 <template>
@@ -381,7 +355,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                 <div class="flex items-center gap-2 min-w-0">
                     <Shapes class="w-4 h-4 shrink-0 opacity-60" :class="headingClass" />
                     <span class="text-xs" :class="mutedClass">{{ $t("media.editor.type") }}</span>
-                    <span class="text-xs font-semibold truncate" :class="isDark ? 'text-zinc-100' : 'text-foreground'">
+                    <span class="text-xs font-semibold truncate text-foreground">
                         {{ getMediaTypeLabel(detail.type, t) }}
                     </span>
                 </div>
@@ -428,15 +402,11 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                         <!-- Header row: file identity & utility actions -->
                         <div class="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3">
                             <div class="flex-1 min-w-0">
-                                <div
-                                    class="flex items-center gap-2 text-xs font-semibold"
-                                    :class="isDark ? 'text-zinc-100' : 'text-foreground'"
-                                >
+                                <div class="flex items-center gap-2 text-xs font-semibold text-foreground">
                                     <span>{{ originalKindLabel(original) }}</span>
                                     <span
                                         v-if="isMainOriginal(original)"
-                                        class="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
-                                        :class="isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-muted text-muted-foreground'"
+                                        class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground"
                                     >
                                         {{ $t("media.editor.main") }}
                                     </span>
@@ -513,7 +483,6 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                                 :status="original.status"
                                 :kind="original.error_kind"
                                 :declared-kind="original.kind"
-                                :is-dark="isDark"
                             />
                             <div
                                 v-if="
@@ -557,7 +526,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                                     {{ $t("sync.open_platform") }}
                                 </a>
                             </div>
-                            <TechnicalErrorToggle v-if="original.last_error" :error="original.last_error" :is-dark="isDark" />
+                            <TechnicalErrorToggle v-if="original.last_error" :error="original.last_error" />
                         </div>
                     </li>
                 </ul>
@@ -611,11 +580,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                             @click="makeDefaultAudioTrack(track)"
                         >
                             <Loader2 v-if="busyKey === `audio:${track.id}`" class="w-3.5 h-3.5 animate-spin" />
-                            <Star
-                                v-else
-                                class="w-3.5 h-3.5"
-                                :class="track.is_default ? ['fill-current', isDark ? 'text-amber-400' : 'text-warning'] : ''"
-                            />
+                            <Star v-else class="w-3.5 h-3.5" :class="track.is_default ? 'fill-current text-warning' : ''" />
                             {{ track.is_default ? $t("media.editor.default") : $t("media.editor.make_default") }}
                         </button>
                     </li>
@@ -644,8 +609,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
 
                 <p
                     v-if="detail.captions.length === 0"
-                    class="rounded-xl border border-dashed px-3.5 py-2.5 text-xs"
-                    :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-border text-muted-foreground']"
+                    class="rounded-xl border border-dashed border-border px-3.5 py-2.5 text-xs text-muted-foreground"
                 >
                     {{ $t("media.editor.no_captions") }}
                 </p>
@@ -695,11 +659,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                                 @click="toggleDefaultCaption(caption)"
                             >
                                 <Loader2 v-if="busyKey === `caption:${caption.id}`" class="w-3.5 h-3.5 animate-spin" />
-                                <Star
-                                    v-else
-                                    class="w-3.5 h-3.5"
-                                    :class="caption.is_default ? ['fill-current', isDark ? 'text-amber-400' : 'text-warning'] : ''"
-                                />
+                                <Star v-else class="w-3.5 h-3.5" :class="caption.is_default ? 'fill-current text-warning' : ''" />
                                 {{ caption.is_default ? $t("media.editor.default") : $t("media.editor.make_default") }}
                             </button>
                             <button
@@ -733,12 +693,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                             class="px-3.5 py-3 border-t space-y-2.5"
                             :class="calloutClass(caption.status)"
                         >
-                            <SourceErrorNote
-                                v-if="caption.error_kind"
-                                :status="caption.status"
-                                :kind="caption.error_kind"
-                                :is-dark="isDark"
-                            />
+                            <SourceErrorNote v-if="caption.error_kind" :status="caption.status" :kind="caption.error_kind" />
                             <div v-if="canManualRetry(caption.status, caption.error_kind)" class="flex flex-wrap items-center gap-1.5">
                                 <button
                                     type="button"
@@ -751,22 +706,21 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted
                                     {{ $t("sync.retry") }}
                                 </button>
                             </div>
-                            <TechnicalErrorToggle v-if="caption.last_error" :error="caption.last_error" :is-dark="isDark" />
+                            <TechnicalErrorToggle v-if="caption.last_error" :error="caption.last_error" />
                         </div>
                     </li>
                 </ul>
             </section>
         </template>
 
-        <MediaCoverPanel :media-id="mediaId" :detail="detail" :is-dark="isDark" @changed="handleDetailChanged" />
+        <MediaCoverPanel :media-id="mediaId" :detail="detail" @changed="handleDetailChanged" />
 
-        <section v-if="detail" class="pt-4 border-t" :class="isDark ? 'border-zinc-800' : 'border-border'">
+        <section v-if="detail" class="pt-4 border-t border-border">
             <div
                 v-if="confirmingTrash"
-                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border"
-                :class="isDark ? 'border-red-900/50 bg-red-950/20' : 'border-destructive/24 bg-destructive/4'"
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-destructive/30 bg-destructive/10"
             >
-                <p class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-300' : 'text-foreground'">
+                <p class="text-xs leading-relaxed text-foreground">
                     {{ $t("media.editor.trash_media_desc") }}
                 </p>
                 <div class="flex items-center gap-1.5 shrink-0">

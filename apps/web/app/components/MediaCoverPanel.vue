@@ -14,14 +14,10 @@ import { canManualRetry, canRetry } from "@/utils/source-errors";
  * The original cover of a media item, which the user can upload, replace or delete, and the previews the system
  * generates from it, shown read-only. Reuses the parent editor's MediaDetail so cover & previews appear in sync.
  */
-const props = withDefaults(
-    defineProps<{
-        mediaId: string;
-        detail: Pick<MediaDetail, "type" | "cover" | "cover_source" | "previews"> | null;
-        isDark?: boolean;
-    }>(),
-    { isDark: false },
-);
+const props = defineProps<{
+    mediaId: string;
+    detail: Pick<MediaDetail, "type" | "cover" | "cover_source" | "previews"> | null;
+}>();
 
 const emit = defineEmits<{
     /** The cover was set, replaced, retried or removed; parent refreshes detail. */
@@ -114,32 +110,21 @@ const handleDelete = async () => {
     }
 };
 
-const cardClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-border bg-card"));
-const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-foreground"));
-const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-muted-foreground"));
-const buttonClass = computed(() =>
-    props.isDark
-        ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
-        : "border-border bg-background text-foreground hover:bg-accent hover:text-foreground shadow-2xs",
-);
-const emphasisButtonClass = computed(() =>
-    props.isDark
-        ? "border-zinc-100 bg-zinc-100 text-zinc-950 hover:bg-white"
-        : "border-primary bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs",
-);
-const dangerButtonClass = computed(() =>
-    props.isDark
-        ? "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-red-900/60 hover:bg-red-950/30 hover:text-red-400"
-        : "border-border bg-background text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive shadow-2xs",
-);
+const cardClass = "border-border bg-card";
+const headingClass = "text-foreground";
+const mutedClass = "text-muted-foreground";
+const buttonClass = "border-border bg-background text-foreground hover:bg-accent hover:text-foreground shadow-2xs";
+const emphasisButtonClass = "border-primary bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs";
+const dangerButtonClass =
+    "border-border bg-background text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive shadow-2xs";
 const calloutClass = (status: string) => {
     if (status === "FAILED") {
-        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-border bg-destructive/4";
+        return "border-border bg-destructive/10";
     }
     if (status === "PENDING") {
-        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-border bg-warning/4";
+        return "border-border bg-warning/10";
     }
-    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-border bg-muted/35";
+    return "border-border bg-muted/40";
 };
 </script>
 
@@ -158,8 +143,7 @@ const calloutClass = (status: string) => {
             <div class="rounded-xl border overflow-hidden" :class="cardClass">
                 <div class="flex items-center gap-3 p-3">
                     <div
-                        class="size-16 shrink-0 rounded-lg overflow-hidden flex items-center justify-center ring-1 ring-inset"
-                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-muted/50 ring-foreground/10'"
+                        class="size-16 shrink-0 rounded-lg overflow-hidden flex items-center justify-center bg-muted/50 ring-1 ring-inset ring-foreground/10"
                     >
                         <img
                             v-if="detail.cover"
@@ -167,7 +151,7 @@ const calloutClass = (status: string) => {
                             :alt="$t('media.cover.title')"
                             class="w-full h-full object-cover"
                         />
-                        <ImageOff v-else class="w-4 h-4" :class="isDark ? 'text-zinc-600' : 'text-muted-foreground'" />
+                        <ImageOff v-else class="w-4 h-4 text-muted-foreground" />
                     </div>
 
                     <div class="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2">
@@ -212,12 +196,7 @@ const calloutClass = (status: string) => {
                     class="px-3.5 py-3 border-t space-y-2.5"
                     :class="calloutClass(coverSource.status)"
                 >
-                    <SourceErrorNote
-                        v-if="coverSource.error_kind"
-                        :status="coverSource.status"
-                        :kind="coverSource.error_kind"
-                        :is-dark="isDark"
-                    />
+                    <SourceErrorNote v-if="coverSource.error_kind" :status="coverSource.status" :kind="coverSource.error_kind" />
                     <div v-if="canManualRetry(coverSource.status, coverSource.error_kind)" class="flex flex-wrap items-center gap-1.5">
                         <button
                             type="button"
@@ -231,7 +210,7 @@ const calloutClass = (status: string) => {
                             {{ $t("sync.retry") }}
                         </button>
                     </div>
-                    <TechnicalErrorToggle v-if="coverSource.last_error" :error="coverSource.last_error" :is-dark="isDark" />
+                    <TechnicalErrorToggle v-if="coverSource.last_error" :error="coverSource.last_error" />
                 </div>
             </div>
         </section>
@@ -248,8 +227,7 @@ const calloutClass = (status: string) => {
 
             <div
                 v-if="!hasAnyPreview"
-                class="rounded-xl border border-dashed px-3.5 py-2.5 flex items-center justify-between text-xs"
-                :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-border text-muted-foreground']"
+                class="rounded-xl border border-dashed border-border px-3.5 py-2.5 flex items-center justify-between text-xs text-muted-foreground"
             >
                 <span>{{ $t("media.previews.missing") }}</span>
                 <span class="font-mono text-[11px] tabular-nums">0 / 3</span>
@@ -263,11 +241,10 @@ const calloutClass = (status: string) => {
                     :class="cardClass"
                 >
                     <div
-                        class="size-11 shrink-0 rounded-lg overflow-hidden flex items-center justify-center ring-1 ring-inset"
-                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-muted/50 ring-foreground/10'"
+                        class="size-11 shrink-0 rounded-lg overflow-hidden flex items-center justify-center bg-muted/50 ring-1 ring-inset ring-foreground/10"
                     >
                         <img v-if="size.image" :src="size.image.url" :alt="size.label" class="w-full h-full object-cover" loading="lazy" />
-                        <ImageOff v-else class="w-3.5 h-3.5" :class="isDark ? 'text-zinc-700' : 'text-muted-foreground'" />
+                        <ImageOff v-else class="w-3.5 h-3.5 text-muted-foreground" />
                     </div>
                     <figcaption class="min-w-0 flex-1">
                         <div class="text-xs font-medium" :class="headingClass">{{ size.label }}</div>

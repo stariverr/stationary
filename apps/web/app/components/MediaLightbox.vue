@@ -525,7 +525,10 @@ const handleAddTag = async (tagToAdd: string) => {
     <ClientOnly>
         <Teleport to="body">
             <Transition name="fade">
-                <div v-if="isVisible" class="fixed inset-0 z-[200] flex bg-black/95 backdrop-blur-sm pointer-events-auto">
+                <div
+                    v-if="isVisible"
+                    class="dark fixed inset-0 z-[200] flex bg-black/95 text-foreground backdrop-blur-sm pointer-events-auto"
+                >
                     <!-- Main Lightbox Area -->
                     <div class="flex-1 relative flex items-center justify-center group/lightbox min-w-0">
                         <!-- Close Button -->
@@ -575,9 +578,9 @@ const handleAddTag = async (tagToAdd: string) => {
                                     <div class="w-full h-full flex items-center justify-center p-4 md:p-12">
                                         <div
                                             v-if="media.isPlaceholder"
-                                            class="flex flex-col items-center justify-center gap-2 text-zinc-500"
+                                            class="flex flex-col items-center justify-center gap-2 text-muted-foreground"
                                         >
-                                            <Loader2 class="w-8 h-8 animate-spin text-zinc-400" />
+                                            <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
                                         </div>
                                         <MediaVideoPlayer
                                             v-else-if="media.type?.toLowerCase() === 'video' && playbackOf(media)"
@@ -616,7 +619,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                             :alt="media.title || ''"
                                             class="max-h-full max-w-full object-contain rounded-sm"
                                         />
-                                        <div v-else class="flex flex-col items-center gap-2 text-zinc-500">
+                                        <div v-else class="flex flex-col items-center gap-2 text-muted-foreground">
                                             <FileImage class="w-10 h-10" />
                                             <span class="text-xs">{{ formatMediaType(media.type) }}</span>
                                         </div>
@@ -656,17 +659,17 @@ const handleAddTag = async (tagToAdd: string) => {
                                 class="w-12 h-12 shrink-0 rounded-md overflow-hidden border-2 cursor-pointer transition-all duration-200 hover:opacity-100"
                                 :class="
                                     index === currentIndex
-                                        ? 'border-blue-500 opacity-100 scale-105 shadow-xs'
+                                        ? 'border-primary opacity-100 scale-105 shadow-xs'
                                         : 'border-transparent opacity-40 hover:opacity-75'
                                 "
                             >
-                                <div v-if="media.isPlaceholder" class="w-full h-full bg-zinc-900 flex items-center justify-center">
-                                    <Loader2 class="w-3 h-3 animate-spin text-zinc-500" />
+                                <div v-if="media.isPlaceholder" class="w-full h-full bg-card flex items-center justify-center">
+                                    <Loader2 class="w-3 h-3 animate-spin text-muted-foreground" />
                                 </div>
                                 <img v-else-if="media.thumbnail" :src="media.thumbnail" alt="" class="w-full h-full object-cover" />
                                 <div
                                     v-else
-                                    class="w-full h-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300 text-xs font-bold"
+                                    class="w-full h-full bg-card border flex items-center justify-center text-foreground text-xs font-bold"
                                 >
                                     {{ formatMediaType(media.type) }}
                                 </div>
@@ -681,41 +684,39 @@ const handleAddTag = async (tagToAdd: string) => {
                     <div
                         v-if="isSidebarOpen"
                         @pointerdown="startResize"
-                        class="w-1 hover:w-1.5 bg-zinc-800 hover:bg-blue-500/50 cursor-col-resize h-full shrink-0 relative z-[220] transition-all hidden md:block"
-                        :class="
-                            isResizing ? 'bg-blue-500/70 w-1.5 border-l border-r border-zinc-900' : 'border-l border-r border-[#08090b]'
-                        "
+                        class="w-1 hover:w-1.5 bg-border hover:bg-info/50 cursor-col-resize h-full shrink-0 relative z-[220] transition-all hidden md:block"
+                        :class="isResizing ? 'bg-info/70 w-1.5 border-x border-border' : 'border-x border-background'"
                     ></div>
 
                     <!-- Right Sidebar (Info & Provenance) -->
                     <div
                         v-if="isSidebarOpen"
                         :style="{ width: `${sidebarWidth}px` }"
-                        class="bg-[#0b0c0e] border-l border-zinc-900 h-full shrink-0 flex flex-col shadow-2xl relative z-[210] overflow-hidden hidden md:flex"
+                        class="bg-background border-l h-full shrink-0 flex flex-col shadow-2xl relative z-[210] overflow-hidden hidden md:flex"
                     >
-                        <div class="p-5 border-b border-zinc-900 bg-[#0e0f12] flex items-center justify-between shrink-0">
-                            <h3 class="font-semibold text-zinc-100 flex items-center gap-2">
-                                <Info class="w-4 h-4 text-blue-400" />
+                        <div class="p-5 border-b bg-card flex items-center justify-between shrink-0">
+                            <h3 class="font-semibold text-foreground flex items-center gap-2">
+                                <Info class="w-4 h-4 text-info" />
                                 {{ $t("common.details", "Asset Details") }}
                             </h3>
                             <button
                                 v-if="!isEditingMedia && activeTab === 'details'"
                                 @click="startEditingMedia"
-                                class="px-2.5 py-1 text-xs font-semibold text-blue-400 bg-blue-950/20 hover:bg-blue-900/20 border border-blue-900/50 rounded-md transition-colors cursor-pointer"
+                                class="px-2.5 py-1 text-xs font-semibold text-info bg-info/12 hover:bg-info/20 border border-info/30 rounded-md transition-colors cursor-pointer"
                             >
                                 {{ $t("common.edit") }}
                             </button>
                         </div>
 
                         <!-- Tab Bar -->
-                        <div class="flex border-b border-zinc-900 bg-[#0e0f12] px-5 gap-6 h-12 items-center text-xs shrink-0 select-none">
+                        <div class="flex border-b bg-card px-5 gap-6 h-12 items-center text-xs shrink-0 select-none">
                             <button
                                 @click="activeTab = 'details'"
                                 class="font-semibold uppercase tracking-wider transition-colors relative h-full flex items-center cursor-pointer"
                                 :class="
                                     activeTab === 'details'
-                                        ? 'text-zinc-100 border-b-2 border-blue-500'
-                                        : 'text-zinc-500 hover:text-zinc-300'
+                                        ? 'text-foreground border-b-2 border-primary'
+                                        : 'text-muted-foreground hover:text-foreground'
                                 "
                             >
                                 {{ $t("common.details", "Details") }}
@@ -724,7 +725,9 @@ const handleAddTag = async (tagToAdd: string) => {
                                 @click="activeTab = 'files'"
                                 class="font-semibold uppercase tracking-wider transition-colors relative h-full flex items-center cursor-pointer"
                                 :class="
-                                    activeTab === 'files' ? 'text-zinc-100 border-b-2 border-blue-500' : 'text-zinc-500 hover:text-zinc-300'
+                                    activeTab === 'files'
+                                        ? 'text-foreground border-b-2 border-primary'
+                                        : 'text-muted-foreground hover:text-foreground'
                                 "
                             >
                                 {{ $t("media.editor.tab") }}
@@ -735,48 +738,54 @@ const handleAddTag = async (tagToAdd: string) => {
                             <!-- Basic Info -->
                             <div class="space-y-4">
                                 <div>
-                                    <label class="text-xs uppercase text-zinc-500 font-bold tracking-wider mb-1.5 block">Title</label>
+                                    <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
+                                        >Title</label
+                                    >
                                     <input
                                         v-if="isEditingMedia"
                                         type="text"
                                         v-model="editMediaTitle"
-                                        class="w-full px-3 py-1.5 text-base md:text-sm border border-zinc-800 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-zinc-950 text-white"
+                                        class="w-full px-3 py-1.5 text-base md:text-sm border border-input rounded-md focus:border-ring focus:ring-1 focus:ring-ring outline-none bg-muted/50 text-foreground"
                                         placeholder="Enter title"
                                     />
-                                    <div v-else class="text-sm font-semibold text-zinc-100 break-words leading-relaxed">
+                                    <div v-else class="text-sm font-semibold text-foreground break-words leading-relaxed">
                                         {{ currentMediaItem?.title || "Untitled Asset" }}
                                     </div>
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label class="text-xs uppercase text-zinc-500 font-bold tracking-wider mb-1.5 block">Type</label>
-                                        <div
-                                            class="flex items-center gap-1.5 text-xs font-medium text-zinc-200 bg-zinc-900 border border-zinc-800 w-fit px-2.5 py-0.5 rounded-md"
+                                        <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
+                                            >Type</label
                                         >
-                                            <FileImage class="w-3.5 h-3.5 text-zinc-400" />
+                                        <div
+                                            class="flex items-center gap-1.5 text-xs font-medium text-foreground bg-muted border w-fit px-2.5 py-0.5 rounded-md"
+                                        >
+                                            <FileImage class="w-3.5 h-3.5 text-muted-foreground" />
                                             <span class="capitalize">{{ formatMediaType(currentMediaItem?.type) }}</span>
                                         </div>
                                     </div>
                                     <div>
-                                        <label class="text-xs uppercase text-zinc-500 font-bold tracking-wider mb-1.5 block">Source</label>
-                                        <div class="text-xs font-semibold text-zinc-200">
+                                        <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
+                                            >Source</label
+                                        >
+                                        <div class="text-xs font-semibold text-foreground">
                                             {{ currentMediaItem?.source || "Local" }}
                                         </div>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label class="text-xs uppercase text-zinc-500 font-bold tracking-wider mb-1.5 block"
+                                    <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider mb-1.5 block"
                                         >Published Time</label
                                     >
                                     <input
                                         v-if="isEditingMedia"
                                         type="datetime-local"
                                         v-model="editMediaPublishedTime"
-                                        class="w-full px-2.5 py-1.5 text-base md:text-sm border border-zinc-800 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-zinc-950 text-white"
+                                        class="w-full px-2.5 py-1.5 text-base md:text-sm border border-input rounded-md focus:border-ring focus:ring-1 focus:ring-ring outline-none bg-muted/50 text-foreground"
                                     />
-                                    <div v-else class="text-xs font-semibold text-zinc-300">
+                                    <div v-else class="text-xs font-semibold text-foreground/90">
                                         {{ formatDate(currentPublishedTime || "") }}
                                     </div>
                                 </div>
@@ -785,14 +794,14 @@ const handleAddTag = async (tagToAdd: string) => {
                                 <div v-if="isEditingMedia" class="flex items-center gap-2 justify-end pt-2">
                                     <button
                                         @click="cancelEditingMedia"
-                                        class="px-3 py-1 text-xs font-semibold text-zinc-300 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded transition-colors cursor-pointer"
+                                        class="px-3 py-1 text-xs font-semibold text-foreground bg-card hover:bg-accent border rounded transition-colors cursor-pointer"
                                         :disabled="isSavingMedia"
                                     >
                                         {{ $t("common.cancel") }}
                                     </button>
                                     <button
                                         @click="saveEditingMedia"
-                                        class="px-3 py-1 text-xs font-semibold text-zinc-950 bg-blue-400 hover:bg-blue-300 rounded shadow-sm transition-colors cursor-pointer flex items-center gap-1"
+                                        class="px-3 py-1 text-xs font-semibold text-primary-foreground bg-primary hover:bg-primary/90 rounded shadow-sm transition-colors cursor-pointer flex items-center gap-1"
                                         :disabled="isSavingMedia"
                                     >
                                         <Loader2 v-if="isSavingMedia" class="w-3 animate-spin" />
@@ -801,50 +810,41 @@ const handleAddTag = async (tagToAdd: string) => {
                                 </div>
                             </div>
 
-                            <hr class="border-zinc-900" />
+                            <hr class="border-border" />
 
                             <!-- Tags -->
                             <div class="space-y-3">
-                                <label class="text-xs font-bold text-zinc-500 uppercase flex items-center gap-1.5">
-                                    <Tag class="w-3.5 h-3.5 text-zinc-400" /> {{ $t("common.tags", "Tags") }}
+                                <label class="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5">
+                                    <Tag class="w-3.5 h-3.5 text-muted-foreground" /> {{ $t("common.tags", "Tags") }}
                                 </label>
-                                <div v-if="isLoadingMediaDetails" class="text-xs text-zinc-400 flex items-center gap-1.5 py-1">
-                                    <Loader2 class="w-3.5 h-3.5 animate-spin text-blue-500" />
+                                <div v-if="isLoadingMediaDetails" class="text-xs text-muted-foreground flex items-center gap-1.5 py-1">
+                                    <Loader2 class="w-3.5 h-3.5 animate-spin text-info" />
                                     <span>Loading tags...</span>
                                 </div>
-                                <TagEditor
-                                    v-else
-                                    :tags="mediaDetails?.tags || []"
-                                    :is-dark="true"
-                                    @add-tag="handleAddTag"
-                                    @remove-tag="handleRemoveTag"
-                                />
+                                <TagEditor v-else :tags="mediaDetails?.tags || []" @add-tag="handleAddTag" @remove-tag="handleRemoveTag" />
                             </div>
 
-                            <hr class="border-zinc-900" />
+                            <hr class="border-border" />
 
                             <template v-if="mediaDetails?.ai">
                                 <MediaAiPanel :ai="mediaDetails.ai" @search="searchFor" />
-                                <hr class="border-zinc-900" />
+                                <hr class="border-border" />
                             </template>
 
                             <!-- Match Details -->
-                            <div
-                                v-if="currentMediaItem?.matched_details"
-                                class="space-y-4 bg-zinc-900/30 p-4 rounded-xl border border-zinc-900"
-                            >
-                                <h4 class="text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                    <Sparkles class="w-3.5 h-3.5 text-amber-500 fill-amber-500/20" />
+                            <div v-if="currentMediaItem?.matched_details" class="space-y-4 bg-card/60 p-4 rounded-xl border">
+                                <h4 class="text-xs font-semibold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                    <Sparkles class="w-3.5 h-3.5 text-warning fill-warning/20" />
                                     {{ $t("search.matched_reason") }}
                                 </h4>
 
                                 <!-- Keyword Dimension -->
                                 <div v-if="currentMediaItem.matched_details.keyword" class="space-y-1">
                                     <div class="flex items-center gap-1.5">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                                        <span class="text-xs font-semibold text-zinc-100">{{ $t("search.keyword_search") }}</span>
+                                        <span class="w-1.5 h-1.5 rounded-full bg-info"></span>
+                                        <span class="text-xs font-semibold text-foreground">{{ $t("search.keyword_search") }}</span>
                                     </div>
-                                    <p class="text-xs text-zinc-400 pl-3 leading-relaxed">
+                                    <p class="text-xs text-muted-foreground pl-3 leading-relaxed">
                                         {{ $t("search.keyword_search_tooltip") }}
                                     </p>
                                 </div>
@@ -852,11 +852,11 @@ const handleAddTag = async (tagToAdd: string) => {
                                 <!-- Reranker -->
                                 <div v-if="currentMediaItem.matched_details.rerank" class="flex items-center justify-between gap-1.5">
                                     <div class="flex items-center gap-1.5">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        <span class="text-xs font-semibold text-zinc-100">{{ $t("search.rerank") }}</span>
+                                        <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                                        <span class="text-xs font-semibold text-foreground">{{ $t("search.rerank") }}</span>
                                     </div>
                                     <span
-                                        class="text-xs font-mono bg-emerald-950/30 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-900/35"
+                                        class="text-xs font-mono bg-success/12 text-success px-1.5 py-0.5 rounded border border-success/30"
                                     >
                                         {{ currentMediaItem.matched_details.rerank.score.toFixed(4) }}
                                     </span>
@@ -866,18 +866,18 @@ const handleAddTag = async (tagToAdd: string) => {
                                 <div v-if="currentMediaItem.matched_details.text_semantic" class="space-y-1">
                                     <div class="flex items-center justify-between gap-1.5">
                                         <div class="flex items-center gap-1.5">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
-                                            <span class="text-xs font-semibold text-zinc-100">{{ $t("search.text_embedding") }}</span>
+                                            <span class="w-1.5 h-1.5 rounded-full tone-purple-500 bg-tone"></span>
+                                            <span class="text-xs font-semibold text-foreground">{{ $t("search.text_embedding") }}</span>
                                         </div>
                                         <span
-                                            class="text-xs font-mono bg-purple-950/30 text-purple-400 px-1.5 py-0.5 rounded border border-purple-900/35"
+                                            class="text-xs font-mono tone-purple-500 bg-tone/12 px-1.5 py-0.5 rounded border border-tone/27"
                                         >
                                             d={{ currentMediaItem.matched_details.text_semantic.distance?.toFixed(4) }}
                                         </span>
                                     </div>
                                     <p
                                         v-if="currentMediaItem.matched_details.text_semantic.caption"
-                                        class="text-xs text-zinc-300 pl-3 italic border-l-2 border-purple-900/40 my-1 py-0.5 leading-relaxed"
+                                        class="text-xs text-foreground/90 pl-3 italic tone-purple-500 border-l-2 border-tone/40 my-1 py-0.5 leading-relaxed"
                                     >
                                         "{{ currentMediaItem.matched_details.text_semantic.caption }}"
                                     </p>
@@ -887,11 +887,11 @@ const handleAddTag = async (tagToAdd: string) => {
                                 <div v-if="currentMediaItem.matched_details.visual_semantic" class="space-y-1">
                                     <div class="flex items-center justify-between gap-1.5">
                                         <div class="flex items-center gap-1.5">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                            <span class="text-xs font-semibold text-zinc-100">{{ $t("search.image_embedding") }}</span>
+                                            <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
+                                            <span class="text-xs font-semibold text-foreground">{{ $t("search.image_embedding") }}</span>
                                         </div>
                                         <span
-                                            class="text-xs font-mono bg-amber-950/30 text-amber-400 px-1.5 py-0.5 rounded border border-amber-900/35"
+                                            class="text-xs font-mono bg-warning/12 text-warning px-1.5 py-0.5 rounded border border-warning/30"
                                         >
                                             d={{ currentMediaItem.matched_details.visual_semantic.distance?.toFixed(4) }}
                                         </span>
@@ -901,19 +901,19 @@ const handleAddTag = async (tagToAdd: string) => {
                                             currentMediaItem.matched_details.visual_semantic.scene ||
                                             currentMediaItem.matched_details.visual_semantic.styles?.length
                                         "
-                                        class="text-xs text-zinc-300 pl-3 space-y-1 leading-relaxed"
+                                        class="text-xs text-foreground/90 pl-3 space-y-1 leading-relaxed"
                                     >
                                         <div v-if="currentMediaItem.matched_details.visual_semantic.scene">
-                                            <span class="text-zinc-400">{{ $t("search.scene") }}:</span>
+                                            <span class="text-muted-foreground">{{ $t("search.scene") }}:</span>
                                             {{ currentMediaItem.matched_details.visual_semantic.scene }}
                                         </div>
                                         <div v-if="currentMediaItem.matched_details.visual_semantic.styles?.length">
-                                            <span class="text-zinc-400">{{ $t("search.styles") }}:</span>
+                                            <span class="text-muted-foreground">{{ $t("search.styles") }}:</span>
                                             <div class="flex flex-wrap gap-1 mt-0.5">
                                                 <span
                                                     v-for="style in currentMediaItem.matched_details.visual_semantic.styles"
                                                     :key="style"
-                                                    class="bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded text-xs"
+                                                    class="bg-muted text-foreground px-1.5 py-0.5 rounded text-xs"
                                                 >
                                                     {{ style }}
                                                 </span>
@@ -923,24 +923,24 @@ const handleAddTag = async (tagToAdd: string) => {
                                 </div>
                             </div>
 
-                            <hr class="border-zinc-900" />
+                            <hr class="border-border" />
 
                             <!-- Actions (Regenerate Previews) -->
                             <div class="space-y-3">
-                                <label class="text-xs uppercase text-zinc-500 font-bold tracking-wider flex items-center gap-1.5">
+                                <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider flex items-center gap-1.5">
                                     <Info class="w-3.5 h-3.5" />
                                     {{ $t("media.actions.regenerate_previews") }}
                                 </label>
                                 <button
                                     :disabled="!currentMediaItem || regeneratingPreviewsMediaId === currentMediaItem.id"
                                     @click="currentMediaItem && handleRegeneratePreviews(currentMediaItem.id)"
-                                    class="w-full flex items-center justify-center gap-2 px-4 py-2 border border-zinc-800 rounded-xl text-sm font-semibold text-zinc-300 bg-zinc-900/50 hover:bg-zinc-800 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer"
+                                    class="w-full flex items-center justify-center gap-2 px-4 py-2 border rounded-xl text-sm font-semibold text-foreground bg-card hover:bg-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer"
                                 >
                                     <Loader2
                                         v-if="currentMediaItem && regeneratingPreviewsMediaId === currentMediaItem.id"
-                                        class="w-4 h-4 animate-spin text-zinc-400"
+                                        class="w-4 h-4 animate-spin text-muted-foreground"
                                     />
-                                    <FileImage v-else class="w-4 h-4 text-zinc-400" />
+                                    <FileImage v-else class="w-4 h-4 text-muted-foreground" />
                                     <span>
                                         {{
                                             currentMediaItem && regeneratingPreviewsMediaId === currentMediaItem.id
@@ -951,30 +951,27 @@ const handleAddTag = async (tagToAdd: string) => {
                                 </button>
                             </div>
 
-                            <hr class="border-zinc-900" />
+                            <hr class="border-border" />
 
                             <!-- Provenance / Part of Post (The Wormhole) -->
                             <div v-if="postDetail || isLoadingPost" class="space-y-3">
-                                <label class="text-xs uppercase text-zinc-500 font-bold tracking-wider flex items-center gap-1.5">
+                                <label class="text-xs uppercase text-muted-foreground font-bold tracking-wider flex items-center gap-1.5">
                                     <Layers class="w-3.5 h-3.5" /> Part of Post
                                 </label>
 
-                                <div
-                                    v-if="isLoadingPost"
-                                    class="border border-zinc-800 rounded-xl p-4 space-y-3 animate-pulse bg-zinc-900/20"
-                                >
+                                <div v-if="isLoadingPost" class="border rounded-xl p-4 space-y-3 animate-pulse bg-card/50">
                                     <div class="flex items-center gap-2">
-                                        <div class="w-6 h-6 rounded-full bg-zinc-800"></div>
-                                        <div class="h-4 bg-zinc-800 rounded w-1/3"></div>
+                                        <div class="w-6 h-6 rounded-full bg-muted"></div>
+                                        <div class="h-4 bg-muted rounded w-1/3"></div>
                                     </div>
                                     <div class="space-y-2">
-                                        <div class="h-3 bg-zinc-800 rounded w-full"></div>
-                                        <div class="h-3 bg-zinc-800 rounded w-5/6"></div>
+                                        <div class="h-3 bg-muted rounded w-full"></div>
+                                        <div class="h-3 bg-muted rounded w-5/6"></div>
                                     </div>
                                 </div>
                                 <div
                                     v-else-if="postDetail"
-                                    class="bg-[#12141a]/40 hover:bg-[#12141a]/70 border border-zinc-800 rounded-xl p-4 transition-all cursor-pointer shadow-sm group/post-card"
+                                    class="bg-card/60 hover:bg-card border rounded-xl p-4 transition-all cursor-pointer shadow-sm group/post-card"
                                     @click="navigateTo(`/posts/${postDetail.id}`)"
                                 >
                                     <div class="flex items-center gap-2 mb-2">
@@ -987,19 +984,19 @@ const handleAddTag = async (tagToAdd: string) => {
                                         />
                                         <div
                                             v-else
-                                            class="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-blue-400 shrink-0"
+                                            class="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-info shrink-0"
                                         >
                                             {{ postDetail.author_name?.charAt(0) || "A" }}
                                         </div>
-                                        <span class="text-sm font-semibold text-zinc-100 truncate">{{
+                                        <span class="text-sm font-semibold text-foreground truncate">{{
                                             postDetail.author_name || "Unknown Author"
                                         }}</span>
                                     </div>
-                                    <p class="text-xs text-zinc-400 line-clamp-3 leading-relaxed">
+                                    <p class="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
                                         {{ postDetail.description || postDetail.title || "View the original post context." }}
                                     </p>
                                     <div
-                                        class="mt-3 flex items-center text-blue-400 text-xs font-semibold gap-1.5 transition-all group-hover/post-card:text-blue-300"
+                                        class="mt-3 flex items-center text-info text-xs font-semibold gap-1.5 transition-all group-hover/post-card:text-info/80"
                                     >
                                         View Full Post
                                         <ChevronRight class="w-3.5 h-3.5 transition-transform group-hover/post-card:translate-x-0.5" />
@@ -1012,12 +1009,11 @@ const handleAddTag = async (tagToAdd: string) => {
                         <div
                             v-if="activeTab === 'files'"
                             key="tab-files"
-                            class="flex-1 overflow-y-auto min-h-0 p-5 custom-scrollbar bg-[#0b0c0e]"
+                            class="flex-1 overflow-y-auto min-h-0 p-5 custom-scrollbar bg-background"
                         >
                             <MediaEditor
                                 v-if="currentMediaItem"
                                 :media-id="currentMediaItem.id"
-                                :is-dark="true"
                                 @changed="handleMediaEdited(currentMediaItem.id)"
                                 @trashed="handleMediaTrashed"
                             />
@@ -1049,7 +1045,7 @@ const handleAddTag = async (tagToAdd: string) => {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.2);
+    background-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
     border-radius: 10px;
 }
 </style>

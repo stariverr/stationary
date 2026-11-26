@@ -224,43 +224,41 @@ onUnmounted(() => {
 <template>
     <div
         v-if="open && item"
-        class="fixed inset-0 z-50 flex flex-col bg-zinc-950/95 text-zinc-100 backdrop-blur-md select-none transition-opacity duration-200"
+        class="dark fixed inset-0 z-50 flex flex-col bg-background/95 text-foreground backdrop-blur-md select-none transition-opacity duration-200"
         role="dialog"
         aria-modal="true"
         :aria-label="$t('trash.preview.title')"
     >
         <!-- Top Toolbar Strip -->
-        <header
-            class="h-14 sm:h-16 px-4 sm:px-6 shrink-0 border-b border-zinc-800/80 flex items-center justify-between gap-3 sm:gap-4 bg-zinc-950/90 z-20"
-        >
+        <header class="h-14 sm:h-16 px-4 sm:px-6 shrink-0 border-b flex items-center justify-between gap-3 sm:gap-4 bg-background/90 z-20">
             <!-- Left: Status badge & Title / Author info -->
             <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
                 <span
-                    class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 tracking-tight"
+                    class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-warning/12 text-warning border border-warning/30 tracking-tight"
                 >
-                    <AlertTriangle class="w-3 h-3 text-amber-400" />
+                    <AlertTriangle class="w-3 h-3 text-warning" />
                     <span>{{ $t("trash.preview.badge") }}</span>
                 </span>
 
                 <div class="min-w-0 flex flex-col justify-center">
                     <div class="flex items-center gap-2">
-                        <h2 class="text-xs sm:text-sm font-bold text-zinc-100 truncate max-w-xs sm:max-w-md md:max-w-lg">
+                        <h2 class="text-xs sm:text-sm font-bold text-foreground truncate max-w-xs sm:max-w-md md:max-w-lg">
                             {{ getItemTitle(item) }}
                         </h2>
                     </div>
 
-                    <div class="flex items-center gap-2 text-xs text-zinc-400 mt-0.5 truncate">
-                        <span v-if="postItem?.author_name" class="font-medium text-zinc-300 truncate">
+                    <div class="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 truncate">
+                        <span v-if="postItem?.author_name" class="font-medium text-foreground truncate">
                             {{ postItem.author_name }}
                         </span>
                         <span
                             v-if="item.source && item.source !== 'UNKNOWN'"
-                            class="text-xs px-1 py-0.2 bg-zinc-800 text-zinc-400 rounded-sm border border-zinc-700/60"
+                            class="text-xs px-1 py-0.2 bg-muted text-muted-foreground rounded-sm border"
                         >
                             {{ formatSource(item.source) }}
                         </span>
-                        <span class="text-zinc-500">•</span>
-                        <span class="font-mono text-zinc-400 text-xs tabular-nums">
+                        <span class="text-muted-foreground">•</span>
+                        <span class="font-mono text-muted-foreground text-xs tabular-nums">
                             {{ formatRecycleTime(item.recycle_time) }}
                         </span>
                     </div>
@@ -272,7 +270,7 @@ onUnmounted(() => {
                 <!-- Media Counter -->
                 <span
                     v-if="mediaList.length > 1"
-                    class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium text-zinc-300 bg-zinc-900 border border-zinc-800 tabular-nums shadow-xs"
+                    class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium text-foreground bg-card border tabular-nums shadow-xs"
                 >
                     {{ currentIndex + 1 }} / {{ mediaList.length }}
                 </span>
@@ -281,9 +279,9 @@ onUnmounted(() => {
                 <Button
                     @click="handleRestore"
                     variant="outline"
-                    class="h-8.5 px-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border-zinc-700 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+                    class="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
                 >
-                    <RotateCcw class="w-3.5 h-3.5 text-zinc-400" />
+                    <RotateCcw class="w-3.5 h-3.5 text-muted-foreground" />
                     <span>{{ $t("trash.preview.restore") }}</span>
                 </Button>
 
@@ -291,19 +289,19 @@ onUnmounted(() => {
                 <Button
                     @click="handleDelete"
                     variant="destructive"
-                    class="h-8.5 px-3 bg-red-600/90 hover:bg-red-600 text-white rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+                    class="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
                 >
                     <Trash2 class="w-3.5 h-3.5" />
                     <span>{{ $t("trash.preview.permanent_delete") }}</span>
                 </Button>
 
-                <div class="h-4 w-[1px] bg-zinc-800 mx-0.5" />
+                <div class="h-4 w-[1px] bg-border mx-0.5" />
 
                 <!-- Close Button -->
                 <button
                     type="button"
                     @click="close"
-                    class="w-8.5 h-8.5 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all cursor-pointer active:scale-95"
+                    class="w-8.5 h-8.5 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all cursor-pointer active:scale-95"
                     :title="$t('common.close')"
                 >
                     <X class="w-5 h-5" />
@@ -319,7 +317,7 @@ onUnmounted(() => {
                 type="button"
                 @click="previous"
                 :disabled="!canPrevious"
-                class="absolute left-3 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/60 flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-all"
+                class="absolute left-3 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-card/80 hover:bg-accent text-foreground border flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-all"
                 :aria-label="$t('common.previous')"
             >
                 <ChevronLeft class="w-5 h-5" />
@@ -328,13 +326,16 @@ onUnmounted(() => {
             <!-- Media Viewport -->
             <div class="relative w-full h-full flex items-center justify-center">
                 <!-- Loading State -->
-                <div v-if="isLoading && mediaList.length === 0" class="flex flex-col items-center justify-center gap-3 text-zinc-400">
-                    <Loader2 class="w-8 h-8 animate-spin text-zinc-500" />
+                <div
+                    v-if="isLoading && mediaList.length === 0"
+                    class="flex flex-col items-center justify-center gap-3 text-muted-foreground"
+                >
+                    <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
                     <span class="text-xs font-medium">{{ $t("trash.preview.loading") }}</span>
                 </div>
 
                 <!-- Empty State -->
-                <div v-else-if="!currentMedia" class="flex flex-col items-center justify-center gap-2 text-zinc-500">
+                <div v-else-if="!currentMedia" class="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <FileText class="w-10 h-10 stroke-[1.5]" />
                     <span class="text-xs font-medium">{{ $t("trash.preview.no_media") }}</span>
                 </div>
@@ -348,14 +349,14 @@ onUnmounted(() => {
                         v-if="isHeic(getMediaDisplayUrl(currentMedia))"
                         :src="getMediaDisplayUrl(currentMedia)"
                         :alt="currentMedia.title || $t('trash.preview.media_alt')"
-                        class="max-w-full max-h-[calc(100vh-160px)] object-contain rounded-lg shadow-2xl ring-1 ring-white/10"
+                        class="max-w-full max-h-[calc(100vh-160px)] object-contain rounded-lg shadow-2xl ring-1 ring-border"
                         loading="eager"
                     />
                     <img
                         v-else
                         :src="getMediaDisplayUrl(currentMedia)"
                         :alt="currentMedia.title || $t('trash.preview.media_alt')"
-                        class="max-w-full max-h-[calc(100vh-160px)] object-contain rounded-lg shadow-2xl ring-1 ring-white/10"
+                        class="max-w-full max-h-[calc(100vh-160px)] object-contain rounded-lg shadow-2xl ring-1 ring-border"
                         loading="eager"
                     />
                 </div>
@@ -368,7 +369,7 @@ onUnmounted(() => {
                         autoplay
                         :src="getMediaDisplayUrl(currentMedia)"
                         :poster="previewPosterUrl(currentMedia.previews) || undefined"
-                        class="max-w-full max-h-[calc(100vh-160px)] rounded-lg shadow-2xl ring-1 ring-white/10 bg-black"
+                        class="max-w-full max-h-[calc(100vh-160px)] rounded-lg shadow-2xl ring-1 ring-border bg-black"
                     ></video>
                 </div>
 
@@ -378,9 +379,9 @@ onUnmounted(() => {
                         v-if="previewLargestUrl(currentMedia.previews)"
                         :src="previewLargestUrl(currentMedia.previews)!"
                         :alt="currentMedia.title || $t('trash.preview.media_alt')"
-                        class="max-w-full max-h-[calc(100vh-160px)] object-contain rounded-lg shadow-2xl ring-1 ring-white/10"
+                        class="max-w-full max-h-[calc(100vh-160px)] object-contain rounded-lg shadow-2xl ring-1 ring-border"
                     />
-                    <div v-else class="text-zinc-500 text-xs flex flex-col items-center gap-2">
+                    <div v-else class="text-muted-foreground text-xs flex flex-col items-center gap-2">
                         <ImageIcon class="w-10 h-10" />
                         <span>{{ formatMediaType(currentMedia.type) }}</span>
                     </div>
@@ -393,7 +394,7 @@ onUnmounted(() => {
                 type="button"
                 @click="next"
                 :disabled="!canNext"
-                class="absolute right-3 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/60 flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-all"
+                class="absolute right-3 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-card/80 hover:bg-accent text-foreground border flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-all"
                 :aria-label="$t('common.next')"
             >
                 <ChevronRight class="w-5 h-5" />
@@ -403,7 +404,7 @@ onUnmounted(() => {
         <!-- Bottom Thumbnail Strip -->
         <footer
             v-if="mediaList.length > 1"
-            class="h-16 sm:h-20 shrink-0 px-4 sm:px-6 py-2 border-t border-zinc-800/80 bg-zinc-950/90 flex items-center justify-center gap-2 overflow-x-auto z-20"
+            class="h-16 sm:h-20 shrink-0 px-4 sm:px-6 py-2 border-t bg-background/90 flex items-center justify-center gap-2 overflow-x-auto z-20"
         >
             <div class="flex items-center gap-2 max-w-full overflow-x-auto py-1 px-2 scrollbar-none">
                 <button
@@ -414,8 +415,8 @@ onUnmounted(() => {
                     class="relative h-11 sm:h-13 aspect-square rounded-md overflow-hidden shrink-0 border transition-all cursor-pointer focus:outline-none"
                     :class="
                         currentIndex === idx
-                            ? 'ring-2 ring-white border-white scale-105 shadow-md'
-                            : 'border-zinc-800 opacity-60 hover:opacity-100 hover:border-zinc-600'
+                            ? 'ring-2 ring-primary border-primary scale-105 shadow-md'
+                            : 'border-border opacity-60 hover:opacity-100 hover:border-foreground/40'
                     "
                     :title="m.title || $t('trash.preview.media_item_title', { index: idx + 1 })"
                 >

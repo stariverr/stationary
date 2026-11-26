@@ -3,16 +3,15 @@ import { ref, computed, watch, nextTick } from "vue";
 import { Tag, X, Plus, Search, Check, Loader2 } from "@lucide/vue";
 import { useTagsQuery } from "@/queries/tags";
 import { onClickOutside } from "@vueuse/core";
+import { tagBadgeStyle } from "@/utils/tag-color";
 
 const props = withDefaults(
     defineProps<{
         tags: string[];
         placeholder?: string;
-        isDark?: boolean;
     }>(),
     {
         placeholder: "Search or create tag...",
-        isDark: false,
     },
 );
 
@@ -54,27 +53,7 @@ watch(searchQuery, () => {
 // Dynamic styles based on tag custom colors
 const getTagStyle = (tagName: string) => {
     const match = libraryTags.value.find((t) => t.name.toLowerCase() === tagName.toLowerCase());
-    if (match && match.color) {
-        const baseColor = match.color;
-        // Hex validation & styling
-        if (/^#[0-9A-F]{6}$/i.test(baseColor)) {
-            const r = parseInt(baseColor.slice(1, 3), 16);
-            const g = parseInt(baseColor.slice(3, 5), 16);
-            const b = parseInt(baseColor.slice(5, 7), 16);
-            return {
-                backgroundColor: props.isDark ? `rgba(${r}, ${g}, ${b}, 0.15)` : `rgba(${r}, ${g}, ${b}, 0.08)`,
-                color: baseColor,
-                borderColor: `rgba(${r}, ${g}, ${b}, 0.3)`,
-            };
-        } else {
-            return {
-                backgroundColor: `${baseColor}20`,
-                color: baseColor,
-                borderColor: `${baseColor}44`,
-            };
-        }
-    }
-    return {};
+    return match?.color ? tagBadgeStyle(match.color) : {};
 };
 
 // Computed list of options shown in the popover dropdown
@@ -202,23 +181,13 @@ const scrollIntoView = () => {
                     v-for="tag in tags"
                     :key="tag"
                     :style="getTagStyle(tag)"
-                    class="group/tag inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer border"
-                    :class="[
-                        isDark
-                            ? 'bg-zinc-900/50 border-zinc-800 text-zinc-300 hover:bg-zinc-900 hover:border-zinc-700'
-                            : 'bg-muted/50 border-border text-foreground hover:bg-accent hover:border-foreground/20',
-                    ]"
+                    class="group/tag inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer border bg-muted/50 border-border text-foreground hover:bg-accent hover:border-foreground/20"
                 >
                     <span>#{{ tag }}</span>
                     <button
                         type="button"
                         @click.stop="emit('remove-tag', tag)"
-                        class="transition-colors cursor-pointer rounded-full p-0.5 shrink-0 -mr-1"
-                        :class="
-                            isDark
-                                ? 'text-zinc-500 hover:text-red-400 hover:bg-white/5'
-                                : 'text-muted-foreground hover:text-destructive hover:bg-foreground/5'
-                        "
+                        class="transition-colors cursor-pointer rounded-full p-0.5 shrink-0 -mr-1 text-muted-foreground hover:text-destructive hover:bg-foreground/5"
                         title="Remove tag"
                     >
                         <X class="w-3.5 h-3.5" />
@@ -230,12 +199,7 @@ const scrollIntoView = () => {
             <button
                 type="button"
                 @click="showPopover = !showPopover"
-                class="px-3 py-1.5 border border-dashed rounded-md text-xs transition-colors cursor-pointer"
-                :class="[
-                    isDark
-                        ? 'border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300 hover:bg-zinc-900/30'
-                        : 'border-input hover:border-foreground/30 text-muted-foreground hover:text-foreground hover:bg-accent',
-                ]"
+                class="px-3 py-1.5 border border-dashed border-input hover:border-foreground/30 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
             >
                 + {{ $t("common.add_tag", "Add Tag") }}
             </button>
@@ -245,31 +209,24 @@ const scrollIntoView = () => {
         <transition name="popover-fade">
             <div
                 v-if="showPopover"
-                class="absolute left-0 bottom-full mb-2 z-[100] w-64 rounded-xl shadow-xl p-2 focus:outline-none ring-1 ring-black/5"
-                :class="[isDark ? 'bg-[#0f1115] border border-zinc-800 text-white' : 'bg-popover border text-popover-foreground']"
+                class="absolute left-0 bottom-full mb-2 z-[100] w-64 rounded-xl shadow-xl p-2 focus:outline-none ring-1 ring-black/5 bg-popover border text-popover-foreground"
             >
                 <!-- Popover Search Input -->
-                <div class="relative flex items-center mb-1.5 pb-1.5 px-1 border-b" :class="isDark ? 'border-zinc-800' : 'border-border'">
+                <div class="relative flex items-center mb-1.5 pb-1.5 px-1 border-b border-border">
                     <Search class="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground" />
                     <input
                         ref="searchInputRef"
                         v-model="searchQuery"
                         type="text"
                         :placeholder="placeholder"
-                        class="w-full pl-8 pr-7 py-1.5 text-base md:text-xs rounded-lg outline-none transition-all focus:ring-1"
-                        :class="[
-                            isDark
-                                ? 'text-white bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:ring-indigo-500/20'
-                                : 'text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50',
-                        ]"
+                        class="w-full pl-8 pr-7 py-1.5 text-base md:text-xs rounded-lg outline-none transition-all focus:ring-1 text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50"
                         @keydown="onKeyDown"
                     />
                     <button
                         v-if="searchQuery"
                         type="button"
                         @click="searchQuery = ''"
-                        class="absolute right-2 cursor-pointer transition-colors"
-                        :class="isDark ? 'text-zinc-500 hover:text-zinc-300' : 'text-muted-foreground hover:text-foreground'"
+                        class="absolute right-2 cursor-pointer transition-colors text-muted-foreground hover:text-foreground"
                     >
                         <X class="w-3.5 h-3.5" />
                     </button>
@@ -278,12 +235,8 @@ const scrollIntoView = () => {
                 <!-- Dropdown items list -->
                 <div class="tag-editor-popover-list max-h-48 overflow-y-auto space-y-0.5 pr-0.5 custom-scrollbar">
                     <!-- Loading state -->
-                    <div
-                        v-if="isLoading"
-                        class="flex items-center justify-center py-6 text-xs gap-1.5"
-                        :class="isDark ? 'text-zinc-500' : 'text-muted-foreground'"
-                    >
-                        <Loader2 class="w-3.5 h-3.5 animate-spin" :class="isDark ? 'text-zinc-500' : 'text-muted-foreground'" />
+                    <div v-if="isLoading" class="flex items-center justify-center py-6 text-xs gap-1.5 text-muted-foreground">
+                        <Loader2 class="w-3.5 h-3.5 animate-spin text-muted-foreground" />
                         <span>Loading tags...</span>
                     </div>
 
@@ -296,23 +249,15 @@ const scrollIntoView = () => {
                             class="w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                             :class="[
                                 index === focusedIndex
-                                    ? isDark
-                                        ? 'tag-editor-popover-item-active bg-indigo-950/40 text-indigo-300 font-semibold'
-                                        : 'tag-editor-popover-item-active bg-accent text-foreground font-medium'
-                                    : isDark
-                                      ? 'text-zinc-300 hover:bg-zinc-900/60 hover:text-zinc-100'
-                                      : 'text-foreground hover:bg-accent hover:text-foreground',
+                                    ? 'tag-editor-popover-item-active bg-accent text-accent-foreground font-medium'
+                                    : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground',
                             ]"
                             @click="handleSelectOption(option)"
                             @mouseenter="focusedIndex = index"
                         >
                             <span class="flex items-center gap-1.5 truncate">
                                 <!-- Create Tag Indicator -->
-                                <Plus
-                                    v-if="option.type === 'create'"
-                                    class="w-3.5 h-3.5 shrink-0"
-                                    :class="isDark ? 'text-indigo-400' : 'text-foreground'"
-                                />
+                                <Plus v-if="option.type === 'create'" class="w-3.5 h-3.5 shrink-0 text-foreground" />
                                 <Tag
                                     v-else
                                     class="w-3.5 h-3.5 text-muted-foreground shrink-0"
@@ -320,21 +265,12 @@ const scrollIntoView = () => {
                                 />
 
                                 <span class="truncate">
-                                    <span
-                                        v-if="option.type === 'create'"
-                                        class="font-semibold"
-                                        :class="isDark ? 'text-indigo-400' : 'text-foreground'"
-                                        >Create tag:
-                                    </span>
+                                    <span v-if="option.type === 'create'" class="font-semibold text-foreground">Create tag: </span>
                                     #{{ option.name }}
                                 </span>
                             </span>
 
-                            <Check
-                                v-if="option.isSelected"
-                                class="w-3.5 h-3.5 shrink-0"
-                                :class="isDark ? 'text-indigo-400' : 'text-foreground'"
-                            />
+                            <Check v-if="option.isSelected" class="w-3.5 h-3.5 shrink-0 text-foreground" />
                         </button>
                     </template>
 
