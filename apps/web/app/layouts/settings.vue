@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
 import { ArrowLeft, Globe, Palette, UserRound, Key, Library, Sparkles } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
-import { useUserStore } from "@/stores/user";
+import { useUserProfileQuery } from "@/queries/user";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,12 +46,8 @@ const scrollToCurrent = async () => {
 onMounted(scrollToCurrent);
 watch(() => route.path, scrollToCurrent);
 
-// The account page shows the business profile, which the app layout loads otherwise.
-const userStore = useUserStore();
-const { userProfile } = storeToRefs(userStore);
-onMounted(() => {
-    if (!userProfile.value) userStore.fetchUserProfile();
-});
+const userProfileQuery = useUserProfileQuery();
+onServerPrefetch(() => userProfileQuery.suspense());
 </script>
 
 <template>

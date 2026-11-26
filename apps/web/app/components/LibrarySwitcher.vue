@@ -11,18 +11,18 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChevronsUpDown, LogOut, Settings, Plus, Check } from "@lucide/vue";
 import { useLibraryStore } from "@/stores/library";
-import { useUserStore } from "@/stores/user";
+import { useUserProfileQuery } from "@/queries/user";
 import { storeToRefs } from "pinia";
 import CreateLibraryDialog from "@/components/CreateLibraryDialog.vue";
 
 const { $auth } = useNuxtApp();
 const session = $auth.useSession();
+const signOut = useSignOut();
 
 const libraryStore = useLibraryStore();
 const { libraries, activeLibrary } = storeToRefs(libraryStore);
 
-const userStore = useUserStore();
-const { userProfile } = storeToRefs(userStore);
+const { data: userProfile } = useUserProfileQuery();
 
 const displayName = computed(() => userProfile.value?.name || "User");
 const displayImage = computed(() => userProfile.value?.image || "");
@@ -106,15 +106,7 @@ const showCreateDialog = ref(false);
                 <Settings class="mr-2 h-4 w-4" />
                 <span>{{ $t("common.settings", "Settings") }}</span>
             </DropdownMenuItem>
-            <DropdownMenuItem
-                class="cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
-                @click="
-                    async () => {
-                        await $auth.signOut();
-                        navigateTo('/login');
-                    }
-                "
-            >
+            <DropdownMenuItem class="cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50" @click="signOut">
                 <LogOut class="mr-2 h-4 w-4" />
                 <span>{{ $t("common.log_out", "Log out") }}</span>
             </DropdownMenuItem>

@@ -2,6 +2,15 @@ import type { AnyServerRouteMethod, TypedFetchOptions } from "#app";
 
 type ApiFetchOptions = TypedFetchOptions<string, AnyServerRouteMethod>;
 
+/**
+ * The API client of the current app. Call it during setup and keep the result: query functions run
+ * on the server outside the Nuxt context (async context is off), where `useNuxtApp()` is unavailable.
+ */
+export const useApiClient = () => {
+    const { $api } = useNuxtApp();
+    return <T>(request: string, opts?: ApiFetchOptions) => $api<T, string, AnyServerRouteMethod>(request, opts);
+};
+
 export const useApi = <T>(request: string, opts?: ApiFetchOptions) => {
     return useNuxtApp().$api<T, string, AnyServerRouteMethod>(request, opts);
 };

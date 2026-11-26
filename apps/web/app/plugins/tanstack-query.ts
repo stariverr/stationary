@@ -4,7 +4,7 @@ import { VueQueryPlugin, QueryClient, hydrate, dehydrate } from "@tanstack/vue-q
 export default defineNuxtPlugin((nuxt) => {
     const vueQueryState = useState<DehydratedState | null>("vue-query");
 
-    // Modify your Vue Query global settings here
+    // A staleTime above zero keeps the client from refetching what the server just rendered.
     const queryClient = new QueryClient({
         defaultOptions: { queries: { staleTime: 5000 } },
     });
@@ -12,6 +12,7 @@ export default defineNuxtPlugin((nuxt) => {
 
     nuxt.vueApp.use(VueQueryPlugin, options);
 
+    // Queries a component awaits with `onServerPrefetch(suspense)` are sent to the browser in the payload.
     if (import.meta.server) {
         nuxt.hooks.hook("app:rendered", () => {
             vueQueryState.value = dehydrate(queryClient);
@@ -25,4 +26,10 @@ export default defineNuxtPlugin((nuxt) => {
             }
         });
     }
+
+    return {
+        provide: {
+            queryClient,
+        },
+    };
 });

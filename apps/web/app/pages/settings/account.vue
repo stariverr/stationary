@@ -1,24 +1,20 @@
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useUserStore } from "@/stores/user";
+import { useUserProfileQuery } from "@/queries/user";
 
 const { $auth } = useNuxtApp();
 const session = $auth.useSession();
 
-const { userProfile } = storeToRefs(useUserStore());
+const { data: userProfile } = useUserProfileQuery();
 const displayName = computed(() => userProfile.value?.name || "User");
 const displayImage = computed(() => userProfile.value?.image || "");
 const userEmail = computed(() => userProfile.value?.email || "");
 
-const signOut = async () => {
-    await $auth.signOut();
-    await navigateTo("/login");
-};
+const signOut = useSignOut();
 </script>
 
 <template>

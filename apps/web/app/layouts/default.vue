@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useUserStore } from "@/stores/user";
-import { watch, onMounted, onBeforeUnmount } from "vue";
+import { watch, onMounted, onBeforeUnmount, onServerPrefetch } from "vue";
+import { useUserProfileQuery } from "@/queries/user";
 import { useWindowSize } from "@vueuse/core";
 import { FocusScope } from "reka-ui";
 import { X } from "@lucide/vue";
@@ -30,28 +30,10 @@ function handleKeydown(event: KeyboardEvent) {
     }
 }
 
-const userStore = useUserStore();
-const { $auth } = useNuxtApp();
-const session = $auth.useSession();
-watch(
-    () => session.value.data?.user,
-    (user) => {
-        console.log("[Layout Default] session user changed:", user);
-        if (user) {
-            console.log("[Layout Default] User logged in, fetching business profile...");
-            userStore.fetchUserProfile();
-        }
-    },
-    { immediate: true },
-);
+const userProfileQuery = useUserProfileQuery();
+onServerPrefetch(() => userProfileQuery.suspense());
 
 onMounted(() => {
-    const user = session.value.data?.user;
-    console.log("[Layout Default] Mounted, current session user:", user);
-    if (user) {
-        console.log("[Layout Default] Mounting with logged in user, fetching business profile...");
-        userStore.fetchUserProfile();
-    }
     window.addEventListener("keydown", handleKeydown);
 });
 
