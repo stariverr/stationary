@@ -24,11 +24,19 @@ const emit = defineEmits<{
 const { tags: libraryTags, activeTags, isLoading } = useTagsQuery();
 
 const containerRef = ref<HTMLElement | null>(null);
+const addTagBtnRef = ref<HTMLButtonElement | null>(null);
 const searchInputRef = ref<HTMLInputElement | null>(null);
 
 const showPopover = ref(false);
 const searchQuery = ref("");
 const focusedIndex = ref(0);
+
+const closePopover = () => {
+    showPopover.value = false;
+    nextTick(() => {
+        addTagBtnRef.value?.focus();
+    });
+};
 
 // Close popover when clicking outside the container
 onClickOutside(containerRef, () => {
@@ -151,7 +159,8 @@ const onKeyDown = (e: KeyboardEvent) => {
         }
     } else if (e.key === "Escape") {
         e.preventDefault();
-        showPopover.value = false;
+        e.stopPropagation();
+        closePopover();
     }
 };
 
@@ -198,6 +207,7 @@ const scrollIntoView = () => {
 
             <!-- Trigger Button -->
             <button
+                ref="addTagBtnRef"
                 type="button"
                 @click="showPopover = !showPopover"
                 class="px-3 py-1.5 border border-dashed border-input hover:border-foreground/30 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
@@ -211,6 +221,7 @@ const scrollIntoView = () => {
             <div
                 v-if="showPopover"
                 class="absolute left-0 bottom-full mb-2 z-[100] w-64 rounded-xl shadow-xl p-2 focus:outline-none ring-1 ring-black/5 bg-popover border text-popover-foreground"
+                @keydown.escape.stop.prevent="closePopover"
             >
                 <!-- Popover Search Input -->
                 <div class="relative flex items-center mb-1.5 pb-1.5 px-1 border-b border-border">

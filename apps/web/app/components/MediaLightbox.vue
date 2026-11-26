@@ -252,8 +252,14 @@ const scrollNext = () => {
 
 // Handle keyboard navigation
 const handleKeydown = (e: KeyboardEvent) => {
-    if (!isVisible.value) return;
-    if (e.key === "Escape") closeLightbox();
+    if (!isVisible.value || e.defaultPrevented) return;
+    const target = e.target as HTMLElement | null;
+    if (e.key === "Escape") {
+        if (target?.closest("[role='dialog'], [role='menu'], [role='listbox']")) return;
+        closeLightbox();
+        return;
+    }
+    if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
     if (e.key === "ArrowLeft") scrollPrev();
     if (e.key === "ArrowRight") scrollNext();
 };

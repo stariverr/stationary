@@ -570,10 +570,10 @@ const confirmEmptyTrash = async () => {
                 </div>
 
                 <!-- View 2: Table View -->
-                <div v-else class="w-full overflow-x-auto border rounded-xl overflow-hidden shadow-xs">
+                <div v-else class="w-full overflow-x-auto border rounded-xl shadow-xs">
                     <table class="w-full text-left border-collapse text-xs min-w-[640px]">
                         <thead>
-                            <tr class="text-xs font-medium text-muted-foreground bg-muted/35 border-b">
+                            <tr class="text-xs font-medium text-muted-foreground bg-muted/35 border-b whitespace-nowrap">
                                 <th class="w-10 px-4 py-2.5 text-center">
                                     <Checkbox
                                         :model-value="areAllVisibleSelected"
@@ -583,11 +583,11 @@ const confirmEmptyTrash = async () => {
                                     />
                                 </th>
                                 <th class="w-16 px-3 py-2.5">{{ $t("trash.table.preview") }}</th>
-                                <th class="px-4 py-2.5">{{ $t("trash.table.name") }}</th>
+                                <th class="min-w-48 px-4 py-2.5">{{ $t("trash.table.name") }}</th>
                                 <th class="w-28 px-4 py-2.5">{{ $t("trash.table.type") }}</th>
                                 <th class="w-40 px-4 py-2.5">{{ $t("trash.table.author_source") }}</th>
                                 <th class="w-44 px-4 py-2.5">{{ $t("trash.table.recycled_time") }}</th>
-                                <th class="w-36 px-4 py-2.5 text-right">{{ $t("trash.table.actions") }}</th>
+                                <th class="w-32 px-4 py-2.5 text-right">{{ $t("trash.table.actions") }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
@@ -668,33 +668,39 @@ const confirmEmptyTrash = async () => {
                                 <td class="px-4 py-2.5 text-right" @click.stop>
                                     <div class="flex items-center justify-end gap-1">
                                         <Button
+                                            type="button"
                                             variant="ghost"
-                                            size="sm"
-                                            class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md gap-1"
+                                            size="icon-sm"
+                                            class="text-muted-foreground hover:text-foreground cursor-pointer"
+                                            :title="$t('trash.actions.preview')"
+                                            :aria-label="$t('trash.actions.preview')"
                                             @click="openPreview(item)"
                                         >
-                                            <Eye class="w-3 h-3 text-muted-foreground" />
-                                            <span>{{ $t("trash.actions.preview") }}</span>
+                                            <Eye />
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant="ghost"
-                                            size="sm"
-                                            class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md gap-1"
+                                            size="icon-sm"
+                                            class="text-muted-foreground hover:text-foreground cursor-pointer"
+                                            :title="$t('trash.actions.restore')"
+                                            :aria-label="$t('trash.actions.restore')"
                                             :disabled="isActionLoading"
                                             @click="handleSingleRestore(item)"
                                         >
-                                            <RotateCcw class="w-3 h-3 text-muted-foreground" />
-                                            <span>{{ $t("trash.actions.restore") }}</span>
+                                            <RotateCcw />
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant="ghost"
-                                            size="sm"
-                                            class="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-md gap-1"
+                                            size="icon-sm"
+                                            class="text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                                            :title="$t('trash.actions.permanent_delete')"
+                                            :aria-label="$t('trash.actions.permanent_delete')"
                                             :disabled="isActionLoading"
                                             @click="openSingleDeleteModal(item)"
                                         >
-                                            <Trash2 class="w-3 h-3 text-destructive" />
-                                            <span>{{ $t("trash.actions.permanent_delete") }}</span>
+                                            <Trash2 />
                                         </Button>
                                     </div>
                                 </td>

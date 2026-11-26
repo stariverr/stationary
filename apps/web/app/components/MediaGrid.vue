@@ -10,13 +10,13 @@ import {
     Layers,
     Sparkles,
     Filter,
-    ChevronDown,
     Upload,
     TriangleAlert,
 } from "@lucide/vue";
 import { useDebounceFn } from "@vueuse/core";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
@@ -72,6 +72,24 @@ const pageSize = computed({
     set: (val) => {
         page.value = 1;
         count.value = val;
+    },
+});
+const pageSizeValue = computed({
+    get: () => String(pageSize.value),
+    set: (val: string) => {
+        pageSize.value = Number(val);
+    },
+});
+const mediaTypeValue = computed({
+    get: () => mediaType.value ?? "ALL",
+    set: (val: string) => {
+        mediaType.value = val === "ALL" ? undefined : val;
+    },
+});
+const syncStatusValue = computed({
+    get: () => syncStatus.value ?? "ALL",
+    set: (val: string) => {
+        syncStatus.value = val === "ALL" ? undefined : val;
     },
 });
 const selectedMediaIds = ref<Set<string>>(new Set());
@@ -439,22 +457,26 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             <label for="media-sort-select" class="text-muted-foreground font-semibold select-none cursor-pointer"
                                 >{{ $t("common.sort_by", "Sort by") }}:</label
                             >
-                            <div class="relative">
-                                <select
+                            <Select v-model="sortValue">
+                                <SelectTrigger
                                     id="media-sort-select"
-                                    v-model="sortValue"
+                                    size="sm"
                                     :aria-label="$t('common.sort_by', 'Sort by')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
+                                    class="bg-background text-xs font-medium cursor-pointer"
                                 >
-                                    <option value="created_desc">{{ $t("common.sort_import_time_desc", "Newly Added") }}</option>
-                                    <option value="created_asc">{{ $t("common.sort_import_time_asc", "Oldest Added") }}</option>
-                                    <option value="published_desc">{{ $t("common.sort_published_time_desc", "Latest Published") }}</option>
-                                    <option value="published_asc">{{ $t("common.sort_published_time_asc", "Oldest Published") }}</option>
-                                </select>
-                                <ChevronDown
-                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                                />
-                            </div>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="created_desc">{{ $t("common.sort_import_time_desc", "Newly Added") }}</SelectItem>
+                                    <SelectItem value="created_asc">{{ $t("common.sort_import_time_asc", "Oldest Added") }}</SelectItem>
+                                    <SelectItem value="published_desc">{{
+                                        $t("common.sort_published_time_desc", "Latest Published")
+                                    }}</SelectItem>
+                                    <SelectItem value="published_asc">{{
+                                        $t("common.sort_published_time_asc", "Oldest Published")
+                                    }}</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <!-- Media Type Dropdown -->
@@ -462,21 +484,21 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             <label for="media-type-select" class="text-muted-foreground font-semibold select-none cursor-pointer"
                                 >{{ $t("common.media_type", "Media Type") }}:</label
                             >
-                            <div class="relative">
-                                <select
+                            <Select v-model="mediaTypeValue">
+                                <SelectTrigger
                                     id="media-type-select"
-                                    v-model="mediaType"
+                                    size="sm"
                                     :aria-label="$t('common.media_type', 'Media Type')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
+                                    class="bg-background text-xs font-medium cursor-pointer"
                                 >
-                                    <option :value="undefined">{{ $t("common.all_media_types", "All Types") }}</option>
-                                    <option value="VIDEO">{{ $t("common.media_type_video", "Video Only") }}</option>
-                                    <option value="IMAGE">{{ $t("common.media_type_image", "Image Only") }}</option>
-                                </select>
-                                <ChevronDown
-                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                                />
-                            </div>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="ALL">{{ $t("common.all_media_types", "All Types") }}</SelectItem>
+                                    <SelectItem value="VIDEO">{{ $t("common.media_type_video", "Video Only") }}</SelectItem>
+                                    <SelectItem value="IMAGE">{{ $t("common.media_type_image", "Image Only") }}</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <!-- Sync Status Dropdown -->
@@ -484,23 +506,23 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             <label for="media-sync-status-select" class="text-muted-foreground font-semibold select-none cursor-pointer"
                                 >{{ $t("sync.filter.label") }}:</label
                             >
-                            <div class="relative">
-                                <select
+                            <Select v-model="syncStatusValue">
+                                <SelectTrigger
                                     id="media-sync-status-select"
-                                    v-model="syncStatus"
+                                    size="sm"
                                     :aria-label="$t('sync.filter.label')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
+                                    class="bg-background text-xs font-medium cursor-pointer"
                                 >
-                                    <option :value="undefined">{{ $t("sync.filter.all") }}</option>
-                                    <option value="PENDING">{{ $t("sync.status.pending") }}</option>
-                                    <option value="IN_PROGRESS">{{ $t("sync.status.syncing") }}</option>
-                                    <option value="COMPLETED">{{ $t("sync.status.completed") }}</option>
-                                    <option value="FAILED">{{ $t("sync.status.failed") }}</option>
-                                </select>
-                                <ChevronDown
-                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                                />
-                            </div>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="ALL">{{ $t("sync.filter.all") }}</SelectItem>
+                                    <SelectItem value="PENDING">{{ $t("sync.status.pending") }}</SelectItem>
+                                    <SelectItem value="IN_PROGRESS">{{ $t("sync.status.syncing") }}</SelectItem>
+                                    <SelectItem value="COMPLETED">{{ $t("sync.status.completed") }}</SelectItem>
+                                    <SelectItem value="FAILED">{{ $t("sync.status.failed") }}</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <!-- Items per Page Dropdown -->
@@ -508,21 +530,21 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             <label for="media-page-size-select" class="text-muted-foreground font-semibold select-none cursor-pointer"
                                 >{{ $t("grid.items_per_page_label", "Page size") }}:</label
                             >
-                            <div class="relative">
-                                <select
+                            <Select v-model="pageSizeValue">
+                                <SelectTrigger
                                     id="media-page-size-select"
-                                    v-model="pageSize"
+                                    size="sm"
                                     :aria-label="$t('grid.items_per_page_label', 'Page size')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
+                                    class="bg-background text-xs font-medium cursor-pointer"
                                 >
-                                    <option :value="20">20</option>
-                                    <option :value="50">50</option>
-                                    <option :value="100">100</option>
-                                </select>
-                                <ChevronDown
-                                    class="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                                />
-                            </div>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="20">20</SelectItem>
+                                    <SelectItem value="50">50</SelectItem>
+                                    <SelectItem value="100">100</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <!-- Clear Filters Button -->

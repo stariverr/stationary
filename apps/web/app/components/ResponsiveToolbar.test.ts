@@ -6,13 +6,17 @@ const readComponent = (componentPath: string) => Bun.file(componentPath).text();
 
 describe("responsive toolbar controls", () => {
     test("uses a polished compact mobile top bar on grid screens", async () => {
+        const pageHeader = await readComponent("app/components/PageHeader.vue");
+        expect(pageHeader).toContain("min-h-14");
+        expect(pageHeader).toContain("md:h-14");
+        expect(pageHeader).toContain("border-b bg-background");
+        expect(pageHeader).toContain("size-10 shrink-0 text-muted-foreground md:-ml-1 md:size-8");
+
         for (const componentPath of gridComponents) {
             const component = await readComponent(componentPath);
 
-            expect(component).toContain(
-                'class="z-30 h-14 border-b border-zinc-200/80 flex items-center gap-2 px-4 md:px-6 shrink-0 bg-white"',
-            );
-            expect(component).toContain("h-8 w-8 rounded-lg");
+            expect(component).toContain("<PageHeader");
+            expect(component).toContain('class="z-30"');
             expect(component).toContain("h-9 rounded-full");
         }
     });
