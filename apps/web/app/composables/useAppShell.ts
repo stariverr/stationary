@@ -1,8 +1,5 @@
-/** What every page shares: the saved theme, `lang`, the title template and the viewport. Used by app.vue and error.vue. */
+/** What every page shares: `lang`, the title template and the viewport. Used by app.vue and error.vue. */
 export const useAppShell = () => {
-    // Applies the saved theme on every page.
-    useThemeMode();
-
     // `lang` follows the UI locale, so screen readers pick the right voice and CJK text the right glyphs.
     const localeHead = useLocaleHead({ seo: false });
 

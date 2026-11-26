@@ -46,7 +46,13 @@ export default defineNuxtConfig({
     devServer: {
         port: 4000,
     },
-    modules: ["@pinia/nuxt", "@nuxtjs/i18n"],
+    modules: ["@pinia/nuxt", "@nuxtjs/i18n", "@nuxtjs/color-mode"],
+    colorMode: {
+        classSuffix: "",
+        storage: "cookie",
+        storageKey: "stationary-color-mode",
+        disableTransition: true,
+    },
     // shadcn-vue components are imported explicitly; keep them out of auto-registration.
     components: [{ path: "~/components", ignore: ["ui/**"] }],
     i18n: {

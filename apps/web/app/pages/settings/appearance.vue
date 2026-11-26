@@ -4,20 +4,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
 
-const colorMode = useThemeMode();
+const colorMode = useColorMode();
 
 const themeOptions = [
     { value: "light", label: "settings.appearance.theme_light", icon: Sun },
     { value: "dark", label: "settings.appearance.theme_dark", icon: Moon },
-    { value: "auto", label: "settings.appearance.theme_system", icon: Monitor },
+    { value: "system", label: "settings.appearance.theme_system", icon: Monitor },
 ] as const;
 
-const selectedTheme = computed(() => colorMode.store.value);
-
-// `store` holds the choice, including "auto"; the ref itself resolves "auto" to light or dark.
 const setColorMode = (value: unknown) => {
     const theme = themeOptions.find((option) => option.value === value);
-    if (theme) colorMode.store.value = theme.value;
+    if (theme) colorMode.preference = theme.value;
 };
 </script>
 
@@ -33,7 +30,7 @@ const setColorMode = (value: unknown) => {
                 variant="outline"
                 :spacing="3"
                 class="grid w-full max-w-md grid-cols-3"
-                :model-value="selectedTheme"
+                :model-value="colorMode.preference"
                 @update:model-value="setColorMode"
             >
                 <ToggleGroupItem v-for="theme in themeOptions" :key="theme.value" :value="theme.value" class="h-auto flex-col gap-2 py-4">
