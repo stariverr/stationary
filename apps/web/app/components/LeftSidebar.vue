@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Tag, Trash2, Box, Settings, Sidebar, FolderPlus, Plus, Upload, Activity } from "@lucide/vue";
+import { FileText, Tag, Trash2, Box, Settings, Sidebar, FolderPlus, Plus, Upload, Activity, X } from "@lucide/vue";
 import { useDraftFilesQuery } from "@/queries/drafts";
 import { useLayoutStore } from "@/stores/layout";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 const route = useRoute();
 const router = useRouter();
 
-const { toggleSidebar } = useAppLayout();
+const { toggleSidebar, closeSidebar } = useAppLayout();
 const layoutStore = useLayoutStore();
 const draftFilesQuery = useDraftFilesQuery();
 const { draftFiles } = draftFilesQuery;
@@ -29,6 +29,7 @@ const menuItems = computed(() => [
 ]);
 
 function triggerCreatePost() {
+    closeSidebar();
     layoutStore.isCreatePostOpen = true;
     if (route.path !== "/posts") {
         router.push("/posts");
@@ -36,6 +37,7 @@ function triggerCreatePost() {
 }
 
 function triggerCreateMedia() {
+    closeSidebar();
     layoutStore.isCreateMediaOpen = true;
     if (route.path !== "/") {
         router.push("/");
@@ -45,19 +47,31 @@ function triggerCreateMedia() {
 
 <template>
     <aside class="h-full bg-sidebar border-r flex flex-col text-sm select-none" :aria-label="$t('common.navigation')">
-        <!-- Sidebar Header: Library Switcher & Collapse Toggle -->
+        <!-- Sidebar Header: Library Switcher & Collapse / Mobile Close Toggle -->
         <div class="h-14 border-b px-3.5 flex items-center justify-between gap-2 shrink-0 bg-muted/25">
             <div class="flex-1 min-w-0">
                 <LibrarySwitcher />
             </div>
-            <button
-                @click="toggleSidebar"
+            <Button
+                variant="ghost"
+                size="icon-lg"
+                class="-mr-1.5 shrink-0 rounded-lg text-muted-foreground hover:text-foreground active:scale-[0.96] md:hidden"
+                :title="$t('common.close_navigation')"
+                :aria-label="$t('common.close_navigation')"
+                @click="closeSidebar"
+            >
+                <X class="size-4.5" aria-hidden="true" />
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                class="hidden shrink-0 rounded-lg text-muted-foreground hover:text-foreground active:scale-[0.96] md:inline-flex"
                 :title="`${$t('common.collapse', 'Collapse')} (⌘B)`"
                 :aria-label="$t('common.collapse', 'Collapse')"
-                class="hidden md:flex h-8 w-8 rounded-lg items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-[0.96] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                @click="toggleSidebar"
             >
-                <Sidebar class="w-4 h-4" />
-            </button>
+                <Sidebar class="size-4" aria-hidden="true" />
+            </Button>
         </div>
 
         <!-- Creation Action Section (Spacious Full-Width) -->
@@ -65,7 +79,7 @@ function triggerCreateMedia() {
             <Button
                 @click="triggerCreatePost"
                 variant="default"
-                class="w-full justify-center gap-2 shadow-xs active:scale-[0.96] cursor-pointer font-medium text-sm h-9 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                class="w-full justify-center gap-2 shadow-xs active:scale-[0.96] cursor-pointer font-medium text-sm h-10 md:h-9 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
             >
                 <Plus class="w-4 h-4 shrink-0" />
                 <span>{{ $t("post.create_btn") }}</span>
@@ -73,7 +87,7 @@ function triggerCreateMedia() {
             <Button
                 @click="triggerCreateMedia"
                 variant="outline"
-                class="w-full justify-center gap-2 shadow-xs active:scale-[0.96] cursor-pointer border-border bg-background hover:bg-accent hover:border-foreground/20 text-foreground hover:text-foreground font-medium text-sm h-9 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                class="w-full justify-center gap-2 shadow-xs active:scale-[0.96] cursor-pointer border-border bg-background hover:bg-accent hover:border-foreground/20 text-foreground hover:text-foreground font-medium text-sm h-10 md:h-9 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
             >
                 <Upload class="w-4 h-4 shrink-0 text-muted-foreground" />
                 <span>{{ $t("media.create_btn") }}</span>
@@ -81,12 +95,13 @@ function triggerCreateMedia() {
         </div>
 
         <!-- Menu Items -->
-        <nav class="flex flex-col gap-1 px-3.5 py-3 flex-1 overflow-y-auto">
+        <nav class="flex flex-col gap-1 px-3.5 py-3 flex-1 overflow-y-auto overscroll-contain">
             <NuxtLink
                 v-for="item in menuItems"
                 :key="item.label"
                 :to="item.path"
-                class="group h-9 flex items-center justify-between px-3 rounded-lg text-sm font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer"
+                @click="closeSidebar"
+                class="group h-10 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer"
                 :class="
                     item.active
                         ? 'bg-card text-foreground font-semibold shadow-xs border-border'
@@ -116,10 +131,11 @@ function triggerCreateMedia() {
         </nav>
 
         <!-- Settings -->
-        <div class="mt-auto p-3.5 border-t flex flex-col gap-1 shrink-0">
+        <div class="mt-auto p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] md:pb-3.5 border-t flex flex-col gap-1 shrink-0">
             <NuxtLink
                 to="/settings"
-                class="group h-9 flex items-center gap-3 w-full text-sm font-medium px-3 rounded-lg border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground transition-colors duration-150 cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                @click="closeSidebar"
+                class="group h-10 md:h-9 flex items-center gap-3 w-full text-sm font-medium px-3 rounded-lg border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground transition-colors duration-150 cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
                 <component
                     :is="Settings"
