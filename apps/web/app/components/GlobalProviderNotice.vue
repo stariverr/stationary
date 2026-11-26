@@ -34,7 +34,7 @@ watch(isBlocked, (blocked) => {
     <div
         v-if="isBlocked && !dismissed && !onJobsPage"
         role="status"
-        class="shrink-0 flex items-center gap-2 border-b border-amber-200/80 bg-amber-50 px-4 md:px-6 py-2 text-xs font-medium text-amber-800"
+        class="shrink-0 flex items-center gap-2 border-b border-warning/24 bg-warning/10 px-4 md:px-6 py-2 text-xs font-medium text-warning"
     >
         <TriangleAlert class="size-3.5 shrink-0" />
         <span class="flex-1 min-w-0">
@@ -42,13 +42,13 @@ watch(isBlocked, (blocked) => {
         </span>
         <NuxtLink
             to="/jobs"
-            class="shrink-0 rounded-sm font-semibold underline underline-offset-2 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+            class="shrink-0 rounded-sm font-semibold underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
             {{ $t("jobs.provider_blocked.view") }}
         </NuxtLink>
         <button
             type="button"
-            class="shrink-0 rounded-sm p-0.5 hover:text-amber-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+            class="shrink-0 rounded-sm p-0.5 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             :aria-label="$t('jobs.provider_blocked.dismiss')"
             @click="dismissed = true"
         >

@@ -110,7 +110,7 @@ const retryFailedPreviews = async () => {
 
 <template>
     <Card class="py-0">
-        <CardContent class="grid gap-6 p-5">
+        <CardContent class="grid grid-cols-1 gap-6 p-5">
             <div class="grid gap-2">
                 <Label>{{ $t("settings.library_config.library_select") }}</Label>
                 <Select v-model="selectedLibraryId">

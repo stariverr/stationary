@@ -28,12 +28,10 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
 <template>
     <div class="@container">
         <!-- Wide containers: table -->
-        <div class="hidden overflow-x-auto rounded-lg border bg-gray-50/20 dark:bg-zinc-900/30 text-xs @2xl:block">
+        <div class="hidden overflow-x-auto rounded-lg border bg-muted/10 text-xs @2xl:block">
             <table class="w-full table-fixed border-collapse text-left">
                 <thead>
-                    <tr
-                        class="bg-slate-50 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-100 dark:border-zinc-800 text-xs uppercase tracking-wider"
-                    >
+                    <tr class="bg-muted/50 text-muted-foreground font-semibold border-b text-xs uppercase tracking-wider">
                         <th class="w-[34%] p-3">{{ $t("media.headers.file") }}</th>
                         <th class="w-[16%] p-3">{{ $t("media.headers.role") }}</th>
                         <th class="w-[22%] p-3">{{ $t("media.headers.label") }}</th>
@@ -42,16 +40,12 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
                     </tr>
                 </thead>
                 <tbody>
-                    <tr
-                        v-for="file in files"
-                        :key="file.draft_file_id"
-                        class="border-b last:border-0 border-slate-100 dark:border-zinc-800 hover:bg-slate-50/40 dark:hover:bg-zinc-800/20"
-                    >
-                        <td class="p-3 text-slate-700 dark:text-zinc-300" :title="file.name">
+                    <tr v-for="file in files" :key="file.draft_file_id" class="border-b last:border-0 hover:bg-accent/40">
+                        <td class="p-3 text-foreground" :title="file.name">
                             <div class="truncate font-medium">{{ file.name }}</div>
-                            <div class="truncate text-gray-500 dark:text-zinc-500">{{ file.mime_type }}</div>
+                            <div class="truncate text-muted-foreground">{{ file.mime_type }}</div>
                         </td>
-                        <td class="p-3" :class="roleOf(file) ? '' : 'text-red-600 dark:text-red-400'">{{ $t(roleLabelKey(file)) }}</td>
+                        <td class="p-3" :class="roleOf(file) ? '' : 'text-destructive'">{{ $t(roleLabelKey(file)) }}</td>
                         <template v-if="roleOf(file) === DraftFileRole.CAPTION">
                             <td class="p-1.5">
                                 <Input
@@ -76,7 +70,7 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
                                 />
                             </td>
                         </template>
-                        <td v-else colspan="3" class="p-3 text-gray-400 dark:text-zinc-500">—</td>
+                        <td v-else colspan="3" class="p-3 text-muted-foreground">—</td>
                     </tr>
                 </tbody>
             </table>
@@ -84,20 +78,13 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
 
         <!-- Narrow containers: one card per file -->
         <div class="space-y-3 @2xl:hidden">
-            <div
-                v-for="file in files"
-                :key="`card-${file.draft_file_id}`"
-                class="space-y-3 rounded-lg border dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5"
-            >
+            <div v-for="file in files" :key="`card-${file.draft_file_id}`" class="space-y-3 rounded-lg border bg-card p-3.5">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="truncate text-sm font-medium">{{ file.name }}</div>
-                        <div class="mt-0.5 truncate text-xs text-gray-500 dark:text-zinc-400">{{ file.mime_type }}</div>
+                        <div class="mt-0.5 truncate text-xs text-muted-foreground">{{ file.mime_type }}</div>
                     </div>
-                    <span
-                        class="shrink-0 text-xs font-semibold"
-                        :class="roleOf(file) ? 'text-gray-600 dark:text-zinc-300' : 'text-red-600'"
-                    >
+                    <span class="shrink-0 text-xs font-semibold" :class="roleOf(file) ? 'text-muted-foreground' : 'text-destructive'">
                         {{ $t(roleLabelKey(file)) }}
                     </span>
                 </div>
@@ -114,7 +101,7 @@ const setDefaultCaption = (file: DraftFileConfig, checked: unknown) => {
                         :aria-label="`${$t('media.headers.language')}: ${file.name}`"
                         class="h-9 text-xs"
                     />
-                    <label class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-zinc-400">
+                    <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Checkbox :model-value="file.is_default" @update:model-value="(value: unknown) => setDefaultCaption(file, value)" />
                         {{ $t("media.headers.default") }}
                     </label>

@@ -293,7 +293,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                     v-else-if="coverage && incomplete === 0 && coverage.unprocessable === 0"
                     class="flex min-w-0 items-center gap-1.5 font-medium"
                 >
-                    <CircleCheck class="size-3.5 shrink-0 text-emerald-600" />
+                    <CircleCheck class="size-3.5 shrink-0 text-success" />
                     {{ t("settings.ai_config.coverage_all", { count: coverage.eligible }) }}
                 </p>
                 <p v-else-if="coverage" class="min-w-0 font-medium">
@@ -316,7 +316,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                 </Button>
             </div>
             <template v-if="coverage && !isProcessing">
-                <div v-if="coverage.failed > 0 && coverage.lastFailure" class="text-red-600">
+                <div v-if="coverage.failed > 0 && coverage.lastFailure" class="text-destructive">
                     {{
                         t("settings.ai_config.coverage_failed", {
                             count: coverage.failed,
@@ -356,7 +356,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                     </Button>
                 </div>
             </template>
-            <p v-if="isDirty && coverage && !isProcessing && (incomplete > 0 || updatable > 0)" class="text-amber-600">
+            <p v-if="isDirty && coverage && !isProcessing && (incomplete > 0 || updatable > 0)" class="text-warning">
                 {{ t("settings.ai_config.process_save_first") }}
             </p>
         </div>
@@ -365,7 +365,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
             <Loader2 class="size-5 animate-spin" />
         </div>
         <div v-else class="divide-y rounded-xl border">
-            <div class="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center sm:gap-4">
+            <div class="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center sm:gap-4">
                 <div class="space-y-0.5">
                     <Label class="text-sm">{{ t("settings.ai_config.label_language") }}</Label>
                     <p class="text-xs text-muted-foreground">{{ t("settings.ai_config.language_hint") }}</p>
@@ -380,11 +380,15 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                         </SelectItem>
                     </SelectContent>
                 </Select>
-                <p v-if="language !== savedLanguage && selection.describe !== NONE" class="text-xs text-amber-600 sm:col-span-2">
+                <p v-if="language !== savedLanguage && selection.describe !== NONE" class="text-xs text-warning sm:col-span-2">
                     {{ t("settings.ai_config.language_change_warning") }}
                 </p>
             </div>
-            <div v-for="role in roles" :key="role.key" class="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center sm:gap-4">
+            <div
+                v-for="role in roles"
+                :key="role.key"
+                class="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center sm:gap-4"
+            >
                 <div class="space-y-0.5">
                     <Label class="text-sm">{{ t(roleLabels[role.key].label) }}</Label>
                     <p class="text-xs text-muted-foreground">{{ t(roleLabels[role.key].hint) }}</p>
@@ -393,7 +397,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                         <template v-if="roleCounts[role.key]!.pending > 0">
                             · {{ t("settings.ai_config.role_pending", { count: roleCounts[role.key]!.pending }) }}
                         </template>
-                        <span v-if="roleCounts[role.key]!.failed > 0" class="text-red-600">
+                        <span v-if="roleCounts[role.key]!.failed > 0" class="text-destructive">
                             · {{ t("settings.ai_config.role_failed", { count: roleCounts[role.key]!.failed }) }}
                         </span>
                     </p>
@@ -418,7 +422,11 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                         </SelectItem>
                     </SelectContent>
                 </Select>
-                <p v-for="issue in issuesOf(role.key)" :key="`${issue.role}-${issue.building}`" class="text-xs text-red-600 sm:col-span-2">
+                <p
+                    v-for="issue in issuesOf(role.key)"
+                    :key="`${issue.role}-${issue.building}`"
+                    class="text-xs text-destructive sm:col-span-2"
+                >
                     {{
                         t(issue.building ? "settings.ai_config.status_issue_building" : "settings.ai_config.status_issue", {
                             message: issue.message,
@@ -442,7 +450,7 @@ const commit = async ({ redescribe = false }: { redescribe?: boolean } = {}) => 
                                 total: space.total,
                             })
                         }}
-                        <span v-if="space.blocked" class="block text-amber-600">
+                        <span v-if="space.blocked" class="block text-warning">
                             {{
                                 space.blocked === "low_coverage"
                                     ? t("settings.ai_config.status_blocked_low_coverage", { ready: space.ready })

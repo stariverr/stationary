@@ -42,12 +42,12 @@ const summary = computed(() => {
     if (!all) return null;
     const remaining = all.reduce((sum, status) => sum + status.queued, 0);
     const failed = all.reduce((sum, status) => sum + status.failed, 0);
-    if (paused.value) return { dot: "bg-zinc-400", text: t("jobs.summary.paused", { count: remaining }) };
+    if (paused.value) return { dot: "bg-muted-foreground", text: t("jobs.summary.paused", { count: remaining }) };
     if (all.some(hasWork)) {
-        return { dot: "bg-sky-500", text: remaining > 0 ? t("jobs.summary.processing", { count: remaining }) : t("jobs.summary.scanning") };
+        return { dot: "bg-info", text: remaining > 0 ? t("jobs.summary.processing", { count: remaining }) : t("jobs.summary.scanning") };
     }
-    if (failed > 0) return { dot: "bg-red-500", text: t("jobs.summary.failed", { count: failed }) };
-    return { dot: "bg-zinc-200", text: t("jobs.summary.idle") };
+    if (failed > 0) return { dot: "bg-destructive", text: t("jobs.summary.failed", { count: failed }) };
+    return { dot: "bg-muted", text: t("jobs.summary.idle") };
 });
 
 const actionFailed = (e: unknown) =>
@@ -91,13 +91,13 @@ async function retrySelected(options?: RetryFailuresOptions) {
 </script>
 
 <template>
-    <div class="h-full flex flex-col bg-white overflow-hidden">
+    <div class="h-full flex flex-col bg-background overflow-hidden">
         <PageHeader :title="$t('jobs.nav_title')" :subtitle="activeLibrary?.name">
             <template v-if="libraryId">
                 <p
                     v-if="summary"
                     role="status"
-                    class="hidden sm:flex items-center gap-1.5 mr-1.5 text-xs font-medium text-zinc-500 tabular-nums"
+                    class="hidden sm:flex items-center gap-1.5 mr-1.5 text-xs font-medium text-muted-foreground tabular-nums"
                 >
                     <span class="size-1.5 rounded-full" :class="summary.dot" aria-hidden="true" />
                     {{ summary.text }}
@@ -105,7 +105,7 @@ async function retrySelected(options?: RetryFailuresOptions) {
                 <Button
                     variant="outline"
                     size="sm"
-                    class="h-8 gap-1.5 px-2.5 text-xs font-semibold text-zinc-700 rounded-lg active:scale-[0.96]"
+                    class="h-8 gap-1.5 px-2.5 text-xs font-semibold text-foreground rounded-lg active:scale-[0.96]"
                     :disabled="pausing || !query.data.value"
                     @click="togglePaused"
                 >
@@ -118,14 +118,16 @@ async function retrySelected(options?: RetryFailuresOptions) {
         <div
             v-if="paused"
             role="status"
-            class="shrink-0 px-4 md:px-6 py-2 border-b border-amber-100 bg-amber-50/60 text-xs font-medium text-amber-800"
+            class="shrink-0 px-4 md:px-6 py-2 border-b border-warning/20 bg-warning/6 text-xs font-medium text-warning"
         >
             {{ $t("jobs.paused_notice") }}
         </div>
 
         <div v-if="libraryId" class="flex-1 min-h-0 flex">
             <div class="flex-1 min-w-0 overflow-y-auto">
-                <p v-if="query.isError.value && !pipelines" class="px-4 md:px-6 py-6 text-xs text-red-600">{{ $t("jobs.load_error") }}</p>
+                <p v-if="query.isError.value && !pipelines" class="px-4 md:px-6 py-6 text-xs text-destructive">
+                    {{ $t("jobs.load_error") }}
+                </p>
                 <PipelineTable v-else :pipelines="pipelines" :paused="paused" :selected="selected" @select="toggleSelected" />
             </div>
 
@@ -133,7 +135,7 @@ async function retrySelected(options?: RetryFailuresOptions) {
             <Transition name="side-panel">
                 <aside
                     v-if="selectedStatus"
-                    class="fixed inset-y-0 right-0 z-40 w-full sm:w-[440px] shadow-2xl md:relative md:inset-auto md:z-auto md:w-[440px] lg:w-[480px] md:shadow-none shrink-0 border-l border-zinc-200/80"
+                    class="fixed inset-y-0 right-0 z-40 w-full sm:w-[440px] shadow-2xl md:relative md:inset-auto md:z-auto md:w-[440px] lg:w-[480px] md:shadow-none shrink-0 border-l"
                 >
                     <PipelineInspector
                         :library-id="libraryId"

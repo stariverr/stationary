@@ -111,9 +111,7 @@ watch(playerRef, (player, _previous, onCleanup) => {
 });
 
 // During a switch between sources the play state is the old source's (see sourceSwitch).
-const isPlaying = computed(() =>
-    sourceSwitch.value ? !sourceSwitch.value.paused : playerState.value ? !playerState.value.paused : false,
-);
+const isPlaying = computed(() => (sourceSwitch.value ? !sourceSwitch.value.paused : playerState.value ? !playerState.value.paused : false));
 const isBuffering = computed(() => Boolean(playerState.value?.waiting));
 const isMuted = computed(() => Boolean(playerState.value?.muted) || playerState.value?.volume === 0);
 const volumeLevel = computed(() => Math.round((playerState.value?.volume ?? 1) * 100));
@@ -228,7 +226,9 @@ const protocolUrls = computed<Partial<Record<StreamingProtocol, string>>>(() => 
 }));
 const availableProtocols = computed(() => (["HLS", "DASH"] as const).filter((protocol) => Boolean(protocolUrls.value[protocol])));
 const playableAudioTracks = computed(() => props.playback.audio_tracks.filter((track) => isCodecSupported("audio", track.codec_string)));
-const defaultAudioTrack = computed(() => playableAudioTracks.value.find((track) => track.is_default) ?? playableAudioTracks.value[0] ?? null);
+const defaultAudioTrack = computed(
+    () => playableAudioTracks.value.find((track) => track.is_default) ?? playableAudioTracks.value[0] ?? null,
+);
 // The tracks of the original in file order, which is the order the browser lists them in.
 const originalAudioTracks = computed(() => props.playback.audio_tracks.filter((track) => track.in_direct));
 const canSwitchFileAudio = import.meta.client && "audioTracks" in HTMLMediaElement.prototype;
@@ -560,9 +560,7 @@ const selectProtocol = (protocol: StreamingProtocol) => {
 };
 
 /** How the media plays right now: the original, or a manifest over the active protocol. */
-const playbackModeLabel = computed(() =>
-    isStreaming.value ? activeProtocol.value : t("post_detail.viewer.player.playback_original"),
-);
+const playbackModeLabel = computed(() => (isStreaming.value ? activeProtocol.value : t("post_detail.viewer.player.playback_original")));
 
 // While sources switch, the progress bar stays at the old position (the new source reports 0 until it loads).
 const switchFill = computed(() => {
@@ -792,21 +790,21 @@ onBeforeUnmount(() => {
                         >
                             <div
                                 v-if="isSettingsOpen"
-                                class="video-settings-drawer pointer-events-auto absolute z-50 overflow-hidden shadow-2xl backdrop-blur-2xl bg-white/95 text-neutral-900 border border-neutral-200/90 text-xs"
+                                class="video-settings-drawer pointer-events-auto absolute z-50 overflow-hidden shadow-2xl backdrop-blur-2xl bg-popover/95 text-popover-foreground border text-xs"
                                 :class="[
                                     'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-2xl max-sm:max-h-[75vh]',
                                     'sm:absolute sm:bottom-16 sm:right-3.5 md:right-6 sm:w-68 sm:rounded-xl sm:max-h-[380px]',
                                 ]"
                                 @click.stop
                             >
-                                <div class="sheet-handle sm:hidden mx-auto mt-2.5 h-1 w-9 rounded-full bg-neutral-300" />
+                                <div class="sheet-handle sm:hidden mx-auto mt-2.5 h-1 w-9 rounded-full bg-muted-foreground/40" />
 
-                                <div class="flex items-center justify-between border-b border-neutral-200/80 px-3.5 py-2.5">
-                                    <div class="flex items-center gap-1.5 font-semibold text-neutral-900 text-xs">
+                                <div class="flex items-center justify-between border-b px-3.5 py-2.5">
+                                    <div class="flex items-center gap-1.5 font-semibold text-foreground text-xs">
                                         <button
                                             v-if="activeSettingsTab !== 'all'"
                                             type="button"
-                                            class="rounded p-0.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors"
+                                            class="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                                             @click.stop="activeSettingsTab = 'all'"
                                         >
                                             <ChevronLeft class="h-4 w-4" />
@@ -815,7 +813,7 @@ onBeforeUnmount(() => {
                                     </div>
                                     <button
                                         type="button"
-                                        class="rounded-full p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800 transition-colors"
+                                        class="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                                         @click.stop="closeSettings"
                                     >
                                         <X class="h-4 w-4" />
@@ -827,15 +825,15 @@ onBeforeUnmount(() => {
                                     <div v-if="activeSettingsTab === 'all'" class="space-y-1.5">
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-neutral-100/80 px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-all hover:bg-neutral-200/80 hover:text-neutral-900"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'volume'"
                                         >
                                             <span class="flex items-center gap-2">
-                                                <Volume2 v-if="!isMuted" class="h-4 w-4 text-neutral-500" />
-                                                <VolumeX v-else class="h-4 w-4 text-neutral-500" />
+                                                <Volume2 v-if="!isMuted" class="h-4 w-4 text-muted-foreground" />
+                                                <VolumeX v-else class="h-4 w-4 text-muted-foreground" />
                                                 <span>{{ $t("post_detail.viewer.player.volume") }}</span>
                                             </span>
-                                            <span class="flex items-center gap-1 text-neutral-500 font-semibold text-xs">
+                                            <span class="flex items-center gap-1 text-muted-foreground font-semibold text-xs">
                                                 <span>{{ isMuted ? "0%" : `${volumeLevel}%` }}</span>
                                                 <ChevronRight class="h-4 w-4" />
                                             </span>
@@ -843,14 +841,14 @@ onBeforeUnmount(() => {
 
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-neutral-100/80 px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-all hover:bg-neutral-200/80 hover:text-neutral-900"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'speed'"
                                         >
                                             <span class="flex items-center gap-2">
-                                                <Gauge class="h-4 w-4 text-neutral-500" />
+                                                <Gauge class="h-4 w-4 text-muted-foreground" />
                                                 <span>{{ $t("post_detail.viewer.player.speed") }}</span>
                                             </span>
-                                            <span class="flex items-center gap-1 text-neutral-500 font-semibold text-xs">
+                                            <span class="flex items-center gap-1 text-muted-foreground font-semibold text-xs">
                                                 <span>{{ formatSpeed(currentSpeed) }}</span>
                                                 <ChevronRight class="h-4 w-4" />
                                             </span>
@@ -858,14 +856,14 @@ onBeforeUnmount(() => {
 
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-neutral-100/80 px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-all hover:bg-neutral-200/80 hover:text-neutral-900"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'subtitles'"
                                         >
                                             <span class="flex items-center gap-2">
-                                                <Subtitles class="h-4 w-4 text-neutral-500" />
+                                                <Subtitles class="h-4 w-4 text-muted-foreground" />
                                                 <span>{{ $t("post_detail.viewer.player.subtitles") }}</span>
                                             </span>
-                                            <span class="flex items-center gap-1 text-neutral-500 font-semibold text-xs">
+                                            <span class="flex items-center gap-1 text-muted-foreground font-semibold text-xs">
                                                 <ChevronRight class="h-4 w-4" />
                                             </span>
                                         </button>
@@ -873,28 +871,28 @@ onBeforeUnmount(() => {
                                         <button
                                             v-if="audioAvailable"
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-neutral-100/80 px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-all hover:bg-neutral-200/80 hover:text-neutral-900"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'audio'"
                                         >
                                             <span class="flex items-center gap-2">
-                                                <Volume2 class="h-4 w-4 text-neutral-500" />
+                                                <Volume2 class="h-4 w-4 text-muted-foreground" />
                                                 <span>{{ $t("post_detail.viewer.player.audio_tracks") }}</span>
                                             </span>
-                                            <span class="flex items-center gap-1 text-neutral-500 font-semibold text-xs">
+                                            <span class="flex items-center gap-1 text-muted-foreground font-semibold text-xs">
                                                 <ChevronRight class="h-4 w-4" />
                                             </span>
                                         </button>
 
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-neutral-100/80 px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-all hover:bg-neutral-200/80 hover:text-neutral-900"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'playback'"
                                         >
                                             <span class="flex items-center gap-2">
-                                                <Network class="h-4 w-4 text-neutral-500" />
+                                                <Network class="h-4 w-4 text-muted-foreground" />
                                                 <span>{{ $t("post_detail.viewer.player.playback_mode") }}</span>
                                             </span>
-                                            <span class="flex items-center gap-1 text-neutral-500 font-semibold text-xs">
+                                            <span class="flex items-center gap-1 text-muted-foreground font-semibold text-xs">
                                                 <span>{{ playbackModeLabel }}</span>
                                                 <ChevronRight class="h-4 w-4" />
                                             </span>
@@ -903,14 +901,14 @@ onBeforeUnmount(() => {
 
                                     <!-- Volume page -->
                                     <section v-else-if="activeSettingsTab === 'volume'" class="settings-section space-y-3">
-                                        <div class="rounded-xl border border-neutral-200/80 bg-neutral-100/70 p-3 space-y-2.5">
-                                            <div class="flex items-center justify-between text-xs font-semibold text-neutral-800 px-0.5">
-                                                <span class="flex items-center gap-1.5 text-neutral-700">
-                                                    <Volume2 v-if="!isMuted" class="h-4 w-4 text-neutral-600" />
-                                                    <VolumeX v-else class="h-4 w-4 text-neutral-400" />
+                                        <div class="rounded-xl border bg-muted/70 p-3 space-y-2.5">
+                                            <div class="flex items-center justify-between text-xs font-semibold text-foreground px-0.5">
+                                                <span class="flex items-center gap-1.5 text-foreground">
+                                                    <Volume2 v-if="!isMuted" class="h-4 w-4 text-muted-foreground" />
+                                                    <VolumeX v-else class="h-4 w-4 text-muted-foreground" />
                                                     <span>{{ $t("post_detail.viewer.player.volume") }}</span>
                                                 </span>
-                                                <span class="font-mono text-xs font-bold text-neutral-600 tabular-nums">
+                                                <span class="font-mono text-xs font-bold text-muted-foreground tabular-nums">
                                                     {{ isMuted ? "0%" : `${volumeLevel}%` }}
                                                 </span>
                                             </div>
@@ -918,7 +916,7 @@ onBeforeUnmount(() => {
                                             <div class="flex items-center gap-2.5 px-0.5">
                                                 <button
                                                     type="button"
-                                                    class="control-button grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-neutral-700 hover:bg-neutral-200/90 transition-colors"
+                                                    class="control-button grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-foreground hover:bg-accent/90 transition-colors"
                                                     :aria-label="
                                                         isMuted
                                                             ? $t('post_detail.viewer.player.unmute')
@@ -926,8 +924,8 @@ onBeforeUnmount(() => {
                                                     "
                                                     @click.stop="toggleMute"
                                                 >
-                                                    <VolumeX v-if="isMuted" class="h-4 w-4 text-neutral-400" />
-                                                    <Volume2 v-else class="h-4 w-4 text-neutral-700" />
+                                                    <VolumeX v-if="isMuted" class="h-4 w-4 text-muted-foreground" />
+                                                    <Volume2 v-else class="h-4 w-4 text-foreground" />
                                                 </button>
 
                                                 <input
@@ -935,7 +933,7 @@ onBeforeUnmount(() => {
                                                     min="0"
                                                     max="100"
                                                     :value="isMuted ? 0 : volumeLevel"
-                                                    class="volume-range-slider h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-neutral-900 transition-all focus:outline-none"
+                                                    class="volume-range-slider h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary transition-all focus:outline-none"
                                                     @input.stop="setPlayerVolume(Number(($event.target as HTMLInputElement).value))"
                                                 />
                                             </div>
@@ -944,8 +942,10 @@ onBeforeUnmount(() => {
                                         <div class="settings-chip-group flex flex-wrap gap-1">
                                             <button
                                                 type="button"
-                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border border-neutral-200 bg-neutral-100/80 px-2 py-1.5 text-center text-xs font-medium text-neutral-700 transition-all hover:border-neutral-300 hover:bg-neutral-200/80 hover:text-neutral-900"
-                                                :class="{ 'border-neutral-800 bg-neutral-900 text-white font-semibold shadow-xs': isMuted }"
+                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
+                                                :class="{
+                                                    'border-primary bg-primary text-primary-foreground font-semibold shadow-xs': isMuted,
+                                                }"
                                                 @click.stop="setPlayerVolume(0)"
                                             >
                                                 {{ $t("post_detail.viewer.player.mute") }}
@@ -954,9 +954,9 @@ onBeforeUnmount(() => {
                                                 v-for="v in [25, 50, 75, 100]"
                                                 :key="v"
                                                 type="button"
-                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border border-neutral-200 bg-neutral-100/80 px-2 py-1.5 text-center text-xs font-medium text-neutral-700 transition-all hover:border-neutral-300 hover:bg-neutral-200/80 hover:text-neutral-900"
+                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                 :class="{
-                                                    'border-neutral-800 bg-neutral-900 text-white font-semibold shadow-xs':
+                                                    'border-primary bg-primary text-primary-foreground font-semibold shadow-xs':
                                                         !isMuted && volumeLevel === v,
                                                 }"
                                                 @click.stop="setPlayerVolume(v)"
@@ -968,7 +968,7 @@ onBeforeUnmount(() => {
 
                                     <!-- Audio / subtitles / speed / protocol pages -->
                                     <template v-else>
-                                        <p v-if="activeSettingsTab === 'playback'" class="px-1 pb-1 text-xs text-neutral-600">
+                                        <p v-if="activeSettingsTab === 'playback'" class="px-1 pb-1 text-xs text-muted-foreground">
                                             {{
                                                 isStreaming
                                                     ? $t("post_detail.viewer.player.playback_status_manifest", { protocol: activeProtocol })
@@ -977,7 +977,7 @@ onBeforeUnmount(() => {
                                         </p>
                                         <div
                                             v-if="activeSettingsTab === 'playback' && settingsOptions"
-                                            class="settings-subheading px-1 pt-2 text-xs font-semibold uppercase tracking-wider text-neutral-400"
+                                            class="settings-subheading px-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                                         >
                                             {{ $t("post_detail.viewer.player.protocol") }}
                                         </div>
@@ -998,16 +998,16 @@ onBeforeUnmount(() => {
                                                     <span v-if="option.hint" class="settings-radio-hint">{{ option.hint }}</span>
                                                 </button>
                                             </div>
-                                            <p v-if="activeSettingsTab === 'playback'" class="px-1 pt-2 text-xs text-neutral-400">
+                                            <p v-if="activeSettingsTab === 'playback'" class="px-1 pt-2 text-xs text-muted-foreground">
                                                 {{ $t("post_detail.viewer.player.protocol_hint") }}
                                             </p>
                                         </section>
 
                                         <section v-if="activeSettingsTab === 'subtitles'" class="settings-section">
                                             <template v-if="loadedCaptions.length > 0">
-                                                <div class="settings-subgroup mt-3 pt-2 border-t border-neutral-200/80">
+                                                <div class="settings-subgroup mt-3 pt-2 border-t">
                                                     <div
-                                                        class="settings-subheading px-1 py-1 text-xs font-semibold uppercase tracking-wider text-neutral-400"
+                                                        class="settings-subheading px-1 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                                                     >
                                                         {{ $t("post_detail.viewer.player.subtitle_size") }}
                                                     </div>
@@ -1016,9 +1016,9 @@ onBeforeUnmount(() => {
                                                             v-for="opt in subtitleSizeOptions"
                                                             :key="opt.value"
                                                             type="button"
-                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border border-neutral-200 bg-neutral-100/80 px-2 py-1.5 text-center text-xs font-medium text-neutral-700 transition-all duration-120 hover:border-neutral-300 hover:bg-neutral-200/80 hover:text-neutral-900"
+                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all duration-120 hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                             :class="{
-                                                                'border-neutral-800 bg-neutral-900 text-white font-semibold shadow-xs':
+                                                                'border-primary bg-primary text-primary-foreground font-semibold shadow-xs':
                                                                     subtitleFontSize === opt.value,
                                                             }"
                                                             @click.stop="subtitleFontSize = opt.value"
@@ -1030,7 +1030,7 @@ onBeforeUnmount(() => {
 
                                                 <div class="settings-subgroup mt-2.5">
                                                     <div
-                                                        class="settings-subheading px-1 py-1 text-xs font-semibold uppercase tracking-wider text-neutral-400"
+                                                        class="settings-subheading px-1 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                                                     >
                                                         {{ $t("post_detail.viewer.player.subtitle_bg") }}
                                                     </div>
@@ -1039,9 +1039,9 @@ onBeforeUnmount(() => {
                                                             v-for="opt in subtitleBgOptions"
                                                             :key="opt.value"
                                                             type="button"
-                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border border-neutral-200 bg-neutral-100/80 px-2 py-1.5 text-center text-xs font-medium text-neutral-700 transition-all duration-120 hover:border-neutral-300 hover:bg-neutral-200/80 hover:text-neutral-900"
+                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all duration-120 hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                             :class="{
-                                                                'border-neutral-800 bg-neutral-900 text-white font-semibold shadow-xs':
+                                                                'border-primary bg-primary text-primary-foreground font-semibold shadow-xs':
                                                                     subtitleBgStyle === opt.value,
                                                             }"
                                                             @click.stop="subtitleBgStyle = opt.value"
@@ -1053,7 +1053,7 @@ onBeforeUnmount(() => {
                                             </template>
                                             <div
                                                 v-else
-                                                class="settings-empty-notice rounded-lg bg-neutral-100 p-3 text-center text-xs text-neutral-400"
+                                                class="settings-empty-notice rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground"
                                             >
                                                 {{ $t("post_detail.viewer.player.no_subtitles") }}
                                             </div>
@@ -1310,8 +1310,8 @@ onBeforeUnmount(() => {
     touch-action: pan-y !important;
     -webkit-overflow-scrolling: touch;
     box-sizing: border-box !important;
-    background: rgba(255, 255, 255, 0.95) !important;
-    color: #171717 !important;
+    background: color-mix(in oklab, var(--popover) 95%, transparent) !important;
+    color: var(--popover-foreground) !important;
 }
 
 .video-settings-drawer::-webkit-scrollbar {
@@ -1321,7 +1321,7 @@ onBeforeUnmount(() => {
     background: transparent;
 }
 .video-settings-drawer::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.18);
+    background: color-mix(in oklab, var(--foreground) 18%, transparent);
     border-radius: 999px;
 }
 
@@ -1334,8 +1334,8 @@ onBeforeUnmount(() => {
     padding: 8px 12px;
     border: 1px solid transparent;
     border-radius: 10px;
-    background: rgba(0, 0, 0, 0.04);
-    color: #262626;
+    background: color-mix(in oklab, var(--foreground) 4%, transparent);
+    color: var(--foreground);
     font-size: 13px;
     font-weight: 500;
     text-align: left;
@@ -1349,21 +1349,21 @@ onBeforeUnmount(() => {
 }
 
 .settings-radio:not(:disabled):hover {
-    background: rgba(0, 0, 0, 0.08);
-    color: #000000;
+    background: color-mix(in oklab, var(--foreground) 8%, transparent);
+    color: var(--foreground);
 }
 
 .settings-radio[data-checked] {
-    background: rgba(0, 0, 0, 0.08);
-    border-color: rgba(0, 0, 0, 0.25);
-    color: #000000;
+    background: color-mix(in oklab, var(--foreground) 8%, transparent);
+    border-color: color-mix(in oklab, var(--foreground) 25%, transparent);
+    color: var(--foreground);
     font-weight: 700;
 }
 
 .settings-radio[data-checked]::after {
     content: "✓";
     margin-left: 12px;
-    color: #000000;
+    color: var(--foreground);
     font-size: 14px;
     font-weight: 700;
 }
@@ -1378,7 +1378,7 @@ onBeforeUnmount(() => {
 .settings-radio-hint {
     margin-left: auto;
     padding-left: 12px;
-    color: #737373;
+    color: var(--muted-foreground);
     font-size: 11px;
     white-space: nowrap;
 }
@@ -1406,9 +1406,9 @@ onBeforeUnmount(() => {
         max-width: 100vw !important;
         max-height: 75vh !important;
         border-radius: 20px 20px 0 0 !important;
-        border: 1px solid rgba(0, 0, 0, 0.1) !important;
+        border: 1px solid var(--border) !important;
         border-bottom: none !important;
-        background: rgba(255, 255, 255, 0.96) !important;
+        background: color-mix(in oklab, var(--popover) 96%, transparent) !important;
         backdrop-filter: blur(24px) !important;
         -webkit-backdrop-filter: blur(24px) !important;
         padding: 14px 16px max(24px, env(safe-area-inset-bottom, 24px)) 16px !important;

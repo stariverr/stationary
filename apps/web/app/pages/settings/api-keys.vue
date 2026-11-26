@@ -14,7 +14,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useActiveLibrary } from "@/queries/libraries";
@@ -144,15 +144,15 @@ const formatDate = (dateStr: string | null | undefined) => {
 </script>
 
 <template>
-    <div class="grid gap-6">
+    <div class="grid grid-cols-1 gap-6">
         <!-- A new token is shown once; it cannot be read back after this view closes. -->
-        <Card v-if="generatedToken" class="border-amber-200 bg-amber-50/20 dark:border-amber-900/60 dark:bg-amber-950/20">
+        <Card v-if="generatedToken" class="border-warning/30 bg-warning/2">
             <CardHeader>
-                <CardTitle class="flex items-center gap-2 text-lg font-bold text-amber-800 dark:text-amber-300">
-                    <AlertTriangle class="size-5 text-amber-600" />
+                <CardTitle class="flex items-center gap-2 text-lg font-bold text-warning">
+                    <AlertTriangle class="size-5 text-warning" />
                     {{ $t("settings.api_keys.copy_title") }}
                 </CardTitle>
-                <CardDescription class="font-medium text-amber-700 dark:text-amber-400">
+                <CardDescription class="font-medium text-warning">
                     {{ $t("settings.api_keys.copy_desc") }}
                 </CardDescription>
             </CardHeader>
@@ -160,7 +160,7 @@ const formatDate = (dateStr: string | null | undefined) => {
                 <div class="flex items-center gap-2">
                     <Input readonly :model-value="generatedToken" class="select-all font-mono text-sm" />
                     <Button variant="outline" size="icon" @click="copyToClipboard(generatedToken)">
-                        <Check v-if="justCopied" class="size-4 text-green-600" />
+                        <Check v-if="justCopied" class="size-4 text-success" />
                         <Copy v-else class="size-4" />
                     </Button>
                 </div>
@@ -298,7 +298,7 @@ const formatDate = (dateStr: string | null | undefined) => {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{{ $t("common.cancel") }}</AlertDialogCancel>
-                    <AlertDialogAction class="bg-destructive text-white hover:bg-destructive/90" @click="revokeToken">
+                    <AlertDialogAction :class="buttonVariants({ variant: 'destructive' })" @click="revokeToken">
                         {{ $t("settings.api_keys.revoke_btn") }}
                     </AlertDialogAction>
                 </AlertDialogFooter>

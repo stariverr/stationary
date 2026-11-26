@@ -113,12 +113,12 @@ const submit = async () => {
 
 <template>
     <Dialog :open="open" @update:open="!isSaving && emit('update:open', $event)">
-        <DialogContent class="sm:max-w-lg max-h-[85vh] flex flex-col gap-0 p-0 overflow-hidden bg-white rounded-xl">
-            <DialogHeader class="px-6 py-4 pr-12 border-b border-zinc-100 shrink-0">
-                <DialogTitle class="text-base font-semibold tracking-tight text-zinc-900">
+        <DialogContent class="sm:max-w-lg max-h-[85vh] flex flex-col gap-0 p-0 overflow-hidden rounded-xl">
+            <DialogHeader class="px-6 py-4 pr-12 border-b shrink-0">
+                <DialogTitle class="text-base font-semibold tracking-tight text-foreground">
                     {{ $t("media.editor.change_type_title") }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-500 mt-0.5">
+                <DialogDescription class="text-xs text-muted-foreground mt-0.5">
                     {{ $t("media.editor.change_type_desc") }}
                 </DialogDescription>
             </DialogHeader>
@@ -127,7 +127,7 @@ const submit = async () => {
                 <div class="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-5">
                     <!-- Target media type selector -->
                     <fieldset class="space-y-2.5">
-                        <legend class="text-xs font-semibold text-zinc-700">{{ $t("media.editor.new_type") }}</legend>
+                        <legend class="text-xs font-semibold text-foreground">{{ $t("media.editor.new_type") }}</legend>
                         <div class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="$t('media.editor.new_type')">
                             <button
                                 v-for="type in Object.values(MediaType)"
@@ -136,11 +136,11 @@ const submit = async () => {
                                 role="radio"
                                 :aria-checked="newType === type"
                                 :disabled="isSaving"
-                                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 :class="
                                     newType === type
-                                        ? 'border-zinc-900 bg-zinc-900 text-white shadow-2xs'
-                                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                                        ? 'border-primary bg-primary text-primary-foreground shadow-2xs'
+                                        : 'border-border bg-background text-foreground hover:bg-accent hover:text-foreground'
                                 "
                                 @click="changeNewType(type)"
                             >
@@ -148,7 +148,11 @@ const submit = async () => {
                                 <span
                                     v-if="type === media.type"
                                     class="rounded px-1 py-px text-[10px] font-medium leading-tight"
-                                    :class="newType === type ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-500'"
+                                    :class="
+                                        newType === type
+                                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                                            : 'bg-muted text-muted-foreground'
+                                    "
                                 >
                                     {{ $t("media.editor.current_type_badge") }}
                                 </span>
@@ -160,8 +164,8 @@ const submit = async () => {
                             class="rounded-lg border px-3 py-2 text-xs leading-relaxed transition-colors"
                             :class="
                                 breaksRequirement
-                                    ? 'border-red-200/80 bg-red-50/70 text-red-700'
-                                    : 'border-zinc-200/70 bg-zinc-50/70 text-zinc-600'
+                                    ? 'border-destructive/24 bg-destructive/7 text-destructive'
+                                    : 'border-border bg-muted/35 text-muted-foreground'
                             "
                         >
                             {{ $t(requirementKey) }}
@@ -171,8 +175,8 @@ const submit = async () => {
                     <!-- Originals selection -->
                     <fieldset class="space-y-2">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
-                            <legend class="text-xs font-semibold text-zinc-700">{{ $t("media.editor.keep_originals") }}</legend>
-                            <span class="text-[11px] text-zinc-500">{{ $t("media.editor.keep_originals_hint") }}</span>
+                            <legend class="text-xs font-semibold text-foreground">{{ $t("media.editor.keep_originals") }}</legend>
+                            <span class="text-[11px] text-muted-foreground">{{ $t("media.editor.keep_originals_hint") }}</span>
                         </div>
                         <div class="space-y-2">
                             <label
@@ -182,10 +186,10 @@ const submit = async () => {
                                 :class="[
                                     takesOriginalKind(newType, original.kind) ? 'cursor-pointer' : 'cursor-not-allowed',
                                     !takesOriginalKind(newType, original.kind)
-                                        ? 'border-amber-200/70 bg-amber-50/30'
+                                        ? 'border-warning/21 bg-warning/3'
                                         : keptIds.includes(original.id)
-                                          ? 'border-zinc-200/90 bg-white hover:border-zinc-300'
-                                          : 'border-zinc-200/70 bg-zinc-50/70',
+                                          ? 'border-border bg-background hover:border-foreground/20'
+                                          : 'border-border bg-muted/35',
                                 ]"
                             >
                                 <Checkbox
@@ -199,23 +203,25 @@ const submit = async () => {
                                         <span
                                             class="min-w-0 truncate"
                                             :class="
-                                                !takesOriginalKind(newType, original.kind) ? 'line-through text-zinc-400' : 'text-zinc-900'
+                                                !takesOriginalKind(newType, original.kind)
+                                                    ? 'line-through text-muted-foreground'
+                                                    : 'text-foreground'
                                             "
                                         >
                                             {{ kindLabel(original) }}
-                                            <span v-if="original.mime_type" class="font-normal text-zinc-500">
+                                            <span v-if="original.mime_type" class="font-normal text-muted-foreground">
                                                 · {{ original.mime_type }}</span
                                             >
                                         </span>
                                         <span
                                             v-if="!takesOriginalKind(newType, original.kind)"
-                                            class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium bg-amber-100/80 text-amber-800"
+                                            class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium bg-warning/12 text-warning"
                                         >
                                             {{ $t("media.editor.incompatible_with_type") }}
                                         </span>
                                         <span
                                             v-else-if="!keptIds.includes(original.id)"
-                                            class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium bg-red-100/80 text-red-700"
+                                            class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium bg-destructive/12 text-destructive"
                                         >
                                             {{ $t("media.editor.will_be_removed") }}
                                         </span>
@@ -234,7 +240,7 @@ const submit = async () => {
                     <!-- Side-effect & validation warnings -->
                     <div
                         v-if="dropsCaptions || dropsCover"
-                        class="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/60 px-3 py-2.5 text-xs text-amber-800"
+                        class="flex items-start gap-2 rounded-xl border border-warning/24 bg-warning/6 px-3 py-2.5 text-xs text-warning"
                     >
                         <TriangleAlert class="size-3.5 mt-0.5 shrink-0" />
                         <div class="space-y-0.5">
@@ -246,20 +252,20 @@ const submit = async () => {
                     <p
                         v-if="shownCompositionErrorKey && !breaksRequirement"
                         role="alert"
-                        class="rounded-lg border border-red-200/80 bg-red-50/70 px-3 py-2 text-xs text-red-700"
+                        class="rounded-lg border border-destructive/24 bg-destructive/7 px-3 py-2 text-xs text-destructive"
                     >
                         {{ $t(shownCompositionErrorKey) }}
                     </p>
                     <p
                         v-else-if="error"
                         role="alert"
-                        class="rounded-lg border border-red-200/80 bg-red-50/70 px-3 py-2 text-xs text-red-700 [overflow-wrap:anywhere]"
+                        class="rounded-lg border border-destructive/24 bg-destructive/7 px-3 py-2 text-xs text-destructive [overflow-wrap:anywhere]"
                     >
                         {{ error }}
                     </p>
                 </div>
 
-                <DialogFooter class="px-6 py-3.5 border-t border-zinc-100 bg-zinc-50/40 shrink-0 gap-2">
+                <DialogFooter class="px-6 py-3.5 border-t bg-muted/20 shrink-0 gap-2">
                     <Button type="button" variant="outline" size="sm" :disabled="isSaving" @click="emit('update:open', false)">
                         {{ $t("media.editor.cancel") }}
                     </Button>

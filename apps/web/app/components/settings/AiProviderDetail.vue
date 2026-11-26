@@ -13,7 +13,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -357,7 +357,7 @@ const confirmDelete = async () => {
                 </Button>
             </div>
 
-            <div v-for="group in modelGroups" :key="group.category" class="grid gap-2">
+            <div v-for="group in modelGroups" :key="group.category" class="grid grid-cols-1 gap-2">
                 <p class="text-xs font-medium text-muted-foreground">{{ t(`settings.ai_config.category_${group.category}`) }}</p>
                 <ul class="divide-y rounded-lg border">
                     <li v-for="model in group.models" :key="model.id" class="group flex items-center gap-3 px-3 py-2.5">
@@ -442,11 +442,7 @@ const confirmDelete = async () => {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{{ t("settings.ai_config.cancel") }}</AlertDialogCancel>
-                    <AlertDialogAction
-                        class="bg-destructive text-white hover:bg-destructive/90"
-                        :disabled="isDeleting"
-                        @click="confirmDelete"
-                    >
+                    <AlertDialogAction :class="buttonVariants({ variant: 'destructive' })" :disabled="isDeleting" @click="confirmDelete">
                         {{ t("settings.ai_config.delete") }}
                     </AlertDialogAction>
                 </AlertDialogFooter>

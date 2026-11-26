@@ -44,10 +44,8 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                     $t("jobs.table.caption")
                 }}
             </caption>
-            <thead class="bg-zinc-50/40">
-                <tr
-                    class="h-9 border-b border-zinc-100 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap"
-                >
+            <thead class="bg-muted/20">
+                <tr class="h-9 border-b text-[10px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
                     <th scope="col" class="w-full pl-4 md:pl-6 text-left font-semibold">{{ $t("jobs.table.pipeline") }}</th>
                     <th scope="col" class="w-16 sm:w-24 px-2 text-right font-semibold">{{ $t("jobs.table.queued") }}</th>
                     <th scope="col" class="hidden sm:table-cell w-24 px-2 text-right font-semibold">{{ $t("jobs.table.running") }}</th>
@@ -58,9 +56,9 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
             </thead>
 
             <tbody v-if="!pipelines">
-                <tr v-for="n in 7" :key="n" class="h-11 border-b border-zinc-100">
+                <tr v-for="n in 7" :key="n" class="h-11 border-b">
                     <td class="pl-4 md:pl-6">
-                        <span class="block h-3 w-24 rounded bg-zinc-100 animate-pulse motion-reduce:animate-none" />
+                        <span class="block h-3 w-24 rounded bg-muted animate-pulse motion-reduce:animate-none" />
                     </td>
                     <td colspan="5" />
                 </tr>
@@ -79,18 +77,18 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                 <tr
                     v-for="{ status, state } in group.rows"
                     :key="status.pipeline"
-                    class="group relative h-11 border-b border-zinc-100 text-zinc-600 transition-colors hover:bg-zinc-50"
-                    :class="selected === status.pipeline ? 'bg-zinc-50 shadow-[inset_2px_0_0_var(--color-zinc-800)]' : ''"
+                    class="group relative h-11 border-b text-muted-foreground transition-colors hover:bg-accent"
+                    :class="selected === status.pipeline ? 'bg-accent shadow-[inset_2px_0_0_var(--primary)]' : ''"
                 >
                     <th scope="row" class="max-w-0 pl-4 md:pl-6 pr-2 text-left font-normal">
                         <button
                             type="button"
-                            class="flex items-center gap-2 min-w-0 max-w-full rounded-sm text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 after:absolute after:inset-0"
+                            class="flex items-center gap-2 min-w-0 max-w-full rounded-sm text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:inset-0"
                             :aria-pressed="selected === status.pipeline"
                             @click="emit('select', status.pipeline)"
                         >
                             <span class="size-2 shrink-0 rounded-full" :class="PIPELINE_STATE_DOT[state]" aria-hidden="true" />
-                            <span class="truncate font-semibold text-zinc-800">{{ $t(`jobs.pipelines.names.${status.pipeline}`) }}</span>
+                            <span class="truncate font-semibold text-foreground">{{ $t(`jobs.pipelines.names.${status.pipeline}`) }}</span>
                             <span class="sr-only">{{ $t(`jobs.states.${state}`) }}</span>
                             <span v-if="status.scanning" class="hidden lg:inline shrink-0 font-normal text-muted-foreground">{{
                                 $t("jobs.pipelines.scanning")
@@ -103,7 +101,7 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                     <td class="hidden sm:table-cell px-2 text-right" :class="{ 'text-muted-foreground': status.running === 0 }">
                         {{ status.running || "—" }}
                     </td>
-                    <td class="px-2 text-right" :class="status.failed > 0 ? 'font-semibold text-red-600' : 'text-muted-foreground'">
+                    <td class="px-2 text-right" :class="status.failed > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'">
                         {{ status.failed || "—" }}
                     </td>
                     <td class="hidden sm:table-cell px-2 text-right" :class="{ 'text-muted-foreground': !hasWork(status) }">
@@ -114,8 +112,8 @@ const legend = computed<PipelineState[]>(() => [props.paused ? "paused" : "activ
                             class="size-3.5 inline-block transition-transform duration-150"
                             :class="
                                 selected === status.pipeline
-                                    ? 'text-zinc-800 translate-x-0.5'
-                                    : 'text-zinc-300 group-hover:text-zinc-500 group-hover:translate-x-0.5'
+                                    ? 'text-foreground translate-x-0.5'
+                                    : 'text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5'
                             "
                         />
                     </td>

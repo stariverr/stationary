@@ -206,7 +206,7 @@ const scrollIntoView = () => {
                     :class="[
                         isDark
                             ? 'bg-zinc-900/50 border-zinc-800 text-zinc-300 hover:bg-zinc-900 hover:border-zinc-700'
-                            : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300',
+                            : 'bg-muted/50 border-border text-foreground hover:bg-accent hover:border-foreground/20',
                     ]"
                 >
                     <span>#{{ tag }}</span>
@@ -217,7 +217,7 @@ const scrollIntoView = () => {
                         :class="
                             isDark
                                 ? 'text-zinc-500 hover:text-red-400 hover:bg-white/5'
-                                : 'text-zinc-400 hover:text-red-600 hover:bg-black/5'
+                                : 'text-muted-foreground hover:text-destructive hover:bg-foreground/5'
                         "
                         title="Remove tag"
                     >
@@ -234,7 +234,7 @@ const scrollIntoView = () => {
                 :class="[
                     isDark
                         ? 'border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300 hover:bg-zinc-900/30'
-                        : 'border-zinc-300 hover:border-zinc-400 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-50',
+                        : 'border-input hover:border-foreground/30 text-muted-foreground hover:text-foreground hover:bg-accent',
                 ]"
             >
                 + {{ $t("common.add_tag", "Add Tag") }}
@@ -246,11 +246,11 @@ const scrollIntoView = () => {
             <div
                 v-if="showPopover"
                 class="absolute left-0 bottom-full mb-2 z-[100] w-64 rounded-xl shadow-xl p-2 focus:outline-none ring-1 ring-black/5"
-                :class="[isDark ? 'bg-[#0f1115] border border-zinc-800 text-white' : 'bg-white border border-zinc-200/80 text-zinc-900']"
+                :class="[isDark ? 'bg-[#0f1115] border border-zinc-800 text-white' : 'bg-popover border text-popover-foreground']"
             >
                 <!-- Popover Search Input -->
-                <div class="relative flex items-center mb-1.5 pb-1.5 px-1 border-b" :class="isDark ? 'border-zinc-800' : 'border-zinc-100'">
-                    <Search class="absolute left-2.5 w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
+                <div class="relative flex items-center mb-1.5 pb-1.5 px-1 border-b" :class="isDark ? 'border-zinc-800' : 'border-border'">
+                    <Search class="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground" />
                     <input
                         ref="searchInputRef"
                         v-model="searchQuery"
@@ -260,7 +260,7 @@ const scrollIntoView = () => {
                         :class="[
                             isDark
                                 ? 'text-white bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:ring-indigo-500/20'
-                                : 'text-zinc-800 bg-zinc-50 border border-zinc-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                : 'text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50',
                         ]"
                         @keydown="onKeyDown"
                     />
@@ -269,7 +269,7 @@ const scrollIntoView = () => {
                         type="button"
                         @click="searchQuery = ''"
                         class="absolute right-2 cursor-pointer transition-colors"
-                        :class="isDark ? 'text-zinc-500 hover:text-zinc-300' : 'text-zinc-400 hover:text-zinc-700'"
+                        :class="isDark ? 'text-zinc-500 hover:text-zinc-300' : 'text-muted-foreground hover:text-foreground'"
                     >
                         <X class="w-3.5 h-3.5" />
                     </button>
@@ -281,9 +281,9 @@ const scrollIntoView = () => {
                     <div
                         v-if="isLoading"
                         class="flex items-center justify-center py-6 text-xs gap-1.5"
-                        :class="isDark ? 'text-zinc-500' : 'text-zinc-400'"
+                        :class="isDark ? 'text-zinc-500' : 'text-muted-foreground'"
                     >
-                        <Loader2 class="w-3.5 h-3.5 animate-spin" :class="isDark ? 'text-indigo-500' : 'text-indigo-500'" />
+                        <Loader2 class="w-3.5 h-3.5 animate-spin" :class="isDark ? 'text-zinc-500' : 'text-muted-foreground'" />
                         <span>Loading tags...</span>
                     </div>
 
@@ -298,10 +298,10 @@ const scrollIntoView = () => {
                                 index === focusedIndex
                                     ? isDark
                                         ? 'tag-editor-popover-item-active bg-indigo-950/40 text-indigo-300 font-semibold'
-                                        : 'tag-editor-popover-item-active bg-indigo-50 text-indigo-950 font-medium'
+                                        : 'tag-editor-popover-item-active bg-accent text-foreground font-medium'
                                     : isDark
                                       ? 'text-zinc-300 hover:bg-zinc-900/60 hover:text-zinc-100'
-                                      : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950',
+                                      : 'text-foreground hover:bg-accent hover:text-foreground',
                             ]"
                             @click="handleSelectOption(option)"
                             @mouseenter="focusedIndex = index"
@@ -311,11 +311,11 @@ const scrollIntoView = () => {
                                 <Plus
                                     v-if="option.type === 'create'"
                                     class="w-3.5 h-3.5 shrink-0"
-                                    :class="isDark ? 'text-indigo-400' : 'text-indigo-500'"
+                                    :class="isDark ? 'text-indigo-400' : 'text-foreground'"
                                 />
                                 <Tag
                                     v-else
-                                    class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0"
+                                    class="w-3.5 h-3.5 text-muted-foreground shrink-0"
                                     :style="{ color: option.color || undefined }"
                                 />
 
@@ -323,7 +323,7 @@ const scrollIntoView = () => {
                                     <span
                                         v-if="option.type === 'create'"
                                         class="font-semibold"
-                                        :class="isDark ? 'text-indigo-400' : 'text-indigo-600'"
+                                        :class="isDark ? 'text-indigo-400' : 'text-foreground'"
                                         >Create tag:
                                     </span>
                                     #{{ option.name }}
@@ -333,13 +333,13 @@ const scrollIntoView = () => {
                             <Check
                                 v-if="option.isSelected"
                                 class="w-3.5 h-3.5 shrink-0"
-                                :class="isDark ? 'text-indigo-400' : 'text-indigo-600'"
+                                :class="isDark ? 'text-indigo-400' : 'text-foreground'"
                             />
                         </button>
                     </template>
 
                     <!-- Empty state -->
-                    <div v-else class="text-center py-6 text-zinc-400 dark:text-zinc-500 text-xs">No tags found</div>
+                    <div v-else class="text-center py-6 text-muted-foreground text-xs">No tags found</div>
                 </div>
             </div>
         </transition>
@@ -376,15 +376,9 @@ const scrollIntoView = () => {
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #e4e4e7;
+    background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #d4d4d8;
-}
-html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #3f3f46;
-}
-html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #52525b;
+    background: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
 }
 </style>

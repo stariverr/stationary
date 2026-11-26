@@ -444,12 +444,12 @@ onUnmounted(() => {
     <div class="flex flex-col h-full overflow-hidden">
         <!-- Header: Only visible in standalone mode -->
         <div v-if="props.mode === 'standalone'" class="shrink-0 border-b px-4 py-4 text-left sm:px-6 flex items-center gap-3">
-            <Button variant="ghost" size="icon" class="w-8 h-8 -ml-1 text-slate-500 hover:text-slate-700" @click="handleCancel">
+            <Button variant="ghost" size="icon" class="w-8 h-8 -ml-1 text-muted-foreground hover:text-foreground" @click="handleCancel">
                 <ArrowLeft class="w-4 h-4" />
             </Button>
             <div>
-                <h2 class="text-lg font-semibold text-slate-900 dark:text-zinc-50">{{ $t("media.create_title") }}</h2>
-                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                <h2 class="text-lg font-semibold text-foreground">{{ $t("media.create_title") }}</h2>
+                <p class="text-xs text-muted-foreground mt-1">
                     {{ $t("media.create_desc") }}
                 </p>
             </div>
@@ -460,11 +460,7 @@ onUnmounted(() => {
             <!-- Upload Area -->
             <div
                 class="relative rounded-xl border-2 border-dashed transition-colors duration-200"
-                :class="[
-                    isDragActive
-                        ? 'border-primary bg-primary/5'
-                        : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700',
-                ]"
+                :class="[isDragActive ? 'border-primary bg-primary/5' : 'border-border hover:border-foreground/20']"
                 @dragenter.stop="handleDragEnter"
                 @dragleave.stop="handleDragLeave"
                 @dragover.stop="handleDragOver"
@@ -474,14 +470,12 @@ onUnmounted(() => {
                     v-if="sessionFiles.length === 0 && !isUploading"
                     class="flex flex-col items-center justify-center gap-4 p-10 text-center"
                 >
-                    <div
-                        class="p-3.5 rounded-full bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 shadow-sm shrink-0"
-                    >
-                        <Upload class="w-8 h-8 text-slate-400 dark:text-zinc-500" />
+                    <div class="p-3.5 rounded-full bg-muted/50 border shadow-sm shrink-0">
+                        <Upload class="w-8 h-8 text-muted-foreground" />
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ $t("media.add_files_title") }}</h3>
-                        <p class="text-xs text-slate-400 dark:text-zinc-400 max-w-sm leading-relaxed">
+                        <h3 class="text-sm font-semibold text-foreground">{{ $t("media.add_files_title") }}</h3>
+                        <p class="text-xs text-muted-foreground max-w-sm leading-relaxed">
                             {{ $t("media.add_files_desc") }}
                         </p>
                     </div>
@@ -490,13 +484,8 @@ onUnmounted(() => {
                             <Plus class="w-3.5 h-3.5" />
                             {{ $t("media.upload_files") }}
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            class="gap-1.5 bg-slate-50/50 hover:bg-slate-100 dark:bg-zinc-900/50 dark:hover:bg-zinc-900"
-                            @click="openDraftSelection"
-                        >
-                            <FolderOpen class="w-3.5 h-3.5 text-slate-500" />
+                        <Button size="sm" variant="outline" class="gap-1.5 bg-muted/25 hover:bg-accent" @click="openDraftSelection">
+                            <FolderOpen class="w-3.5 h-3.5 text-muted-foreground" />
                             {{ $t("draft_box.select_btn") }}
                         </Button>
                     </div>
@@ -504,7 +493,7 @@ onUnmounted(() => {
 
                 <div v-else class="p-4">
                     <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-semibold text-gray-500 dark:text-zinc-400">
+                        <span class="text-xs font-semibold text-muted-foreground">
                             {{ $t("media.uploaded_count", { count: sessionFiles.length }) }}
                         </span>
                         <div class="flex gap-2">
@@ -534,30 +523,24 @@ onUnmounted(() => {
                         <div
                             v-for="file in sessionFiles"
                             :key="file.id"
-                            class="group relative flex items-center gap-3 rounded-xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs shadow-sm hover:shadow transition-all duration-200"
+                            class="group relative flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-xs shadow-sm hover:shadow transition-all duration-200"
                         >
                             <img
                                 v-if="file.mime_type?.startsWith('image/')"
                                 :src="file.url"
-                                class="w-9 h-9 rounded-lg object-cover bg-slate-100 dark:bg-zinc-800 border border-slate-100 dark:border-zinc-800 shrink-0"
+                                class="w-9 h-9 rounded-lg object-cover bg-muted border shrink-0"
                             />
-                            <div
-                                v-else
-                                class="w-9 h-9 rounded-lg bg-slate-50 dark:bg-zinc-800/50 flex items-center justify-center border border-slate-100 dark:border-zinc-800/80 shrink-0"
-                            >
-                                <Video v-if="file.mime_type?.startsWith('video/')" class="w-4.5 h-4.5 text-slate-400 dark:text-zinc-500" />
-                                <Music
-                                    v-else-if="file.mime_type?.startsWith('audio/')"
-                                    class="w-4.5 h-4.5 text-slate-400 dark:text-zinc-500"
-                                />
-                                <File v-else class="w-4.5 h-4.5 text-slate-400 dark:text-zinc-500" />
+                            <div v-else class="w-9 h-9 rounded-lg bg-muted/50 flex items-center justify-center border shrink-0">
+                                <Video v-if="file.mime_type?.startsWith('video/')" class="w-4.5 h-4.5 text-muted-foreground" />
+                                <Music v-else-if="file.mime_type?.startsWith('audio/')" class="w-4.5 h-4.5 text-muted-foreground" />
+                                <File v-else class="w-4.5 h-4.5 text-muted-foreground" />
                             </div>
                             <div class="min-w-0">
-                                <div class="truncate font-semibold max-w-[150px] text-slate-700 dark:text-zinc-200">{{ file.name }}</div>
-                                <div class="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">{{ formatBytes(file.size) }}</div>
+                                <div class="truncate font-semibold max-w-[150px] text-foreground">{{ file.name }}</div>
+                                <div class="text-xs text-muted-foreground mt-0.5">{{ formatBytes(file.size) }}</div>
                             </div>
                             <button
-                                class="ml-1 p-0.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                                class="ml-1 p-0.5 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                                 @click="removeFile(file.id)"
                             >
                                 <X class="w-3.5 h-3.5" />
@@ -567,10 +550,7 @@ onUnmounted(() => {
                 </div>
 
                 <!-- Upload progress overlay -->
-                <div
-                    v-if="isUploading"
-                    class="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-zinc-950/80 rounded-xl"
-                >
+                <div v-if="isUploading" class="absolute inset-0 flex items-center justify-center bg-background/80 rounded-xl">
                     <div class="flex items-center gap-2 text-sm text-primary">
                         <Loader2 class="w-4 h-4 animate-spin" />
                         {{ $t("media.uploading") }}
@@ -606,7 +586,7 @@ onUnmounted(() => {
 
                 <!-- What each file becomes -->
                 <div class="space-y-2">
-                    <div class="text-xs font-semibold text-gray-500 dark:text-zinc-400 flex items-center gap-1">
+                    <div class="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                         <Info class="w-3.5 h-3.5" />
                         {{ $t("media.configure_files") }}
                     </div>
@@ -616,7 +596,7 @@ onUnmounted(() => {
                     <!-- Composition error -->
                     <div
                         v-if="compositionError"
-                        class="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/20 p-3 text-xs text-red-600 dark:text-red-400"
+                        class="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
                     >
                         <AlertCircle class="mt-0.5 size-4 shrink-0" />
                         <span>{{ compositionError }}</span>
@@ -626,9 +606,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Footer -->
-        <div
-            class="shrink-0 border-t border-slate-100 dark:border-zinc-800 px-4 py-4 sm:px-6 flex justify-end gap-2 bg-slate-50/50 dark:bg-zinc-900/10"
-        >
+        <div class="shrink-0 border-t px-4 py-4 sm:px-6 flex justify-end gap-2 bg-muted/25">
             <Button variant="outline" class="w-full sm:w-auto" @click="handleCancel">
                 {{ props.mode === "draft" ? $t("media.actions.discard") : $t("media.actions.cancel") }}
             </Button>
@@ -651,7 +629,7 @@ onUnmounted(() => {
                 </DialogHeader>
 
                 <!-- Search and Stats -->
-                <div class="px-6 py-3 border-b flex items-center justify-between gap-4 bg-slate-50/50 dark:bg-zinc-900/50">
+                <div class="px-6 py-3 border-b flex items-center justify-between gap-4 bg-muted/25">
                     <div class="relative flex-1">
                         <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input v-model="draftSearchQuery" :placeholder="$t('draft_box.search_placeholder')" class="pl-9 h-9 text-xs" />
@@ -663,13 +641,13 @@ onUnmounted(() => {
 
                 <!-- Draft Files List -->
                 <div class="flex-1 overflow-y-auto px-6 py-4 space-y-2 min-h-[250px] max-h-[450px]">
-                    <div v-if="isLoadingDrafts" class="flex items-center justify-center py-8 text-sm text-slate-500">
+                    <div v-if="isLoadingDrafts" class="flex items-center justify-center py-8 text-sm text-muted-foreground">
                         <Loader2 class="w-5 h-5 animate-spin mr-2" />
                         {{ $t("draft_box.loading") }}
                     </div>
                     <div
                         v-else-if="filteredDraftFiles.length === 0"
-                        class="flex flex-col items-center justify-center py-12 text-slate-400 dark:text-zinc-500"
+                        class="flex flex-col items-center justify-center py-12 text-muted-foreground"
                     >
                         <FolderOpen class="w-10 h-10 mb-2 opacity-50" />
                         <p class="text-xs">{{ $t("draft_box.empty") }}</p>
@@ -678,7 +656,7 @@ onUnmounted(() => {
                         <div
                             v-for="draft in filteredDraftFiles"
                             :key="draft.id"
-                            class="flex items-center justify-between p-3 rounded-lg border dark:border-zinc-800 hover:bg-slate-50/50 dark:hover:bg-zinc-800/10 transition-colors"
+                            class="flex items-center justify-between p-3 rounded-lg border hover:bg-accent/50 transition-colors"
                         >
                             <div class="flex items-center gap-3 min-w-0">
                                 <Checkbox
@@ -689,28 +667,19 @@ onUnmounted(() => {
                                     <img
                                         v-if="draft.mime_type?.startsWith('image/')"
                                         :src="draft.url"
-                                        class="w-8 h-8 rounded object-cover border border-slate-100 dark:border-zinc-800"
+                                        class="w-8 h-8 rounded object-cover border"
                                     />
-                                    <div
-                                        v-else
-                                        class="w-8 h-8 rounded bg-slate-100 dark:bg-zinc-800/50 flex items-center justify-center border border-slate-200/50 dark:border-zinc-800/80"
-                                    >
-                                        <Video
-                                            v-if="draft.mime_type?.startsWith('video/')"
-                                            class="w-4 h-4 text-slate-400 dark:text-zinc-500"
-                                        />
-                                        <Music
-                                            v-else-if="draft.mime_type?.startsWith('audio/')"
-                                            class="w-4 h-4 text-slate-400 dark:text-zinc-500"
-                                        />
-                                        <File class="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+                                    <div v-else class="w-8 h-8 rounded bg-muted flex items-center justify-center border">
+                                        <Video v-if="draft.mime_type?.startsWith('video/')" class="w-4 h-4 text-muted-foreground" />
+                                        <Music v-else-if="draft.mime_type?.startsWith('audio/')" class="w-4 h-4 text-muted-foreground" />
+                                        <File class="w-4 h-4 text-muted-foreground" />
                                     </div>
                                 </div>
                                 <div class="min-w-0 flex-1">
-                                    <div class="truncate text-xs font-semibold text-slate-700 dark:text-zinc-200" :title="draft.name">
+                                    <div class="truncate text-xs font-semibold text-foreground" :title="draft.name">
                                         {{ draft.name }}
                                     </div>
-                                    <div class="text-xs text-slate-400 dark:text-zinc-500 mt-0.5 flex gap-2">
+                                    <div class="text-xs text-muted-foreground mt-0.5 flex gap-2">
                                         <span>{{ formatBytes(draft.size) }}</span>
                                         <span>•</span>
                                         <span>{{ formatDate(draft.create_time) }}</span>
@@ -722,10 +691,8 @@ onUnmounted(() => {
                 </div>
 
                 <!-- Footer -->
-                <DialogFooter
-                    class="px-6 py-4 border-t bg-slate-50/50 dark:bg-zinc-900/50 flex items-center justify-between sm:justify-between"
-                >
-                    <span class="text-xs text-slate-500">
+                <DialogFooter class="px-6 py-4 border-t bg-muted/25 flex items-center justify-between sm:justify-between">
+                    <span class="text-xs text-muted-foreground">
                         {{ $t("draft_box.selected_count", { count: selectedDraftFileIds.length }) }}
                     </span>
                     <div class="flex gap-2">

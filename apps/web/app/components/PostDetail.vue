@@ -21,6 +21,7 @@ import {
     ZoomIn,
     ZoomOut,
 } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
@@ -659,12 +660,12 @@ const confirmTrashMedia = async () => {
         <!-- Mobile Top Bar (< 768px): Sits at the top on narrow screens -->
         <header
             v-if="!isMediaOnly"
-            class="flex md:hidden shrink-0 items-center justify-between border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 pt-[env(safe-area-inset-top)] h-[calc(3.5rem+env(safe-area-inset-top))] text-zinc-900 dark:text-zinc-100"
+            class="flex md:hidden shrink-0 items-center justify-between border-b bg-background px-4 pt-[env(safe-area-inset-top)] h-[calc(3.5rem+env(safe-area-inset-top))] text-foreground"
         >
             <div class="flex min-w-0 items-center gap-3">
                 <button
                     type="button"
-                    class="-ml-1.5 flex h-9 w-9 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    class="-ml-1.5 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
                     :title="$t('post_detail.close')"
                     :aria-label="$t('post_detail.close')"
                     @click="closeDetail"
@@ -672,7 +673,7 @@ const confirmTrashMedia = async () => {
                     <ChevronLeft class="h-5 w-5" />
                 </button>
                 <div
-                    class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground"
                 >
                     <img
                         v-if="selectedPost.author_avatar_url"
@@ -683,18 +684,18 @@ const confirmTrashMedia = async () => {
                     <User v-else class="h-4 w-4" />
                 </div>
                 <div class="min-w-0">
-                    <h2 class="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    <h2 class="truncate text-sm font-semibold text-foreground">
                         {{ $t("common.post_info") }}
                     </h2>
-                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                        {{ selectedPost.author }} <span class="text-zinc-300 dark:text-zinc-700">·</span> {{ platformLabel }}
+                    <p class="truncate text-xs text-muted-foreground">
+                        {{ selectedPost.author }} <span class="text-muted-foreground">·</span> {{ platformLabel }}
                     </p>
                 </div>
             </div>
             <div class="flex items-center gap-1">
                 <button
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
                     :title="$t('common.copy_link')"
                     :aria-label="$t('common.copy_link')"
                     @click="copyLink"
@@ -703,7 +704,7 @@ const confirmTrashMedia = async () => {
                 </button>
                 <button
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                    class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
                     :title="$t('post_detail.media_fullscreen')"
                     :aria-label="$t('post_detail.media_fullscreen')"
                     @click="enterMediaOnly"
@@ -908,14 +909,12 @@ const confirmTrashMedia = async () => {
         <!-- Details inspector. It is the right rail in full-screen mode, or bottom panel on mobile. -->
         <section
             v-if="!isMediaOnly"
-            class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex-1 min-h-0 md:flex-none md:w-[480px] xl:w-[520px]"
+            class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-0 md:flex-none md:w-[480px] xl:w-[520px]"
         >
-            <header
-                class="hidden md:flex h-16 shrink-0 items-center justify-between border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 md:px-5"
-            >
+            <header class="hidden md:flex h-16 shrink-0 items-center justify-between border-b bg-background px-4 md:px-5">
                 <div class="flex min-w-0 items-center gap-3">
                     <div
-                        class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground"
                     >
                         <img
                             v-if="selectedPost.author_avatar_url"
@@ -926,18 +925,18 @@ const confirmTrashMedia = async () => {
                         <User v-else class="h-4 w-4" />
                     </div>
                     <div class="min-w-0">
-                        <h2 class="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        <h2 class="truncate text-sm font-semibold text-foreground">
                             {{ $t("common.post_info") }}
                         </h2>
-                        <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                            {{ selectedPost.author }} <span class="text-zinc-300 dark:text-zinc-700">·</span> {{ platformLabel }}
+                        <p class="truncate text-xs text-muted-foreground">
+                            {{ selectedPost.author }} <span class="text-muted-foreground">·</span> {{ platformLabel }}
                         </p>
                     </div>
                 </div>
                 <div class="flex items-center gap-1">
                     <button
                         type="button"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                        class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
                         :title="$t('common.copy_link')"
                         :aria-label="$t('common.copy_link')"
                         @click="copyLink"
@@ -946,7 +945,7 @@ const confirmTrashMedia = async () => {
                     </button>
                     <button
                         type="button"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                        class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
                         :title="$t('post_detail.media_fullscreen')"
                         :aria-label="$t('post_detail.media_fullscreen')"
                         @click="enterMediaOnly"
@@ -955,7 +954,7 @@ const confirmTrashMedia = async () => {
                     </button>
                     <button
                         type="button"
-                        class="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                        class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
                         :title="$t('post_detail.close')"
                         :aria-label="$t('post_detail.close')"
                         @click="closeDetail"
@@ -966,18 +965,16 @@ const confirmTrashMedia = async () => {
             </header>
 
             <!-- Segmented Tabs Switcher (Vercel / Linear style) -->
-            <div class="px-5 py-2.5 shrink-0 select-none border-b border-zinc-200/60 dark:border-zinc-800/60 bg-white dark:bg-zinc-950">
-                <div
-                    class="bg-zinc-100/70 dark:bg-zinc-900/80 p-0.5 rounded-lg flex items-center border border-zinc-200/50 dark:border-zinc-800/60"
-                >
+            <div class="px-5 py-2.5 shrink-0 select-none border-b bg-background">
+                <div class="bg-muted/70 p-0.5 rounded-lg flex items-center border">
                     <button
                         type="button"
                         @click="activeTab = 'details'"
                         class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
                         :class="[
                             activeTab === 'details'
-                                ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100',
+                                ? 'bg-background text-foreground shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground',
                         ]"
                     >
                         {{ $t("common.post_info") }}
@@ -988,8 +985,8 @@ const confirmTrashMedia = async () => {
                         class="flex-1 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer text-center"
                         :class="[
                             activeTab === 'management'
-                                ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100',
+                                ? 'bg-background text-foreground shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground',
                         ]"
                     >
                         {{ $t("post_detail.show_media_browser") }}
@@ -1000,7 +997,7 @@ const confirmTrashMedia = async () => {
             <!-- Tab 1: Embedded details flow -->
             <div
                 v-show="activeTab === 'details'"
-                class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-background text-foreground"
             >
                 <PostSyncProblems
                     v-if="selectedPost"
@@ -1014,20 +1011,17 @@ const confirmTrashMedia = async () => {
                 <section v-if="postMediaList.length" class="space-y-3" aria-labelledby="post-media-heading">
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex min-w-0 items-center gap-2">
-                            <Layers class="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
-                            <h3
-                                id="post-media-heading"
-                                class="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300"
-                            >
+                            <Layers class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <h3 id="post-media-heading" class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 {{ $t("common.media_assets") }}
                             </h3>
-                            <span class="font-mono text-xs tabular-nums font-semibold text-zinc-600 dark:text-zinc-300">
-                                {{ currentPosition + 1 }}<span class="mx-0.5 text-zinc-400 dark:text-zinc-600">/</span>{{ mediaTotal }}
+                            <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
+                                {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
                             </span>
                         </div>
                         <button
                             type="button"
-                            class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                            class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-foreground underline-offset-2 hover:underline"
                             @click="activeTab = 'management'"
                         >
                             <ListFilter class="h-3.5 w-3.5" />
@@ -1044,25 +1038,20 @@ const confirmTrashMedia = async () => {
                             class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-all duration-150 cursor-pointer relative group/media-card"
                             :class="[
                                 activeMediaId === item.id
-                                    ? 'border-blue-500/80 dark:border-blue-500/80 bg-blue-50/20 dark:bg-blue-950/20 ring-1 ring-blue-500/20'
-                                    : 'border-zinc-200/70 dark:border-zinc-800/70 bg-white dark:bg-zinc-900/40 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700',
+                                    ? 'border-primary bg-accent ring-1 ring-primary/20'
+                                    : 'border-border bg-card hover:bg-accent hover:border-foreground/20',
                             ]"
                             @click="selectMedia(item.id)"
                         >
                             <!-- Card Thumbnail -->
-                            <div
-                                class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border border-zinc-200 dark:border-zinc-800/80"
-                            >
+                            <div class="w-full aspect-video bg-zinc-950 rounded overflow-hidden relative border">
                                 <img
                                     v-if="item.previewUrl"
                                     :src="item.previewUrl"
                                     class="w-full h-full object-cover transition-transform duration-200 group-hover/media-card:scale-105"
                                     loading="lazy"
                                 />
-                                <div
-                                    v-else
-                                    class="w-full h-full flex items-center justify-center text-zinc-400 bg-zinc-100 dark:bg-zinc-900"
-                                >
+                                <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground bg-muted">
                                     <component
                                         :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
                                         class="w-3.5 h-3.5"
@@ -1074,17 +1063,13 @@ const confirmTrashMedia = async () => {
                             <div class="min-w-0 space-y-0.5 pl-0.5">
                                 <h5
                                     class="text-xs font-semibold truncate leading-tight tracking-tight"
-                                    :class="[
-                                        activeMediaId === item.id ? 'text-blue-700 dark:text-blue-400' : 'text-zinc-900 dark:text-zinc-100',
-                                    ]"
+                                    :class="[activeMediaId === item.id ? 'text-foreground' : 'text-foreground']"
                                 >
                                     {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
                                 </h5>
-                                <div
-                                    class="flex items-center justify-between text-xs font-mono text-zinc-500 dark:text-zinc-400 font-medium"
-                                >
+                                <div class="flex items-center justify-between text-xs font-mono text-muted-foreground font-medium">
                                     <span>#{{ item.position + 1 }}</span>
-                                    <span class="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                                    <span class="text-xs font-bold text-muted-foreground">
                                         {{ formatMediaType(item.type) }}
                                     </span>
                                 </div>
@@ -1092,24 +1077,18 @@ const confirmTrashMedia = async () => {
                         </button>
                     </div>
                 </section>
-                <div
-                    v-else
-                    class="border border-dashed border-zinc-200 dark:border-zinc-800 px-3 py-4 text-center text-xs text-zinc-500 dark:text-zinc-400"
-                >
+                <div v-else class="border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
                     {{ $t("post_detail.manage.no_media_attached") }}
                 </div>
 
-                <div v-if="postMediaList.length" class="h-[1px] bg-zinc-200/50 dark:bg-zinc-800" />
+                <div v-if="postMediaList.length" class="h-[1px] bg-muted/50" />
 
                 <!-- Post Info Cards -->
                 <PostDetailInfo :post="selectedPost" />
             </div>
 
             <!-- Tab 2: Advanced Media Browser Management -->
-            <div
-                v-show="activeTab === 'management'"
-                class="flex-1 min-h-0 p-5 flex flex-col bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
-            >
+            <div v-show="activeTab === 'management'" class="flex-1 min-h-0 p-5 flex flex-col bg-background text-foreground">
                 <PostMediaBrowser
                     :list="postMediaList"
                     :active-media-id="activeMediaId"
@@ -1164,32 +1143,23 @@ const confirmTrashMedia = async () => {
             }
         "
     >
-        <DialogContent class="sm:max-w-md p-6 bg-white dark:bg-zinc-900 rounded-lg">
+        <DialogContent class="sm:max-w-md p-6 rounded-lg">
             <DialogHeader class="gap-2">
-                <DialogTitle class="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                    <AlertTriangle class="w-5 h-5 text-amber-500 shrink-0" />
+                <DialogTitle class="text-base font-bold text-foreground flex items-center gap-2">
+                    <AlertTriangle class="w-5 h-5 text-warning shrink-0" />
                     {{ $t("post_detail.manage.unlink_confirm_title") }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-600 dark:text-zinc-400">
+                <DialogDescription class="text-xs text-muted-foreground">
                     {{ $t("post_detail.manage.unlink_confirm_desc") }}
                 </DialogDescription>
             </DialogHeader>
-            <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                <button
-                    type="button"
-                    class="px-4 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer transition-colors"
-                    @click="pendingUnlinkMediaId = null"
-                >
+            <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t">
+                <Button variant="outline" size="sm" @click="pendingUnlinkMediaId = null">
                     {{ $t("common.cancel") }}
-                </button>
-                <button
-                    type="button"
-                    :disabled="isUnlinking"
-                    class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs"
-                    @click="confirmUnlinkMedia"
-                >
+                </Button>
+                <Button size="sm" :disabled="isUnlinking" @click="confirmUnlinkMedia">
                     {{ $t("post_detail.manage.unlink_button") }}
-                </button>
+                </Button>
             </div>
         </DialogContent>
     </Dialog>
@@ -1203,32 +1173,23 @@ const confirmTrashMedia = async () => {
             }
         "
     >
-        <DialogContent class="sm:max-w-md p-6 bg-white dark:bg-zinc-900 rounded-lg">
+        <DialogContent class="sm:max-w-md p-6 rounded-lg">
             <DialogHeader class="gap-2">
-                <DialogTitle class="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                    <AlertTriangle class="w-5 h-5 text-red-500 shrink-0" />
+                <DialogTitle class="text-base font-bold text-foreground flex items-center gap-2">
+                    <AlertTriangle class="w-5 h-5 text-destructive shrink-0" />
                     {{ $t("post_detail.manage.trash_confirm_title") }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-600 dark:text-zinc-400">
+                <DialogDescription class="text-xs text-muted-foreground">
                     {{ $t("post_detail.manage.trash_confirm_desc") }}
                 </DialogDescription>
             </DialogHeader>
-            <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                <button
-                    type="button"
-                    class="px-4 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer transition-colors"
-                    @click="pendingTrashMediaId = null"
-                >
+            <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t">
+                <Button variant="outline" size="sm" @click="pendingTrashMediaId = null">
                     {{ $t("common.cancel") }}
-                </button>
-                <button
-                    type="button"
-                    :disabled="isTrashing"
-                    class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs"
-                    @click="confirmTrashMedia"
-                >
+                </Button>
+                <Button variant="destructive" size="sm" :disabled="isTrashing" @click="confirmTrashMedia">
                     {{ $t("post_detail.manage.trash_button") }}
-                </button>
+                </Button>
             </div>
         </DialogContent>
     </Dialog>

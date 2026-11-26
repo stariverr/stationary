@@ -60,17 +60,13 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
     <section
         v-if="post.sync_status && post.sync_status !== 'COMPLETED'"
         class="space-y-3 rounded-xl border p-3.5"
-        :class="
-            isFailed
-                ? 'border-red-200/70 bg-red-50/30 dark:border-red-900/50 dark:bg-red-950/15'
-                : 'border-zinc-200/80 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40'
-        "
+        :class="isFailed ? 'border-destructive/21 bg-destructive/3' : 'border-border bg-muted/25 '"
         aria-labelledby="post-sync-heading"
     >
         <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div class="min-w-0 flex-1 space-y-2">
-                <h3 id="post-sync-heading" class="flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                    <TriangleAlert class="h-3.5 w-3.5 shrink-0" :class="isFailed ? 'text-red-500' : 'text-amber-500'" />
+                <h3 id="post-sync-heading" class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <TriangleAlert class="h-3.5 w-3.5 shrink-0" :class="isFailed ? 'text-destructive' : 'text-warning'" />
                     {{ $t("sync.problems") }}
                 </h3>
                 <SourceErrorNote :status="post.sync_status" :kind="post.error_kind" />
@@ -81,7 +77,7 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
                     :href="post.originalUrl"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors"
+                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-xs font-medium text-foreground hover:bg-accent shadow-2xs transition-colors"
                 >
                     <ExternalLink class="h-3 w-3" />
                     {{ $t("sync.open_platform") }}
@@ -89,7 +85,7 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
                 <button
                     v-if="canRetry(post.sync_status, post.error_kind)"
                     type="button"
-                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
+                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-xs font-medium text-foreground hover:bg-accent shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
                     :disabled="isRetrying"
                     @click="retry"
                 >
@@ -100,20 +96,17 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
             </div>
         </div>
 
-        <ul
-            v-if="failedMedia.length"
-            class="divide-y divide-zinc-200/60 dark:divide-zinc-800 border-t border-zinc-200/60 dark:border-zinc-800 pt-1"
-        >
+        <ul v-if="failedMedia.length" class="divide-y border-t pt-1">
             <li v-for="item in failedMedia" :key="item.id" class="flex items-center justify-between gap-3 py-2 first:pt-2 last:pb-0">
                 <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="truncate text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                    <div class="truncate text-xs font-medium text-foreground">
                         #{{ item.position + 1 }} · {{ item.title || formatMediaType(item.type) }}
                     </div>
                     <SourceErrorNote v-if="!skipSingleMediaNote(item)" :status="item.sync_status" :kind="item.error_kind" compact />
                 </div>
                 <button
                     type="button"
-                    class="inline-flex shrink-0 items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
+                    class="inline-flex shrink-0 items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-xs font-medium text-foreground hover:bg-accent shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
                     @click="emit('edit', item.id)"
                 >
                     <Pencil class="h-3 w-3" />

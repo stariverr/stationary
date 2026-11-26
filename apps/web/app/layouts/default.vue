@@ -62,11 +62,11 @@ watch(windowWidth, (width) => {
 </script>
 
 <template>
-    <div class="w-full min-h-screen md:h-screen bg-[#f9fafb] flex md:overflow-hidden font-sans text-zinc-900">
+    <div class="w-full min-h-screen md:h-screen bg-background flex md:overflow-hidden font-sans text-foreground">
         <!-- Skip to main content (first focusable element) -->
         <a
             href="#main-content"
-            class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-zinc-900 focus:shadow-lg"
+            class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg"
         >
             {{ $t("common.skip_to_content", "Skip to content") }}
         </a>
@@ -91,7 +91,7 @@ watch(windowWidth, (width) => {
                 <button
                     type="button"
                     :aria-label="$t('common.close_navigation', 'Close navigation')"
-                    class="absolute left-[calc(16rem+0.75rem)] top-3 z-50 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-lg hover:bg-white active:scale-95 transition"
+                    class="absolute left-[calc(16rem+0.75rem)] top-3 z-50 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-lg hover:bg-background active:scale-95 transition"
                     @click="closeSidebar"
                 >
                     <X class="h-4 w-4" />
@@ -100,7 +100,7 @@ watch(windowWidth, (width) => {
         </FocusScope>
 
         <!-- Main Content Area -->
-        <div :inert="isSidebarOpen || undefined" class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#f9fafb] relative">
+        <div :inert="isSidebarOpen || undefined" class="flex-1 flex flex-col min-w-0 min-h-0 bg-background relative">
             <!-- AI Provider Outage Notice -->
             <GlobalProviderNotice />
 

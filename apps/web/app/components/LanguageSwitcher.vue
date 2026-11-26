@@ -61,9 +61,9 @@ const currentLocaleName = computed(() => {
         <button
             type="button"
             @click="toggleDropdown"
-            class="flex items-center gap-1.5 px-3 py-1.5 bg-white/80 hover:bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 shadow-sm transition-all duration-200 active:scale-[0.98] cursor-pointer backdrop-blur-md"
+            class="flex items-center gap-1.5 px-3 py-1.5 bg-background/80 hover:bg-background border rounded-xl text-xs font-semibold text-foreground shadow-sm transition-all duration-200 active:scale-[0.98] cursor-pointer backdrop-blur-md"
         >
-            <Languages class="w-3.5 h-3.5 text-gray-500" />
+            <Languages class="w-3.5 h-3.5 text-muted-foreground" />
             <span>{{ currentLocaleName }}</span>
         </button>
 
@@ -77,17 +77,17 @@ const currentLocaleName = computed(() => {
         >
             <div
                 v-if="isOpen"
-                class="absolute right-0 mt-2 w-48 max-h-64 overflow-y-auto bg-white border border-gray-100 rounded-xl shadow-xl z-50 py-1 scrollbar-thin scrollbar-thumb-gray-200"
+                class="absolute right-0 mt-2 w-48 max-h-64 overflow-y-auto bg-popover border rounded-xl shadow-xl z-50 py-1 scrollbar-thin scrollbar-thumb-gray-200"
             >
                 <button
                     v-for="item in localeOptions"
                     :key="item.code"
                     @click="selectLocale(item.code)"
-                    class="w-full text-left px-3 py-2 text-xs hover:bg-gray-50 flex items-center justify-between transition-colors duration-150 cursor-pointer"
-                    :class="locale === item.code ? 'text-blue-700 font-semibold' : 'text-gray-700'"
+                    class="w-full text-left px-3 py-2 text-xs hover:bg-accent flex items-center justify-between transition-colors duration-150 cursor-pointer"
+                    :class="locale === item.code ? 'font-semibold text-foreground' : 'text-foreground'"
                 >
                     <span>{{ item.name }}</span>
-                    <Check v-if="locale === item.code" class="w-3.5 h-3.5 text-blue-600" />
+                    <Check v-if="locale === item.code" class="w-3.5 h-3.5 text-foreground" />
                 </button>
             </div>
         </transition>
@@ -103,10 +103,10 @@ const currentLocaleName = computed(() => {
     background: transparent;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: #e5e7eb;
+    background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
     border-radius: 2px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: #d1d5db;
+    background: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
 }
 </style>

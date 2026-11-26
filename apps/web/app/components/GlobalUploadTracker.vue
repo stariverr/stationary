@@ -160,26 +160,24 @@ onUnmounted(() => {
     <Transition name="slide-up">
         <div
             v-if="activeUploads.length > 0 || showCompletedNotice"
-            class="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] sm:w-96 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-xl shadow-zinc-950/5 overflow-hidden text-xs select-none transition-all duration-200"
+            class="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] sm:w-96 bg-popover/95 backdrop-blur-md border rounded-2xl shadow-xl shadow-zinc-950/5 overflow-hidden text-xs select-none transition-all duration-200"
         >
             <!-- 1. Active Uploading State -->
             <div v-if="activeUploads.length > 0" class="p-3.5 flex flex-col gap-2.5">
                 <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
-                        <Loader2 class="w-4 h-4 animate-spin text-zinc-900 dark:text-zinc-100" />
+                    <div class="flex items-center gap-2 font-medium text-foreground">
+                        <Loader2 class="w-4 h-4 animate-spin text-foreground" />
                         <span>{{ $t("draft_box.uploading") }}</span>
-                        <span
-                            class="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded-full font-semibold text-zinc-600 dark:text-zinc-300"
-                        >
+                        <span class="text-xs bg-muted px-1.5 py-0.5 rounded-full font-semibold text-muted-foreground">
                             {{ activeUploads.length }}
                         </span>
                     </div>
 
                     <div class="flex items-center gap-1">
-                        <span class="font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums"> {{ overallProgress }}% </span>
+                        <span class="font-semibold text-foreground tabular-nums"> {{ overallProgress }}% </span>
                         <button
                             type="button"
-                            class="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-md transition-colors"
+                            class="p-1 text-muted-foreground hover:text-foreground rounded-md transition-colors"
                             :title="isExpanded ? 'Collapse' : 'Expand'"
                             @click="isExpanded = !isExpanded"
                         >
@@ -190,29 +188,16 @@ onUnmounted(() => {
                 </div>
 
                 <!-- Global Progress Bar -->
-                <div class="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
-                    <div
-                        class="bg-zinc-900 dark:bg-zinc-100 h-full transition-all duration-300 rounded-full"
-                        :style="{ width: `${overallProgress}%` }"
-                    />
+                <div class="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                    <div class="bg-primary h-full transition-all duration-300 rounded-full" :style="{ width: `${overallProgress}%` }" />
                 </div>
 
                 <!-- Detailed File Task List (Collapsible) -->
-                <div
-                    v-if="isExpanded"
-                    class="mt-1 max-h-40 overflow-y-auto space-y-2 border-t border-zinc-100 dark:border-zinc-800/80 pt-2"
-                >
-                    <div
-                        v-for="task in activeUploads"
-                        :key="task.id"
-                        class="flex items-center justify-between gap-3 text-zinc-600 dark:text-zinc-400"
-                    >
+                <div v-if="isExpanded" class="mt-1 max-h-40 overflow-y-auto space-y-2 border-t pt-2">
+                    <div v-for="task in activeUploads" :key="task.id" class="flex items-center justify-between gap-3 text-muted-foreground">
                         <span class="truncate flex-1 font-mono text-xs">{{ task.name }}</span>
-                        <div class="w-16 bg-zinc-100 dark:bg-zinc-800 rounded-full h-1 overflow-hidden shrink-0">
-                            <div
-                                class="bg-zinc-700 dark:bg-zinc-300 h-full transition-all duration-200"
-                                :style="{ width: `${task.progress}%` }"
-                            />
+                        <div class="w-16 bg-muted rounded-full h-1 overflow-hidden shrink-0">
+                            <div class="bg-primary h-full transition-all duration-200" :style="{ width: `${task.progress}%` }" />
                         </div>
                         <span class="w-8 text-right text-xs tabular-nums shrink-0">{{ task.progress }}%</span>
                     </div>
@@ -220,10 +205,7 @@ onUnmounted(() => {
             </div>
 
             <!-- 2. Completed State Notice -->
-            <div
-                v-else-if="showCompletedNotice"
-                class="p-3.5 flex items-center justify-between gap-3 bg-zinc-900 text-white dark:bg-zinc-800"
-            >
+            <div v-else-if="showCompletedNotice" class="p-3.5 flex items-center justify-between gap-3 bg-zinc-900 text-white">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <CheckCircle2 class="w-4 h-4 text-emerald-400 shrink-0" />
                     <span class="truncate font-medium text-xs">
@@ -235,7 +217,7 @@ onUnmounted(() => {
                     <Button
                         size="sm"
                         variant="secondary"
-                        class="h-7 px-2.5 text-xs font-medium gap-1 bg-white text-zinc-900 hover:bg-zinc-100 cursor-pointer shadow-xs active:scale-95"
+                        class="h-7 px-2.5 text-xs font-medium gap-1 bg-background text-foreground hover:bg-accent cursor-pointer shadow-xs active:scale-95"
                         @click="navigateToDrafts"
                     >
                         <span>{{ $t("draft_box.view_in_drafts") }}</span>

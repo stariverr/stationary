@@ -113,7 +113,7 @@ const handleImgError = (event: Event) => {
     </div>
     <div
         v-else-if="error && !props.noSpinner"
-        class="flex flex-col items-center justify-center w-full h-full min-h-[100px] bg-red-50 text-red-500 p-4 border border-red-100 rounded-lg"
+        class="flex flex-col items-center justify-center w-full h-full min-h-[100px] bg-red-500/10 text-red-500 p-4 border border-red-500/20 rounded-lg"
     >
         <slot name="error" :message="error">
             <span class="text-xs font-medium">{{ error }}</span>

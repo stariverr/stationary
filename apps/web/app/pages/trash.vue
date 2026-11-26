@@ -218,22 +218,22 @@ const confirmEmptyTrash = async () => {
 </script>
 
 <template>
-    <div class="h-full flex flex-col bg-white select-none overflow-hidden">
+    <div class="h-full flex flex-col bg-background select-none overflow-hidden">
         <!-- Top Clean Header (Strictly matching tags.vue header) -->
         <PageHeader :title="$t('trash.title')" :subtitle="subtitleText">
             <div class="relative min-w-24 flex-1 sm:max-w-64">
-                <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                     v-model="trashStore.keyword"
                     type="text"
                     :aria-label="$t('trash.search_placeholder')"
                     :placeholder="$t('trash.search_placeholder')"
-                    class="pl-8 pr-7 h-9 w-full bg-zinc-50 hover:bg-zinc-100/50 focus:bg-white text-xs rounded-lg border border-zinc-200 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 placeholder:text-muted-foreground text-zinc-800"
+                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <button
                     v-if="trashStore.keyword"
                     :aria-label="$t('common.clear_search')"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-zinc-700 transition-colors cursor-pointer"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     @click="trashStore.keyword = ''"
                 >
                     <X class="w-3.5 h-3.5" />
@@ -247,7 +247,7 @@ const confirmEmptyTrash = async () => {
         </PageHeader>
 
         <!-- Main Workplace (Seamless Split-Pane) -->
-        <div class="flex-1 flex flex-col min-w-0 min-h-0 bg-white relative overflow-hidden">
+        <div class="flex-1 flex flex-col min-w-0 min-h-0 bg-background relative overflow-hidden">
             <!-- Unified Card Toolbar Strip -->
             <div
                 class="px-4 md:px-6 py-2.5 sm:py-0 border-b bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:h-12 shrink-0 select-none"
@@ -281,7 +281,7 @@ const confirmEmptyTrash = async () => {
                         <Checkbox
                             :model-value="areAllVisibleSelected"
                             :aria-label="areAllVisibleSelected ? $t('trash.actions.deselect_all') : $t('trash.actions.select_all')"
-                            class="w-4 h-4 text-zinc-950 focus-visible:ring-zinc-950 pointer-events-none"
+                            class="w-4 h-4 text-foreground focus-visible:ring-ring pointer-events-none"
                         />
                         <span class="text-xs sm:text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
                             {{ areAllVisibleSelected ? $t("trash.actions.deselect_all") : $t("trash.actions.select_all") }}
@@ -296,9 +296,9 @@ const confirmEmptyTrash = async () => {
                             @click="handleBatchRestore"
                             variant="outline"
                             :disabled="isActionLoading"
-                            class="h-8 gap-1.5 px-2.5 border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 font-bold text-xs cursor-pointer shadow-xs rounded-lg"
+                            class="h-8 gap-1.5 px-2.5 border-border bg-muted/50 hover:bg-accent text-foreground font-bold text-xs cursor-pointer shadow-xs rounded-lg"
                         >
-                            <RotateCcw class="w-3.5 h-3.5 text-zinc-500" />
+                            <RotateCcw class="w-3.5 h-3.5 text-muted-foreground" />
                             <span>{{ $t("trash.actions.batch_restore") }} ({{ trashStore.selectedItemsCount }})</span>
                         </Button>
                         <Button
@@ -315,10 +315,14 @@ const confirmEmptyTrash = async () => {
                     <div class="h-3.5 w-px bg-border" />
 
                     <!-- View Switcher (Grid vs Table) -->
-                    <div class="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/60">
+                    <div class="flex items-center bg-muted p-0.5 rounded-lg border">
                         <button
                             class="p-1.5 rounded-md text-xs transition-colors cursor-pointer"
-                            :class="viewMode === 'grid' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-800'"
+                            :class="
+                                viewMode === 'grid'
+                                    ? 'bg-background text-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                             :title="$t('trash.views.grid')"
                             @click="viewMode = 'grid'"
                         >
@@ -326,7 +330,11 @@ const confirmEmptyTrash = async () => {
                         </button>
                         <button
                             class="p-1.5 rounded-md text-xs transition-colors cursor-pointer"
-                            :class="viewMode === 'table' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-800'"
+                            :class="
+                                viewMode === 'table'
+                                    ? 'bg-background text-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                             :title="$t('trash.views.table')"
                             @click="viewMode = 'table'"
                         >
@@ -337,18 +345,14 @@ const confirmEmptyTrash = async () => {
             </div>
 
             <!-- Main Scroll Content Area -->
-            <div class="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 bg-white">
+            <div class="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 bg-background">
                 <!-- Loading Skeletons -->
                 <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    <div
-                        v-for="i in 10"
-                        :key="i"
-                        class="bg-white rounded-xl p-2.5 border border-zinc-200/70 shadow-xs flex flex-col gap-2.5 animate-pulse"
-                    >
-                        <div class="aspect-4/3 bg-zinc-100 rounded-lg w-full" />
+                    <div v-for="i in 10" :key="i" class="bg-card rounded-xl p-2.5 border shadow-xs flex flex-col gap-2.5 animate-pulse">
+                        <div class="aspect-4/3 bg-muted rounded-lg w-full" />
                         <div class="space-y-2 mt-1">
-                            <div class="h-3.5 bg-zinc-100 rounded-sm w-3/4" />
-                            <div class="h-3 bg-zinc-100 rounded-sm w-1/2" />
+                            <div class="h-3.5 bg-muted rounded-sm w-3/4" />
+                            <div class="h-3 bg-muted rounded-sm w-1/2" />
                         </div>
                     </div>
                 </div>
@@ -356,14 +360,14 @@ const confirmEmptyTrash = async () => {
                 <!-- Empty State -->
                 <div v-else-if="items.length === 0" class="h-full min-h-[360px] flex flex-col items-center justify-center p-8 text-center">
                     <div
-                        class="w-12 h-12 rounded-xl bg-zinc-50 border border-zinc-200 shadow-xs flex items-center justify-center text-muted-foreground mb-3"
+                        class="w-12 h-12 rounded-xl bg-muted/50 border shadow-xs flex items-center justify-center text-muted-foreground mb-3"
                     >
                         <Inbox class="w-6 h-6 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
                     </div>
-                    <h2 class="text-sm font-semibold text-zinc-800 tracking-tight">
+                    <h2 class="text-sm font-semibold text-foreground tracking-tight">
                         {{ $t("trash.empty_state.title") }}
                     </h2>
-                    <p class="text-xs text-zinc-500 mt-1 max-w-xs leading-relaxed">
+                    <p class="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed">
                         {{ $t("trash.empty_state.desc") }}
                     </p>
                 </div>
@@ -376,10 +380,8 @@ const confirmEmptyTrash = async () => {
                     <ContextMenu v-for="item in items" :key="item.id">
                         <ContextMenuTrigger as-child>
                             <div
-                                class="group relative bg-white rounded-xl p-2.5 border border-zinc-200/70 shadow-xs hover:shadow-sm hover:border-zinc-300 transition-all duration-200 flex flex-col justify-between cursor-pointer"
-                                :class="
-                                    trashStore.selectedItemIds.has(item.id) ? 'ring-2 ring-zinc-900 border-transparent bg-zinc-50/40' : ''
-                                "
+                                class="group relative bg-card rounded-xl p-2.5 border shadow-xs hover:shadow-sm hover:border-foreground/20 transition-all duration-200 flex flex-col justify-between cursor-pointer"
+                                :class="trashStore.selectedItemIds.has(item.id) ? 'ring-2 ring-primary border-transparent bg-muted/20' : ''"
                                 @click="openPreview(item)"
                             >
                                 <!-- Checkbox Overlay -->
@@ -395,7 +397,7 @@ const confirmEmptyTrash = async () => {
                                     <Checkbox
                                         :model-value="trashStore.selectedItemIds.has(item.id)"
                                         :aria-label="$t('common.select_item', { name: getItemTitle(item) })"
-                                        class="size-4.5 border-white/90 bg-white/95 shadow-sm data-[state=checked]:bg-zinc-900 data-[state=checked]:border-zinc-900 rounded-sm"
+                                        class="size-4.5 border-white/90 bg-white/95 shadow-sm data-[state=checked]:bg-primary data-[state=checked]:border-primary rounded-sm"
                                         @update:model-value="trashStore.toggleSelectItem(item.id)"
                                     />
                                 </div>
@@ -407,34 +409,34 @@ const confirmEmptyTrash = async () => {
                                 >
                                     <button
                                         type="button"
-                                        class="w-6.5 h-6.5 rounded-md bg-white/95 hover:bg-white text-zinc-700 hover:text-zinc-950 shadow-xs border border-zinc-200 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                                        class="w-6.5 h-6.5 rounded-md bg-background/95 hover:bg-background text-foreground hover:text-foreground shadow-xs border flex items-center justify-center cursor-pointer transition-colors active:scale-95"
                                         :title="$t('trash.actions.preview')"
                                         @click="openPreview(item)"
                                     >
-                                        <Eye class="w-3 h-3 text-zinc-600" />
+                                        <Eye class="w-3 h-3 text-muted-foreground" />
                                     </button>
                                     <button
                                         type="button"
-                                        class="w-6.5 h-6.5 rounded-md bg-white/95 hover:bg-white text-zinc-700 hover:text-zinc-950 shadow-xs border border-zinc-200 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                                        class="w-6.5 h-6.5 rounded-md bg-background/95 hover:bg-background text-foreground hover:text-foreground shadow-xs border flex items-center justify-center cursor-pointer transition-colors active:scale-95"
                                         :title="$t('trash.actions.restore')"
                                         :disabled="isActionLoading"
                                         @click="handleSingleRestore(item)"
                                     >
-                                        <RotateCcw class="w-3 h-3 text-zinc-600" />
+                                        <RotateCcw class="w-3 h-3 text-muted-foreground" />
                                     </button>
                                     <button
                                         type="button"
-                                        class="w-6.5 h-6.5 rounded-md bg-white/95 hover:bg-white text-red-600 hover:text-red-700 shadow-xs border border-zinc-200 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                                        class="w-6.5 h-6.5 rounded-md bg-background/95 hover:bg-background text-destructive hover:text-destructive shadow-xs border flex items-center justify-center cursor-pointer transition-colors active:scale-95"
                                         :title="$t('trash.actions.permanent_delete')"
                                         :disabled="isActionLoading"
                                         @click="openSingleDeleteModal(item)"
                                     >
-                                        <Trash2 class="w-3 h-3 text-red-600" />
+                                        <Trash2 class="w-3 h-3 text-destructive" />
                                     </button>
                                 </div>
 
                                 <!-- Preview Image / Poster Container -->
-                                <div class="relative aspect-4/3 rounded-lg overflow-hidden bg-zinc-100 ring-1 ring-black/5 shrink-0">
+                                <div class="relative aspect-4/3 rounded-lg overflow-hidden bg-muted ring-1 ring-black/5 shrink-0">
                                     <img
                                         v-if="getItemCover(item)"
                                         :src="getItemCover(item)!"
@@ -442,7 +444,7 @@ const confirmEmptyTrash = async () => {
                                         class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                         loading="lazy"
                                     />
-                                    <div v-else class="w-full h-full flex items-center justify-center text-zinc-300">
+                                    <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground">
                                         <FileText v-if="item.item_type === 'post'" class="w-8 h-8" />
                                         <ImageIcon v-else-if="item.type === 'IMAGE'" class="w-8 h-8" />
                                         <Video v-else class="w-8 h-8" />
@@ -461,15 +463,15 @@ const confirmEmptyTrash = async () => {
                                         </span>
 
                                         <span
-                                            class="text-xs font-medium px-1.5 py-0.5 rounded-sm backdrop-blur-md shadow-xs border"
+                                            class="text-xs font-medium px-1.5 py-0.5 rounded-sm backdrop-blur-md shadow-xs border bg-card/90 border-tone/27"
                                             :class="
                                                 item.item_type === 'post'
-                                                    ? 'bg-amber-50/90 text-amber-800 border-amber-200/60'
+                                                    ? 'tone-amber-500'
                                                     : item.type === 'VIDEO'
-                                                      ? 'bg-purple-50/90 text-purple-800 border-purple-200/60'
+                                                      ? 'tone-purple-500'
                                                       : item.type === 'AUDIO'
-                                                        ? 'bg-emerald-50/90 text-emerald-800 border-emerald-200/60'
-                                                        : 'bg-blue-50/90 text-blue-800 border-blue-200/60'
+                                                        ? 'tone-emerald-500'
+                                                        : 'tone-blue-500'
                                             "
                                         >
                                             {{ formatTrashItemType(item) }}
@@ -481,7 +483,7 @@ const confirmEmptyTrash = async () => {
                                 <div class="flex flex-col mt-2.5 mb-0.5 px-0.5 flex-1 justify-between">
                                     <div>
                                         <h2
-                                            class="text-xs font-semibold text-zinc-800 line-clamp-1 group-hover:text-zinc-950 transition-colors"
+                                            class="text-xs font-semibold text-foreground line-clamp-1 group-hover:text-foreground transition-colors"
                                         >
                                             {{ getItemTitle(item) }}
                                         </h2>
@@ -489,13 +491,13 @@ const confirmEmptyTrash = async () => {
                                         <div class="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
                                             <span
                                                 v-if="item.item_type === 'post' && item.author_name"
-                                                class="font-medium text-zinc-500 truncate max-w-[120px]"
+                                                class="font-medium text-muted-foreground truncate max-w-[120px]"
                                             >
                                                 {{ item.author_name }}
                                             </span>
                                             <span
                                                 v-if="item.source && item.source !== 'UNKNOWN'"
-                                                class="text-xs px-1 py-0.5 bg-zinc-100 text-zinc-500 rounded-sm border border-zinc-200/60"
+                                                class="text-xs px-1 py-0.5 bg-muted text-muted-foreground rounded-sm border"
                                             >
                                                 {{ formatSource(item.source) }}
                                             </span>
@@ -511,23 +513,23 @@ const confirmEmptyTrash = async () => {
                             </div>
                         </ContextMenuTrigger>
 
-                        <ContextMenuContent class="w-44 rounded-lg shadow-xl border-zinc-200">
+                        <ContextMenuContent class="w-44 rounded-lg shadow-xl border-border">
                             <ContextMenuItem class="flex items-center gap-2 text-xs py-1.5 cursor-pointer" @click="openPreview(item)">
-                                <Eye class="w-3.5 h-3.5 text-zinc-500" />
+                                <Eye class="w-3.5 h-3.5 text-muted-foreground" />
                                 <span>{{ $t("trash.actions.preview") }}</span>
                             </ContextMenuItem>
                             <ContextMenuItem
                                 class="flex items-center gap-2 text-xs py-1.5 cursor-pointer"
                                 @click="handleSingleRestore(item)"
                             >
-                                <RotateCcw class="w-3.5 h-3.5 text-zinc-500" />
+                                <RotateCcw class="w-3.5 h-3.5 text-muted-foreground" />
                                 <span>{{ $t("trash.actions.restore") }}</span>
                             </ContextMenuItem>
                             <ContextMenuItem
-                                class="flex items-center gap-2 text-xs py-1.5 text-red-600 focus:text-red-600 focus:bg-red-50 cursor-pointer"
+                                class="flex items-center gap-2 text-xs py-1.5 text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
                                 @click="openSingleDeleteModal(item)"
                             >
-                                <Trash2 class="w-3.5 h-3.5 text-red-500" />
+                                <Trash2 class="w-3.5 h-3.5 text-destructive" />
                                 <span>{{ $t("trash.actions.permanent_delete") }}</span>
                             </ContextMenuItem>
                         </ContextMenuContent>
@@ -535,12 +537,10 @@ const confirmEmptyTrash = async () => {
                 </div>
 
                 <!-- View 2: Table View -->
-                <div v-else class="w-full overflow-x-auto border border-zinc-200/80 rounded-xl overflow-hidden shadow-xs">
+                <div v-else class="w-full overflow-x-auto border rounded-xl overflow-hidden shadow-xs">
                     <table class="w-full text-left border-collapse text-xs min-w-[640px]">
                         <thead>
-                            <tr
-                                class="tracking-wider text-xs uppercase font-bold text-muted-foreground bg-zinc-50/70 border-b border-zinc-200/80"
-                            >
+                            <tr class="tracking-wider text-xs uppercase font-bold text-muted-foreground bg-muted/35 border-b">
                                 <th class="w-10 px-4 py-2.5 text-center">
                                     <Checkbox
                                         :model-value="areAllVisibleSelected"
@@ -557,12 +557,12 @@ const confirmEmptyTrash = async () => {
                                 <th class="w-36 px-4 py-2.5 text-right">{{ $t("trash.table.actions") }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-zinc-100">
+                        <tbody class="divide-y">
                             <tr
                                 v-for="item in items"
                                 :key="item.id"
-                                class="hover:bg-zinc-50/70 transition-colors group cursor-pointer"
-                                :class="trashStore.selectedItemIds.has(item.id) ? 'bg-indigo-50/20' : ''"
+                                class="hover:bg-accent/70 transition-colors group cursor-pointer"
+                                :class="trashStore.selectedItemIds.has(item.id) ? 'bg-accent' : ''"
                                 @click="openPreview(item)"
                             >
                                 <td class="px-4 py-2.5 text-center" @click.stop>
@@ -575,7 +575,7 @@ const confirmEmptyTrash = async () => {
                                 </td>
                                 <td class="px-3 py-2">
                                     <div
-                                        class="w-9 h-9 rounded-md overflow-hidden bg-zinc-100 ring-1 ring-black/5 shrink-0 flex items-center justify-center"
+                                        class="w-9 h-9 rounded-md overflow-hidden bg-muted ring-1 ring-black/5 shrink-0 flex items-center justify-center"
                                     >
                                         <img
                                             v-if="getItemCover(item)"
@@ -584,13 +584,13 @@ const confirmEmptyTrash = async () => {
                                             class="w-full h-full object-cover"
                                             loading="lazy"
                                         />
-                                        <FileText v-else-if="item.item_type === 'post'" class="w-4 h-4 text-zinc-300" />
-                                        <ImageIcon v-else-if="item.type === 'IMAGE'" class="w-4 h-4 text-zinc-300" />
-                                        <Video v-else class="w-4 h-4 text-zinc-300" />
+                                        <FileText v-else-if="item.item_type === 'post'" class="w-4 h-4 text-muted-foreground" />
+                                        <ImageIcon v-else-if="item.type === 'IMAGE'" class="w-4 h-4 text-muted-foreground" />
+                                        <Video v-else class="w-4 h-4 text-muted-foreground" />
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5">
-                                    <div class="font-semibold text-zinc-800 group-hover:text-zinc-950 line-clamp-1">
+                                    <div class="font-semibold text-foreground group-hover:text-foreground line-clamp-1">
                                         {{ getItemTitle(item) }}
                                     </div>
                                     <div v-if="item.description && item.title" class="text-xs text-muted-foreground line-clamp-1 mt-0.5">
@@ -599,15 +599,15 @@ const confirmEmptyTrash = async () => {
                                 </td>
                                 <td class="px-4 py-2.5">
                                     <span
-                                        class="text-xs font-medium px-1.5 py-0.5 rounded-sm border"
+                                        class="text-xs font-medium px-1.5 py-0.5 rounded-sm border bg-tone/12 border-tone/27"
                                         :class="
                                             item.item_type === 'post'
-                                                ? 'bg-amber-50 text-amber-800 border-amber-200/60'
+                                                ? 'tone-amber-500'
                                                 : item.type === 'VIDEO'
-                                                  ? 'bg-purple-50 text-purple-800 border-purple-200/60'
+                                                  ? 'tone-purple-500'
                                                   : item.type === 'AUDIO'
-                                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200/60'
-                                                    : 'bg-blue-50 text-blue-800 border-blue-200/60'
+                                                    ? 'tone-emerald-500'
+                                                    : 'tone-blue-500'
                                         "
                                     >
                                         {{ formatTrashItemType(item) }}
@@ -617,13 +617,13 @@ const confirmEmptyTrash = async () => {
                                     <div class="flex items-center gap-1.5">
                                         <span
                                             v-if="item.item_type === 'post' && item.author_name"
-                                            class="font-medium text-zinc-600 truncate max-w-[100px]"
+                                            class="font-medium text-muted-foreground truncate max-w-[100px]"
                                         >
                                             {{ item.author_name }}
                                         </span>
                                         <span
                                             v-if="item.source && item.source !== 'UNKNOWN'"
-                                            class="text-xs px-1 py-0.2 bg-zinc-100 text-zinc-500 rounded-sm border border-zinc-200/60"
+                                            class="text-xs px-1 py-0.2 bg-muted text-muted-foreground rounded-sm border"
                                         >
                                             {{ formatSource(item.source) }}
                                         </span>
@@ -637,30 +637,30 @@ const confirmEmptyTrash = async () => {
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            class="h-7 px-2 text-xs text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-md gap-1"
+                                            class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md gap-1"
                                             @click="openPreview(item)"
                                         >
-                                            <Eye class="w-3 h-3 text-zinc-500" />
+                                            <Eye class="w-3 h-3 text-muted-foreground" />
                                             <span>{{ $t("trash.actions.preview") }}</span>
                                         </Button>
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            class="h-7 px-2 text-xs text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-md gap-1"
+                                            class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md gap-1"
                                             :disabled="isActionLoading"
                                             @click="handleSingleRestore(item)"
                                         >
-                                            <RotateCcw class="w-3 h-3 text-zinc-500" />
+                                            <RotateCcw class="w-3 h-3 text-muted-foreground" />
                                             <span>{{ $t("trash.actions.restore") }}</span>
                                         </Button>
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            class="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md gap-1"
+                                            class="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-md gap-1"
                                             :disabled="isActionLoading"
                                             @click="openSingleDeleteModal(item)"
                                         >
-                                            <Trash2 class="w-3 h-3 text-red-500" />
+                                            <Trash2 class="w-3 h-3 text-destructive" />
                                             <span>{{ $t("trash.actions.permanent_delete") }}</span>
                                         </Button>
                                     </div>
@@ -672,11 +672,8 @@ const confirmEmptyTrash = async () => {
             </div>
 
             <!-- Card Bottom Pagination Strip -->
-            <div
-                v-if="totalPages > 1"
-                class="px-6 py-2.5 shrink-0 bg-[#fbfbfb] border-t border-zinc-200/80 flex items-center justify-between text-xs"
-            >
-                <div class="text-zinc-500 font-medium tabular-nums">
+            <div v-if="totalPages > 1" class="px-6 py-2.5 shrink-0 bg-muted/50 border-t flex items-center justify-between text-xs">
+                <div class="text-muted-foreground font-medium tabular-nums">
                     {{ $t("grid.showing_items", { count: total }) }}
                 </div>
 
@@ -690,7 +687,7 @@ const confirmEmptyTrash = async () => {
                 >
                     <PaginationList v-slot="{ items: paginationItems }" class="flex items-center gap-1">
                         <PaginationPrev
-                            class="h-7.5 w-7.5 rounded-lg flex items-center justify-center hover:bg-zinc-200/70 text-zinc-600 disabled:opacity-40 cursor-pointer transition-colors"
+                            class="h-7.5 w-7.5 rounded-lg flex items-center justify-center hover:bg-accent/70 text-muted-foreground disabled:opacity-40 cursor-pointer transition-colors"
                         />
 
                         <template v-for="(pageItem, index) in paginationItems">
@@ -701,8 +698,8 @@ const confirmEmptyTrash = async () => {
                                 class="h-7.5 min-w-7.5 px-2 rounded-lg flex items-center justify-center text-xs font-bold font-mono tabular-nums cursor-pointer transition-colors"
                                 :class="
                                     pageItem.value === trashStore.page
-                                        ? 'bg-zinc-900 text-white shadow-xs'
-                                        : 'text-zinc-600 hover:bg-zinc-100'
+                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:bg-accent'
                                 "
                             >
                                 {{ pageItem.value }}
@@ -718,7 +715,7 @@ const confirmEmptyTrash = async () => {
                         </template>
 
                         <PaginationNext
-                            class="h-7.5 w-7.5 rounded-lg flex items-center justify-center hover:bg-zinc-200/70 text-zinc-600 disabled:opacity-40 cursor-pointer transition-colors"
+                            class="h-7.5 w-7.5 rounded-lg flex items-center justify-center hover:bg-accent/70 text-muted-foreground disabled:opacity-40 cursor-pointer transition-colors"
                         />
                     </PaginationList>
                 </PaginationRoot>
@@ -727,15 +724,17 @@ const confirmEmptyTrash = async () => {
 
         <!-- Modal: Single Permanent Delete Confirmation -->
         <Dialog v-model:open="isSingleDeleteOpen">
-            <DialogContent class="sm:max-w-md bg-white rounded-xl p-5 border-zinc-200">
+            <DialogContent class="sm:max-w-md rounded-xl p-5">
                 <DialogHeader>
-                    <div class="w-8 h-8 rounded-lg bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mb-2">
-                        <AlertTriangle class="w-4 h-4 text-red-600" />
+                    <div
+                        class="w-8 h-8 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center mb-2"
+                    >
+                        <AlertTriangle class="w-4 h-4 text-destructive" />
                     </div>
-                    <DialogTitle class="text-base font-semibold text-zinc-900">
+                    <DialogTitle class="text-base font-semibold text-foreground">
                         {{ $t("trash.dialogs.delete_single_title") }}
                     </DialogTitle>
-                    <DialogDescription class="text-xs text-zinc-500 mt-1 leading-relaxed">
+                    <DialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.delete_single_desc") }}
                     </DialogDescription>
                 </DialogHeader>
@@ -744,7 +743,7 @@ const confirmEmptyTrash = async () => {
                     <Button
                         variant="outline"
                         size="sm"
-                        class="text-xs h-8.5 rounded-lg border-zinc-200"
+                        class="text-xs h-8.5 rounded-lg border-border"
                         :disabled="isActionLoading"
                         @click="isSingleDeleteOpen = false"
                     >
@@ -766,15 +765,17 @@ const confirmEmptyTrash = async () => {
 
         <!-- Modal: Batch Permanent Delete Confirmation -->
         <Dialog v-model:open="isBatchDeleteOpen">
-            <DialogContent class="sm:max-w-md bg-white rounded-xl p-5 border-zinc-200">
+            <DialogContent class="sm:max-w-md rounded-xl p-5">
                 <DialogHeader>
-                    <div class="w-8 h-8 rounded-lg bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mb-2">
-                        <AlertTriangle class="w-4 h-4 text-red-600" />
+                    <div
+                        class="w-8 h-8 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center mb-2"
+                    >
+                        <AlertTriangle class="w-4 h-4 text-destructive" />
                     </div>
-                    <DialogTitle class="text-base font-semibold text-zinc-900">
+                    <DialogTitle class="text-base font-semibold text-foreground">
                         {{ $t("trash.dialogs.delete_batch_title", { count: trashStore.selectedItemsCount }) }}
                     </DialogTitle>
-                    <DialogDescription class="text-xs text-zinc-500 mt-1 leading-relaxed">
+                    <DialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.delete_batch_desc") }}
                     </DialogDescription>
                 </DialogHeader>
@@ -783,7 +784,7 @@ const confirmEmptyTrash = async () => {
                     <Button
                         variant="outline"
                         size="sm"
-                        class="text-xs h-8.5 rounded-lg border-zinc-200"
+                        class="text-xs h-8.5 rounded-lg border-border"
                         :disabled="isActionLoading"
                         @click="isBatchDeleteOpen = false"
                     >
@@ -805,15 +806,17 @@ const confirmEmptyTrash = async () => {
 
         <!-- Modal: Empty Trash Confirmation -->
         <Dialog v-model:open="isEmptyTrashOpen">
-            <DialogContent class="sm:max-w-md bg-white rounded-xl p-5 border-zinc-200">
+            <DialogContent class="sm:max-w-md rounded-xl p-5">
                 <DialogHeader>
-                    <div class="w-8 h-8 rounded-lg bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mb-2">
-                        <AlertTriangle class="w-4 h-4 text-red-600" />
+                    <div
+                        class="w-8 h-8 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center mb-2"
+                    >
+                        <AlertTriangle class="w-4 h-4 text-destructive" />
                     </div>
-                    <DialogTitle class="text-base font-semibold text-zinc-900">
+                    <DialogTitle class="text-base font-semibold text-foreground">
                         {{ $t("trash.dialogs.empty_title") }}
                     </DialogTitle>
-                    <DialogDescription class="text-xs text-zinc-500 mt-1 leading-relaxed">
+                    <DialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.empty_desc") }}
                     </DialogDescription>
                 </DialogHeader>
@@ -822,7 +825,7 @@ const confirmEmptyTrash = async () => {
                     <Button
                         variant="outline"
                         size="sm"
-                        class="text-xs h-8.5 rounded-lg border-zinc-200"
+                        class="text-xs h-8.5 rounded-lg border-border"
                         :disabled="isActionLoading"
                         @click="isEmptyTrashOpen = false"
                     >

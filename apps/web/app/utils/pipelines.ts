@@ -21,11 +21,11 @@ export function pipelineState(status: PipelineStatus, paused: boolean): Pipeline
 }
 
 export const PIPELINE_STATE_DOT: Record<PipelineState, string> = {
-    blocked: "bg-amber-500",
-    failed: "bg-red-500",
-    paused: "bg-zinc-400",
-    active: "bg-sky-500",
-    idle: "bg-zinc-200",
+    blocked: "bg-warning",
+    failed: "bg-destructive",
+    paused: "bg-muted-foreground",
+    active: "bg-info",
+    idle: "bg-muted-foreground/40",
 };
 
 /** Waiting work as the table and inspector show it: the queue count includes subjects being processed. */
@@ -35,6 +35,11 @@ export function waitingCount(status: PipelineStatus): number {
 
 export function formatWait(seconds: number, locale: string): string {
     const hours = seconds / 3600;
-    if (hours >= 1) return new Intl.NumberFormat(locale, { style: "unit", unit: "hour", unitDisplay: "long", maximumFractionDigits: 0 }).format(Math.floor(hours));
-    return new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "long" }).format(Math.max(1, Math.ceil(seconds / 60)));
+    if (hours >= 1)
+        return new Intl.NumberFormat(locale, { style: "unit", unit: "hour", unitDisplay: "long", maximumFractionDigits: 0 }).format(
+            Math.floor(hours),
+        );
+    return new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "long" }).format(
+        Math.max(1, Math.ceil(seconds / 60)),
+    );
 }

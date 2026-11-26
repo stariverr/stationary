@@ -94,9 +94,9 @@ const handleResendOTP = async () => {
 </script>
 
 <template>
-    <div class="min-h-dvh flex items-center justify-center bg-radial from-[#e8f5e9] via-[#f9fafb] to-[#f3f4f6] p-4 font-sans antialiased">
+    <div class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased">
         <div
-            class="relative w-full max-w-md bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/50 overflow-hidden flex flex-col transition-all duration-300"
+            class="relative w-full max-w-md bg-card/80 backdrop-blur-xl rounded-2xl shadow-2xl border overflow-hidden flex flex-col transition-all duration-300"
         >
             <div class="absolute top-4 right-4 z-50">
                 <LanguageSwitcher />
@@ -116,18 +116,18 @@ const handleResendOTP = async () => {
 
                 <div class="w-full">
                     <div class="flex flex-col items-center text-center">
-                        <div class="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 mb-4">
+                        <div class="w-12 h-12 bg-muted rounded-full flex items-center justify-center text-foreground mb-4">
                             <ShieldCheck class="w-6 h-6" />
                         </div>
-                        <h1 class="text-2xl font-bold text-gray-900 mb-1">{{ $t("auth.verify_email_title") }}</h1>
-                        <p class="text-sm text-gray-500 mb-6">
+                        <h1 class="text-2xl font-bold text-foreground mb-1">{{ $t("auth.verify_email_title") }}</h1>
+                        <p class="text-sm text-muted-foreground mb-6">
                             {{ $t("auth.verify_email_desc", { email: verificationEmail }) }}
                         </p>
                     </div>
 
                     <form @submit.prevent="handleVerifyEmail" class="space-y-5">
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-gray-600 uppercase tracking-wider block text-center mb-2">{{
+                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider block text-center mb-2">{{
                                 $t("auth.verification_code_label")
                             }}</label>
                             <input
@@ -136,14 +136,14 @@ const handleResendOTP = async () => {
                                 maxLength="6"
                                 placeholder="123456"
                                 required
-                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-muted/50 border rounded-xl focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                             />
                         </div>
 
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.verifying_btn") }}</span>
                             <span v-else>{{ $t("auth.confirm_code_btn") }}</span>
@@ -154,7 +154,7 @@ const handleResendOTP = async () => {
                         <button
                             @click="handleResendOTP"
                             :disabled="resendCooldown > 0 || loading"
-                            class="text-sm text-blue-600 font-semibold hover:underline disabled:text-gray-400 disabled:no-underline flex items-center gap-2 cursor-pointer"
+                            class="text-sm text-foreground font-semibold underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline flex items-center gap-2 cursor-pointer"
                         >
                             <RotateCcw class="w-4 h-4" />
                             <span v-if="resendCooldown > 0">{{ $t("auth.resend_code_cooldown", { cooldown: resendCooldown }) }}</span>
@@ -163,7 +163,7 @@ const handleResendOTP = async () => {
 
                         <NuxtLink
                             to="/register"
-                            class="text-xs text-gray-500 hover:text-gray-700 hover:underline flex items-center gap-1 mt-2"
+                            class="text-xs text-muted-foreground hover:text-foreground hover:underline flex items-center gap-1 mt-2"
                         >
                             <ArrowLeft class="w-3.5 h-3.5" />
                             {{ $t("auth.back_to_sign_up") }}
@@ -173,12 +173,12 @@ const handleResendOTP = async () => {
             </div>
 
             <!-- Policy Footer -->
-            <div class="p-6 bg-gray-50/50 border-t border-gray-100 text-center">
-                <p class="text-xs text-gray-500 leading-relaxed">
+            <div class="p-6 bg-muted/25 border-t text-center">
+                <p class="text-xs text-muted-foreground leading-relaxed">
                     {{ $t("auth.policy_prefix") }}
-                    <NuxtLink to="/terms" class="text-gray-900 font-semibold hover:underline">{{ $t("auth.terms_of_service") }}</NuxtLink>
+                    <NuxtLink to="/terms" class="text-foreground font-semibold hover:underline">{{ $t("auth.terms_of_service") }}</NuxtLink>
                     {{ $t("auth.policy_and") }}
-                    <NuxtLink to="/privacy" class="text-gray-900 font-semibold hover:underline">{{ $t("auth.privacy_policy") }}</NuxtLink>
+                    <NuxtLink to="/privacy" class="text-foreground font-semibold hover:underline">{{ $t("auth.privacy_policy") }}</NuxtLink>
                     {{ $t("auth.policy_suffix") }}
                 </p>
             </div>

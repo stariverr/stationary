@@ -106,11 +106,11 @@ defineExpose({
         <!-- Skeleton Loader -->
         <div
             v-if="!turnstileReady"
-            class="absolute w-[300px] h-[65px] bg-gray-50 border border-gray-200/60 rounded-xl flex items-center justify-center animate-pulse z-10"
+            class="absolute w-[300px] h-[65px] bg-muted/50 border rounded-xl flex items-center justify-center animate-pulse z-10"
         >
             <div class="flex items-center gap-2.5">
-                <div class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></div>
-                <span class="text-xs text-gray-400 font-medium">Checking security...</span>
+                <div class="w-2 h-2 bg-success rounded-full animate-ping"></div>
+                <span class="text-xs text-muted-foreground font-medium">Checking security...</span>
             </div>
         </div>
 

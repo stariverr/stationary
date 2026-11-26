@@ -123,18 +123,18 @@ const stats = computed(() => [
 </script>
 
 <template>
-    <div class="h-full flex flex-col bg-white text-xs" :aria-labelledby="`pipeline-${status.pipeline}-title`" role="region">
-        <div class="h-12 shrink-0 px-4 flex items-center justify-between gap-2 border-b border-zinc-200/80">
+    <div class="h-full flex flex-col bg-background text-xs" :aria-labelledby="`pipeline-${status.pipeline}-title`" role="region">
+        <div class="h-12 shrink-0 px-4 flex items-center justify-between gap-2 border-b">
             <h2
                 :id="`pipeline-${status.pipeline}-title`"
-                class="flex items-center gap-2 min-w-0 text-sm font-semibold tracking-tight text-zinc-900"
+                class="flex items-center gap-2 min-w-0 text-sm font-semibold tracking-tight text-foreground"
             >
                 <span class="size-2 shrink-0 rounded-full" :class="PIPELINE_STATE_DOT[state]" aria-hidden="true" />
                 <span class="truncate">{{ $t(`jobs.pipelines.names.${status.pipeline}`) }}</span>
             </h2>
             <button
                 type="button"
-                class="size-7 -mr-1.5 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-zinc-100 hover:text-zinc-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                class="size-7 -mr-1.5 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :aria-label="$t('jobs.inspector.close')"
                 @click="emit('close')"
             >
@@ -144,10 +144,10 @@ const stats = computed(() => [
 
         <div class="flex-1 min-h-0 overflow-y-auto">
             <!-- Summary header -->
-            <div class="px-4 py-4 space-y-3 border-b border-zinc-100">
+            <div class="px-4 py-4 space-y-3 border-b">
                 <div class="space-y-1">
-                    <p class="text-zinc-500 leading-relaxed">{{ $t(`jobs.pipelines.about.${status.pipeline}`) }}</p>
-                    <p class="flex flex-wrap items-center gap-1.5 font-medium text-zinc-700">
+                    <p class="text-muted-foreground leading-relaxed">{{ $t(`jobs.pipelines.about.${status.pipeline}`) }}</p>
+                    <p class="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
                         {{ $t(`jobs.states.${state}`) }}
                         <span v-if="status.scanning" class="font-normal text-muted-foreground">· {{ $t("jobs.inspector.scanning") }}</span>
                         <span v-if="hasWork(status)" class="font-normal text-muted-foreground">
@@ -159,21 +159,23 @@ const stats = computed(() => [
                 <div
                     v-if="status.blocked_seconds > 0"
                     role="status"
-                    class="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 font-medium leading-relaxed text-amber-800"
+                    class="flex items-start gap-2 rounded-xl border border-warning/24 bg-warning/7 px-3 py-2 font-medium leading-relaxed text-warning"
                 >
                     <TriangleAlert class="size-3.5 mt-0.5 shrink-0" />
                     <span>{{ $t("jobs.pipelines.blocked", { minutes: Math.ceil(status.blocked_seconds / 60) }) }}</span>
                 </div>
 
                 <!-- Segmented 4-column metric bar -->
-                <dl class="grid grid-cols-4 divide-x divide-zinc-200/70 rounded-xl border border-zinc-200/80 bg-zinc-50/50 tabular-nums">
+                <dl class="grid grid-cols-4 divide-x rounded-xl border bg-muted/25 tabular-nums">
                     <div v-for="stat in stats" :key="stat.key" class="px-2.5 py-2 text-center">
-                        <dt class="text-[10px] font-medium text-zinc-500 truncate">
+                        <dt class="text-[10px] font-medium text-muted-foreground truncate">
                             {{ $t(`jobs.table.${stat.key}`) }}
                         </dt>
                         <dd
                             class="mt-0.5 text-sm font-semibold"
-                            :class="stat.value === 0 ? 'text-muted-foreground' : stat.key === 'failed' ? 'text-red-600' : 'text-zinc-900'"
+                            :class="
+                                stat.value === 0 ? 'text-muted-foreground' : stat.key === 'failed' ? 'text-destructive' : 'text-foreground'
+                            "
                         >
                             {{ stat.value }}
                         </dd>
@@ -183,12 +185,12 @@ const stats = computed(() => [
 
             <!-- Failures section -->
             <section :aria-label="$t('jobs.inspector.failures')">
-                <div class="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-zinc-100">
-                    <h3 class="text-xs font-semibold text-zinc-800">{{ $t("jobs.inspector.failures") }}</h3>
+                <div class="px-4 py-2.5 flex items-center justify-between gap-2 border-b">
+                    <h3 class="text-xs font-semibold text-foreground">{{ $t("jobs.inspector.failures") }}</h3>
                     <button
                         v-if="status.failed > 0 && canRetryAny"
                         type="button"
-                        class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                        class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         :disabled="isBusy"
                         @click="emit('retry')"
                     >
@@ -199,28 +201,28 @@ const stats = computed(() => [
 
                 <p v-if="status.failed === 0" class="px-4 py-6 text-center text-muted-foreground">{{ $t("jobs.inspector.no_failures") }}</p>
                 <div v-else-if="failures.isPending.value" class="p-4 space-y-3 animate-pulse motion-reduce:animate-none">
-                    <div v-for="n in 3" :key="n" class="rounded-lg border border-zinc-100 p-3 space-y-2">
-                        <div class="h-3.5 w-2/3 rounded bg-zinc-100" />
-                        <div class="h-3 w-1/2 rounded bg-zinc-100" />
+                    <div v-for="n in 3" :key="n" class="rounded-lg border p-3 space-y-2">
+                        <div class="h-3.5 w-2/3 rounded bg-muted" />
+                        <div class="h-3 w-1/2 rounded bg-muted" />
                     </div>
                 </div>
-                <p v-else-if="failures.isError.value" class="px-4 py-4 text-red-600">{{ $t("jobs.inspector.failures_error") }}</p>
+                <p v-else-if="failures.isError.value" class="px-4 py-4 text-destructive">{{ $t("jobs.inspector.failures_error") }}</p>
                 <div v-else>
                     <section v-for="group in groups" :key="group.kind ?? 'none'" :aria-label="groupTitle(group)">
                         <!-- Sticky group header -->
                         <div
                             v-if="showGroupHeadings"
-                            class="sticky top-0 z-10 px-4 py-2.5 bg-zinc-50/95 backdrop-blur-xs border-b border-zinc-200/70 space-y-1.5"
+                            class="sticky top-0 z-10 px-4 py-2.5 bg-muted/48 backdrop-blur-xs border-b space-y-1.5"
                         >
                             <div class="flex items-center justify-between gap-2">
-                                <h4 class="min-w-0 font-semibold text-zinc-800">{{ groupTitle(group) }}</h4>
+                                <h4 class="min-w-0 font-semibold text-foreground">{{ groupTitle(group) }}</h4>
                                 <span
-                                    class="shrink-0 rounded-full bg-zinc-200/70 px-2 py-0.5 text-[11px] font-medium text-zinc-700 tabular-nums"
+                                    class="shrink-0 rounded-full bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-foreground tabular-nums"
                                 >
                                     {{ group.count }}
                                 </span>
                             </div>
-                            <p v-if="groupHint(group)" class="text-[11px] text-zinc-500 leading-relaxed">{{ groupHint(group) }}</p>
+                            <p v-if="groupHint(group)" class="text-[11px] text-muted-foreground leading-relaxed">{{ groupHint(group) }}</p>
                             <div
                                 v-if="aiSettingsPath(group.kind) || (group.retryable && groups.length > 1)"
                                 class="pt-0.5 flex flex-wrap items-center gap-1.5"
@@ -228,7 +230,7 @@ const stats = computed(() => [
                                 <NuxtLink
                                     v-if="aiSettingsPath(group.kind)"
                                     :to="aiSettingsPath(group.kind)!"
-                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors"
                                 >
                                     <Settings class="size-3" />
                                     {{ $t("jobs.inspector.open_ai_settings") }}
@@ -237,7 +239,7 @@ const stats = computed(() => [
                                     v-if="group.retryable && groups.length > 1"
                                     type="button"
                                     :disabled="isBusy"
-                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
                                     @click="emit('retry', { kind: group.kind })"
                                 >
                                     <RotateCcw
@@ -253,14 +255,10 @@ const stats = computed(() => [
                         </div>
 
                         <ul>
-                            <li
-                                v-for="failure in mergedItems(group)"
-                                :key="failure.subject_id"
-                                class="px-4 py-3 border-b border-zinc-100 space-y-2"
-                            >
+                            <li v-for="failure in mergedItems(group)" :key="failure.subject_id" class="px-4 py-3 border-b space-y-2">
                                 <div class="flex items-baseline justify-between gap-3">
                                     <span
-                                        class="min-w-0 truncate font-medium text-zinc-900"
+                                        class="min-w-0 truncate font-medium text-foreground"
                                         :title="`${failureTitle(failure)} (${failure.subject_id})`"
                                     >
                                         {{ failureTitle(failure) }}
@@ -272,7 +270,7 @@ const stats = computed(() => [
 
                                 <p
                                     v-if="group.kind === null && failure.error"
-                                    class="text-[11px] text-zinc-500 leading-relaxed line-clamp-2 [overflow-wrap:anywhere] select-text"
+                                    class="text-[11px] text-muted-foreground leading-relaxed line-clamp-2 [overflow-wrap:anywhere] select-text"
                                     :title="failure.error"
                                 >
                                     {{ failure.error }}
@@ -286,7 +284,7 @@ const stats = computed(() => [
                                             v-if="group.item_retryable"
                                             type="button"
                                             :disabled="isBusy"
-                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
+                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
                                             @click="emit('retry', { subjectIds: [failure.subject_id] })"
                                         >
                                             <Loader2 v-if="retryingKey === `item:${failure.subject_id}`" class="size-3 animate-spin" />
@@ -296,7 +294,7 @@ const stats = computed(() => [
                                         <button
                                             v-if="canEditMedia"
                                             type="button"
-                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
+                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
                                             @click="emit('edit', failure.subject_id)"
                                         >
                                             <Pencil class="size-3" />
@@ -309,7 +307,7 @@ const stats = computed(() => [
                                         <NuxtLink
                                             v-if="failure.post"
                                             :to="`/posts/${failure.post.id}`"
-                                            class="inline-flex items-center h-7 px-2 rounded-lg text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
+                                            class="inline-flex items-center h-7 px-2 rounded-lg text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                                         >
                                             {{ $t("jobs.inspector.open_post") }}
                                         </NuxtLink>
@@ -318,7 +316,7 @@ const stats = computed(() => [
                                             :href="failure.post.url"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            class="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
+                                            class="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                                         >
                                             <ExternalLink class="size-3" />
                                             {{ $t("sync.open_platform") }}
@@ -330,15 +328,15 @@ const stats = computed(() => [
 
                         <div
                             v-if="mergedItems(group).length < group.count"
-                            class="px-4 py-3 flex items-center justify-between gap-2 bg-zinc-50/30 border-b border-zinc-100"
+                            class="px-4 py-3 flex items-center justify-between gap-2 bg-muted/15 border-b"
                         >
-                            <span class="text-[11px] text-zinc-500 tabular-nums">
+                            <span class="text-[11px] text-muted-foreground tabular-nums">
                                 {{ $t("jobs.inspector.showing_count", { shown: mergedItems(group).length, total: group.count }) }}
                             </span>
                             <button
                                 type="button"
                                 :disabled="loadingMoreGroup === groupStorageKey(group.kind)"
-                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
+                                class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
                                 @click="loadMore(group)"
                             >
                                 <Loader2 v-if="loadingMoreGroup === groupStorageKey(group.kind)" class="size-3 animate-spin" />
@@ -347,7 +345,7 @@ const stats = computed(() => [
                         </div>
                         <p
                             v-if="loadMoreErrorGroup === groupStorageKey(group.kind)"
-                            class="px-4 py-2 text-[11px] text-red-600 border-b border-zinc-100"
+                            class="px-4 py-2 text-[11px] text-destructive border-b"
                         >
                             {{ $t("jobs.inspector.failures_error") }}
                         </p>

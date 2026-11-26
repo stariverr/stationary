@@ -13,9 +13,9 @@ const badgeVariants = cva(
                 destructive:
                     "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
                 outline: "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-                success: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-                warning: "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-                info: "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+                success: "border-success/20 bg-success/10 text-success",
+                warning: "border-warning/20 bg-warning/10 text-warning",
+                info: "border-info/20 bg-info/10 text-info",
             },
         },
         defaultVariants: {

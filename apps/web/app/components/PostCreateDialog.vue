@@ -407,33 +407,25 @@ async function handleSubmit() {
 <template>
     <Dialog :open="open" @update:open="handleDialogCloseAttempt">
         <DialogContent
-            class="sm:max-w-6xl w-[95vw] h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-slate-50 dark:bg-zinc-900 border dark:border-zinc-800"
+            class="sm:max-w-6xl w-[95vw] h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-muted/50 border"
             @dragover.prevent.stop
             @dragenter.prevent.stop
             @drop="handleGlobalDrop"
         >
             <!-- Global Header -->
-            <DialogHeader
-                class="shrink-0 border-b border-slate-100 dark:border-zinc-800 p-4 text-left flex flex-row items-center justify-between bg-white dark:bg-zinc-950"
-            >
+            <DialogHeader class="shrink-0 border-b p-4 text-left flex flex-row items-center justify-between bg-background">
                 <div>
-                    <DialogTitle class="text-lg font-bold text-slate-900 dark:text-zinc-50">{{
-                        $t("post.create_title", "Create Post")
-                    }}</DialogTitle>
+                    <DialogTitle class="text-lg font-bold text-foreground">{{ $t("post.create_title", "Create Post") }}</DialogTitle>
                 </div>
             </DialogHeader>
 
             <!-- Central Content Split -->
-            <div
-                class="flex-1 grid grid-cols-1 lg:grid-cols-[19rem_1fr] divide-y lg:divide-y-0 lg:divide-x border-b border-slate-100 dark:border-zinc-800 dark:divide-zinc-800 overflow-hidden"
-            >
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-[19rem_1fr] divide-y lg:divide-y-0 lg:divide-x border-b overflow-hidden">
                 <!-- Left Column: Post Form -->
-                <div
-                    class="flex flex-col h-full overflow-hidden p-5 bg-white dark:bg-zinc-950 border-r border-slate-100 dark:border-zinc-800"
-                >
+                <div class="flex flex-col h-full overflow-hidden p-5 bg-background border-r">
                     <div class="flex-1 overflow-y-auto space-y-5 pr-1 min-h-0 text-sm pb-32">
                         <div class="space-y-1.5">
-                            <Label for="post-title" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">{{
+                            <Label for="post-title" class="text-xs font-semibold text-foreground">{{
                                 $t("post.title_label", "Title")
                             }}</Label>
                             <Input
@@ -441,12 +433,12 @@ async function handleSubmit() {
                                 v-model="title"
                                 :placeholder="$t('post.title_placeholder', 'Enter post title')"
                                 :disabled="isSubmitting"
-                                class="text-sm placeholder:text-slate-400 dark:placeholder:text-zinc-500 text-slate-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-950 focus:border-slate-400"
+                                class="text-sm placeholder:text-muted-foreground text-foreground focus:bg-background focus:border-ring"
                             />
                         </div>
 
                         <div class="space-y-1.5">
-                            <Label for="post-description" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">{{
+                            <Label for="post-description" class="text-xs font-semibold text-foreground">{{
                                 $t("post.description_label", "Description")
                             }}</Label>
                             <Textarea
@@ -455,29 +447,25 @@ async function handleSubmit() {
                                 :placeholder="$t('post.description_placeholder', 'Write something about this post...')"
                                 :disabled="isSubmitting"
                                 rows="8"
-                                class="resize-none text-sm placeholder:text-slate-400 dark:placeholder:text-zinc-500 text-slate-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-950"
+                                class="resize-none text-sm placeholder:text-muted-foreground text-foreground focus:bg-background"
                             />
                         </div>
 
                         <!-- Tags -->
                         <div class="space-y-1.5">
-                            <Label class="text-xs font-semibold text-slate-700 dark:text-zinc-300">{{
-                                $t("post.tags_label", "Tags")
-                            }}</Label>
+                            <Label class="text-xs font-semibold text-foreground">{{ $t("post.tags_label", "Tags") }}</Label>
                             <TagEditor :tags="postTagNames" @add-tag="handleAddTag" @remove-tag="handleRemoveTag" />
                         </div>
                     </div>
                 </div>
 
                 <!-- Right Column: Media Workspace -->
-                <div class="flex flex-col h-full overflow-hidden bg-white dark:bg-zinc-950">
+                <div class="flex flex-col h-full overflow-hidden bg-background">
                     <!-- Navigation Header for Right Column -->
-                    <div
-                        class="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0 px-5 py-4 bg-white dark:bg-zinc-950"
-                    >
+                    <div class="flex items-center justify-between border-b shrink-0 px-5 py-4 bg-background">
                         <!-- Attached View Title & Actions -->
                         <template v-if="mediaView === 'attached'">
-                            <span class="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                            <span class="text-sm font-bold text-foreground">
                                 {{ $t("post.media_label", "Media") }} ({{ stagedItems.length }})
                             </span>
                             <div v-if="stagedItems.length > 0" class="flex items-center gap-1.5">
@@ -490,11 +478,11 @@ async function handleSubmit() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end" :side-offset="6" class="w-48">
                                         <DropdownMenuItem class="cursor-pointer gap-2 py-2" @click="openLibraryView">
-                                            <Search class="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+                                            <Search class="w-4 h-4 text-muted-foreground" />
                                             <span>{{ $t("post.choose_library", "Choose from Library") }}</span>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem class="cursor-pointer gap-2 py-2" @click="openUploadView">
-                                            <Plus class="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+                                            <Plus class="w-4 h-4 text-muted-foreground" />
                                             <span>{{ $t("post.upload_media", "Upload New Media") }}</span>
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
@@ -508,12 +496,12 @@ async function handleSubmit() {
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    class="w-7 h-7 -ml-1 text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                                    class="w-7 h-7 -ml-1 text-muted-foreground hover:text-foreground"
                                     @click="mediaView = 'attached'"
                                 >
                                     <ArrowLeft class="w-4.5 h-4.5" />
                                 </Button>
-                                <span class="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                                <span class="text-sm font-bold text-foreground">
                                     {{ $t("post.choose_library", "Choose from Library") }}
                                 </span>
                             </div>
@@ -525,7 +513,7 @@ async function handleSubmit() {
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    class="w-7 h-7 -ml-1 text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                                    class="w-7 h-7 -ml-1 text-muted-foreground hover:text-foreground"
                                     @click="
                                         mediaView = 'attached';
                                         editingDraft = null;
@@ -533,7 +521,7 @@ async function handleSubmit() {
                                 >
                                     <ArrowLeft class="w-4.5 h-4.5" />
                                 </Button>
-                                <span class="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                                <span class="text-sm font-bold text-foreground">
                                     {{ editingDraft ? $t("post.edit_media", "Edit Media") : $t("post.new_media", "New Media") }}
                                 </span>
                             </div>
@@ -545,34 +533,24 @@ async function handleSubmit() {
                         <!-- Compact Empty State -->
                         <div
                             v-if="stagedItems.length === 0"
-                            class="flex flex-col items-center justify-center h-full text-slate-500 dark:text-zinc-400 py-12"
+                            class="flex flex-col items-center justify-center h-full text-muted-foreground py-12"
                         >
-                            <div class="p-3 bg-slate-50 dark:bg-zinc-900 rounded-full mb-3">
-                                <FileText class="w-7 h-7 text-slate-400 dark:text-zinc-500" />
+                            <div class="p-3 bg-muted/50 rounded-full mb-3">
+                                <FileText class="w-7 h-7 text-muted-foreground" />
                             </div>
-                            <span class="text-sm font-semibold text-slate-700 dark:text-zinc-300">{{
+                            <span class="text-sm font-semibold text-foreground">{{
                                 $t("post.no_media", "No media assets attached yet.")
                             }}</span>
-                            <span class="text-xs text-slate-500 dark:text-zinc-400 mt-1 text-center">{{
+                            <span class="text-xs text-muted-foreground mt-1 text-center">{{
                                 $t("post.select_source", "Select from library or upload new files.")
                             }}</span>
                             <div class="flex gap-2 mt-4">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="h-8 text-xs gap-1.5 text-slate-700 dark:text-zinc-300"
-                                    @click="openLibraryView"
-                                >
-                                    <Search class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
+                                <Button variant="outline" size="sm" class="h-8 text-xs gap-1.5 text-foreground" @click="openLibraryView">
+                                    <Search class="w-3.5 h-3.5 text-muted-foreground" />
                                     {{ $t("post.choose_library", "Choose from Library") }}
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="h-8 text-xs gap-1.5 text-slate-700 dark:text-zinc-300"
-                                    @click="openUploadView"
-                                >
-                                    <Plus class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
+                                <Button variant="outline" size="sm" class="h-8 text-xs gap-1.5 text-foreground" @click="openUploadView">
+                                    <Plus class="w-3.5 h-3.5 text-muted-foreground" />
                                     {{ $t("post.upload_media", "Upload New Media") }}
                                 </Button>
                             </div>
@@ -580,43 +558,35 @@ async function handleSubmit() {
 
                         <!-- Staged Items list -->
                         <div v-else>
-                            <div
-                                class="border border-slate-100 dark:border-zinc-800 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-zinc-800 bg-white dark:bg-zinc-950"
-                            >
+                            <div class="border rounded-xl overflow-hidden divide-y bg-background">
                                 <div
                                     v-for="(item, idx) in stagedItems"
                                     :key="item.id"
-                                    class="flex flex-col p-4 hover:bg-slate-50/40 dark:hover:bg-zinc-900/10 transition-colors bg-white dark:bg-zinc-950"
+                                    class="flex flex-col p-4 hover:bg-accent/40 transition-colors bg-background"
                                 >
                                     <div class="flex items-center justify-between">
                                         <div class="flex items-center gap-3.5 truncate pr-4">
                                             <!-- Drag Handle -->
-                                            <GripVertical class="w-4 h-4 text-slate-300 dark:text-zinc-600 shrink-0 cursor-grab" />
+                                            <GripVertical class="w-4 h-4 text-muted-foreground shrink-0 cursor-grab" />
 
                                             <!-- Media Thumbnail -->
                                             <div
-                                                class="shrink-0 w-11 h-11 bg-slate-100 dark:bg-zinc-900 border dark:border-zinc-800/80 rounded-lg overflow-hidden flex items-center justify-center"
+                                                class="shrink-0 w-11 h-11 bg-muted border rounded-lg overflow-hidden flex items-center justify-center"
                                             >
                                                 <img
                                                     v-if="getStagedItemThumbnail(item)"
                                                     :src="getStagedItemThumbnail(item)!"
                                                     class="w-full h-full object-cover"
                                                 />
-                                                <Video
-                                                    v-else-if="item.type === 'VIDEO'"
-                                                    class="w-4.5 h-4.5 text-slate-400 dark:text-zinc-500"
-                                                />
-                                                <Music
-                                                    v-else-if="item.type === 'AUDIO'"
-                                                    class="w-4.5 h-4.5 text-slate-400 dark:text-zinc-500"
-                                                />
-                                                <FileText v-else class="w-4.5 h-4.5 text-slate-400 dark:text-zinc-500" />
+                                                <Video v-else-if="item.type === 'VIDEO'" class="w-4.5 h-4.5 text-muted-foreground" />
+                                                <Music v-else-if="item.type === 'AUDIO'" class="w-4.5 h-4.5 text-muted-foreground" />
+                                                <FileText v-else class="w-4.5 h-4.5 text-muted-foreground" />
                                             </div>
                                             <div class="min-w-0">
-                                                <div class="text-sm font-semibold text-slate-800 dark:text-zinc-100 truncate">
+                                                <div class="text-sm font-semibold text-foreground truncate">
                                                     {{ item.title }}
                                                 </div>
-                                                <div class="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                                                <div class="text-xs text-muted-foreground mt-1">
                                                     {{ getMediaMetadataText(item) }}
                                                 </div>
                                             </div>
@@ -629,7 +599,7 @@ async function handleSubmit() {
                                                 v-if="item.source === 'draft'"
                                                 size="icon"
                                                 variant="ghost"
-                                                class="w-8 h-8 text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                                                class="w-8 h-8 text-muted-foreground hover:text-foreground"
                                                 aria-label="Edit Media"
                                                 @click="editDraftMedia(item)"
                                             >
@@ -642,7 +612,7 @@ async function handleSubmit() {
                                                     <Button
                                                         size="icon"
                                                         variant="ghost"
-                                                        class="w-8 h-8 text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                                                        class="w-8 h-8 text-muted-foreground hover:text-foreground"
                                                         aria-label="More actions"
                                                     >
                                                         <MoreHorizontal class="w-4 h-4" />
@@ -654,7 +624,7 @@ async function handleSubmit() {
                                                         class="cursor-pointer gap-2 py-2"
                                                         @click="moveUp(idx)"
                                                     >
-                                                        <ArrowUp class="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+                                                        <ArrowUp class="w-4 h-4 text-muted-foreground" />
                                                         <span>{{ $t("post.move_up", "Move Up") }}</span>
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
@@ -662,12 +632,12 @@ async function handleSubmit() {
                                                         class="cursor-pointer gap-2 py-2"
                                                         @click="moveDown(idx)"
                                                     >
-                                                        <ArrowDown class="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+                                                        <ArrowDown class="w-4 h-4 text-muted-foreground" />
                                                         <span>{{ $t("post.move_down", "Move Down") }}</span>
                                                     </DropdownMenuItem>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem
-                                                        class="cursor-pointer gap-2 py-2 text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-950/20"
+                                                        class="cursor-pointer gap-2 py-2 text-destructive focus:text-destructive focus:bg-destructive/10"
                                                         @click="removeStagedItem(idx)"
                                                     >
                                                         <Trash2 class="w-4 h-4" />
@@ -679,20 +649,15 @@ async function handleSubmit() {
                                     </div>
 
                                     <!-- Inline Draft Files List (Only shown if multiple files exist) -->
-                                    <div
-                                        v-if="shouldShowFilesList(item)"
-                                        class="mt-3 pl-16 border-l border-slate-100 dark:border-zinc-800 space-y-2"
-                                    >
+                                    <div v-if="shouldShowFilesList(item)" class="mt-3 pl-16 border-l space-y-2">
                                         <div
                                             v-for="file in item._files"
                                             :key="file.id"
-                                            class="flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-400"
+                                            class="flex items-center gap-2 text-xs text-muted-foreground"
                                         >
-                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-zinc-700 shrink-0"></span>
+                                            <span class="w-1.5 h-1.5 rounded-full bg-muted-foreground/40 shrink-0"></span>
                                             <span class="truncate max-w-[240px] font-medium" :title="file.name">{{ file.name }}</span>
-                                            <span class="text-xs text-slate-400 dark:text-zinc-500 truncate ml-1"
-                                                >({{ file.mime_type }})</span
-                                            >
+                                            <span class="text-xs text-muted-foreground truncate ml-1">({{ file.mime_type }})</span>
                                         </div>
                                     </div>
                                 </div>
@@ -700,28 +665,28 @@ async function handleSubmit() {
 
                             <!-- Dashed add action bar for direct quick access -->
                             <div
-                                class="mt-4 flex flex-col items-center justify-center gap-3 py-6 border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl bg-slate-50/10 dark:bg-zinc-900/5 hover:bg-slate-50/30 dark:hover:bg-zinc-900/10 transition-colors"
+                                class="mt-4 flex flex-col items-center justify-center gap-3 py-6 border border-dashed rounded-xl bg-muted/5 hover:bg-accent/30 transition-colors"
                             >
-                                <span class="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+                                <span class="text-xs text-muted-foreground font-medium">
                                     {{ $t("post.drag_or_choose", "Drag files here or choose an option below:") }}
                                 </span>
                                 <div class="flex items-center gap-2.5">
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        class="h-8 text-xs gap-1.5 text-slate-700 dark:text-zinc-300 px-3 hover:bg-slate-100 dark:hover:bg-zinc-900 cursor-pointer"
+                                        class="h-8 text-xs gap-1.5 text-foreground px-3 hover:bg-accent cursor-pointer"
                                         @click="openLibraryView"
                                     >
-                                        <Search class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
+                                        <Search class="w-3.5 h-3.5 text-muted-foreground" />
                                         {{ $t("post.choose_library", "Choose from Library") }}
                                     </Button>
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        class="h-8 text-xs gap-1.5 text-slate-700 dark:text-zinc-300 px-3 hover:bg-slate-100 dark:hover:bg-zinc-900 cursor-pointer"
+                                        class="h-8 text-xs gap-1.5 text-foreground px-3 hover:bg-accent cursor-pointer"
                                         @click="openUploadView"
                                     >
-                                        <Plus class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
+                                        <Plus class="w-3.5 h-3.5 text-muted-foreground" />
                                         {{ $t("post.upload_media", "Upload New Media") }}
                                     </Button>
                                 </div>
@@ -732,9 +697,9 @@ async function handleSubmit() {
                     <!-- View 2: Link Orphan Media from Library (Deferred confirm) -->
                     <div v-else-if="mediaView === 'library'" class="flex flex-col h-full overflow-hidden min-h-0">
                         <!-- Search Bar -->
-                        <div class="shrink-0 p-3 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/20 dark:bg-zinc-900/10">
+                        <div class="shrink-0 p-3 border-b bg-muted/10">
                             <div class="relative">
-                                <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                                <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input v-model="searchOrphanQuery" :placeholder="$t('media.search_placeholder')" class="pl-9 h-9 text-xs" />
                             </div>
                         </div>
@@ -742,16 +707,16 @@ async function handleSubmit() {
                         <!-- Scrollable list of orphan media -->
                         <div class="flex-1 overflow-y-auto p-4 space-y-2 min-h-0">
                             <div v-if="isLoadingOrphans" class="flex justify-center py-12">
-                                <Loader2 class="w-8 h-8 animate-spin text-slate-400" />
+                                <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
                             </div>
-                            <div v-else-if="filteredOrphanMediaList.length === 0" class="text-center text-slate-400 text-xs py-12">
+                            <div v-else-if="filteredOrphanMediaList.length === 0" class="text-center text-muted-foreground text-xs py-12">
                                 {{ $t("media.no_orphan_found") }}
                             </div>
                             <div
                                 v-else
                                 v-for="media in filteredOrphanMediaList"
                                 :key="media.id"
-                                class="flex items-center gap-3 p-2.5 hover:bg-slate-50 dark:hover:bg-zinc-900/30 border dark:border-zinc-800 rounded-lg cursor-pointer transition-colors bg-white dark:bg-zinc-950"
+                                class="flex items-center gap-3 p-2.5 hover:bg-accent border rounded-lg cursor-pointer transition-colors bg-background"
                                 @click="toggleLibrarySelection(media.id)"
                             >
                                 <Checkbox
@@ -759,23 +724,21 @@ async function handleSubmit() {
                                     @click.stop="toggleLibrarySelection(media.id)"
                                 />
                                 <!-- Media Thumbnail -->
-                                <div
-                                    class="shrink-0 w-10 h-10 bg-slate-100 dark:bg-zinc-900 border dark:border-zinc-800 rounded overflow-hidden flex items-center justify-center"
-                                >
+                                <div class="shrink-0 w-10 h-10 bg-muted border rounded overflow-hidden flex items-center justify-center">
                                     <img
                                         v-if="previewThumbnailUrl(media.previews)"
                                         :src="previewThumbnailUrl(media.previews)!"
                                         class="w-full h-full object-cover"
                                     />
-                                    <Video v-else-if="media.type === 'VIDEO'" class="w-4 h-4 text-slate-400 dark:text-zinc-500" />
-                                    <Music v-else-if="media.type === 'AUDIO'" class="w-4 h-4 text-slate-400 dark:text-zinc-500" />
-                                    <FileText v-else class="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+                                    <Video v-else-if="media.type === 'VIDEO'" class="w-4 h-4 text-muted-foreground" />
+                                    <Music v-else-if="media.type === 'AUDIO'" class="w-4 h-4 text-muted-foreground" />
+                                    <FileText v-else class="w-4 h-4 text-muted-foreground" />
                                 </div>
                                 <div class="flex-1 truncate text-xs">
-                                    <div class="font-semibold text-slate-700 dark:text-zinc-200 truncate">
+                                    <div class="font-semibold text-foreground truncate">
                                         {{ media.title || $t("media.untitled") }}
                                     </div>
-                                    <div class="text-xs text-slate-400 mt-0.5">
+                                    <div class="text-xs text-muted-foreground mt-0.5">
                                         {{ formatMediaType(media.type) }}
                                     </div>
                                 </div>
@@ -783,15 +746,8 @@ async function handleSubmit() {
                         </div>
 
                         <!-- Sub-view Footer inside the right panel -->
-                        <div
-                            class="shrink-0 border-t border-slate-100 dark:border-zinc-800 p-4 flex justify-end gap-2 bg-slate-50/50 dark:bg-zinc-900/10"
-                        >
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="h-9 px-4 text-xs text-slate-700 dark:text-zinc-300"
-                                @click="mediaView = 'attached'"
-                            >
+                        <div class="shrink-0 border-t p-4 flex justify-end gap-2 bg-muted/25">
+                            <Button variant="outline" size="sm" class="h-9 px-4 text-xs text-foreground" @click="mediaView = 'attached'">
                                 {{ $t("post.back_btn", "Back") }}
                             </Button>
                             <Button size="sm" class="h-9 px-4 text-xs" @click="applyLibrarySelection">
@@ -818,10 +774,7 @@ async function handleSubmit() {
             </div>
 
             <!-- 3. Global Footer (Only visible when right column is in 'attached' list view) -->
-            <div
-                v-if="mediaView === 'attached'"
-                class="shrink-0 border-t border-slate-100 dark:border-zinc-800 p-4 flex justify-end gap-2 bg-slate-50 dark:bg-zinc-900/10"
-            >
+            <div v-if="mediaView === 'attached'" class="shrink-0 border-t p-4 flex justify-end gap-2 bg-muted/50">
                 <Button variant="outline" :disabled="isSubmitting" @click="handleCancelAttempt">
                     {{ $t("post.cancel_btn", "Cancel") }}
                 </Button>

@@ -143,20 +143,20 @@ const handleMouseLeave = () => {
 const getPlatformBadgeClass = (platform: string) => {
     switch (platform) {
         case "XHS":
-            return "bg-red-50 text-red-600 border-red-200";
+            return "tone-red-500 bg-tone/12 border-tone/27";
         case "BILIBILI":
-            return "bg-pink-50 text-pink-600 border-pink-200";
+            return "tone-pink-500 bg-tone/12 border-tone/27";
         case "DOUYIN":
         case "TIKTOK":
-            return "bg-slate-900 text-slate-100 border-slate-800 dark:bg-slate-800 dark:text-slate-200";
+            return "bg-foreground text-background border-foreground";
         case "YOUTUBE":
-            return "bg-rose-50 text-rose-600 border-rose-200";
+            return "tone-rose-500 bg-tone/12 border-tone/27";
         case "INSTAGRAM":
-            return "bg-purple-50 text-purple-600 border-purple-200";
+            return "tone-purple-500 bg-tone/12 border-tone/27";
         case "X":
-            return "bg-gray-900 text-gray-100 border-gray-800 dark:bg-gray-800 dark:text-gray-200";
+            return "bg-foreground text-background border-foreground";
         default:
-            return "bg-gray-50 text-gray-600 border-gray-200";
+            return "bg-muted/50 text-muted-foreground border-border";
     }
 };
 </script>
@@ -168,9 +168,9 @@ const getPlatformBadgeClass = (platform: string) => {
                 class="group relative flex rounded-xl transition-all duration-200 cursor-pointer"
                 :class="[
                     postLayoutMode === 'list'
-                        ? 'flex-row items-center gap-4 p-3 border border-slate-100/80 bg-white hover:bg-slate-50 hover:border-slate-200'
-                        : 'flex-col gap-2 p-2 hover:bg-gray-100',
-                    isSelected ? 'bg-blue-50 ring-2 ring-blue-500' : '',
+                        ? 'flex-row items-center gap-4 p-3 border border-border bg-card hover:bg-accent hover:border-border'
+                        : 'flex-col gap-2 p-2 hover:bg-accent',
+                    isSelected ? 'bg-accent ring-2 ring-primary' : '',
                 ]"
                 @mouseenter="handleMouseEnter"
                 @mouseleave="handleMouseLeave"
@@ -188,14 +188,14 @@ const getPlatformBadgeClass = (platform: string) => {
                 >
                     <Checkbox
                         :model-value="isChecked"
-                        class="size-5 border-white/80 bg-white/90 shadow-sm data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                        class="size-5 border-white/80 bg-white/90 shadow-sm data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
                         :aria-label="$t('common.select_item', { name: post.title || $t('post_detail.untitled_post') })"
                         @update:model-value="emit('toggleChecked', $event === true)"
                     />
                 </div>
 
                 <div
-                    class="relative rounded-lg overflow-hidden border border-gray-100 bg-gray-50 transition-all duration-300 shrink-0"
+                    class="relative rounded-lg overflow-hidden border bg-muted/50 transition-all duration-300 shrink-0"
                     :style="postLayoutMode === 'list' ? undefined : cardAspectRatioStyle"
                     :class="[
                         postLayoutMode === 'list' ? 'w-28 sm:w-36 h-20 sm:h-24' : postItemAspectRatio === 'auto' ? 'min-h-36 max-h-80' : '',
@@ -204,7 +204,7 @@ const getPlatformBadgeClass = (platform: string) => {
                     <!-- Text Card -->
                     <div
                         v-if="post.type === 'TEXT'"
-                        class="w-full h-full p-4 flex flex-col justify-center items-center bg-gray-50 text-muted-foreground"
+                        class="w-full h-full p-4 flex flex-col justify-center items-center bg-muted/50 text-muted-foreground"
                     >
                         <span class="text-xs text-center line-clamp-4">{{ post.description || post.title || "Pure Text" }}</span>
                     </div>
@@ -223,7 +223,7 @@ const getPlatformBadgeClass = (platform: string) => {
                     <!-- No preview yet -->
                     <div
                         v-else-if="post.type === 'MULTI_MEDIA' && post.media?.[0]?.type !== 'VIDEO'"
-                        class="w-full h-full flex items-center justify-center bg-gray-50 text-gray-300"
+                        class="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground"
                     >
                         <FileImage class="w-8 h-8" />
                     </div>
@@ -258,7 +258,7 @@ const getPlatformBadgeClass = (platform: string) => {
                         <!-- Fallback placeholder if no poster and not hovered -->
                         <div
                             v-else-if="!post.media?.[0]?.poster && !isHovered"
-                            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-500 pointer-events-none"
+                            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-400 pointer-events-none"
                         >
                             <Play class="w-8 h-8 opacity-40 mb-1" />
                             <span class="text-xs opacity-40">Hover to play</span>
@@ -287,11 +287,11 @@ const getPlatformBadgeClass = (platform: string) => {
                             />
                             <div
                                 v-else
-                                class="w-5 h-5 rounded-full bg-gray-200 flex items-center justify-center text-xs font-medium text-gray-500 shrink-0"
+                                class="w-5 h-5 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground shrink-0"
                             >
                                 {{ (post.author || "U").charAt(0).toUpperCase() }}
                             </div>
-                            <span class="text-xs text-gray-600 font-medium truncate">
+                            <span class="text-xs text-muted-foreground font-medium truncate">
                                 {{ post.author }}
                             </span>
                         </div>
@@ -304,7 +304,9 @@ const getPlatformBadgeClass = (platform: string) => {
                         </span>
                     </div>
 
-                    <h2 class="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors mt-0.5">
+                    <h2
+                        class="text-sm font-medium text-foreground group-hover:text-foreground group-hover:underline transition-colors mt-0.5"
+                    >
                         <!-- The card's keyboard path: Enter clicks the card, the context-menu key opens its menu. -->
                         <button
                             type="button"
@@ -313,7 +315,7 @@ const getPlatformBadgeClass = (platform: string) => {
                             {{ post.title || $t("post_detail.untitled_post") }}
                         </button>
                     </h2>
-                    <div class="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
+                    <div class="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                         <span
                             v-if="
                                 post.type !== 'TEXT' && (post.media?.[0]?.width || post.width) && (post.media?.[0]?.height || post.height)
@@ -330,21 +332,21 @@ const getPlatformBadgeClass = (platform: string) => {
                         <template v-if="post.media?.[0]?.ai_status">
                             <span
                                 v-if="post.media[0].ai_status === 'COMPLETED'"
-                                class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 select-none"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground select-none"
                             >
-                                <Sparkles class="size-3 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                <Sparkles class="size-3 text-muted-foreground shrink-0" />
                                 <span>AI Ready</span>
                             </span>
                             <span
                                 v-else-if="post.media[0].ai_status === 'PENDING'"
-                                class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
                             >
                                 <Clock class="size-3 shrink-0" />
                                 <span>AI Pending</span>
                             </span>
                             <span
                                 v-else-if="post.media[0].ai_status === 'FAILED'"
-                                class="inline-flex items-center gap-1 text-xs font-medium text-red-400 cursor-help"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-destructive cursor-help"
                                 :title="post.media[0].ai_error || 'AI Enrichment failed'"
                             >
                                 <AlertCircle class="size-3 shrink-0" />
@@ -356,7 +358,7 @@ const getPlatformBadgeClass = (platform: string) => {
                         <span
                             v-for="tag in post.tags"
                             :key="tag"
-                            class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-50 border border-zinc-200/80 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                            class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted/50 border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         >
                             {{ tag }}
                         </span>
@@ -394,7 +396,10 @@ const getPlatformBadgeClass = (platform: string) => {
                 <LinkIcon class="w-4 h-4" />
                 <span>{{ $t("common.copy_link", "Copy Link") }}</span>
             </ContextMenuItem>
-            <ContextMenuItem class="flex items-center gap-2 text-red-600 focus:text-red-600 focus:bg-red-50" @click.stop="handleDelete">
+            <ContextMenuItem
+                class="flex items-center gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                @click.stop="handleDelete"
+            >
                 <Trash class="w-4 h-4" />
                 <span>{{ $t("common.delete", "Delete") }}</span>
             </ContextMenuItem>

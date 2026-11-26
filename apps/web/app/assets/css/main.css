@@ -24,6 +24,10 @@
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-info: var(--info);
+    --color-tone: var(--tone);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -59,7 +63,14 @@
     --muted-foreground: oklch(0.53 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
+    /* Status colors double as text, so each reaches 4.5:1 on every surface and on its own 12% tint. */
+    --destructive: oklch(0.505 0.213 27.518);
+    --success: oklch(0.48 0.11 163);
+    --warning: oklch(0.5 0.13 55);
+    --info: oklch(0.5 0.2 262);
+    /* Lightness range of tone-* text (see the utility below): dark enough to read on light surfaces. */
+    --tone-l-min: 0;
+    --tone-l-max: 0.46;
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     /* Components draw the ring at 50% (ring-ring/50); at this value it still reaches 3:1 on every surface. */
@@ -95,6 +106,11 @@
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.765 0.177 163.223);
+    --warning: oklch(0.828 0.189 84.429);
+    --info: oklch(0.707 0.165 254.624);
+    --tone-l-min: 0.8;
+    --tone-l-max: 1;
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.922 0 0);
@@ -111,6 +127,16 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.922 0 0);
+}
+
+/*
+ * A category color (platform, media type, provider) as text that reads in both themes: tone-red-500
+ * keeps the hue and chroma and moves lightness into the theme's readable range, like the tag badge
+ * in DESIGN.md. It also sets --tone, so bg-tone/12 and border-tone/27 draw the matching fill and border.
+ */
+@utility tone-* {
+    --tone: --value(--color-*);
+    color: oklch(from var(--tone) clamp(var(--tone-l-min), l, var(--tone-l-max)) c h);
 }
 
 @layer base {

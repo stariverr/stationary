@@ -90,10 +90,10 @@ const onDeleted = async () => {
 };
 
 const statusDot = (providerId: string) => {
-    if (checking.value.has(providerId)) return "bg-zinc-300 animate-pulse dark:bg-zinc-600";
+    if (checking.value.has(providerId)) return "bg-muted-foreground/40 animate-pulse";
     const check = checks.value[providerId];
-    if (!check) return "bg-zinc-300 dark:bg-zinc-600";
-    return check.ok ? "bg-emerald-500" : "bg-red-500";
+    if (!check) return "bg-muted-foreground/40";
+    return check.ok ? "bg-success" : "bg-destructive";
 };
 </script>
 

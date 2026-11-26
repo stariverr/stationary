@@ -114,32 +114,32 @@ const handleDelete = async () => {
     }
 };
 
-const cardClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-zinc-200/80 bg-white"));
-const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-zinc-700"));
-const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-zinc-500"));
+const cardClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-border bg-card"));
+const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-foreground"));
+const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-muted-foreground"));
 const buttonClass = computed(() =>
     props.isDark
         ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
-        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs",
+        : "border-border bg-background text-foreground hover:bg-accent hover:text-foreground shadow-2xs",
 );
 const emphasisButtonClass = computed(() =>
     props.isDark
         ? "border-zinc-100 bg-zinc-100 text-zinc-950 hover:bg-white"
-        : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 shadow-2xs",
+        : "border-primary bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs",
 );
 const dangerButtonClass = computed(() =>
     props.isDark
         ? "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-red-900/60 hover:bg-red-950/30 hover:text-red-400"
-        : "border-zinc-200 bg-white text-zinc-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 shadow-2xs",
+        : "border-border bg-background text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive shadow-2xs",
 );
 const calloutClass = (status: string) => {
     if (status === "FAILED") {
-        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-zinc-200/70 bg-red-50/40";
+        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-border bg-destructive/4";
     }
     if (status === "PENDING") {
-        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-zinc-200/70 bg-amber-50/40";
+        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-border bg-warning/4";
     }
-    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-zinc-100 bg-zinc-50/70";
+    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-border bg-muted/35";
 };
 </script>
 
@@ -159,7 +159,7 @@ const calloutClass = (status: string) => {
                 <div class="flex items-center gap-3 p-3">
                     <div
                         class="size-16 shrink-0 rounded-lg overflow-hidden flex items-center justify-center ring-1 ring-inset"
-                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-zinc-50 ring-black/10'"
+                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-muted/50 ring-foreground/10'"
                     >
                         <img
                             v-if="detail.cover"
@@ -167,7 +167,7 @@ const calloutClass = (status: string) => {
                             :alt="$t('media.cover.title')"
                             class="w-full h-full object-cover"
                         />
-                        <ImageOff v-else class="w-4 h-4" :class="isDark ? 'text-zinc-600' : 'text-zinc-400'" />
+                        <ImageOff v-else class="w-4 h-4" :class="isDark ? 'text-zinc-600' : 'text-muted-foreground'" />
                     </div>
 
                     <div class="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2">
@@ -249,7 +249,7 @@ const calloutClass = (status: string) => {
             <div
                 v-if="!hasAnyPreview"
                 class="rounded-xl border border-dashed px-3.5 py-2.5 flex items-center justify-between text-xs"
-                :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-zinc-200 text-zinc-400']"
+                :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-border text-muted-foreground']"
             >
                 <span>{{ $t("media.previews.missing") }}</span>
                 <span class="font-mono text-[11px] tabular-nums">0 / 3</span>
@@ -264,10 +264,10 @@ const calloutClass = (status: string) => {
                 >
                     <div
                         class="size-11 shrink-0 rounded-lg overflow-hidden flex items-center justify-center ring-1 ring-inset"
-                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-zinc-50 ring-black/10'"
+                        :class="isDark ? 'bg-zinc-950 ring-white/10' : 'bg-muted/50 ring-foreground/10'"
                     >
                         <img v-if="size.image" :src="size.image.url" :alt="size.label" class="w-full h-full object-cover" loading="lazy" />
-                        <ImageOff v-else class="w-3.5 h-3.5" :class="isDark ? 'text-zinc-700' : 'text-zinc-300'" />
+                        <ImageOff v-else class="w-3.5 h-3.5" :class="isDark ? 'text-zinc-700' : 'text-muted-foreground'" />
                     </div>
                     <figcaption class="min-w-0 flex-1">
                         <div class="text-xs font-medium" :class="headingClass">{{ size.label }}</div>

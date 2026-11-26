@@ -48,24 +48,21 @@ const handleTrashed = () => {
 
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
-        <DialogContent class="sm:max-w-2xl max-h-[85vh] flex flex-col gap-0 p-0 overflow-hidden bg-white rounded-xl">
-            <DialogHeader class="px-6 py-4 pr-12 border-b border-zinc-100 shrink-0">
-                <DialogTitle class="text-base font-semibold tracking-tight text-zinc-900">
+        <DialogContent class="sm:max-w-2xl max-h-[85vh] flex flex-col gap-0 p-0 overflow-hidden rounded-xl">
+            <DialogHeader class="px-6 py-4 pr-12 border-b shrink-0">
+                <DialogTitle class="text-base font-semibold tracking-tight text-foreground">
                     {{ $t("post_detail.manage.edit_media") }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-500 mt-0.5">
+                <DialogDescription class="text-xs text-muted-foreground mt-0.5">
                     {{ $t("post_detail.manage.edit_media_desc") }}
                 </DialogDescription>
             </DialogHeader>
 
             <!-- Media Switcher (only shown if post has multiple media items) -->
-            <div
-                v-if="mediaList && mediaList.length > 1"
-                class="flex flex-col gap-2 border-b border-zinc-100 bg-zinc-50/40 px-6 py-3 shrink-0"
-            >
-                <div class="flex items-center justify-between text-xs text-zinc-500">
+            <div v-if="mediaList && mediaList.length > 1" class="flex flex-col gap-2 border-b bg-muted/20 px-6 py-3 shrink-0">
+                <div class="flex items-center justify-between text-xs text-muted-foreground">
                     <span class="font-medium">{{ $t("post_detail.manage.select_media_asset") }}</span>
-                    <span class="font-mono text-[11px] text-zinc-500 tabular-nums">
+                    <span class="font-mono text-[11px] text-muted-foreground tabular-nums">
                         {{ mediaList.findIndex((m) => m.id === editingMediaId) + 1 }} / {{ mediaList.length }}
                     </span>
                 </div>
@@ -75,17 +72,17 @@ const handleTrashed = () => {
                         :key="med.id"
                         type="button"
                         @click="editingMediaId = med.id"
-                        class="group relative shrink-0 size-13 rounded-lg overflow-hidden bg-zinc-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
+                        class="group relative shrink-0 size-13 rounded-lg overflow-hidden bg-muted transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         :class="
                             editingMediaId === med.id
-                                ? 'ring-2 ring-zinc-900 ring-offset-1'
-                                : 'ring-1 ring-inset ring-black/10 opacity-75 hover:opacity-100'
+                                ? 'ring-2 ring-primary ring-offset-1 ring-offset-background'
+                                : 'ring-1 ring-inset ring-foreground/10 opacity-75 hover:opacity-100'
                         "
                     >
                         <img v-if="getMediaThumb(med)" :src="getMediaThumb(med)!" class="w-full h-full object-cover" />
                         <div
                             v-else
-                            class="w-full h-full flex items-center justify-center bg-zinc-100 text-[11px] text-zinc-500 font-medium font-mono"
+                            class="w-full h-full flex items-center justify-center bg-muted text-[11px] text-muted-foreground font-medium font-mono"
                         >
                             #{{ idx + 1 }}
                         </div>

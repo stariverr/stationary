@@ -32,25 +32,25 @@ const showCreateDialog = ref(false);
 <template>
     <DropdownMenu>
         <DropdownMenuTrigger
-            class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 select-none group text-left cursor-pointer"
+            class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none group text-left cursor-pointer"
         >
             <div class="flex items-center gap-2.5 flex-1 overflow-hidden">
                 <Avatar class="h-8 w-8 shrink-0">
                     <AvatarImage v-if="displayImage" :src="displayImage" />
-                    <AvatarFallback class="text-xs font-medium bg-zinc-100 text-zinc-700">
+                    <AvatarFallback class="text-xs font-medium bg-muted text-foreground">
                         {{ displayName.charAt(0) || "U" }}
                     </AvatarFallback>
                 </Avatar>
                 <div class="flex flex-col items-start overflow-hidden min-w-0">
-                    <span class="text-sm font-semibold truncate w-full text-left leading-tight text-zinc-900">
+                    <span class="text-sm font-semibold truncate w-full text-left leading-tight text-foreground">
                         {{ activeLibrary?.name || "Loading..." }}
                     </span>
-                    <span class="text-xs text-zinc-500 truncate w-full text-left leading-tight mt-0.5">
+                    <span class="text-xs text-muted-foreground truncate w-full text-left leading-tight mt-0.5">
                         {{ displayName }}
                     </span>
                 </div>
             </div>
-            <ChevronsUpDown class="w-4 h-4 text-zinc-400 group-hover:text-zinc-600 transition-colors shrink-0 ml-1" />
+            <ChevronsUpDown class="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0 ml-1" />
         </DropdownMenuTrigger>
 
         <DropdownMenuContent class="w-60" align="start" :side-offset="8">
@@ -87,7 +87,7 @@ const showCreateDialog = ref(false);
                         </Avatar>
                         <span class="truncate">{{ lib.name }}</span>
                     </div>
-                    <Check v-if="activeLibrary?.id === lib.id" class="w-4 h-4 text-zinc-900 shrink-0" />
+                    <Check v-if="activeLibrary?.id === lib.id" class="w-4 h-4 text-foreground shrink-0" />
                 </DropdownMenuItem>
             </div>
 
@@ -104,7 +104,7 @@ const showCreateDialog = ref(false);
                 <Settings class="mr-2 h-4 w-4" />
                 <span>{{ $t("common.settings", "Settings") }}</span>
             </DropdownMenuItem>
-            <DropdownMenuItem class="cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50" @click="signOut">
+            <DropdownMenuItem class="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10" @click="signOut">
                 <LogOut class="mr-2 h-4 w-4" />
                 <span>{{ $t("common.log_out", "Log out") }}</span>
             </DropdownMenuItem>
@@ -123,7 +123,7 @@ const showCreateDialog = ref(false);
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.1);
+    background-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
     border-radius: 4px;
 }
 </style>

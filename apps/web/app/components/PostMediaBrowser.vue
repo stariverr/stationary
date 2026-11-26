@@ -107,20 +107,20 @@ const mediaListWithPreview = computed(() =>
 
 <template>
     <div class="flex h-full min-h-0 flex-col">
-        <div class="shrink-0 space-y-3 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+        <div class="shrink-0 space-y-3 border-b pb-3">
             <div class="flex items-center gap-2">
                 <div class="relative flex flex-1 items-center">
-                    <Search class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                    <Search class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <input
                         v-model="searchValue"
                         type="search"
                         :placeholder="$t('post_detail.manage.search_placeholder')"
-                        class="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-2 pl-8 pr-7 text-xs text-zinc-800 dark:text-zinc-100 outline-none transition placeholder-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-500 dark:focus:border-zinc-700 focus:ring-2 focus:ring-zinc-900/10"
+                        class="w-full rounded-md border bg-background py-2 pl-8 pr-7 text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/10"
                     />
                     <button
                         v-if="searchValue"
                         type="button"
-                        class="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-300 cursor-pointer"
+                        class="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-foreground cursor-pointer"
                         :title="$t('post_detail.manage.clear_search')"
                         :aria-label="$t('post_detail.manage.clear_search')"
                         @click="clearSearch"
@@ -130,7 +130,7 @@ const mediaListWithPreview = computed(() =>
                 </div>
                 <button
                     type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background text-foreground transition hover:bg-accent cursor-pointer"
                     :title="$t('post_detail.manage.upload_create')"
                     :aria-label="$t('post_detail.manage.upload_create')"
                     @click="emit('upload-media')"
@@ -139,7 +139,7 @@ const mediaListWithPreview = computed(() =>
                 </button>
                 <button
                     type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background text-foreground transition hover:bg-accent cursor-pointer"
                     :title="$t('post_detail.manage.link_orphan')"
                     :aria-label="$t('post_detail.manage.link_orphan')"
                     @click="emit('link-orphan')"
@@ -149,7 +149,7 @@ const mediaListWithPreview = computed(() =>
             </div>
 
             <div
-                class="flex items-center gap-1 overflow-x-auto rounded-md bg-zinc-100 dark:bg-zinc-900 p-1 scrollbar-none"
+                class="flex items-center gap-1 overflow-x-auto rounded-md bg-muted p-1 scrollbar-none"
                 role="tablist"
                 :aria-label="$t('common.media_type')"
             >
@@ -162,8 +162,8 @@ const mediaListWithPreview = computed(() =>
                     class="shrink-0 rounded px-2 py-1 text-xs font-medium transition cursor-pointer"
                     :class="
                         selectedType === type.value
-                            ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
-                            : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                            ? 'bg-background text-foreground shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground'
                     "
                     @click="selectType(type.value)"
                 >
@@ -173,41 +173,30 @@ const mediaListWithPreview = computed(() =>
         </div>
 
         <div class="min-h-0 flex-1 space-y-2 overflow-y-auto py-3 scrollbar-thin">
-            <div v-if="isLoading" class="flex items-center justify-center gap-2 p-8 text-zinc-500 dark:text-zinc-400" aria-busy="true">
-                <div
-                    class="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-800 dark:border-t-zinc-200"
-                ></div>
+            <div v-if="isLoading" class="flex items-center justify-center gap-2 p-8 text-muted-foreground" aria-busy="true">
+                <div class="h-4 w-4 animate-spin rounded-full border-2 border-input border-t-foreground"></div>
                 <span class="text-xs">{{ $t("post_detail.manage.loading_playlist") }}</span>
             </div>
 
             <div
                 v-else-if="list.length === 0"
-                class="flex flex-col items-center justify-center gap-1.5 p-8 text-center text-zinc-500 dark:text-zinc-400"
+                class="flex flex-col items-center justify-center gap-1.5 p-8 text-center text-muted-foreground"
             >
-                <FileImage class="h-8 w-8 text-zinc-300 dark:text-zinc-700" />
+                <FileImage class="h-8 w-8 text-muted-foreground" />
                 <p class="text-xs font-medium">{{ $t("post_detail.manage.no_media_found") }}</p>
-                <p class="text-xs text-zinc-400 dark:text-zinc-500">{{ $t("post_detail.manage.adjust_filters_hint") }}</p>
+                <p class="text-xs text-muted-foreground">{{ $t("post_detail.manage.adjust_filters_hint") }}</p>
             </div>
 
             <template v-else>
                 <div
                     v-for="item in mediaListWithPreview"
                     :key="item.id"
-                    class="group relative flex w-full items-center gap-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 text-left transition hover:border-zinc-400 dark:hover:border-zinc-700"
-                    :class="
-                        activeMediaId === item.id
-                            ? 'border-zinc-900 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-800 ring-1 ring-zinc-900/10 dark:ring-zinc-100/10'
-                            : ''
-                    "
+                    class="group relative flex w-full items-center gap-3 rounded-md border bg-background p-2.5 text-left transition hover:border-foreground/30"
+                    :class="activeMediaId === item.id ? 'border-primary bg-muted/50 ring-1 ring-foreground/10' : ''"
                 >
-                    <span
-                        v-if="activeMediaId === item.id"
-                        class="absolute left-0 top-1/2 h-8 w-0.5 -translate-y-1/2 bg-zinc-900 dark:bg-zinc-100"
-                    ></span>
+                    <span v-if="activeMediaId === item.id" class="absolute left-0 top-1/2 h-8 w-0.5 -translate-y-1/2 bg-primary"></span>
 
-                    <span
-                        class="relative flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-950"
-                    >
+                    <span class="relative flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
                         <img
                             v-if="item.previewUrl"
                             :src="item.previewUrl"
@@ -218,19 +207,19 @@ const mediaListWithPreview = computed(() =>
                         <component
                             v-else
                             :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
-                            class="h-4 w-4 text-zinc-400"
+                            class="h-4 w-4 text-muted-foreground"
                         />
                     </span>
 
                     <span class="min-w-0 flex-1">
                         <span class="flex items-center justify-between gap-2">
-                            <span class="truncate text-xs font-medium text-zinc-800 dark:text-zinc-200">{{
+                            <span class="truncate text-xs font-medium text-foreground">{{
                                 item.title || fallbackTitle(item.position)
                             }}</span>
-                            <span class="shrink-0 font-mono text-xs text-zinc-400 dark:text-zinc-500">#{{ item.position + 1 }}</span>
+                            <span class="shrink-0 font-mono text-xs text-muted-foreground">#{{ item.position + 1 }}</span>
                         </span>
-                        <span class="mt-1 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                            <span class="rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 font-medium text-zinc-600 dark:text-zinc-300">{{
+                        <span class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                            <span class="rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">{{
                                 mediaTypeLabel(item.type)
                             }}</span>
                         </span>
@@ -249,7 +238,7 @@ const mediaListWithPreview = computed(() =>
                             <DropdownMenuTrigger as-child>
                                 <button
                                     type="button"
-                                    class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                                    class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground cursor-pointer"
                                     :title="$t('post_detail.manage.actions')"
                                     :aria-label="$t('post_detail.manage.actions')"
                                 >
@@ -262,7 +251,7 @@ const mediaListWithPreview = computed(() =>
                                     class="cursor-pointer gap-2 py-2 text-xs"
                                     @click="emit('shift-media', item.id, 'left')"
                                 >
-                                    <ArrowUp class="h-4 w-4 text-zinc-500" />
+                                    <ArrowUp class="h-4 w-4 text-muted-foreground" />
                                     {{ $t("post_detail.manage.move_up") }}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
@@ -270,27 +259,27 @@ const mediaListWithPreview = computed(() =>
                                     class="cursor-pointer gap-2 py-2 text-xs"
                                     @click="emit('shift-media', item.id, 'right')"
                                 >
-                                    <ArrowDown class="h-4 w-4 text-zinc-500" />
+                                    <ArrowDown class="h-4 w-4 text-muted-foreground" />
                                     {{ $t("post_detail.manage.move_down") }}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem class="cursor-pointer gap-2 py-2 text-xs" @click="emit('edit-media', item.id)">
-                                    <FileStack class="h-4 w-4 text-zinc-500" />
+                                    <FileStack class="h-4 w-4 text-muted-foreground" />
                                     {{ $t("post_detail.manage.edit_media") }}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
-                                    class="cursor-pointer gap-2 py-2 text-xs text-amber-700 dark:text-amber-400 focus:bg-amber-50 dark:focus:bg-amber-950/30 focus:text-amber-800 dark:focus:text-amber-300"
+                                    class="cursor-pointer gap-2 py-2 text-xs text-warning focus:bg-warning/10 focus:text-warning"
                                     @click="emit('unlink-media', item.id)"
                                 >
-                                    <Unlink class="h-4 w-4 text-amber-600 dark:text-amber-500" />
+                                    <Unlink class="h-4 w-4 text-warning" />
                                     {{ $t("post_detail.manage.unlink_from_post") }}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
-                                    class="cursor-pointer gap-2 py-2 text-xs text-red-600 dark:text-red-400 focus:bg-red-50 dark:focus:bg-red-950/30 focus:text-red-700 dark:focus:text-red-300"
+                                    class="cursor-pointer gap-2 py-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                                     @click="emit('trash-media', item.id)"
                                 >
-                                    <Trash2 class="h-4 w-4 text-red-500" />
+                                    <Trash2 class="h-4 w-4 text-destructive" />
                                     {{ $t("post_detail.manage.delete_to_trash") }}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -300,12 +289,12 @@ const mediaListWithPreview = computed(() =>
             </template>
         </div>
 
-        <div class="flex shrink-0 items-center justify-between gap-3 border-t border-zinc-200 dark:border-zinc-800 pt-3 text-xs">
-            <span class="font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ displayRange }}</span>
+        <div class="flex shrink-0 items-center justify-between gap-3 border-t pt-3 text-xs">
+            <span class="font-mono text-xs text-muted-foreground">{{ displayRange }}</span>
             <div class="flex items-center gap-1">
                 <button
                     type="button"
-                    class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+                    class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
                     :disabled="!(page && page > 1) || isLoading"
                     :title="$t('post_detail.previous_page')"
                     :aria-label="$t('post_detail.previous_page')"
@@ -315,7 +304,7 @@ const mediaListWithPreview = computed(() =>
                 </button>
                 <button
                     type="button"
-                    class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+                    class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
                     :disabled="!(page && totalPages && page < totalPages) || isLoading"
                     :title="$t('post_detail.next_page')"
                     :aria-label="$t('post_detail.next_page')"

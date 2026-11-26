@@ -30,18 +30,18 @@ const turnstileResetRef = ref<any>(null);
 
 // Password strength calculation
 const getPasswordStrength = (pwd: string) => {
-    if (!pwd) return { score: 0, textKey: "none", color: "bg-gray-200", textColor: "text-gray-500" };
+    if (!pwd) return { score: 0, textKey: "none", color: "bg-muted", textColor: "text-muted-foreground" };
 
     const hasValidChars = /^[\x20-\x7E]*$/.test(pwd);
     if (!hasValidChars) {
-        return { score: 0, textKey: "invalid", color: "bg-red-500", textColor: "text-red-500" };
+        return { score: 0, textKey: "invalid", color: "bg-destructive", textColor: "text-destructive" };
     }
 
     if (pwd.length < 8) {
-        return { score: 1, textKey: "too_short", color: "bg-red-500", textColor: "text-red-500" };
+        return { score: 1, textKey: "too_short", color: "bg-destructive", textColor: "text-destructive" };
     }
     if (pwd.length > 20) {
-        return { score: 1, textKey: "too_long", color: "bg-red-500", textColor: "text-red-500" };
+        return { score: 1, textKey: "too_long", color: "bg-destructive", textColor: "text-destructive" };
     }
 
     let score = 1;
@@ -53,20 +53,20 @@ const getPasswordStrength = (pwd: string) => {
     const finalScore = Math.min(score, 4);
 
     let textKey = "weak";
-    let color = "bg-red-500";
-    let textColor = "text-red-500";
+    let color = "bg-destructive";
+    let textColor = "text-destructive";
     if (finalScore === 2) {
         textKey = "fair";
-        color = "bg-amber-500";
-        textColor = "text-amber-500";
+        color = "bg-warning";
+        textColor = "text-warning";
     } else if (finalScore === 3) {
         textKey = "good";
-        color = "bg-blue-500";
-        textColor = "text-blue-500";
+        color = "bg-info";
+        textColor = "text-info";
     } else if (finalScore === 4) {
         textKey = "strong";
-        color = "bg-teal-500";
-        textColor = "text-teal-500";
+        color = "bg-success";
+        textColor = "text-success";
     }
 
     return { score: finalScore, textKey, color, textColor };
@@ -165,10 +165,8 @@ const handleResetPassword = async () => {
 </script>
 
 <template>
-    <div class="min-h-dvh flex items-center justify-center bg-radial from-[#e8f5e9] via-[#f9fafb] to-[#f3f4f6] p-4 font-sans antialiased">
-        <div
-            class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-white/50 flex flex-col transition-all duration-300"
-        >
+    <div class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased">
+        <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col transition-all duration-300">
             <div class="absolute top-4 right-4 z-50">
                 <LanguageSwitcher />
             </div>
@@ -187,14 +185,16 @@ const handleResetPassword = async () => {
 
                 <!-- Step 1: Request OTP -->
                 <div v-if="currentStep === 'request'" class="w-full">
-                    <h1 class="text-2xl font-bold text-gray-900 text-center mb-1">{{ $t("auth.reset_password_title") }}</h1>
-                    <p class="text-sm text-gray-500 text-center mb-6">{{ $t("auth.reset_password_desc") }}</p>
+                    <h1 class="text-2xl font-bold text-foreground text-center mb-1">{{ $t("auth.reset_password_title") }}</h1>
+                    <p class="text-sm text-muted-foreground text-center mb-6">{{ $t("auth.reset_password_desc") }}</p>
 
                     <form @submit.prevent="handleRequestReset" class="space-y-4">
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-gray-600 uppercase tracking-wider">{{ $t("auth.email_label") }}</label>
+                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
+                                $t("auth.email_label")
+                            }}</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Mail class="w-5 h-5" />
                                 </span>
                                 <input
@@ -202,7 +202,7 @@ const handleResetPassword = async () => {
                                     type="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
-                                    class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                                    class="w-full pl-10 pr-4 py-3 bg-muted/50 border rounded-xl text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                             </div>
                         </div>
@@ -213,7 +213,7 @@ const handleResetPassword = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.sending_btn") }}</span>
                             <span v-else>{{ $t("auth.send_reset_code_btn") }}</span>
@@ -222,7 +222,7 @@ const handleResetPassword = async () => {
 
                     <NuxtLink
                         to="/login"
-                        class="w-full text-center text-xs text-gray-500 hover:text-gray-700 hover:underline mt-6 flex items-center justify-center gap-1"
+                        class="w-full text-center text-xs text-muted-foreground hover:text-foreground hover:underline mt-6 flex items-center justify-center gap-1"
                     >
                         <ArrowLeft class="w-3.5 h-3.5" />
                         {{ $t("auth.back_to_login") }}
@@ -231,12 +231,12 @@ const handleResetPassword = async () => {
 
                 <!-- Step 2: Reset Password with OTP -->
                 <div v-else class="w-full">
-                    <h1 class="text-2xl font-bold text-gray-900 text-center mb-1">{{ $t("auth.set_new_password_title") }}</h1>
-                    <p class="text-sm text-gray-500 text-center mb-6">{{ $t("auth.set_new_password_desc") }}</p>
+                    <h1 class="text-2xl font-bold text-foreground text-center mb-1">{{ $t("auth.set_new_password_title") }}</h1>
+                    <p class="text-sm text-muted-foreground text-center mb-6">{{ $t("auth.set_new_password_desc") }}</p>
 
                     <form @submit.prevent="handleResetPassword" class="space-y-4">
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-gray-600 uppercase tracking-wider block text-center mb-1">{{
+                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider block text-center mb-1">{{
                                 $t("auth.verification_code_label")
                             }}</label>
                             <input
@@ -245,16 +245,16 @@ const handleResetPassword = async () => {
                                 maxLength="6"
                                 placeholder="123456"
                                 required
-                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-muted/50 border rounded-xl focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                             />
                         </div>
 
                         <div class="space-y-1">
-                            <label class="text-xs font-semibold text-gray-600 uppercase tracking-wider">{{
+                            <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{{
                                 $t("auth.new_password_label")
                             }}</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Lock class="w-5 h-5" />
                                 </span>
                                 <input
@@ -262,12 +262,12 @@ const handleResetPassword = async () => {
                                     :type="showPassword ? 'text' : 'password'"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
-                                    class="w-full pl-10 pr-10 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                                    class="w-full pl-10 pr-10 py-3 bg-muted/50 border rounded-xl text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                                 <button
                                     type="button"
                                     @click="showPassword = !showPassword"
-                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-600"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground"
                                 >
                                     <Eye v-if="!showPassword" class="w-5 h-5" />
                                     <EyeOff v-else class="w-5 h-5" />
@@ -278,7 +278,7 @@ const handleResetPassword = async () => {
                         <!-- Password Strength Meter -->
                         <div v-if="newPassword" class="space-y-1.5 mt-1">
                             <div class="flex justify-between items-center text-xs">
-                                <span class="text-gray-500">{{
+                                <span class="text-muted-foreground">{{
                                     $t("auth.password_strength", { strength: $t(`auth.strength_${resetPasswordStrength.textKey}`) })
                                 }}</span>
                             </div>
@@ -287,13 +287,13 @@ const handleResetPassword = async () => {
                                     v-for="i in 4"
                                     :key="i"
                                     class="h-1.5 rounded-full transition-all duration-300"
-                                    :class="i <= resetPasswordStrength.score ? resetPasswordStrength.color : 'bg-gray-200'"
+                                    :class="i <= resetPasswordStrength.score ? resetPasswordStrength.color : 'bg-muted'"
                                 ></div>
                             </div>
-                            <p v-if="!/^[\x20-\x7E]*$/.test(newPassword)" class="text-xs text-red-500">
+                            <p v-if="!/^[\x20-\x7E]*$/.test(newPassword)" class="text-xs text-destructive">
                                 {{ $t("auth.strength_ascii_only") }}
                             </p>
-                            <p v-else-if="newPassword.length < 8 || newPassword.length > 20" class="text-xs text-red-500">
+                            <p v-else-if="newPassword.length < 8 || newPassword.length > 20" class="text-xs text-destructive">
                                 {{ $t("auth.strength_length_error") }}
                             </p>
                         </div>
@@ -304,7 +304,7 @@ const handleResetPassword = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.resetting_btn") }}</span>
                             <span v-else>{{ $t("auth.update_password_btn") }}</span>
@@ -313,7 +313,7 @@ const handleResetPassword = async () => {
 
                     <button
                         @click="setStep('request')"
-                        class="w-full text-center text-xs text-gray-500 hover:text-gray-700 hover:underline mt-6 flex items-center justify-center gap-1 cursor-pointer"
+                        class="w-full text-center text-xs text-muted-foreground hover:text-foreground hover:underline mt-6 flex items-center justify-center gap-1 cursor-pointer"
                     >
                         <ArrowLeft class="w-3.5 h-3.5" />
                         {{ $t("auth.back_to_step_1") }}
@@ -322,12 +322,12 @@ const handleResetPassword = async () => {
             </div>
 
             <!-- Policy Footer -->
-            <div class="p-6 bg-gray-50/50 border-t border-gray-100 text-center rounded-b-2xl">
-                <p class="text-xs text-gray-500 leading-relaxed">
+            <div class="p-6 bg-muted/25 border-t text-center rounded-b-2xl">
+                <p class="text-xs text-muted-foreground leading-relaxed">
                     {{ $t("auth.policy_prefix") }}
-                    <NuxtLink to="/terms" class="text-gray-900 font-semibold hover:underline">{{ $t("auth.terms_of_service") }}</NuxtLink>
+                    <NuxtLink to="/terms" class="text-foreground font-semibold hover:underline">{{ $t("auth.terms_of_service") }}</NuxtLink>
                     {{ $t("auth.policy_and") }}
-                    <NuxtLink to="/privacy" class="text-gray-900 font-semibold hover:underline">{{ $t("auth.privacy_policy") }}</NuxtLink>
+                    <NuxtLink to="/privacy" class="text-foreground font-semibold hover:underline">{{ $t("auth.privacy_policy") }}</NuxtLink>
                     {{ $t("auth.policy_suffix") }}
                 </p>
             </div>

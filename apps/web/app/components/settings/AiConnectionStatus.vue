@@ -12,7 +12,7 @@ const { t } = useI18n();
         <Loader2 class="size-4 shrink-0 animate-spin" />
         {{ t("settings.ai_config.status_checking") }}
     </p>
-    <p v-else-if="check?.ok" class="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+    <p v-else-if="check?.ok" class="flex items-center gap-2 text-sm text-success">
         <CircleCheck class="size-4 shrink-0" />
         {{ t("settings.ai_config.test_ok", { count: check.models.length }) }}
     </p>

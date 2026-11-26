@@ -28,15 +28,20 @@ Take a role's utility from this table. To change a color, change its token in `m
 | Borders and dividers | a bare `border` / `border-b`; the base layer colors every border with `--border` |
 | Primary action | `<Button>` default variant |
 | Destructive action and failed status | `destructive` variant, `text-destructive` |
-| Success and warning status | `--success` / `--warning` tokens, added to `main.css` the first time a screen needs them |
+| Success, warning and in-progress status | `text-success`, `text-warning`, `text-info`; a callout adds `bg-warning/10` and `border-warning/30` (same for each status) |
+| Category color: platform, media type, provider | `tone-{color}-500`, plus `bg-tone/12` and `border-tone/27` for a badge |
 
 Contrast is measured against the actual background: 4.5:1 for text, 3:1 for icons, control borders and focus indicators. A pair that falls short is fixed in its token, so every screen using it improves at once.
 
 The media lightbox and viewer are dark in both modes: their root carries `class="dark"`, so the same tokens resolve to their dark values inside.
 
-Tag colors are user-picked CSS colors (hex or `oklch()`). The tag badge sets the picked color once as a `--tag` variable in `style` and derives the rest in OKLCH, which keeps any picked color readable:
+The status colors double as text, so `--destructive`, `--success`, `--warning` and `--info` each reach 4.5:1 on every surface and on their own tint.
 
-- text: `oklch(from var(--tag) min(l, 0.5) c h)`; in dark mode `oklch(from var(--tag) max(l, 0.8) c h)`
+A category color is a fixed hue that tells kinds apart. The `tone-*` utility in `main.css` keeps its hue and chroma and moves its lightness into a range that reads in the current theme: at most `--tone-l-max` (0.46) in light, at least `--tone-l-min` (0.8) in dark. It also sets `--tone`, which `bg-tone/12` and `border-tone/27` use for the fill and the border.
+
+Tag colors are user-picked CSS colors (hex or `oklch()`). The tag badge sets the picked color once as a `--tag` variable in `style` and derives the rest in OKLCH, the same way `tone-*` does, which keeps any picked color readable:
+
+- text: `oklch(from var(--tag) clamp(var(--tone-l-min), l, var(--tone-l-max)) c h)`
 - fill: `color-mix(in oklab, var(--tag) 12%, transparent)`, 18% when selected
 - border: `color-mix(in oklab, var(--tag) 27%, transparent)`, 44% when selected
 - no color: `bg-muted text-foreground border`

@@ -317,10 +317,10 @@ const handleMove = async () => {
 <template>
     <div class="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4">
         <div
-            class="pointer-events-auto flex w-full max-w-4xl flex-col gap-3 rounded-lg border bg-white p-3 shadow-lg sm:flex-row sm:items-center sm:justify-between"
+            class="pointer-events-auto flex w-full max-w-4xl flex-col gap-3 rounded-lg border bg-popover p-3 shadow-lg sm:flex-row sm:items-center sm:justify-between"
         >
             <div class="flex min-w-0 items-center gap-3">
-                <div class="whitespace-nowrap tabular-nums text-sm font-semibold text-gray-900">
+                <div class="whitespace-nowrap tabular-nums text-sm font-semibold text-foreground">
                     {{ $t("common.items_selected", { count: itemCount }, `${itemCount} selected`) }}
                 </div>
                 <div v-if="itemCount > 0" class="hidden truncate text-sm text-muted-foreground sm:block">
@@ -354,8 +354,8 @@ const handleMove = async () => {
                     :disabled="isMoving || isLinking"
                     @click="openPostPicker"
                 >
-                    <Loader2 v-if="isLinking" class="animate-spin text-slate-400" />
-                    <Link v-else class="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <Loader2 v-if="isLinking" class="animate-spin text-muted-foreground" />
+                    <Link v-else class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     {{ $t("common.link_to_post", "Link to Post") }}
                 </Button>
                 <Button
@@ -440,9 +440,9 @@ const handleMove = async () => {
 
             <div class="py-4">
                 <div v-if="isLoadingPosts" class="flex justify-center p-6">
-                    <Loader2 class="w-8 h-8 animate-spin text-slate-400" />
+                    <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
                 </div>
-                <div v-else-if="postsList.length === 0" class="text-center p-6 text-slate-400 text-sm">
+                <div v-else-if="postsList.length === 0" class="text-center p-6 text-muted-foreground text-sm">
                     No posts available in this library.
                 </div>
                 <div v-else class="space-y-2">

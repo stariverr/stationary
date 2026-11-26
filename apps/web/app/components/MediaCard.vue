@@ -129,7 +129,7 @@ const handleQueueAi = async () => {
         <ContextMenuTrigger as-child>
             <div
                 class="group relative flex flex-col gap-2 p-2 rounded-xl transition-all duration-200 cursor-pointer"
-                :class="isSelected ? 'bg-blue-50 ring-2 ring-blue-500' : 'hover:bg-gray-100'"
+                :class="isSelected ? 'bg-accent ring-2 ring-primary' : 'hover:bg-accent'"
                 @mouseenter="handleMouseEnter"
                 @mouseleave="handleMouseLeave"
                 @click="emit('click', $event)"
@@ -147,13 +147,13 @@ const handleQueueAi = async () => {
                 >
                     <Checkbox
                         :model-value="isChecked"
-                        class="size-5 border-white/80 bg-white/90 shadow-sm data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                        class="size-5 border-white/80 bg-white/90 shadow-sm data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
                         :aria-label="$t('common.select_item', { name: media.title || $t('media.untitled') })"
                         @update:model-value="emit('toggleChecked', $event === true)"
                     />
                 </div>
 
-                <div class="relative aspect-4/3 rounded-lg overflow-hidden border border-gray-100 bg-gray-50">
+                <div class="relative aspect-4/3 rounded-lg overflow-hidden border bg-muted/50">
                     <!-- Stack Indicator (1/N) -->
                     <div
                         v-if="media.media_count > 1"
@@ -177,7 +177,7 @@ const handleQueueAi = async () => {
                     <!-- No preview yet -->
                     <div
                         v-else-if="media.type?.toLowerCase() !== 'video'"
-                        class="w-full h-full flex items-center justify-center text-gray-300"
+                        class="w-full h-full flex items-center justify-center text-muted-foreground"
                     >
                         <FileImage class="w-8 h-8" />
                     </div>
@@ -209,7 +209,7 @@ const handleQueueAi = async () => {
                         <!-- Fallback placeholder if no poster and not hovered -->
                         <div
                             v-else-if="!media.poster && !isHovered"
-                            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-500 pointer-events-none"
+                            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-400 pointer-events-none"
                         >
                             <Play class="w-8 h-8 opacity-40 mb-1" />
                             <span class="text-xs opacity-40">Hover to play</span>
@@ -226,7 +226,7 @@ const handleQueueAi = async () => {
                 </div>
 
                 <div class="flex flex-col px-1">
-                    <h2 class="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors">
+                    <h2 class="text-sm font-medium text-foreground group-hover:text-foreground group-hover:underline transition-colors">
                         <!-- The card's keyboard path: Enter clicks the card, the context-menu key opens its menu. -->
                         <button
                             type="button"
@@ -235,7 +235,7 @@ const handleQueueAi = async () => {
                             {{ media.title || $t("media.untitled") }}
                         </button>
                     </h2>
-                    <div class="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
+                    <div class="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                         <LocalTime :value="media.published_time ?? media.create_time" />
                     </div>
                     <div class="flex items-center gap-2 mt-1">
@@ -255,21 +255,21 @@ const handleQueueAi = async () => {
                         <template v-if="media.ai_status">
                             <span
                                 v-if="media.ai_status === 'COMPLETED'"
-                                class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 select-none"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground select-none"
                             >
-                                <Sparkles class="size-3 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                <Sparkles class="size-3 text-muted-foreground shrink-0" />
                                 <span>AI Ready</span>
                             </span>
                             <span
                                 v-else-if="media.ai_status === 'PENDING'"
-                                class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
                             >
                                 <Clock class="size-3 shrink-0" />
                                 <span>AI Pending</span>
                             </span>
                             <span
                                 v-else-if="media.ai_status === 'FAILED'"
-                                class="inline-flex items-center gap-1 text-xs font-medium text-red-400 cursor-help"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-destructive cursor-help"
                                 :title="media.ai_error || 'AI Enrichment failed'"
                             >
                                 <AlertCircle class="size-3 shrink-0" />
@@ -280,21 +280,21 @@ const handleQueueAi = async () => {
                     <div v-if="media.matched_details" class="flex flex-wrap gap-1 mt-1.5 animate-fade-in">
                         <span
                             v-if="media.matched_details.keyword"
-                            class="text-xs px-1.5 py-0.5 rounded font-medium bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-100/50 dark:border-blue-900/30"
+                            class="text-xs px-1.5 py-0.5 rounded font-medium tone-blue-500 bg-tone/12 border border-tone/27"
                             :title="$t('search.keyword_search', 'Keyword Search')"
                         >
                             Keyword
                         </span>
                         <span
                             v-if="media.matched_details.text_semantic"
-                            class="text-xs px-1.5 py-0.5 rounded font-medium bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400 border border-purple-100/50 dark:border-purple-900/30"
+                            class="text-xs px-1.5 py-0.5 rounded font-medium tone-purple-500 bg-tone/12 border border-tone/27"
                             :title="`${$t('search.text_embedding')}: ${media.matched_details.text_semantic.distance?.toFixed(4)}`"
                         >
                             Text AI
                         </span>
                         <span
                             v-if="media.matched_details.visual_semantic"
-                            class="text-xs px-1.5 py-0.5 rounded font-medium bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-100/50 dark:border-amber-900/30"
+                            class="text-xs px-1.5 py-0.5 rounded font-medium tone-amber-500 bg-tone/12 border border-tone/27"
                             :title="`${$t('search.image_embedding')}: ${media.matched_details.visual_semantic.distance?.toFixed(4)}`"
                         >
                             Visual AI
@@ -324,7 +324,10 @@ const handleQueueAi = async () => {
                 <Sparkles class="w-4 h-4" />
                 <span>{{ $t("media.actions.queue_ai", "Queue for AI") }}</span>
             </ContextMenuItem>
-            <ContextMenuItem class="flex items-center gap-2 text-red-600 focus:text-red-600 focus:bg-red-50" @click.stop="handleDelete">
+            <ContextMenuItem
+                class="flex items-center gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                @click.stop="handleDelete"
+            >
                 <Trash class="w-4 h-4" />
                 <span>{{ $t("common.delete", "Delete") }}</span>
             </ContextMenuItem>

@@ -443,15 +443,15 @@ const save = async () => {
                         {{ t("settings.ai_config.model_lookup_loading") }}
                     </template>
                     <template v-else-if="matchedWithoutImages && matched">
-                        <Info class="mt-px size-3.5 shrink-0 text-amber-600" />
+                        <Info class="mt-px size-3.5 shrink-0 text-warning" />
                         {{ t("settings.ai_config.model_lookup_text_only", { model: matched.displayName }) }}
                     </template>
                     <template v-else-if="matched">
-                        <CircleCheck class="mt-px size-3.5 shrink-0 text-emerald-600" />
+                        <CircleCheck class="mt-px size-3.5 shrink-0 text-success" />
                         {{ t("settings.ai_config.model_lookup_matched", { model: matched.displayName }) }}
                     </template>
                     <template v-else-if="lookup === 'done' && draft.name.trim()">
-                        <Info class="mt-px size-3.5 shrink-0 text-amber-600" />
+                        <Info class="mt-px size-3.5 shrink-0 text-warning" />
                         {{ t("settings.ai_config.model_lookup_unknown") }}
                     </template>
                     <template v-else>{{ t("settings.ai_config.model_lookup_hint") }}</template>
@@ -713,7 +713,7 @@ const save = async () => {
             <div v-if="probeResults" class="grid gap-1.5 rounded-md bg-muted/50 p-3">
                 <p v-if="probeResults.length === 0" class="text-xs text-muted-foreground">{{ t("settings.ai_config.probe_nothing") }}</p>
                 <div v-for="result in probeResults" :key="result.check" class="flex items-start gap-2 text-xs">
-                    <CircleCheck v-if="result.ok" class="mt-px size-4 shrink-0 text-emerald-600" />
+                    <CircleCheck v-if="result.ok" class="mt-px size-4 shrink-0 text-success" />
                     <CircleX v-else class="mt-px size-4 shrink-0 text-destructive" />
                     <span class="min-w-0">
                         <span class="font-medium">{{ t(`settings.ai_config.probe_check_${result.check}`) }}</span>

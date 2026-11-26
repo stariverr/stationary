@@ -134,7 +134,7 @@ async function handleCommitMerge() {
 
                 <!-- What each file becomes -->
                 <div class="space-y-2">
-                    <div class="text-xs font-semibold text-gray-500 flex items-center gap-1">
+                    <div class="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                         <Info class="w-3.5 h-3.5" /> {{ $t("media.configure_files") }}
                     </div>
 
@@ -142,7 +142,7 @@ async function handleCommitMerge() {
 
                     <div
                         v-if="mergeCompositionError"
-                        class="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700"
+                        class="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
                         role="alert"
                     >
                         <AlertCircle class="mt-0.5 size-4 shrink-0" />

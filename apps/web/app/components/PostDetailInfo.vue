@@ -133,12 +133,12 @@ watch(
                     <h1
                         v-if="!isEditing"
                         class="break-words text-lg md:text-xl font-bold leading-tight tracking-tight"
-                        :class="isDark ? 'text-white' : 'text-zinc-950 dark:text-white'"
+                        :class="isDark ? 'text-white' : 'text-foreground'"
                     >
                         {{ post.title || $t("post_detail.untitled_post") }}
                     </h1>
                     <div v-else class="space-y-1.5">
-                        <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400" for="post-detail-title">{{
+                        <label class="text-xs font-medium text-muted-foreground" for="post-detail-title">{{
                             $t("post_detail.title_label")
                         }}</label>
                         <input
@@ -150,7 +150,7 @@ watch(
                             :class="[
                                 isDark
                                     ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
-                                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:border-zinc-500 dark:focus:border-zinc-700 focus:ring-zinc-900/10',
+                                    : 'border-border bg-background text-foreground focus:border-ring focus:ring-ring/10',
                             ]"
                         />
                     </div>
@@ -162,7 +162,7 @@ watch(
                     :class="
                         isDark
                             ? 'text-zinc-400 hover:bg-white/5 hover:text-white'
-                            : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+                            : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                     "
                     :title="$t('common.edit')"
                     :aria-label="$t('common.edit')"
@@ -173,18 +173,18 @@ watch(
             </div>
 
             <div v-if="isLoadingDetail" class="space-y-2 py-1" aria-busy="true">
-                <div class="h-3 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800"></div>
-                <div class="h-3 w-4/5 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800"></div>
+                <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
+                <div class="h-3 w-4/5 animate-pulse rounded bg-muted"></div>
             </div>
             <p
                 v-else-if="!isEditing"
                 class="whitespace-pre-line text-xs md:text-sm leading-relaxed"
-                :class="isDark ? 'text-zinc-300/90' : 'text-zinc-600 dark:text-zinc-300'"
+                :class="isDark ? 'text-zinc-300/90' : 'text-muted-foreground'"
             >
                 {{ post.description || $t("common.no_description") }}
             </p>
             <div v-else class="space-y-1.5">
-                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400" for="post-detail-description">{{
+                <label class="text-xs font-medium text-muted-foreground" for="post-detail-description">{{
                     $t("common.description")
                 }}</label>
                 <textarea
@@ -196,7 +196,7 @@ watch(
                     :class="[
                         isDark
                             ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
-                            : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:border-zinc-500 dark:focus:border-zinc-700 focus:ring-zinc-900/10',
+                            : 'border-border bg-background text-foreground focus:border-ring focus:ring-ring/10',
                     ]"
                 ></textarea>
             </div>
@@ -206,9 +206,7 @@ watch(
                     type="button"
                     class="rounded-md border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
                     :class="[
-                        isDark
-                            ? 'border-zinc-800 text-zinc-300 hover:bg-zinc-900'
-                            : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                        isDark ? 'border-zinc-800 text-zinc-300 hover:bg-zinc-900' : 'border-border text-muted-foreground hover:bg-accent',
                     ]"
                     :disabled="isSaving"
                     @click="cancelEditing"
@@ -219,9 +217,7 @@ watch(
                     type="button"
                     class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
                     :class="[
-                        isDark
-                            ? 'bg-white text-zinc-950 hover:bg-zinc-200'
-                            : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200',
+                        isDark ? 'bg-white text-zinc-950 hover:bg-zinc-200' : 'bg-primary text-primary-foreground hover:bg-primary/90',
                     ]"
                     :disabled="isSaving"
                     @click="saveEditing"
@@ -232,61 +228,46 @@ watch(
             </div>
         </section>
 
-        <section class="border-t pt-5" :class="isDark ? 'border-zinc-800' : 'border-zinc-200 dark:border-zinc-800'">
-            <h2
-                class="mb-3 text-xs font-bold uppercase tracking-[0.08em]"
-                :class="isDark ? 'text-zinc-300' : 'text-zinc-700 dark:text-zinc-300'"
-            >
+        <section class="border-t pt-5" :class="isDark ? 'border-zinc-800' : 'border-border'">
+            <h2 class="mb-3 text-xs font-bold uppercase tracking-[0.08em]" :class="isDark ? 'text-zinc-300' : 'text-foreground'">
                 {{ $t("post_detail.properties") }}
             </h2>
-            <dl
-                class="divide-y border-y"
-                :class="
-                    isDark ? 'divide-zinc-800 border-zinc-800' : 'divide-zinc-100 dark:divide-zinc-800 border-zinc-200 dark:border-zinc-800'
-                "
-            >
+            <dl class="divide-y border-y" :class="isDark ? 'divide-zinc-800 border-zinc-800' : 'divide-border border-border'">
                 <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
-                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-zinc-600 dark:text-zinc-400 font-medium'">
+                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-muted-foreground font-medium'">
                         {{ $t("common.author") }}
                     </dt>
-                    <dd
-                        class="flex min-w-0 items-center gap-2 font-semibold"
-                        :class="isDark ? 'text-zinc-100' : 'text-zinc-900 dark:text-zinc-100'"
-                    >
+                    <dd class="flex min-w-0 items-center gap-2 font-semibold" :class="isDark ? 'text-zinc-100' : 'text-foreground'">
                         <img
                             v-if="post.author_avatar_url"
                             :src="post.author_avatar_url"
                             :alt="post.author"
                             class="h-6 w-6 shrink-0 rounded-full border object-cover animate-fade-in"
-                            :class="isDark ? 'border-zinc-800' : 'border-zinc-200 dark:border-zinc-800'"
+                            :class="isDark ? 'border-zinc-800' : 'border-border'"
                             loading="lazy"
                         />
                         <span
                             v-else
                             class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
-                            :class="
-                                isDark
-                                    ? 'border-zinc-800 bg-zinc-900 text-zinc-400'
-                                    : 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400'
-                            "
+                            :class="isDark ? 'border-zinc-800 bg-zinc-900 text-zinc-400' : 'border-border bg-muted text-muted-foreground'"
                             ><User class="h-3.5 w-3.5"
                         /></span>
                         <span class="truncate">{{ post.author }}</span>
                     </dd>
                 </div>
                 <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
-                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-zinc-600 dark:text-zinc-400 font-medium'">
+                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-muted-foreground font-medium'">
                         {{ $t("common.platform") }}
                     </dt>
-                    <dd class="font-semibold" :class="isDark ? 'text-zinc-100' : 'text-zinc-900 dark:text-zinc-100'">
+                    <dd class="font-semibold" :class="isDark ? 'text-zinc-100' : 'text-foreground'">
                         {{ $t(`platforms.${post.platform}`) }}
                     </dd>
                 </div>
                 <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
-                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-zinc-600 dark:text-zinc-400 font-medium'">
+                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-muted-foreground font-medium'">
                         {{ $t("common.created") }}
                     </dt>
-                    <dd class="min-w-0" :class="isDark ? 'text-zinc-200' : 'text-zinc-700 dark:text-zinc-300'">
+                    <dd class="min-w-0" :class="isDark ? 'text-zinc-200' : 'text-foreground'">
                         <input
                             v-if="isEditing"
                             v-model="editPublishedTime"
@@ -295,7 +276,7 @@ watch(
                             :class="[
                                 isDark
                                     ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
-                                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 focus:border-zinc-500 dark:focus:border-zinc-700 focus:ring-zinc-900/10',
+                                    : 'border-border bg-background text-foreground focus:border-ring focus:ring-ring/10',
                             ]"
                         />
                         <LocalTime v-else class="font-medium" :value="post.published_time ?? post.create_time" />
@@ -305,26 +286,23 @@ watch(
                     v-if="post.type !== 'TEXT' && post.width && post.height"
                     class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs"
                 >
-                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-zinc-600 dark:text-zinc-400 font-medium'">
+                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-muted-foreground font-medium'">
                         {{ $t("common.dimensions") }}
                     </dt>
-                    <dd class="font-mono text-xs font-medium" :class="isDark ? 'text-zinc-300' : 'text-zinc-700 dark:text-zinc-300'">
+                    <dd class="font-mono text-xs font-medium" :class="isDark ? 'text-zinc-300' : 'text-foreground'">
                         {{ post.width }} × {{ post.height }}
                     </dd>
                 </div>
                 <div v-if="post.eid" class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
-                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-zinc-600 dark:text-zinc-400 font-medium'">
+                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-muted-foreground font-medium'">
                         {{ $t("common.eid") }}
                     </dt>
-                    <dd
-                        class="truncate font-mono text-xs font-medium"
-                        :class="isDark ? 'text-zinc-300' : 'text-zinc-700 dark:text-zinc-300'"
-                    >
+                    <dd class="truncate font-mono text-xs font-medium" :class="isDark ? 'text-zinc-300' : 'text-foreground'">
                         {{ post.eid }}
                     </dd>
                 </div>
                 <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
-                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-zinc-600 dark:text-zinc-400 font-medium'">
+                    <dt :class="isDark ? 'text-zinc-400 font-medium' : 'text-muted-foreground font-medium'">
                         {{ $t("post_detail.source") }}
                     </dt>
                     <dd class="min-w-0">
@@ -337,7 +315,7 @@ watch(
                             :class="[
                                 isDark
                                     ? 'border-zinc-800 bg-zinc-900 text-white focus:border-zinc-700 focus:ring-zinc-500/10'
-                                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 focus:border-zinc-500 dark:focus:border-zinc-700 focus:ring-zinc-900/10',
+                                    : 'border-border bg-background text-foreground focus:border-ring focus:ring-ring/10',
                             ]"
                         />
                         <a
@@ -349,26 +327,24 @@ watch(
                             :class="
                                 isDark
                                     ? 'text-zinc-200 decoration-zinc-800 hover:text-white hover:decoration-white'
-                                    : 'text-zinc-900 dark:text-zinc-100 decoration-zinc-300 dark:decoration-zinc-700 hover:decoration-zinc-900 dark:hover:decoration-white'
+                                    : 'text-foreground decoration-muted-foreground/50 hover:decoration-foreground'
                             "
                         >
                             <span class="truncate">{{ $t("post_detail.source_link") }}</span>
-                            <LinkIcon class="h-3.5 w-3.5 shrink-0" :class="isDark ? 'text-zinc-400' : 'text-zinc-500 dark:text-zinc-400'" />
+                            <LinkIcon class="h-3.5 w-3.5 shrink-0" :class="isDark ? 'text-zinc-400' : 'text-muted-foreground'" />
                         </a>
-                        <span v-else :class="isDark ? 'text-zinc-600' : 'text-zinc-400 dark:text-zinc-500'">{{
-                            $t("post_detail.none")
-                        }}</span>
+                        <span v-else :class="isDark ? 'text-zinc-600' : 'text-muted-foreground'">{{ $t("post_detail.none") }}</span>
                     </dd>
                 </div>
             </dl>
         </section>
 
-        <section class="border-t pt-5" :class="isDark ? 'border-zinc-800' : 'border-zinc-200 dark:border-zinc-800'">
+        <section class="border-t pt-5" :class="isDark ? 'border-zinc-800' : 'border-border'">
             <h2
                 class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em]"
-                :class="isDark ? 'text-zinc-400' : 'text-zinc-500 dark:text-zinc-400'"
+                :class="isDark ? 'text-zinc-400' : 'text-muted-foreground'"
             >
-                <TagIcon class="h-3.5 w-3.5" :class="isDark ? 'text-zinc-400' : 'text-zinc-500 dark:text-zinc-400'" />
+                <TagIcon class="h-3.5 w-3.5" :class="isDark ? 'text-zinc-400' : 'text-muted-foreground'" />
                 {{ $t("common.tags") }}
             </h2>
             <TagEditor :tags="post.tags || []" :is-dark="isDark" @add-tag="handleAddTag" @remove-tag="handleRemoveTag" />

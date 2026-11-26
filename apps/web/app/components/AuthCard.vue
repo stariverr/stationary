@@ -68,18 +68,18 @@ const loginWithGoogle = async () => {
 
 // Password strength calculation
 const getPasswordStrength = (pwd: string) => {
-    if (!pwd) return { score: 0, textKey: "none", color: "bg-gray-200", textColor: "text-gray-500" };
+    if (!pwd) return { score: 0, textKey: "none", color: "bg-muted", textColor: "text-muted-foreground" };
 
     const hasValidChars = /^[\x20-\x7E]*$/.test(pwd);
     if (!hasValidChars) {
-        return { score: 0, textKey: "invalid", color: "bg-red-500", textColor: "text-red-500" };
+        return { score: 0, textKey: "invalid", color: "bg-destructive", textColor: "text-destructive" };
     }
 
     if (pwd.length < 8) {
-        return { score: 1, textKey: "too_short", color: "bg-red-500", textColor: "text-red-500" };
+        return { score: 1, textKey: "too_short", color: "bg-destructive", textColor: "text-destructive" };
     }
     if (pwd.length > 20) {
-        return { score: 1, textKey: "too_long", color: "bg-red-500", textColor: "text-red-500" };
+        return { score: 1, textKey: "too_long", color: "bg-destructive", textColor: "text-destructive" };
     }
 
     let score = 1;
@@ -91,20 +91,20 @@ const getPasswordStrength = (pwd: string) => {
     const finalScore = Math.min(score, 4);
 
     let textKey = "weak";
-    let color = "bg-red-500";
-    let textColor = "text-red-500";
+    let color = "bg-destructive";
+    let textColor = "text-destructive";
     if (finalScore === 2) {
         textKey = "fair";
-        color = "bg-amber-500";
-        textColor = "text-amber-500";
+        color = "bg-warning";
+        textColor = "text-warning";
     } else if (finalScore === 3) {
         textKey = "good";
-        color = "bg-blue-500";
-        textColor = "text-blue-500";
+        color = "bg-info";
+        textColor = "text-info";
     } else if (finalScore === 4) {
         textKey = "strong";
-        color = "bg-teal-500";
-        textColor = "text-teal-500";
+        color = "bg-success";
+        textColor = "text-success";
     }
 
     return { score: finalScore, textKey, color, textColor };
@@ -225,10 +225,8 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-    <div class="min-h-dvh flex items-center justify-center bg-radial from-[#e8f5e9] via-[#f9fafb] to-[#f3f4f6] p-4 font-sans antialiased">
-        <div
-            class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-white/50 flex flex-col transition-all duration-300"
-        >
+    <div class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased">
+        <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col transition-all duration-300">
             <!-- On phones the switcher takes its own row, clear of the logo. -->
             <div class="flex justify-end px-4 pt-4 sm:absolute sm:top-4 sm:right-4 sm:z-50 sm:p-0">
                 <LanguageSwitcher />
@@ -247,11 +245,11 @@ const handleSubmit = async () => {
                 </div>
 
                 <div class="w-full">
-                    <h1 class="text-xl font-bold text-gray-900 text-center mb-3 tracking-tight">
+                    <h1 class="text-xl font-bold text-foreground text-center mb-3 tracking-tight">
                         {{ currentMode === "login" ? $t("auth.welcome_back") : $t("auth.create_account") }}
                     </h1>
 
-                    <p class="text-xs text-gray-500 text-center mb-2 font-bold uppercase tracking-wider">
+                    <p class="text-xs text-muted-foreground text-center mb-2 font-bold uppercase tracking-wider">
                         {{ currentMode === "login" ? $t("auth.social_sign_in") : $t("auth.social_sign_up") }}
                     </p>
 
@@ -260,15 +258,18 @@ const handleSubmit = async () => {
                         <button
                             type="button"
                             @click="loginWithGithub"
-                            class="flex items-center justify-center gap-2 px-5 py-2 bg-white text-gray-700 border border-gray-200 rounded-xl text-xs font-semibold hover:bg-gray-50 hover:border-gray-300 hover:shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                            class="flex items-center justify-center gap-2 px-5 py-2 bg-background text-foreground border rounded-xl text-xs font-semibold hover:bg-accent hover:border-foreground/20 hover:shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
                         >
-                            <img src="/auth-providers/github.svg" class="w-4 h-4" alt="GitHub" />
+                            <span
+                                aria-hidden="true"
+                                class="size-4 bg-current [mask:url(/auth-providers/github.svg)_center/contain_no-repeat]"
+                            />
                             <span>{{ $t("auth.github") }}</span>
                         </button>
                         <button
                             type="button"
                             @click="loginWithGoogle"
-                            class="flex items-center justify-center gap-2 px-5 py-2 bg-white text-gray-700 border border-gray-200 rounded-xl text-xs font-semibold hover:bg-gray-50 hover:border-gray-300 hover:shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                            class="flex items-center justify-center gap-2 px-5 py-2 bg-background text-foreground border rounded-xl text-xs font-semibold hover:bg-accent hover:border-foreground/20 hover:shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
                         >
                             <img src="/auth-providers/google.svg" class="w-4 h-4" alt="Google" />
                             <span>{{ $t("auth.google") }}</span>
@@ -278,20 +279,24 @@ const handleSubmit = async () => {
                     <!-- Divider -->
                     <div class="relative mb-4">
                         <div class="absolute inset-0 flex items-center">
-                            <div class="w-full border-t border-gray-100"></div>
+                            <div class="w-full border-t"></div>
                         </div>
                         <div class="relative flex justify-center text-xs uppercase">
-                            <span class="bg-white px-3 text-gray-500 font-semibold tracking-wider">{{ $t("auth.or_divider") }}</span>
+                            <span class="bg-card px-3 text-muted-foreground font-semibold tracking-wider">{{ $t("auth.or_divider") }}</span>
                         </div>
                     </div>
 
                     <!-- Tab Switcher (Segmented Control) -->
-                    <div class="relative bg-gray-100/80 p-0.5 rounded-xl flex mb-4">
+                    <div class="relative bg-muted/80 p-0.5 rounded-xl flex mb-4">
                         <button
                             type="button"
                             @click="setMode('login')"
                             class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer"
-                            :class="currentMode === 'login' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+                            :class="
+                                currentMode === 'login'
+                                    ? 'bg-background text-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                         >
                             {{ $t("auth.set_mode_login") }}
                         </button>
@@ -299,7 +304,11 @@ const handleSubmit = async () => {
                             type="button"
                             @click="setMode('register')"
                             class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer"
-                            :class="currentMode === 'register' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+                            :class="
+                                currentMode === 'register'
+                                    ? 'bg-background text-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                         >
                             {{ $t("auth.set_mode_register") }}
                         </button>
@@ -309,9 +318,11 @@ const handleSubmit = async () => {
                     <form @submit.prevent="handleSubmit" class="space-y-3.5">
                         <!-- Email Address -->
                         <div class="space-y-1">
-                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">{{ $t("auth.email_label") }}</label>
+                            <label class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{
+                                $t("auth.email_label")
+                            }}</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Mail class="w-4 h-4" />
                                 </span>
                                 <input
@@ -319,18 +330,18 @@ const handleSubmit = async () => {
                                     type="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
-                                    class="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                                    class="w-full pl-9 pr-3 py-2.5 bg-muted/50 border rounded-xl text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                             </div>
                         </div>
 
                         <!-- Password -->
                         <div class="grid grid-cols-2 gap-y-1">
-                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider col-start-1 row-start-1">{{
+                            <label class="text-xs font-bold text-muted-foreground uppercase tracking-wider col-start-1 row-start-1">{{
                                 $t("auth.password_label")
                             }}</label>
                             <div class="relative col-span-2 col-start-1 row-start-2">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
                                     <Lock class="w-4 h-4" />
                                 </span>
                                 <input
@@ -338,12 +349,12 @@ const handleSubmit = async () => {
                                     :type="showPassword ? 'text' : 'password'"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
-                                    class="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                                    class="w-full pl-9 pr-9 py-2.5 bg-muted/50 border rounded-xl text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
                                 />
                                 <button
                                     type="button"
                                     @click="showPassword = !showPassword"
-                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-600 cursor-pointer"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
                                 >
                                     <Eye v-if="!showPassword" class="w-4 h-4" />
                                     <EyeOff v-else class="w-4 h-4" />
@@ -358,7 +369,7 @@ const handleSubmit = async () => {
                             <NuxtLink
                                 v-if="currentMode === 'login'"
                                 to="/forgot-password"
-                                class="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline col-start-2 row-start-1 justify-self-end"
+                                class="text-xs font-bold text-foreground underline-offset-2 hover:underline col-start-2 row-start-1 justify-self-end"
                             >
                                 {{ $t("auth.forgot_password") }}
                             </NuxtLink>
@@ -372,13 +383,13 @@ const handleSubmit = async () => {
                             <!-- Validation warning text (only visible when validation fails) -->
                             <p
                                 v-if="currentMode === 'register' && password && !/^[\x20-\x7E]*$/.test(password)"
-                                class="text-xs text-red-500 mt-1 col-span-2"
+                                class="text-xs text-destructive mt-1 col-span-2"
                             >
                                 {{ $t("auth.strength_ascii_only") }}
                             </p>
                             <p
                                 v-else-if="currentMode === 'register' && password && (password.length < 8 || password.length > 20)"
-                                class="text-xs text-red-500 mt-1 col-span-2"
+                                class="text-xs text-destructive mt-1 col-span-2"
                             >
                                 {{ $t("auth.strength_length_error") }}
                             </p>
@@ -393,7 +404,7 @@ const handleSubmit = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-sm font-semibold shadow-md shadow-zinc-900/10 hover:shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                            class="w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-md shadow-zinc-900/10 hover:shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                         >
                             <span v-if="loading">
                                 {{ currentMode === "login" ? $t("auth.sign_in_loading") : $t("auth.sign_up_loading") }}
@@ -407,14 +418,14 @@ const handleSubmit = async () => {
             </div>
 
             <!-- Policy Footer -->
-            <div class="p-4 bg-gray-50/50 border-t border-gray-100 text-center rounded-b-2xl">
-                <p class="text-xs text-gray-500 leading-relaxed">
+            <div class="p-4 bg-muted/25 border-t text-center rounded-b-2xl">
+                <p class="text-xs text-muted-foreground leading-relaxed">
                     {{ $t("auth.policy_prefix") }}
-                    <NuxtLink to="/terms" class="text-gray-900 font-semibold hover:underline">
+                    <NuxtLink to="/terms" class="text-foreground font-semibold hover:underline">
                         {{ $t("auth.terms_of_service") }}
                     </NuxtLink>
                     {{ $t("auth.policy_and") }}
-                    <NuxtLink to="/privacy" class="text-gray-900 font-semibold hover:underline">
+                    <NuxtLink to="/privacy" class="text-foreground font-semibold hover:underline">
                         {{ $t("auth.privacy_policy") }}
                     </NuxtLink>
                     {{ $t("auth.policy_suffix") }}

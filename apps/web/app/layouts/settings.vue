@@ -59,10 +59,8 @@ useServerPrefetch(librariesQuery, userProfileQuery);
 <template>
     <div class="flex min-h-screen w-full flex-col bg-background font-sans text-foreground md:h-screen md:flex-row md:overflow-hidden">
         <!-- Desktop: settings navigation in place of the app sidebar -->
-        <aside
-            class="hidden w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-zinc-50/80 text-sm select-none md:flex dark:border-zinc-800 dark:bg-zinc-900/60"
-        >
-            <div class="flex h-14 shrink-0 items-center border-b border-zinc-200/80 px-3.5 dark:border-zinc-800">
+        <aside class="hidden w-64 shrink-0 flex-col border-r bg-muted/40 text-sm select-none md:flex">
+            <div class="flex h-14 shrink-0 items-center border-b px-3.5">
                 <Button as-child variant="ghost" size="sm" class="-ml-1 gap-2 text-muted-foreground hover:text-foreground">
                     <NuxtLink :to="returnTo">
                         <ArrowLeft />
@@ -82,8 +80,8 @@ useServerPrefetch(librariesQuery, userProfileQuery);
                             cn(
                                 'group flex h-9 items-center gap-3 rounded-lg border px-3 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                 route.path === item.path
-                                    ? 'border-zinc-200/80 bg-white font-semibold text-zinc-950 shadow-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50'
-                                    : 'border-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                                    ? 'border-border bg-card font-semibold text-foreground shadow-xs '
+                                    : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground ',
                             )
                         "
                     >
@@ -92,9 +90,7 @@ useServerPrefetch(librariesQuery, userProfileQuery);
                             :class="
                                 cn(
                                     'size-4.5 shrink-0 transition-colors',
-                                    route.path === item.path
-                                        ? 'text-zinc-950 dark:text-zinc-50'
-                                        : 'text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200',
+                                    route.path === item.path ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                                 )
                             "
                         />

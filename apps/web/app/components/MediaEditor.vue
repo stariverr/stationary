@@ -311,48 +311,49 @@ const statusClass = (status: string) =>
     status === "FAILED"
         ? props.isDark
             ? "text-red-400"
-            : "text-red-600"
+            : "text-destructive"
         : status === "COMPLETED"
           ? props.isDark
               ? "text-zinc-500"
-              : "text-zinc-400"
+              : "text-muted-foreground"
           : props.isDark
             ? "text-amber-400"
-            : "text-amber-600";
+            : "text-warning";
 
-const rowClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-zinc-200/80 bg-white"));
-const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-zinc-700"));
-const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-zinc-500"));
+const rowClass = computed(() => (props.isDark ? "border-zinc-800 bg-zinc-900/30" : "border-border bg-background"));
+const headingClass = computed(() => (props.isDark ? "text-zinc-300" : "text-foreground"));
+const mutedClass = computed(() => (props.isDark ? "text-zinc-400" : "text-muted-foreground"));
 const buttonClass = computed(() =>
     props.isDark
         ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
-        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs",
+        : "border-border bg-background text-foreground hover:bg-accent hover:text-foreground shadow-2xs",
 );
 const emphasisButtonClass = computed(() =>
     props.isDark
         ? "border-zinc-100 bg-zinc-100 text-zinc-950 hover:bg-white"
-        : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 shadow-2xs",
+        : "border-primary bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs",
 );
 const dangerButtonClass = computed(() =>
     props.isDark
         ? "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-red-900/60 hover:bg-red-950/30 hover:text-red-400"
-        : "border-zinc-200 bg-white text-zinc-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 shadow-2xs",
+        : "border-border bg-background text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive shadow-2xs",
 );
 const confirmDangerButtonClass = computed(() =>
     props.isDark
         ? "border-red-800 bg-red-600 text-white hover:bg-red-500"
-        : "border-red-600 bg-red-600 text-white hover:bg-red-700 shadow-2xs",
+        : // The colors of Button's destructive variant.
+          "border-transparent bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60 shadow-2xs",
 );
 const calloutClass = (status: string) => {
     if (status === "FAILED") {
-        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-zinc-200/70 bg-red-50/40";
+        return props.isDark ? "border-zinc-800 bg-red-950/20" : "border-border bg-destructive/4";
     }
     if (status === "PENDING") {
-        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-zinc-200/70 bg-amber-50/40";
+        return props.isDark ? "border-zinc-800 bg-amber-950/20" : "border-border bg-warning/4";
     }
-    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-zinc-100 bg-zinc-50/70";
+    return props.isDark ? "border-zinc-800 bg-zinc-950/40" : "border-border bg-muted/35";
 };
-const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-100"));
+const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-muted"));
 </script>
 
 <template>
@@ -380,7 +381,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-
                 <div class="flex items-center gap-2 min-w-0">
                     <Shapes class="w-4 h-4 shrink-0 opacity-60" :class="headingClass" />
                     <span class="text-xs" :class="mutedClass">{{ $t("media.editor.type") }}</span>
-                    <span class="text-xs font-semibold truncate" :class="isDark ? 'text-zinc-100' : 'text-zinc-900'">
+                    <span class="text-xs font-semibold truncate" :class="isDark ? 'text-zinc-100' : 'text-foreground'">
                         {{ getMediaTypeLabel(detail.type, t) }}
                     </span>
                 </div>
@@ -429,13 +430,13 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-
                             <div class="flex-1 min-w-0">
                                 <div
                                     class="flex items-center gap-2 text-xs font-semibold"
-                                    :class="isDark ? 'text-zinc-100' : 'text-zinc-900'"
+                                    :class="isDark ? 'text-zinc-100' : 'text-foreground'"
                                 >
                                     <span>{{ originalKindLabel(original) }}</span>
                                     <span
                                         v-if="isMainOriginal(original)"
                                         class="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
-                                        :class="isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-600'"
+                                        :class="isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-muted text-muted-foreground'"
                                     >
                                         {{ $t("media.editor.main") }}
                                     </span>
@@ -610,7 +611,11 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-
                             @click="makeDefaultAudioTrack(track)"
                         >
                             <Loader2 v-if="busyKey === `audio:${track.id}`" class="w-3.5 h-3.5 animate-spin" />
-                            <Star v-else class="w-3.5 h-3.5" :class="track.is_default ? 'fill-current text-amber-500' : ''" />
+                            <Star
+                                v-else
+                                class="w-3.5 h-3.5"
+                                :class="track.is_default ? ['fill-current', isDark ? 'text-amber-400' : 'text-warning'] : ''"
+                            />
                             {{ track.is_default ? $t("media.editor.default") : $t("media.editor.make_default") }}
                         </button>
                     </li>
@@ -640,7 +645,7 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-
                 <p
                     v-if="detail.captions.length === 0"
                     class="rounded-xl border border-dashed px-3.5 py-2.5 text-xs"
-                    :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-zinc-200 text-zinc-400']"
+                    :class="[isDark ? 'border-zinc-800 text-zinc-500' : 'border-border text-muted-foreground']"
                 >
                     {{ $t("media.editor.no_captions") }}
                 </p>
@@ -690,7 +695,11 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-
                                 @click="toggleDefaultCaption(caption)"
                             >
                                 <Loader2 v-if="busyKey === `caption:${caption.id}`" class="w-3.5 h-3.5 animate-spin" />
-                                <Star v-else class="w-3.5 h-3.5" :class="caption.is_default ? 'fill-current text-amber-500' : ''" />
+                                <Star
+                                    v-else
+                                    class="w-3.5 h-3.5"
+                                    :class="caption.is_default ? ['fill-current', isDark ? 'text-amber-400' : 'text-warning'] : ''"
+                                />
                                 {{ caption.is_default ? $t("media.editor.default") : $t("media.editor.make_default") }}
                             </button>
                             <button
@@ -751,13 +760,13 @@ const skeletonBgClass = computed(() => (props.isDark ? "bg-zinc-800" : "bg-zinc-
 
         <MediaCoverPanel :media-id="mediaId" :detail="detail" :is-dark="isDark" @changed="handleDetailChanged" />
 
-        <section v-if="detail" class="pt-4 border-t" :class="isDark ? 'border-zinc-800' : 'border-zinc-200/70'">
+        <section v-if="detail" class="pt-4 border-t" :class="isDark ? 'border-zinc-800' : 'border-border'">
             <div
                 v-if="confirmingTrash"
                 class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border"
-                :class="isDark ? 'border-red-900/50 bg-red-950/20' : 'border-red-200/80 bg-red-50/40'"
+                :class="isDark ? 'border-red-900/50 bg-red-950/20' : 'border-destructive/24 bg-destructive/4'"
             >
-                <p class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-300' : 'text-zinc-700'">
+                <p class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-300' : 'text-foreground'">
                     {{ $t("media.editor.trash_media_desc") }}
                 </p>
                 <div class="flex items-center gap-1.5 shrink-0">

@@ -474,7 +474,7 @@ onUnmounted(() => {
     <!-- Hidden file input for manual upload -->
     <input type="file" ref="fileInputRef" multiple class="hidden" @change="handleFileSelect" />
 
-    <div class="h-full flex flex-col bg-white overflow-hidden font-sans select-none">
+    <div class="h-full flex flex-col bg-background overflow-hidden font-sans select-none">
         <!-- Top Navigation Header (Strictly matching tags.vue & trash.vue) -->
         <PageHeader :title="$t('draft_box.title')" :count="draftFiles.length" :subtitle="subtitleText">
             <div class="relative min-w-24 flex-1 sm:max-w-64">
@@ -484,12 +484,12 @@ onUnmounted(() => {
                     type="text"
                     :aria-label="$t('draft_box.search_placeholder')"
                     :placeholder="$t('draft_box.search_placeholder')"
-                    class="pl-8 pr-7 h-9 w-full bg-zinc-50 hover:bg-zinc-100/50 focus:bg-white text-xs rounded-lg border border-zinc-200 focus:ring-1 focus:ring-zinc-950 transition-all duration-200 placeholder:text-muted-foreground text-zinc-800"
+                    class="pl-8 pr-7 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <button
                     v-if="searchQuery"
                     :aria-label="$t('common.clear_search')"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-zinc-600 cursor-pointer"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     @click="searchQuery = ''"
                 >
                     <X class="w-3.5 h-3.5" />
@@ -515,7 +515,7 @@ onUnmounted(() => {
 
         <!-- Main Workplace (Seamless Split-Pane) -->
         <div
-            class="flex-1 bg-white overflow-hidden flex flex-col min-w-0 min-h-0 relative"
+            class="flex-1 bg-background overflow-hidden flex flex-col min-w-0 min-h-0 relative"
             @dragenter="handleCardDragEnter"
             @dragleave="handleCardDragLeave"
             @dragover="handleCardDragOver"
@@ -524,11 +524,11 @@ onUnmounted(() => {
             <!-- Drag & Drop In-Card Overlay -->
             <div
                 v-if="isCardDragActive"
-                class="absolute inset-0 z-30 bg-zinc-900/10 backdrop-blur-[2px] border-2 border-dashed border-zinc-900 rounded-2xl flex flex-col items-center justify-center pointer-events-none"
+                class="absolute inset-0 z-30 bg-primary/10 backdrop-blur-[2px] border-2 border-dashed border-primary rounded-2xl flex flex-col items-center justify-center pointer-events-none"
             >
-                <div class="p-6 bg-white rounded-2xl shadow-xl flex flex-col items-center gap-2">
-                    <Upload class="w-8 h-8 text-zinc-900 animate-bounce" />
-                    <p class="font-semibold text-sm text-zinc-900">{{ $t("draft_box.drop_title") }}</p>
+                <div class="p-6 bg-popover rounded-2xl shadow-xl flex flex-col items-center gap-2">
+                    <Upload class="w-8 h-8 text-foreground animate-bounce" />
+                    <p class="font-semibold text-sm text-foreground">{{ $t("draft_box.drop_title") }}</p>
                 </div>
             </div>
 
@@ -574,10 +574,14 @@ onUnmounted(() => {
                     <div v-if="filteredDraftFiles.length > 0" class="h-3.5 w-px bg-border hidden sm:block" />
 
                     <!-- View Switcher -->
-                    <div class="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/60">
+                    <div class="flex items-center bg-muted p-0.5 rounded-lg border">
                         <button
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
-                            :class="viewMode === 'grid' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500 hover:text-zinc-800'"
+                            :class="
+                                viewMode === 'grid'
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                             :title="$t('draft_box.grid_view', '网格视图')"
                             @click="viewMode = 'grid'"
                         >
@@ -585,7 +589,11 @@ onUnmounted(() => {
                         </button>
                         <button
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
-                            :class="viewMode === 'table' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500 hover:text-zinc-800'"
+                            :class="
+                                viewMode === 'table'
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                             :title="$t('draft_box.table_view', '列表视图')"
                             @click="viewMode = 'table'"
                         >
@@ -598,13 +606,13 @@ onUnmounted(() => {
             <!-- State B: Selection Action Bar (Dedicated full row, calm, spacious, zero text wrapping) -->
             <div
                 v-else
-                class="px-4 sm:px-6 h-12 border-b border-zinc-200 bg-zinc-50/90 flex items-center justify-between gap-4 shrink-0 select-none animate-in fade-in duration-150"
+                class="px-4 sm:px-6 h-12 border-b bg-muted/45 flex items-center justify-between gap-4 shrink-0 select-none animate-in fade-in duration-150"
             >
                 <!-- Left: Cancel X, Checkbox, Selection Count -->
                 <div class="flex items-center gap-2.5 min-w-0">
                     <button
                         type="button"
-                        class="h-7 w-7 rounded-lg flex items-center justify-center text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 transition-colors cursor-pointer shrink-0"
+                        class="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent/70 hover:text-foreground transition-colors cursor-pointer shrink-0"
                         :title="$t('draft_box.unselect_all_btn') + ' (Esc)'"
                         @click="clearSelection"
                     >
@@ -617,7 +625,7 @@ onUnmounted(() => {
                             :aria-label="$t('draft_box.select_all_btn')"
                             class="w-4 h-4 pointer-events-none"
                         />
-                        <span class="text-xs sm:text-sm font-bold text-zinc-900 tabular-nums whitespace-nowrap">
+                        <span class="text-xs sm:text-sm font-bold text-foreground tabular-nums whitespace-nowrap">
                             {{ $t("draft_box.selected_items_count", { count: selectedFileIds.length }) }}
                         </span>
                         <span
@@ -636,16 +644,16 @@ onUnmounted(() => {
                         <Button
                             variant="outline"
                             size="sm"
-                            class="h-8 px-3 text-xs border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-700 font-medium cursor-pointer shadow-2xs gap-1.5"
+                            class="h-8 px-3 text-xs border-border bg-background hover:bg-accent text-foreground font-medium cursor-pointer shadow-2xs gap-1.5"
                             @click="openPreview(selectedDraftFiles[0])"
                         >
-                            <Eye class="w-3.5 h-3.5 text-zinc-500" />
+                            <Eye class="w-3.5 h-3.5 text-muted-foreground" />
                             <span>{{ $t("draft_box.preview") }}</span>
                         </Button>
 
                         <Button
                             size="sm"
-                            class="h-8 px-3.5 text-xs bg-zinc-900 hover:bg-zinc-800 text-white font-medium gap-1.5 cursor-pointer shadow-xs active:scale-[0.96]"
+                            class="h-8 px-3.5 text-xs font-medium gap-1.5 cursor-pointer shadow-xs active:scale-[0.96]"
                             @click="handleCommitSingle(selectedDraftFiles[0])"
                         >
                             <FileDown class="w-3.5 h-3.5" />
@@ -655,7 +663,7 @@ onUnmounted(() => {
                         <Button
                             variant="outline"
                             size="sm"
-                            class="h-8 px-2.5 text-xs border-zinc-200 bg-white hover:border-red-200 hover:bg-red-50 text-zinc-600 hover:text-red-600 font-medium gap-1.5 cursor-pointer shadow-2xs"
+                            class="h-8 px-2.5 text-xs border-border bg-background hover:border-destructive/30 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-medium gap-1.5 cursor-pointer shadow-2xs"
                             @click="openSingleDeleteConfirm(selectedDraftFiles[0])"
                         >
                             <Trash2 class="w-3.5 h-3.5" />
@@ -668,17 +676,17 @@ onUnmounted(() => {
                         <Button
                             variant="outline"
                             size="sm"
-                            class="h-8 px-3 text-xs border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-700 font-medium cursor-pointer shadow-2xs gap-1.5"
+                            class="h-8 px-3 text-xs border-border bg-background hover:bg-accent text-foreground font-medium cursor-pointer shadow-2xs gap-1.5"
                             :title="$t('draft_box.merge_files_tooltip')"
                             @click="openMergeSetup"
                         >
-                            <Layers class="w-3.5 h-3.5 text-zinc-500" />
+                            <Layers class="w-3.5 h-3.5 text-muted-foreground" />
                             <span>{{ $t("draft_box.merge_files_btn") }}</span>
                         </Button>
 
                         <Button
                             size="sm"
-                            class="h-8 px-3.5 text-xs bg-zinc-900 hover:bg-zinc-800 text-white font-medium gap-1.5 cursor-pointer shadow-xs active:scale-[0.96]"
+                            class="h-8 px-3.5 text-xs font-medium gap-1.5 cursor-pointer shadow-xs active:scale-[0.96]"
                             :title="$t('draft_box.import_separately_tooltip')"
                             @click="handleCommitSeparate"
                         >
@@ -689,7 +697,7 @@ onUnmounted(() => {
                         <Button
                             variant="outline"
                             size="sm"
-                            class="h-8 px-2.5 text-xs border-zinc-200 bg-white hover:border-red-200 hover:bg-red-50 text-zinc-600 hover:text-red-600 font-medium gap-1.5 cursor-pointer shadow-2xs"
+                            class="h-8 px-2.5 text-xs border-border bg-background hover:border-destructive/30 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-medium gap-1.5 cursor-pointer shadow-2xs"
                             :title="$t('draft_box.delete_tooltip')"
                             @click="openBatchDeleteConfirm"
                         >
@@ -698,20 +706,28 @@ onUnmounted(() => {
                         </Button>
                     </template>
 
-                    <div class="h-3.5 w-px bg-zinc-200 mx-1 hidden sm:block" />
+                    <div class="h-3.5 w-px bg-muted mx-1 hidden sm:block" />
 
                     <!-- View Switcher -->
-                    <div class="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/60">
+                    <div class="flex items-center bg-muted p-0.5 rounded-lg border">
                         <button
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
-                            :class="viewMode === 'grid' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500 hover:text-zinc-800'"
+                            :class="
+                                viewMode === 'grid'
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                             @click="viewMode = 'grid'"
                         >
                             <LayoutGrid class="w-3.5 h-3.5" />
                         </button>
                         <button
                             class="p-1 rounded-md text-xs transition-colors cursor-pointer"
-                            :class="viewMode === 'table' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500 hover:text-zinc-800'"
+                            :class="
+                                viewMode === 'table'
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
                             @click="viewMode = 'table'"
                         >
                             <List class="w-3.5 h-3.5" />
@@ -721,18 +737,14 @@ onUnmounted(() => {
             </div>
 
             <!-- Main Content Area: Grid or Table -->
-            <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-white" @click="handleCanvasClick">
+            <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-background" @click="handleCanvasClick">
                 <!-- 1. Skeleton Loading -->
                 <div v-if="isLoadingDrafts" class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 sm:gap-5">
-                    <div
-                        v-for="i in 12"
-                        :key="i"
-                        class="bg-white rounded-xl p-2.5 border border-zinc-200/70 shadow-xs flex flex-col gap-2 animate-pulse"
-                    >
-                        <div class="aspect-4/3 bg-zinc-100 rounded-lg w-full" />
+                    <div v-for="i in 12" :key="i" class="bg-card rounded-xl p-2.5 border shadow-xs flex flex-col gap-2 animate-pulse">
+                        <div class="aspect-4/3 bg-muted rounded-lg w-full" />
                         <div class="space-y-1.5 mt-1">
-                            <div class="h-3 bg-zinc-100 rounded w-3/4" />
-                            <div class="h-2.5 bg-zinc-100 rounded w-1/2" />
+                            <div class="h-3 bg-muted rounded w-3/4" />
+                            <div class="h-2.5 bg-muted rounded w-1/2" />
                         </div>
                     </div>
                 </div>
@@ -743,29 +755,25 @@ onUnmounted(() => {
                     class="h-full min-h-[380px] flex flex-col items-center justify-center p-8 text-center"
                 >
                     <div
-                        class="w-14 h-14 rounded-2xl bg-zinc-50 border border-zinc-200 shadow-xs flex items-center justify-center text-muted-foreground mb-3"
+                        class="w-14 h-14 rounded-2xl bg-muted/50 border shadow-xs flex items-center justify-center text-muted-foreground mb-3"
                     >
                         <FolderPlus class="w-6 h-6 text-muted-foreground stroke-[1.5]" />
                     </div>
 
                     <div v-if="searchQuery">
-                        <h2 class="text-sm font-semibold text-zinc-800 tracking-tight">未找到匹配的草稿文件</h2>
-                        <p class="text-xs text-zinc-500 mt-1 max-w-xs leading-relaxed">“{{ searchQuery }}”</p>
+                        <h2 class="text-sm font-semibold text-foreground tracking-tight">未找到匹配的草稿文件</h2>
+                        <p class="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed">“{{ searchQuery }}”</p>
                         <Button size="sm" variant="outline" class="mt-4 text-xs" @click="searchQuery = ''">清除搜索</Button>
                     </div>
 
                     <div v-else class="flex flex-col items-center">
-                        <h2 class="text-sm font-semibold text-zinc-800 tracking-tight">
+                        <h2 class="text-sm font-semibold text-foreground tracking-tight">
                             {{ $t("draft_box.empty") }}
                         </h2>
-                        <p class="text-xs text-zinc-500 mt-1 max-w-sm leading-relaxed">
+                        <p class="text-xs text-muted-foreground mt-1 max-w-sm leading-relaxed">
                             {{ $t("draft_box.empty_desc") }}
                         </p>
-                        <Button
-                            size="sm"
-                            class="mt-4 gap-1.5 text-xs bg-zinc-900 text-white hover:bg-zinc-800 cursor-pointer shadow-xs active:scale-95"
-                            @click="triggerFileSelect"
-                        >
+                        <Button size="sm" class="mt-4 gap-1.5 text-xs cursor-pointer shadow-xs active:scale-95" @click="triggerFileSelect">
                             <Upload class="w-3.5 h-3.5" />
                             <span>{{ $t("draft_box.choose_files_btn") }}</span>
                         </Button>
@@ -782,11 +790,11 @@ onUnmounted(() => {
                         <ContextMenuTrigger as-child>
                             <div
                                 data-draft-card
-                                class="group relative bg-white rounded-xl p-2 border transition-all duration-150 flex flex-col cursor-pointer select-none"
+                                class="group relative bg-card rounded-xl p-2 border transition-all duration-150 flex flex-col cursor-pointer select-none"
                                 :class="[
                                     isFileSelected(file.id)
-                                        ? 'ring-2 ring-zinc-900 border-zinc-900 bg-zinc-50/40 shadow-xs'
-                                        : 'border-zinc-200/80 hover:border-zinc-300 hover:shadow-xs',
+                                        ? 'ring-2 ring-primary border-primary bg-muted/20 shadow-xs'
+                                        : 'border-border hover:border-foreground/20 hover:shadow-xs',
                                 ]"
                                 @click="handleCardClick(file, index, $event)"
                                 @dblclick="openPreview(file)"
@@ -804,7 +812,7 @@ onUnmounted(() => {
                                     <Checkbox
                                         :model-value="isFileSelected(file.id)"
                                         :aria-label="$t('common.select_item', { name: file.name })"
-                                        class="size-4.5 border-white/90 bg-white/90 shadow-sm data-[state=checked]:bg-zinc-900 data-[state=checked]:border-zinc-900 rounded-[5px] pointer-events-none"
+                                        class="size-4.5 border-white/90 bg-white/90 shadow-sm data-[state=checked]:bg-primary data-[state=checked]:border-primary rounded-[5px] pointer-events-none"
                                     />
                                 </div>
 
@@ -819,7 +827,7 @@ onUnmounted(() => {
 
                                 <!-- Thumbnail Area: 100% CLEAN MEDIA -->
                                 <div
-                                    class="aspect-4/3 bg-zinc-100 rounded-lg overflow-hidden relative flex items-center justify-center border border-zinc-100"
+                                    class="aspect-4/3 bg-muted rounded-lg overflow-hidden relative flex items-center justify-center border"
                                 >
                                     <!-- Image -->
                                     <HeicImage
@@ -846,31 +854,31 @@ onUnmounted(() => {
                                         v-else-if="getFileCategory(file.mime_type, file.name) === 'video'"
                                         class="w-full h-full flex items-center justify-center bg-zinc-900 text-white/80"
                                     >
-                                        <Video class="w-8 h-8 text-zinc-400" />
+                                        <Video class="w-8 h-8 text-muted-foreground" />
                                     </div>
                                     <!-- Audio -->
                                     <div
                                         v-else-if="getFileCategory(file.mime_type, file.name) === 'audio'"
-                                        class="w-full h-full flex items-center justify-center bg-indigo-50/50 text-indigo-500"
+                                        class="w-full h-full flex items-center justify-center tone-indigo-500 bg-tone/5"
                                     >
                                         <Music class="w-8 h-8" />
                                     </div>
                                     <!-- Subtitle -->
                                     <div
                                         v-else-if="getFileCategory(file.mime_type, file.name) === 'subtitle'"
-                                        class="w-full h-full flex items-center justify-center bg-amber-50/50 text-amber-600"
+                                        class="w-full h-full flex items-center justify-center tone-amber-500 bg-tone/5"
                                     >
                                         <FileText class="w-8 h-8" />
                                     </div>
                                     <!-- Generic -->
-                                    <div v-else class="w-full h-full flex items-center justify-center bg-zinc-50 text-muted-foreground">
+                                    <div v-else class="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground">
                                         <File class="w-8 h-8" />
                                     </div>
                                 </div>
 
                                 <!-- Meta details below the image -->
                                 <div class="p-1.5 mt-1 flex flex-col gap-0.5">
-                                    <span class="font-medium text-xs text-zinc-900 truncate" :title="file.name">
+                                    <span class="font-medium text-xs text-foreground truncate" :title="file.name">
                                         {{ file.name }}
                                     </span>
                                     <div class="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
@@ -892,7 +900,10 @@ onUnmounted(() => {
                                 <span>{{ $t("draft_box.quick_import") }}</span>
                             </ContextMenuItem>
                             <ContextMenuSeparator />
-                            <ContextMenuItem class="text-red-600 focus:text-red-600 cursor-pointer" @click="openSingleDeleteConfirm(file)">
+                            <ContextMenuItem
+                                class="text-destructive focus:text-destructive cursor-pointer"
+                                @click="openSingleDeleteConfirm(file)"
+                            >
                                 <Trash2 class="w-4 h-4 mr-2" />
                                 <span>{{ $t("draft_box.delete_btn") }}</span>
                             </ContextMenuItem>
@@ -901,10 +912,10 @@ onUnmounted(() => {
                 </div>
 
                 <!-- 4. Table View Mode -->
-                <div v-else-if="viewMode === 'table'" class="rounded-xl border border-zinc-200/80 overflow-hidden shadow-xs">
+                <div v-else-if="viewMode === 'table'" class="rounded-xl border overflow-hidden shadow-xs">
                     <table class="w-full border-collapse text-left text-xs">
                         <thead>
-                            <tr class="bg-zinc-50 border-b border-zinc-200/80 text-zinc-500 font-medium">
+                            <tr class="bg-muted/50 border-b text-muted-foreground font-medium">
                                 <th class="w-10 p-3 text-center cursor-pointer select-none" @click="toggleSelectAll">
                                     <Checkbox
                                         :model-value="selectedFileIds.length === 0 ? false : isAllSelected ? true : 'indeterminate'"
@@ -919,13 +930,13 @@ onUnmounted(() => {
                                 <th class="w-28 p-3 text-right">{{ $t("draft_box.table_headers.actions") }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-zinc-200/60 bg-white">
+                        <tbody class="divide-y bg-background">
                             <tr
                                 v-for="(file, index) in filteredDraftFiles"
                                 :key="file.id"
                                 data-draft-card
                                 class="transition-colors cursor-pointer"
-                                :class="[isFileSelected(file.id) ? 'bg-zinc-100/80 font-medium' : 'hover:bg-zinc-50/70']"
+                                :class="[isFileSelected(file.id) ? 'bg-muted/80 font-medium' : 'hover:bg-accent/70']"
                                 @click="handleCardClick(file, index, $event)"
                                 @dblclick="openPreview(file)"
                             >
@@ -938,9 +949,7 @@ onUnmounted(() => {
                                 </td>
                                 <td class="p-3">
                                     <div class="flex items-center gap-2.5 min-w-0">
-                                        <div
-                                            class="w-7 h-7 rounded-md bg-zinc-100 overflow-hidden flex items-center justify-center shrink-0"
-                                        >
+                                        <div class="w-7 h-7 rounded-md bg-muted overflow-hidden flex items-center justify-center shrink-0">
                                             <HeicImage
                                                 v-if="
                                                     getFileCategory(file.mime_type, file.name) === 'image' &&
@@ -959,25 +968,25 @@ onUnmounted(() => {
                                             />
                                             <Video
                                                 v-else-if="getFileCategory(file.mime_type, file.name) === 'video'"
-                                                class="w-3.5 h-3.5 text-zinc-500"
+                                                class="w-3.5 h-3.5 text-muted-foreground"
                                             />
                                             <Music
                                                 v-else-if="getFileCategory(file.mime_type, file.name) === 'audio'"
-                                                class="w-3.5 h-3.5 text-indigo-500"
+                                                class="w-3.5 h-3.5 tone-indigo-500"
                                             />
                                             <FileText
                                                 v-else-if="getFileCategory(file.mime_type, file.name) === 'subtitle'"
-                                                class="w-3.5 h-3.5 text-amber-600"
+                                                class="w-3.5 h-3.5 tone-amber-500"
                                             />
                                             <File v-else class="w-3.5 h-3.5 text-muted-foreground" />
                                         </div>
-                                        <span class="font-medium text-zinc-900 truncate" :title="file.name">{{ file.name }}</span>
+                                        <span class="font-medium text-foreground truncate" :title="file.name">{{ file.name }}</span>
                                     </div>
                                 </td>
-                                <td class="p-3 text-zinc-500 font-mono text-xs truncate max-w-[120px]">
+                                <td class="p-3 text-muted-foreground font-mono text-xs truncate max-w-[120px]">
                                     {{ file.mime_type || "unknown" }}
                                 </td>
-                                <td class="p-3 text-zinc-500 tabular-nums">
+                                <td class="p-3 text-muted-foreground tabular-nums">
                                     {{ formatBytes(file.size) }}
                                 </td>
                                 <td class="p-3 text-muted-foreground tabular-nums">
@@ -988,7 +997,7 @@ onUnmounted(() => {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            class="w-7 h-7 text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                                            class="w-7 h-7 text-muted-foreground hover:text-foreground cursor-pointer"
                                             :title="$t('draft_box.preview')"
                                             @click="openPreview(file)"
                                         >
@@ -997,7 +1006,7 @@ onUnmounted(() => {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            class="w-7 h-7 text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                                            class="w-7 h-7 text-muted-foreground hover:text-foreground cursor-pointer"
                                             :title="$t('draft_box.quick_import')"
                                             @click="handleCommitSingle(file)"
                                         >
@@ -1006,7 +1015,7 @@ onUnmounted(() => {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            class="w-7 h-7 text-zinc-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                            class="w-7 h-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                                             :title="$t('draft_box.delete_btn')"
                                             @click="openSingleDeleteConfirm(file)"
                                         >
@@ -1035,13 +1044,13 @@ onUnmounted(() => {
     <Dialog v-model:open="isDeleteDialogOpen">
         <DialogContent class="sm:max-w-md">
             <DialogHeader>
-                <div class="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center mb-2">
+                <div class="w-10 h-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
                     <AlertTriangle class="w-5 h-5" />
                 </div>
                 <DialogTitle>
                     {{ isBatchDelete ? $t("draft_box.delete_confirm.batch_title") : $t("draft_box.delete_confirm.single_title") }}
                 </DialogTitle>
-                <DialogDescription class="text-xs text-zinc-500">
+                <DialogDescription class="text-xs text-muted-foreground">
                     {{
                         isBatchDelete
                             ? $t("draft_box.delete_confirm.batch_desc", { count: selectedFileIds.length })
@@ -1065,7 +1074,7 @@ onUnmounted(() => {
     <Dialog v-model:open="isPreviewOpen">
         <DialogContent class="sm:max-w-2xl p-4">
             <DialogHeader>
-                <DialogTitle class="truncate text-sm font-semibold text-zinc-900">
+                <DialogTitle class="truncate text-sm font-semibold text-foreground">
                     {{ previewItem?.name }}
                 </DialogTitle>
                 <DialogDescription class="text-xs text-muted-foreground">
@@ -1073,7 +1082,7 @@ onUnmounted(() => {
                 </DialogDescription>
             </DialogHeader>
 
-            <div class="mt-2 flex items-center justify-center max-h-[60vh] overflow-hidden rounded-lg bg-zinc-950/5 p-2">
+            <div class="mt-2 flex items-center justify-center max-h-[60vh] overflow-hidden rounded-lg bg-foreground/5 p-2">
                 <HeicImage
                     v-if="
                         previewItem &&
@@ -1098,21 +1107,21 @@ onUnmounted(() => {
                 />
                 <div
                     v-else-if="previewItem && getFileCategory(previewItem.mime_type, previewItem.name) === 'audio'"
-                    class="w-full p-8 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-blue-50/50 to-zinc-50 rounded-lg"
+                    class="w-full p-8 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-blue-500/5 to-muted/50 rounded-lg"
                 >
-                    <div class="w-14 h-14 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-xs">
+                    <div class="w-14 h-14 rounded-2xl tone-blue-500 bg-tone/15 flex items-center justify-center shadow-xs">
                         <Music class="w-7 h-7" />
                     </div>
                     <audio v-if="previewItem.url" :src="previewItem.url" controls class="w-full max-w-md" />
                 </div>
                 <div
                     v-else-if="previewItem && getFileCategory(previewItem.mime_type, previewItem.name) === 'subtitle'"
-                    class="py-12 text-center text-zinc-500 text-xs flex flex-col items-center gap-2"
+                    class="py-12 text-center text-muted-foreground text-xs flex flex-col items-center gap-2"
                 >
-                    <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shadow-xs">
+                    <div class="w-12 h-12 rounded-2xl tone-amber-500 bg-tone/15 flex items-center justify-center shadow-xs">
                         <FileText class="w-6 h-6" />
                     </div>
-                    <span class="font-semibold text-zinc-800">{{ previewItem.name }}</span>
+                    <span class="font-semibold text-foreground">{{ previewItem.name }}</span>
                     <span class="text-muted-foreground text-xs">外挂字幕文件</span>
                 </div>
                 <div v-else class="py-12 text-center text-muted-foreground text-xs">
@@ -1130,7 +1139,7 @@ onUnmounted(() => {
                         v-if="previewItem"
                         size="sm"
                         variant="outline"
-                        class="border-zinc-200 text-zinc-600 hover:text-red-600 hover:bg-red-50 hover:border-red-200 gap-1.5"
+                        class="border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 hover:border-destructive/30 gap-1.5"
                         @click="
                             openSingleDeleteConfirm(previewItem);
                             isPreviewOpen = false;
@@ -1142,7 +1151,7 @@ onUnmounted(() => {
                     <Button
                         v-if="previewItem"
                         size="sm"
-                        class="bg-zinc-900 text-white hover:bg-zinc-800 gap-1.5"
+                        class="gap-1.5"
                         @click="
                             handleCommitSingle(previewItem);
                             isPreviewOpen = false;

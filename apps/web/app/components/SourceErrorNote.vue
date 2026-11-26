@@ -49,13 +49,13 @@ const line = computed(() => {
 const tone = computed(() => {
     switch (display.value) {
         case "failed":
-            return props.isDark ? "text-red-400" : "text-red-600";
+            return props.isDark ? "text-red-400" : "text-destructive";
         case "retrying":
-            return props.isDark ? "text-amber-400" : "text-amber-600";
+            return props.isDark ? "text-amber-400" : "text-warning";
         case "syncing":
-            return props.isDark ? "text-blue-400" : "text-blue-600";
+            return props.isDark ? "text-blue-400" : "text-info";
         case "pending":
-            return props.isDark ? "text-zinc-400" : "text-zinc-500";
+            return props.isDark ? "text-zinc-400" : "text-muted-foreground";
         default:
             return "";
     }
@@ -84,7 +84,7 @@ const tone = computed(() => {
             <Clock v-else class="w-3.5 h-3.5 mt-0.5 shrink-0" :class="tone" />
             <div class="min-w-0 flex-1 space-y-0.5">
                 <p class="text-xs font-medium leading-snug" :class="tone">{{ line }}</p>
-                <p v-if="hint" class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-400' : 'text-zinc-500'">{{ hint }}</p>
+                <p v-if="hint" class="text-xs leading-relaxed" :class="isDark ? 'text-zinc-400' : 'text-muted-foreground'">{{ hint }}</p>
             </div>
         </div>
     </div>
