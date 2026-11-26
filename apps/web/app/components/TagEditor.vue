@@ -220,7 +220,7 @@ const scrollIntoView = () => {
                         v-model="searchQuery"
                         type="text"
                         :placeholder="placeholder"
-                        class="h-8 w-full pl-8 pr-9 text-base md:text-xs rounded-lg outline-none transition-all focus:ring-1 text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50"
+                        class="h-8 w-full pl-8 pr-9 text-base md:text-xs rounded-lg outline-none transition-[color,background-color,border-color,box-shadow] focus:ring-1 text-foreground bg-muted/50 border border-border focus:border-ring focus:ring-ring/50"
                         @keydown="onKeyDown"
                     />
                     <Button

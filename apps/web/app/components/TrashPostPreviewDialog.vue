@@ -279,7 +279,7 @@ onUnmounted(() => {
                 <Button
                     @click="handleRestore"
                     variant="outline"
-                    class="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+                    class="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95"
                 >
                     <RotateCcw class="w-3.5 h-3.5 text-muted-foreground" />
                     <span>{{ $t("trash.preview.restore") }}</span>
@@ -289,7 +289,7 @@ onUnmounted(() => {
                 <Button
                     @click="handleDelete"
                     variant="destructive"
-                    class="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
+                    class="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shadow-xs cursor-pointer active:scale-95"
                 >
                     <Trash2 class="w-3.5 h-3.5" />
                     <span>{{ $t("trash.preview.permanent_delete") }}</span>
@@ -301,7 +301,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     @click="close"
-                    class="w-8.5 h-8.5 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all cursor-pointer active:scale-95"
+                    class="w-8.5 h-8.5 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-[color,background-color,transform] cursor-pointer active:scale-95"
                     :title="$t('common.close')"
                 >
                     <X class="w-5 h-5" />
@@ -317,7 +317,7 @@ onUnmounted(() => {
                 type="button"
                 @click="previous"
                 :disabled="!canPrevious"
-                class="absolute left-3 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-card/80 hover:bg-accent text-foreground border flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-all"
+                class="absolute left-3 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-card/80 hover:bg-accent text-foreground border flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-[color,background-color,opacity,transform]"
                 :aria-label="$t('common.previous')"
             >
                 <ChevronLeft class="w-5 h-5" />
@@ -394,7 +394,7 @@ onUnmounted(() => {
                 type="button"
                 @click="next"
                 :disabled="!canNext"
-                class="absolute right-3 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-card/80 hover:bg-accent text-foreground border flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-all"
+                class="absolute right-3 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-card/80 hover:bg-accent text-foreground border flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer disabled:opacity-20 disabled:pointer-events-none active:scale-95 transition-[color,background-color,opacity,transform]"
                 :aria-label="$t('common.next')"
             >
                 <ChevronRight class="w-5 h-5" />
@@ -412,7 +412,7 @@ onUnmounted(() => {
                     :key="m.id || idx"
                     type="button"
                     @click="currentIndex = idx"
-                    class="relative h-11 sm:h-13 aspect-square rounded-md overflow-hidden shrink-0 border transition-all cursor-pointer focus:outline-none"
+                    class="relative h-11 sm:h-13 aspect-square rounded-md overflow-hidden shrink-0 border transition-[opacity,border-color,box-shadow,transform] cursor-pointer focus:outline-none"
                     :class="
                         currentIndex === idx
                             ? 'ring-2 ring-primary border-primary scale-105 shadow-md'

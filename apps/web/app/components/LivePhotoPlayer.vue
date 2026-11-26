@@ -204,7 +204,7 @@ const innerContainerClass = computed(() => {
             <!-- iOS style Live badge in the top-left corner of the actual image -->
             <div
                 v-if="!props.hideBadge"
-                class="absolute flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-black/30 text-white select-none backdrop-blur-xl z-20 cursor-pointer transition-all duration-300 ease-out active:scale-95 group/live-photo-badge live-badge"
+                class="absolute flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-black/30 text-white select-none backdrop-blur-xl z-20 cursor-pointer transition-[opacity,background-color,transform] duration-300 ease-out active:scale-95 group/live-photo-badge live-badge"
                 :class="[
                     badgeClass,
                     videoPlaying

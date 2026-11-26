@@ -168,7 +168,7 @@ const handleResetPassword = async () => {
     <main
         class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased"
     >
-        <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col transition-all duration-300">
+        <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col">
             <div class="absolute top-4 right-4 z-50">
                 <LanguageSwitcher />
             </div>
@@ -181,7 +181,7 @@ const handleResetPassword = async () => {
                     <img
                         src="/logo.svg"
                         alt="Stationary Logo"
-                        class="relative w-16 h-16 transform group-hover:scale-105 transition-all duration-300"
+                        class="relative w-16 h-16 transform group-hover:scale-105 transition-transform duration-300"
                     />
                 </div>
 
@@ -204,7 +204,7 @@ const handleResetPassword = async () => {
                                     autocomplete="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
-                                    class="w-full pl-10 pr-4 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                    class="w-full pl-10 pr-4 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-[color,background-color,border-color,box-shadow] duration-200"
                                 />
                             </div>
                         </div>
@@ -215,7 +215,7 @@ const handleResetPassword = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.sending_btn") }}</span>
                             <span v-else>{{ $t("auth.send_reset_code_btn") }}</span>
@@ -250,7 +250,7 @@ const handleResetPassword = async () => {
                                 maxLength="6"
                                 placeholder="123456"
                                 required
-                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-muted/50 border rounded-xl focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-muted/50 border rounded-xl focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-[color,background-color,border-color,box-shadow] duration-200"
                             />
                         </div>
 
@@ -269,7 +269,7 @@ const handleResetPassword = async () => {
                                     autocomplete="new-password"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
-                                    class="w-full pl-10 pr-10 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                    class="w-full pl-10 pr-10 py-3 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-[color,background-color,border-color,box-shadow] duration-200"
                                 />
                                 <button
                                     type="button"
@@ -295,7 +295,7 @@ const handleResetPassword = async () => {
                                 <div
                                     v-for="i in 4"
                                     :key="i"
-                                    class="h-1.5 rounded-full transition-all duration-300"
+                                    class="h-1.5 rounded-full transition-colors duration-300"
                                     :class="i <= resetPasswordStrength.score ? resetPasswordStrength.color : 'bg-muted'"
                                 ></div>
                             </div>
@@ -313,7 +313,7 @@ const handleResetPassword = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.resetting_btn") }}</span>
                             <span v-else>{{ $t("auth.update_password_btn") }}</span>

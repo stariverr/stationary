@@ -798,7 +798,7 @@ const confirmTrashMedia = async () => {
 
                 <!-- Stage title bar, shared by every media type. Type-specific tools live at the bottom. -->
                 <header
-                    class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-3 md:px-4 pt-[max(12px,env(safe-area-inset-top))] transition-all duration-300 ease-out"
+                    class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-3 md:px-4 pt-[max(12px,env(safe-area-inset-top))] transition-[opacity,transform] duration-300 ease-out"
                     :class="isChromeVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'"
                 >
                     <!-- The split view already shows the post beside the stage, so the title only appears when immersive -->
@@ -862,7 +862,7 @@ const confirmTrashMedia = async () => {
                 <!-- Bottom Action Toolbar (Desktop only; mobile uses native pinch & double-tap gestures) -->
                 <footer
                     v-if="isZoomableMedia"
-                    class="absolute bottom-0 inset-x-0 z-40 pb-[max(20px,env(safe-area-inset-bottom))] hidden md:flex items-center justify-center pointer-events-none select-none transition-all duration-300 ease-out"
+                    class="absolute bottom-0 inset-x-0 z-40 pb-[max(20px,env(safe-area-inset-bottom))] hidden md:flex items-center justify-center pointer-events-none select-none transition-[opacity,transform] duration-300 ease-out"
                     :class="
                         isMediaOnly
                             ? isChromeVisible
@@ -878,7 +878,7 @@ const confirmTrashMedia = async () => {
                             type="button"
                             @click="zoomOut"
                             :disabled="zoomLevel <= MIN_ZOOM"
-                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
+                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-[color,background-color,opacity,transform] cursor-pointer active:scale-95"
                             :title="$t('post_detail.viewer.zoom_out')"
                             :aria-label="$t('post_detail.viewer.zoom_out')"
                         >
@@ -887,7 +887,7 @@ const confirmTrashMedia = async () => {
                         <button
                             type="button"
                             @click="toggleActualSize"
-                            class="h-8 min-w-14 px-2 flex items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums text-white/85 hover:bg-white/15 hover:text-white transition-all cursor-pointer active:scale-95"
+                            class="h-8 min-w-14 px-2 flex items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums text-white/85 hover:bg-white/15 hover:text-white transition-[color,background-color,opacity,transform] cursor-pointer active:scale-95"
                             :title="
                                 isFitZoom && actualSizeZoom
                                     ? $t('post_detail.viewer.zoom_reset_original')
@@ -900,7 +900,7 @@ const confirmTrashMedia = async () => {
                             type="button"
                             @click="zoomIn"
                             :disabled="zoomLevel >= maxZoom"
-                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
+                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white disabled:opacity-20 disabled:cursor-default disabled:hover:bg-transparent transition-[color,background-color,opacity,transform] cursor-pointer active:scale-95"
                             :title="$t('post_detail.viewer.zoom_in')"
                             :aria-label="$t('post_detail.viewer.zoom_in')"
                         >
@@ -912,7 +912,7 @@ const confirmTrashMedia = async () => {
                         <button
                             type="button"
                             @click="rotateClockwise"
-                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white transition-all cursor-pointer active:scale-95"
+                            class="flex h-8 w-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white transition-[color,background-color,opacity,transform] cursor-pointer active:scale-95"
                             :title="$t('post_detail.viewer.rotate_right')"
                             :aria-label="$t('post_detail.viewer.rotate_right')"
                         >
@@ -1038,7 +1038,7 @@ const confirmTrashMedia = async () => {
                                     v-for="item in postMediaListWithPreview"
                                     :key="item.id"
                                     type="button"
-                                    class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-all duration-150 cursor-pointer relative group/media-card"
+                                    class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-[background-color,border-color,box-shadow] duration-150 cursor-pointer relative group/media-card"
                                     :class="[
                                         activeMediaId === item.id
                                             ? 'border-primary bg-accent ring-1 ring-primary/20'

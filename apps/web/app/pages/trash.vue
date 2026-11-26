@@ -237,7 +237,7 @@ const confirmEmptyTrash = async () => {
                     type="text"
                     :aria-label="$t('trash.search_placeholder')"
                     :placeholder="$t('trash.search_placeholder')"
-                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <Button
                     v-if="trashStore.keyword"
@@ -404,7 +404,7 @@ const confirmEmptyTrash = async () => {
                     <ContextMenu v-for="item in items" :key="item.id">
                         <ContextMenuTrigger as-child>
                             <div
-                                class="group relative bg-card rounded-xl p-2.5 border shadow-xs hover:shadow-sm hover:border-foreground/20 transition-all duration-200 flex flex-col justify-between cursor-pointer"
+                                class="group relative bg-card rounded-xl p-2.5 border shadow-xs hover:shadow-sm hover:border-foreground/20 transition-[background-color,border-color,box-shadow] duration-200 flex flex-col justify-between cursor-pointer"
                                 :class="trashStore.selectedItemIds.has(item.id) ? 'ring-2 ring-primary border-transparent bg-muted/20' : ''"
                                 @click="openPreview(item)"
                             >

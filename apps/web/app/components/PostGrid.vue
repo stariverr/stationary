@@ -502,7 +502,7 @@ onUnmounted(() => {
     <div :style="visualViewportBottomOffsetStyle" class="flex-1 min-h-0 flex flex-col bg-background md:overflow-hidden relative">
         <PageHeader :title="$t('common.post_collections')" :count="total || undefined" class="z-30">
             <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
-            <div class="relative min-w-24 flex-1 sm:max-w-55 group transition-all duration-300">
+            <div class="relative min-w-24 flex-1 sm:max-w-55 group">
                 <Search
                     class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-foreground transition-colors"
                 />
@@ -511,7 +511,7 @@ onUnmounted(() => {
                     type="text"
                     :aria-label="$t('common.search_posts', 'Search posts')"
                     :placeholder="$t('common.search', 'Search...')"
-                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-9 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-9 hover:bg-background focus:bg-background transition-[color,background-color,border-color,box-shadow] placeholder:text-muted-foreground"
                 />
                 <Button
                     v-if="keyword"
@@ -534,7 +534,7 @@ onUnmounted(() => {
                         ? 'bg-accent border-foreground/20 text-foreground hover:bg-accent hover:border-foreground/30'
                         : 'bg-background border-border text-muted-foreground hover:bg-accent hover:border-foreground/20 hover:text-foreground',
                 ]"
-                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :title="$t('common.filters', 'Filters')"
                 :aria-label="$t('common.filters', 'Filters')"
             >
@@ -556,7 +556,7 @@ onUnmounted(() => {
                         ? 'bg-accent border-foreground/20 text-foreground hover:bg-accent hover:border-foreground/30'
                         : 'bg-background border-border text-muted-foreground hover:bg-accent hover:border-foreground/20 hover:text-foreground',
                 ]"
-                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :title="$t('common.batch_select', 'Batch select')"
                 :aria-label="$t('common.batch_select', 'Batch select')"
             >
@@ -573,7 +573,7 @@ onUnmounted(() => {
                             ? 'bg-accent border-foreground/20 text-foreground hover:bg-accent'
                             : 'bg-background border-border text-muted-foreground hover:bg-accent hover:border-foreground/20 hover:text-foreground',
                     ]"
-                    class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :title="$t('grid.view_options')"
                     :aria-label="$t('grid.view_options')"
                 >
@@ -620,7 +620,7 @@ onUnmounted(() => {
                                         ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                                         : 'bg-muted/50 text-foreground border-border hover:bg-accent hover:text-foreground',
                                 ]"
-                                class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center"
+                                class="h-8 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center"
                             >
                                 {{ ratio === "auto" ? $t("grid.aspect_auto") : ratio }}
                             </button>
@@ -651,7 +651,7 @@ onUnmounted(() => {
                                         ? 'bg-background text-foreground font-bold shadow-sm border-border'
                                         : 'text-muted-foreground font-medium hover:text-foreground border-transparent hover:bg-accent/50',
                                 ]"
-                                class="h-7 rounded-lg text-xs transition-all cursor-pointer flex items-center justify-center border select-none"
+                                class="h-7 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center border select-none"
                             >
                                 {{ $t("grid.columns_count", { count: tick.col }) }}
                             </button>
@@ -673,7 +673,7 @@ onUnmounted(() => {
                                         ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                                         : 'bg-muted/50 text-foreground border-border hover:bg-accent hover:text-foreground',
                                 ]"
-                                class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                class="h-8 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                             >
                                 <LayoutGrid class="w-3.5 h-3.5" />
                                 <span>{{ $t("grid.layout_grid") }}</span>
@@ -685,7 +685,7 @@ onUnmounted(() => {
                                         ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                                         : 'bg-muted/50 text-foreground border-border hover:bg-accent hover:text-foreground',
                                 ]"
-                                class="h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                class="h-8 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                             >
                                 <List class="w-3.5 h-3.5" />
                                 <span>{{ $t("grid.layout_list") }}</span>
@@ -699,7 +699,7 @@ onUnmounted(() => {
         <!-- Main Workplace (Seamless Split-Pane) -->
         <div class="flex-1 flex flex-col min-h-0 min-w-0 bg-background relative overflow-hidden">
             <div
-                class="transition-all duration-300 ease-in-out border-b bg-muted/35 flex flex-col shrink-0"
+                class="transition-[max-height,padding,opacity] duration-300 ease-in-out border-b bg-muted/35 flex flex-col shrink-0"
                 :class="[
                     showFilters ? 'max-h-90 p-4 sm:p-5 opacity-100 overflow-visible' : 'max-h-0 py-0! opacity-0 border-b-0 overflow-hidden',
                 ]"
@@ -715,7 +715,7 @@ onUnmounted(() => {
                             v-for="p in platforms"
                             :key="String(p.value)"
                             @click="source = p.value"
-                            class="px-4 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-[0.96]"
+                            class="px-4 py-1.5 rounded-full border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer whitespace-nowrap active:scale-[0.96]"
                             :class="
                                 source === p.value
                                     ? 'bg-primary border-transparent text-primary-foreground'
@@ -738,7 +738,7 @@ onUnmounted(() => {
                                     id="post-sort-select"
                                     v-model="sortValue"
                                     :aria-label="$t('common.sort_by', 'Sort by')"
-                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow] shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <option value="import_time_desc">
                                         {{ $t("common.sort_import_time_desc", "Import Time (New -> Old)") }}
@@ -766,7 +766,7 @@ onUnmounted(() => {
                                 <button
                                     @click="showAuthorDropdown = !showAuthorDropdown"
                                     type="button"
-                                    class="flex items-center flex-wrap gap-1.5 bg-background hover:bg-accent/10 border hover:border-foreground/20 text-foreground rounded-lg py-2 px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0058be]/10 cursor-pointer transition-all select-none min-h-9 min-w-48 max-w-md w-auto shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                                    class="flex items-center flex-wrap gap-1.5 bg-background hover:bg-accent/10 border hover:border-foreground/20 text-foreground rounded-lg py-2 px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0058be]/10 cursor-pointer transition-[color,background-color,border-color,box-shadow] select-none min-h-9 min-w-48 max-w-md w-auto shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <div class="flex items-center gap-1.5 pl-1 pr-1 py-0.5 text-muted-foreground shrink-0 select-none">
                                         <User class="w-3.5 h-3.5 text-muted-foreground" />
@@ -779,7 +779,7 @@ onUnmounted(() => {
                                             <span
                                                 v-for="id in authorIds"
                                                 :key="id"
-                                                class="inline-flex items-center gap-1.5 bg-muted/90 border text-foreground pl-2 pr-1 py-1 rounded text-xs font-semibold transition-all hover:bg-accent/50 hover:text-foreground"
+                                                class="inline-flex items-center gap-1.5 bg-muted/90 border text-foreground pl-2 pr-1 py-1 rounded text-xs font-semibold transition-colors hover:bg-accent/50 hover:text-foreground"
                                                 @click.stop
                                             >
                                                 <span class="truncate max-w-16 text-foreground">{{ getAuthorName(id) }}</span>
@@ -791,7 +791,7 @@ onUnmounted(() => {
                                                 </span>
                                                 <span
                                                     @click.stop="removeAuthor(id)"
-                                                    class="text-muted-foreground hover:text-foreground transition-all hover:bg-accent/80 p-0.5 rounded cursor-pointer shrink-0"
+                                                    class="text-muted-foreground hover:text-foreground transition-colors hover:bg-accent/80 p-0.5 rounded cursor-pointer shrink-0"
                                                 >
                                                     <X class="w-3 h-3 stroke-[2.5]" />
                                                 </span>
@@ -820,7 +820,7 @@ onUnmounted(() => {
                                     class="absolute left-0 mt-1.5 w-64 bg-popover border rounded-xl shadow-[0_12px_30px_-4px_rgba(15,23,42,0.12),0_4px_12px_-2px_rgba(15,23,42,0.04)] z-40 p-1.5 flex flex-col gap-1.5 animate-in fade-in slide-in-from-top-1 duration-200"
                                 >
                                     <div
-                                        class="flex items-center border rounded-md bg-muted/25 px-2 h-8 gap-1.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 transition-all"
+                                        class="flex items-center border rounded-md bg-muted/25 px-2 h-8 gap-1.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 transition-[color,background-color,border-color,box-shadow]"
                                     >
                                         <Search class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                         <input
@@ -850,7 +850,7 @@ onUnmounted(() => {
                                         >
                                             <div class="flex items-center gap-2 min-w-0">
                                                 <div
-                                                    class="w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 transition-all duration-150"
+                                                    class="w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 transition-colors duration-150"
                                                     :class="[
                                                         authorIds.includes(author.id)
                                                             ? 'border-primary bg-primary text-primary-foreground'
@@ -903,7 +903,7 @@ onUnmounted(() => {
                                 <button
                                     @click="showTagDropdown = !showTagDropdown"
                                     type="button"
-                                    class="flex items-center flex-wrap gap-1.5 bg-background hover:bg-accent/10 border hover:border-foreground/20 text-foreground rounded-lg py-2 px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0058be]/10 cursor-pointer transition-all select-none min-h-9 min-w-48 max-w-md w-auto shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                                    class="flex items-center flex-wrap gap-1.5 bg-background hover:bg-accent/10 border hover:border-foreground/20 text-foreground rounded-lg py-2 px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0058be]/10 cursor-pointer transition-[color,background-color,border-color,box-shadow] select-none min-h-9 min-w-48 max-w-md w-auto shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <div class="flex items-center gap-1.5 pl-1 pr-1 py-0.5 text-muted-foreground shrink-0 select-none">
                                         <TagIcon class="w-3.5 h-3.5 text-muted-foreground" />
@@ -916,14 +916,14 @@ onUnmounted(() => {
                                             <span
                                                 v-for="id in tagIds"
                                                 :key="id"
-                                                class="inline-flex items-center gap-1.5 border px-2 py-1 rounded text-xs font-semibold transition-all hover:opacity-85"
+                                                class="inline-flex items-center gap-1.5 border px-2 py-1 rounded text-xs font-semibold transition-opacity hover:opacity-85"
                                                 :style="tagBadgeStyle(getTagColor(id))"
                                                 @click.stop
                                             >
                                                 <span class="truncate max-w-16 text-foreground">{{ getTagName(id) }}</span>
                                                 <span
                                                     @click.stop="removeTag(id)"
-                                                    class="text-muted-foreground hover:text-foreground transition-all hover:bg-accent/80 p-0.5 rounded cursor-pointer shrink-0"
+                                                    class="text-muted-foreground hover:text-foreground transition-colors hover:bg-accent/80 p-0.5 rounded cursor-pointer shrink-0"
                                                 >
                                                     <X class="w-3 h-3 stroke-[2.5]" />
                                                 </span>
@@ -946,7 +946,7 @@ onUnmounted(() => {
                                     class="absolute right-0 mt-1.5 w-64 bg-popover border rounded-xl shadow-[0_12px_30px_-4px_rgba(15,23,42,0.12),0_4px_12px_-2px_rgba(15,23,42,0.04)] z-40 p-1.5 flex flex-col gap-1.5 animate-in fade-in slide-in-from-top-1 duration-200"
                                 >
                                     <div
-                                        class="flex items-center border rounded-md bg-muted/25 px-2 h-8 gap-1.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 transition-all"
+                                        class="flex items-center border rounded-md bg-muted/25 px-2 h-8 gap-1.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 transition-[color,background-color,border-color,box-shadow]"
                                     >
                                         <Search class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                         <input
@@ -976,7 +976,7 @@ onUnmounted(() => {
                                         >
                                             <div class="flex items-center gap-2 min-w-0">
                                                 <div
-                                                    class="w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 transition-all duration-150"
+                                                    class="w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 transition-colors duration-150"
                                                     :class="[
                                                         tagIds.includes(tag.id)
                                                             ? 'border-primary bg-primary text-primary-foreground'
@@ -1031,7 +1031,7 @@ onUnmounted(() => {
                                     id="post-media-type-select"
                                     v-model="mediaType"
                                     :aria-label="$t('common.media_type', 'Media Type')"
-                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow] shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <option :value="undefined">{{ $t("common.all_media_types", "All Types") }}</option>
                                     <option value="IMAGE">{{ $t("common.media_type_image", "Image") }}</option>
@@ -1056,7 +1056,7 @@ onUnmounted(() => {
                                     id="post-sync-status-select"
                                     v-model="syncStatus"
                                     :aria-label="$t('sync.filter.label')"
-                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow] shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <option :value="undefined">{{ $t("sync.filter.all") }}</option>
                                     <option value="PENDING">{{ $t("sync.status.pending") }}</option>
@@ -1080,7 +1080,7 @@ onUnmounted(() => {
                                     id="post-page-size-select"
                                     v-model="pageSize"
                                     :aria-label="$t('grid.items_per_page_label', 'Page size')"
-                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                                    class="h-9 appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow] shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                                 >
                                     <option :value="20">20</option>
                                     <option :value="50">50</option>
@@ -1157,7 +1157,7 @@ onUnmounted(() => {
                 <div
                     v-else
                     ref="gridContainer"
-                    class="pb-[calc(3.75rem+env(safe-area-inset-bottom)+var(--visual-viewport-bottom-offset,0))] sm:pb-0 transition-all duration-300"
+                    class="pb-[calc(3.75rem+env(safe-area-inset-bottom)+var(--visual-viewport-bottom-offset,0))] sm:pb-0 transition-[padding] duration-300"
                     :class="postLayoutMode === 'list' ? 'flex flex-col gap-3' : 'grid gap-2.5 sm:gap-4'"
                     :style="postLayoutMode === 'list' ? undefined : { gridTemplateColumns: `repeat(${activeCols}, minmax(0, 1fr))` }"
                 >
@@ -1249,7 +1249,7 @@ onUnmounted(() => {
                                     <PaginationListItem v-if="p.type === 'page'" :value="p.value" as-child>
                                         <Button
                                             :variant="p.value === page ? 'default' : 'outline'"
-                                            class="w-9 h-9 rounded-lg border-border text-foreground p-0 tabular-nums transition-all"
+                                            class="w-9 h-9 rounded-lg border-border text-foreground p-0 tabular-nums"
                                             :class="
                                                 p.value === page
                                                     ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-transparent'

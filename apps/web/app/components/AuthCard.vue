@@ -228,7 +228,7 @@ const handleSubmit = async () => {
     <main
         class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased"
     >
-        <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col transition-all duration-300">
+        <div class="relative w-full max-w-md bg-card rounded-2xl shadow-2xl border flex flex-col">
             <!-- On phones the switcher takes its own row, clear of the logo. -->
             <div class="flex justify-end px-4 pt-4 sm:absolute sm:top-4 sm:right-4 sm:z-50 sm:p-0">
                 <LanguageSwitcher />
@@ -242,7 +242,7 @@ const handleSubmit = async () => {
                     <img
                         src="/logo.svg"
                         alt="Stationary Logo"
-                        class="relative w-12 h-12 transform group-hover:scale-105 transition-all duration-300"
+                        class="relative w-12 h-12 transform group-hover:scale-105 transition-transform duration-300"
                     />
                 </div>
 
@@ -260,7 +260,7 @@ const handleSubmit = async () => {
                         <button
                             type="button"
                             @click="loginWithGithub"
-                            class="flex items-center justify-center gap-2 px-5 py-2 bg-background text-foreground border rounded-xl text-xs font-semibold hover:bg-accent hover:border-foreground/20 hover:shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                            class="flex items-center justify-center gap-2 px-5 py-2 bg-background text-foreground border rounded-xl text-xs font-semibold hover:bg-accent hover:border-foreground/20 hover:shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.98] cursor-pointer"
                         >
                             <span
                                 aria-hidden="true"
@@ -271,7 +271,7 @@ const handleSubmit = async () => {
                         <button
                             type="button"
                             @click="loginWithGoogle"
-                            class="flex items-center justify-center gap-2 px-5 py-2 bg-background text-foreground border rounded-xl text-xs font-semibold hover:bg-accent hover:border-foreground/20 hover:shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                            class="flex items-center justify-center gap-2 px-5 py-2 bg-background text-foreground border rounded-xl text-xs font-semibold hover:bg-accent hover:border-foreground/20 hover:shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.98] cursor-pointer"
                         >
                             <img src="/auth-providers/google.svg" class="w-4 h-4" alt="Google" />
                             <span>{{ $t("auth.google") }}</span>
@@ -293,7 +293,7 @@ const handleSubmit = async () => {
                         <button
                             type="button"
                             @click="setMode('login')"
-                            class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer"
+                            class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-[color,background-color,box-shadow] duration-200 cursor-pointer"
                             :class="
                                 currentMode === 'login'
                                     ? 'bg-background text-foreground shadow-sm'
@@ -305,7 +305,7 @@ const handleSubmit = async () => {
                         <button
                             type="button"
                             @click="setMode('register')"
-                            class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer"
+                            class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-[color,background-color,box-shadow] duration-200 cursor-pointer"
                             :class="
                                 currentMode === 'register'
                                     ? 'bg-background text-foreground shadow-sm'
@@ -332,7 +332,7 @@ const handleSubmit = async () => {
                                     autocomplete="email"
                                     :placeholder="$t('auth.email_placeholder')"
                                     required
-                                    class="w-full pl-9 pr-3 py-2.5 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                    class="w-full pl-9 pr-3 py-2.5 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-[color,background-color,border-color,box-shadow] duration-200"
                                 />
                             </div>
                         </div>
@@ -353,7 +353,7 @@ const handleSubmit = async () => {
                                     :autocomplete="currentMode === 'register' ? 'new-password' : 'current-password'"
                                     :placeholder="$t('auth.password_placeholder')"
                                     required
-                                    class="w-full pl-9 pr-9 py-2.5 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                    class="w-full pl-9 pr-9 py-2.5 bg-muted/50 border rounded-xl text-base md:text-sm focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-[color,background-color,border-color,box-shadow] duration-200"
                                 />
                                 <button
                                     type="button"
@@ -368,7 +368,7 @@ const handleSubmit = async () => {
                                 <!-- Inline 2px color indicator for password strength on registration -->
                                 <div
                                     v-if="currentMode === 'register' && password"
-                                    class="absolute bottom-0 left-0 right-0 h-0.5 rounded-b-xl transition-all duration-300"
+                                    class="absolute bottom-0 left-0 right-0 h-0.5 rounded-b-xl transition-colors duration-300"
                                     :class="signUpPasswordStrength.color"
                                 ></div>
                             </div>
@@ -410,7 +410,7 @@ const handleSubmit = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-md shadow-zinc-900/10 hover:shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                            class="w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-md shadow-zinc-900/10 hover:shadow-zinc-900/20 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                         >
                             <span v-if="loading">
                                 {{ currentMode === "login" ? $t("auth.sign_in_loading") : $t("auth.sign_up_loading") }}

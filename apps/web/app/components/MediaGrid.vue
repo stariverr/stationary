@@ -294,7 +294,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
     <div :style="visualViewportBottomOffsetStyle" class="flex-1 min-h-0 flex flex-col bg-background md:overflow-hidden relative">
         <PageHeader :title="$t('common.media_assets')" :count="total || undefined" class="z-30">
             <!-- Search Input (Unified height and border radius, remove shadow-sm) -->
-            <div class="relative min-w-24 flex-1 sm:max-w-64 group transition-all duration-300">
+            <div class="relative min-w-24 flex-1 sm:max-w-64 group">
                 <Search
                     class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-foreground transition-colors"
                 />
@@ -303,7 +303,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                     type="text"
                     :aria-label="$t('common.search_media', 'Search media')"
                     :placeholder="$t('common.search', 'Search...')"
-                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 hover:bg-background focus:bg-background transition-all placeholder:text-muted-foreground"
+                    class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 hover:bg-background focus:bg-background transition-[color,background-color,border-color,box-shadow] placeholder:text-muted-foreground"
                     :class="keyword ? 'pr-18' : 'pr-10'"
                 />
                 <div class="absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
@@ -342,7 +342,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                         ? 'bg-accent border-foreground/20 text-foreground hover:bg-accent hover:border-foreground/30'
                         : 'bg-background border-border text-muted-foreground hover:bg-accent hover:border-foreground/20 hover:text-foreground',
                 ]"
-                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3.5 border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :title="$t('common.filters', 'Filters')"
                 :aria-label="$t('common.filters', 'Filters')"
             >
@@ -362,7 +362,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                         ? 'bg-accent border-foreground/20 text-foreground hover:bg-accent hover:border-foreground/30'
                         : 'bg-background border-border text-muted-foreground hover:bg-accent hover:border-foreground/20 hover:text-foreground',
                 ]"
-                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex h-9 w-9 rounded-full sm:h-9 sm:w-auto sm:rounded-full items-center justify-center gap-1.5 px-0 sm:px-2.5 lg:px-3 border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer select-none whitespace-nowrap shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :title="$t('common.batch_select', 'Batch select')"
                 :aria-label="$t('common.batch_select', 'Batch select')"
             >
@@ -379,7 +379,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             ? 'text-foreground bg-background border border-border font-semibold shadow-none'
                             : 'text-muted-foreground hover:text-foreground hover:bg-background/50',
                     ]"
-                    class="h-7 px-2.5 rounded-full transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="h-7 px-2.5 rounded-full transition-colors flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :title="$t('grid.flat_layout', 'Flat layout')"
                     :aria-label="$t('grid.flat_layout', 'Flat layout')"
                 >
@@ -393,7 +393,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             ? 'text-foreground bg-background border border-border font-semibold shadow-none'
                             : 'text-muted-foreground hover:text-foreground hover:bg-background/50',
                     ]"
-                    class="h-7 px-2.5 rounded-full transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="h-7 px-2.5 rounded-full transition-colors flex items-center justify-center gap-1.5 text-xs cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :title="$t('grid.stacked_layout', 'Stacked layout')"
                     :aria-label="$t('grid.stacked_layout', 'Stacked layout')"
                 >
@@ -407,7 +407,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
         <div class="flex-1 flex flex-col min-h-0 min-w-0 bg-background relative overflow-hidden">
             <!-- Filters Drawer Strip -->
             <div
-                class="transition-all duration-300 ease-in-out border-b bg-muted/35 flex flex-col shrink-0 overflow-hidden"
+                class="transition-[max-height,padding,opacity] duration-300 ease-in-out border-b bg-muted/35 flex flex-col shrink-0 overflow-hidden"
                 :class="[showFilters ? 'max-h-90 p-4 sm:p-5 opacity-100' : 'max-h-0 py-0! opacity-0 border-b-0']"
                 :inert="!showFilters || undefined"
             >
@@ -421,7 +421,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                             v-for="p in platforms"
                             :key="String(p.value)"
                             @click="source = p.value"
-                            class="px-4 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-[0.96]"
+                            class="px-4 py-1.5 rounded-full border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer whitespace-nowrap active:scale-[0.96]"
                             :class="
                                 source === p.value
                                     ? 'bg-primary border-transparent text-primary-foreground'
@@ -444,7 +444,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     id="media-sort-select"
                                     v-model="sortValue"
                                     :aria-label="$t('common.sort_by', 'Sort by')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all"
+                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
                                 >
                                     <option value="created_desc">{{ $t("common.sort_import_time_desc", "Newly Added") }}</option>
                                     <option value="created_asc">{{ $t("common.sort_import_time_asc", "Oldest Added") }}</option>
@@ -467,7 +467,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     id="media-type-select"
                                     v-model="mediaType"
                                     :aria-label="$t('common.media_type', 'Media Type')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all"
+                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
                                 >
                                     <option :value="undefined">{{ $t("common.all_media_types", "All Types") }}</option>
                                     <option value="VIDEO">{{ $t("common.media_type_video", "Video Only") }}</option>
@@ -489,7 +489,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     id="media-sync-status-select"
                                     v-model="syncStatus"
                                     :aria-label="$t('sync.filter.label')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all"
+                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
                                 >
                                     <option :value="undefined">{{ $t("sync.filter.all") }}</option>
                                     <option value="PENDING">{{ $t("sync.status.pending") }}</option>
@@ -513,7 +513,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     id="media-page-size-select"
                                     v-model="pageSize"
                                     :aria-label="$t('grid.items_per_page_label', 'Page size')"
-                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-all"
+                                    class="appearance-none bg-background border hover:border-foreground/20 text-foreground rounded-lg py-1.5 pl-3 pr-8 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring/50 cursor-pointer transition-[color,background-color,border-color,box-shadow]"
                                 >
                                     <option :value="20">20</option>
                                     <option :value="50">50</option>
@@ -709,7 +709,7 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     <PaginationListItem v-if="p.type === 'page'" :value="p.value" as-child>
                                         <Button
                                             :variant="p.value === page ? 'default' : 'outline'"
-                                            class="w-9 h-9 rounded-lg border-border text-foreground p-0 tabular-nums transition-all"
+                                            class="w-9 h-9 rounded-lg border-border text-foreground p-0 tabular-nums"
                                             :class="
                                                 p.value === page
                                                     ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-transparent'

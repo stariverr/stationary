@@ -61,7 +61,7 @@ const currentLocaleName = computed(() => {
         <button
             type="button"
             @click="toggleDropdown"
-            class="flex items-center gap-1.5 px-3 py-1.5 bg-background/80 hover:bg-background border rounded-xl text-xs font-semibold text-foreground shadow-sm transition-all duration-200 active:scale-[0.98] cursor-pointer backdrop-blur-md"
+            class="flex items-center gap-1.5 px-3 py-1.5 bg-background/80 hover:bg-background border rounded-xl text-xs font-semibold text-foreground shadow-sm transition-[background-color,transform] duration-200 active:scale-[0.98] cursor-pointer backdrop-blur-md"
         >
             <Languages class="w-3.5 h-3.5 text-muted-foreground" />
             <span>{{ currentLocaleName }}</span>

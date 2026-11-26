@@ -483,7 +483,7 @@ onUnmounted(() => {
                     type="text"
                     :aria-label="$t('draft_box.search_placeholder')"
                     :placeholder="$t('draft_box.search_placeholder')"
-                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <Button
                     v-if="searchQuery"
@@ -821,7 +821,7 @@ onUnmounted(() => {
                         <ContextMenuTrigger as-child>
                             <div
                                 data-draft-card
-                                class="group relative bg-card rounded-xl p-2 border transition-all duration-150 flex flex-col cursor-pointer select-none"
+                                class="group relative bg-card rounded-xl p-2 border transition-[background-color,border-color,box-shadow] duration-150 flex flex-col cursor-pointer select-none"
                                 :class="[
                                     isFileSelected(file.id)
                                         ? 'ring-2 ring-primary border-primary bg-muted/20 shadow-xs'

@@ -165,7 +165,7 @@ const getPlatformBadgeClass = (platform: string) => {
     <ContextMenu>
         <ContextMenuTrigger as-child>
             <div
-                class="group relative flex rounded-xl transition-all duration-200 cursor-pointer"
+                class="group relative flex rounded-xl transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer"
                 :class="[
                     postLayoutMode === 'list'
                         ? 'flex-row items-center gap-4 p-3 border border-border bg-card hover:bg-accent hover:border-border'
@@ -195,7 +195,7 @@ const getPlatformBadgeClass = (platform: string) => {
                 </div>
 
                 <div
-                    class="relative rounded-lg overflow-hidden border bg-muted/50 transition-all duration-300 shrink-0"
+                    class="relative rounded-lg overflow-hidden border bg-muted/50 shrink-0"
                     :style="postLayoutMode === 'list' ? undefined : cardAspectRatioStyle"
                     :class="[
                         postLayoutMode === 'list' ? 'w-28 sm:w-36 h-20 sm:h-24' : postItemAspectRatio === 'auto' ? 'min-h-36 max-h-80' : '',
@@ -251,7 +251,7 @@ const getPlatformBadgeClass = (platform: string) => {
                             :srcset="post.media?.[0]?.srcset ?? undefined"
                             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                             :alt="post.title"
-                            class="absolute inset-0 w-full h-full object-cover transition-all duration-300 group-hover:scale-105 pointer-events-none"
+                            class="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 pointer-events-none"
                             loading="lazy"
                         />
 

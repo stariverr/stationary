@@ -128,7 +128,7 @@ const handleQueueAi = async () => {
     <ContextMenu>
         <ContextMenuTrigger as-child>
             <div
-                class="group relative flex flex-col gap-2 p-2 rounded-xl transition-all duration-200 cursor-pointer"
+                class="group relative flex flex-col gap-2 p-2 rounded-xl transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer"
                 :class="isSelected ? 'bg-accent ring-2 ring-primary' : 'hover:bg-accent'"
                 @mouseenter="handleMouseEnter"
                 @mouseleave="handleMouseLeave"
@@ -202,7 +202,7 @@ const handleQueueAi = async () => {
                             :srcset="media.srcset ?? undefined"
                             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                             :alt="media.title || 'Video Cover'"
-                            class="absolute inset-0 w-full h-full object-cover transition-all duration-300 group-hover:scale-105 pointer-events-none"
+                            class="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 pointer-events-none"
                             loading="lazy"
                         />
 

@@ -140,7 +140,7 @@ onUnmounted(() => {
     <Transition name="fade">
         <div
             v-if="isDragActive"
-            class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/70 backdrop-blur-md pointer-events-none transition-all duration-300 ease-in-out"
+            class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/70 backdrop-blur-md pointer-events-none transition-opacity duration-300 ease-in-out"
         >
             <div
                 class="m-8 p-12 border-2 border-dashed border-white/50 rounded-3xl flex flex-col items-center gap-4 max-w-lg text-center bg-white/5 backdrop-blur-lg shadow-2xl"
@@ -160,7 +160,7 @@ onUnmounted(() => {
     <Transition name="slide-up">
         <div
             v-if="activeUploads.length > 0 || showCompletedNotice"
-            class="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] sm:w-96 bg-popover/95 backdrop-blur-md border rounded-2xl shadow-xl shadow-zinc-950/5 overflow-hidden text-xs select-none transition-all duration-200"
+            class="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] sm:w-96 bg-popover/95 backdrop-blur-md border rounded-2xl shadow-xl shadow-zinc-950/5 overflow-hidden text-xs select-none"
         >
             <!-- 1. Active Uploading State -->
             <div v-if="activeUploads.length > 0" class="p-3.5 flex flex-col gap-2.5">
@@ -192,7 +192,7 @@ onUnmounted(() => {
 
                 <!-- Global Progress Bar -->
                 <div class="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                    <div class="bg-primary h-full transition-all duration-300 rounded-full" :style="{ width: `${overallProgress}%` }" />
+                    <div class="bg-primary h-full transition-[width] duration-300 rounded-full" :style="{ width: `${overallProgress}%` }" />
                 </div>
 
                 <!-- Detailed File Task List (Collapsible) -->
@@ -200,7 +200,7 @@ onUnmounted(() => {
                     <div v-for="task in activeUploads" :key="task.id" class="flex items-center justify-between gap-3 text-muted-foreground">
                         <span class="truncate flex-1 font-mono text-xs">{{ task.name }}</span>
                         <div class="w-16 bg-muted rounded-full h-1 overflow-hidden shrink-0">
-                            <div class="bg-primary h-full transition-all duration-200" :style="{ width: `${task.progress}%` }" />
+                            <div class="bg-primary h-full transition-[width] duration-200" :style="{ width: `${task.progress}%` }" />
                         </div>
                         <span class="w-8 text-right text-xs tabular-nums shrink-0">{{ task.progress }}%</span>
                     </div>

@@ -782,7 +782,7 @@ const groupedTags = computed(() => {
                     type="text"
                     :aria-label="searchPlaceholder"
                     :placeholder="searchPlaceholder"
-                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-all duration-200 placeholder:text-muted-foreground text-foreground"
+                    class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <Button
                     v-if="searchQuery"
@@ -929,7 +929,7 @@ const groupedTags = computed(() => {
                                     <div
                                         v-for="tag in group.tags"
                                         :key="tag.id"
-                                        class="inline-flex items-center rounded-full border transition-all duration-150 select-none group text-sm font-semibold"
+                                        class="inline-flex items-center rounded-full border transition-[color,background-color,border-color,box-shadow] duration-150 select-none group text-sm font-semibold"
                                         :style="tagBadgeStyle(tag.color, isChecked(tag.id))"
                                         :class="[
                                             activeInspectorTag?.id === tag.id
@@ -974,7 +974,7 @@ const groupedTags = computed(() => {
                             <div
                                 v-for="tag in sortedFlatTags"
                                 :key="tag.id"
-                                class="inline-flex items-center rounded-full border transition-all duration-150 select-none group text-sm font-semibold"
+                                class="inline-flex items-center rounded-full border transition-[color,background-color,border-color,box-shadow] duration-150 select-none group text-sm font-semibold"
                                 :style="tagBadgeStyle(tag.color, isChecked(tag.id))"
                                 :class="[
                                     activeInspectorTag?.id === tag.id
@@ -1089,7 +1089,7 @@ const groupedTags = computed(() => {
                                             batchColor = preset.value || undefined;
                                             hasBatchColorSelected = true;
                                         "
-                                        class="w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-200 hover:scale-110 cursor-pointer"
+                                        class="w-8 h-8 rounded-full border flex items-center justify-center transition-[transform,box-shadow,border-color] duration-200 hover:scale-110 cursor-pointer"
                                         :class="[
                                             hasBatchColorSelected && batchColor === (preset.value ?? undefined)
                                                 ? 'ring-2 ring-offset-2 ring-offset-background ring-primary border-transparent'
@@ -1255,7 +1255,7 @@ const groupedTags = computed(() => {
                                     id="inspector-rename"
                                     v-model="editName"
                                     :placeholder="t('tags.rename_placeholder')"
-                                    class="bg-muted/25 border-border h-9.5 text-base md:text-sm rounded-lg placeholder:text-muted-foreground focus:ring-1 focus:ring-ring transition-all duration-200 text-foreground"
+                                    class="bg-muted/25 border-border h-9.5 text-base md:text-sm rounded-lg placeholder:text-muted-foreground focus:ring-1 focus:ring-ring transition-[color,background-color,border-color,box-shadow] duration-200 text-foreground"
                                     :disabled="isUpdating"
                                 />
                             </div>
@@ -1268,7 +1268,7 @@ const groupedTags = computed(() => {
                                         :key="preset.name"
                                         type="button"
                                         @click="editColor = preset.value || undefined"
-                                        class="w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-200 hover:scale-110 cursor-pointer"
+                                        class="w-8 h-8 rounded-full border flex items-center justify-center transition-[transform,box-shadow,border-color] duration-200 hover:scale-110 cursor-pointer"
                                         :class="[
                                             editColor === (preset.value ?? undefined)
                                                 ? 'ring-2 ring-offset-2 ring-offset-background ring-primary border-transparent'
@@ -1478,7 +1478,7 @@ const groupedTags = computed(() => {
                                 :key="preset.name"
                                 type="button"
                                 @click="newTagColor = preset.value || undefined"
-                                class="w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-200 hover:scale-110 cursor-pointer"
+                                class="w-8 h-8 rounded-full border flex items-center justify-center transition-[transform,box-shadow,border-color] duration-200 hover:scale-110 cursor-pointer"
                                 :class="[
                                     newTagColor === (preset.value ?? undefined)
                                         ? 'ring-2 ring-offset-2 ring-offset-background ring-primary border-transparent'

@@ -72,7 +72,7 @@ const handleTrashed = () => {
                         :key="med.id"
                         type="button"
                         @click="editingMediaId = med.id"
-                        class="group relative shrink-0 size-13 rounded-lg overflow-hidden bg-muted transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        class="group relative shrink-0 size-13 rounded-lg overflow-hidden bg-muted transition-[opacity,box-shadow] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         :class="
                             editingMediaId === med.id
                                 ? 'ring-2 ring-primary ring-offset-1 ring-offset-background'

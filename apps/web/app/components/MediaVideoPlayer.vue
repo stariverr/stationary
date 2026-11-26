@@ -767,7 +767,7 @@ onBeforeUnmount(() => {
                         <!-- Center play button lives inside the controls so it fades out with them -->
                         <media-play-button
                             v-if="!isPlaying && !isBuffering && !sourceSwitch"
-                            class="center-play-button pointer-events-auto absolute top-1/2 left-1/2 z-25 grid h-13 w-13 sm:h-14 sm:w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/25 bg-black/50 text-white shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-108 hover:border-white/40 hover:bg-black/75 hover:shadow-[0_0_24px_rgba(255,255,255,0.2)]"
+                            class="center-play-button pointer-events-auto absolute top-1/2 left-1/2 z-25 grid h-13 w-13 sm:h-14 sm:w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/25 bg-black/50 text-white shadow-xl backdrop-blur-md transition-[background-color,border-color,box-shadow,transform] duration-200 hover:scale-108 hover:border-white/40 hover:bg-black/75 hover:shadow-[0_0_24px_rgba(255,255,255,0.2)]"
                             :aria-label="$t('post_detail.viewer.player.play')"
                         >
                             <Play class="h-6 w-6 sm:h-7 sm:w-7 translate-x-0.5 fill-current" />
@@ -832,7 +832,7 @@ onBeforeUnmount(() => {
                                     <div v-if="activeSettingsTab === 'all'" class="space-y-1.5">
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'volume'"
                                         >
                                             <span class="flex items-center gap-2">
@@ -848,7 +848,7 @@ onBeforeUnmount(() => {
 
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'speed'"
                                         >
                                             <span class="flex items-center gap-2">
@@ -863,7 +863,7 @@ onBeforeUnmount(() => {
 
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'subtitles'"
                                         >
                                             <span class="flex items-center gap-2">
@@ -878,7 +878,7 @@ onBeforeUnmount(() => {
                                         <button
                                             v-if="audioAvailable"
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'audio'"
                                         >
                                             <span class="flex items-center gap-2">
@@ -892,7 +892,7 @@ onBeforeUnmount(() => {
 
                                         <button
                                             type="button"
-                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent/80 hover:text-foreground"
+                                            class="flex w-full items-center justify-between rounded-xl bg-muted/80 px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 hover:text-foreground"
                                             @click.stop="activeSettingsTab = 'playback'"
                                         >
                                             <span class="flex items-center gap-2">
@@ -942,7 +942,7 @@ onBeforeUnmount(() => {
                                                     min="0"
                                                     max="100"
                                                     :value="isMuted ? 0 : volumeLevel"
-                                                    class="volume-range-slider h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary transition-all focus:outline-none"
+                                                    class="volume-range-slider h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary focus:outline-none"
                                                     @input.stop="setPlayerVolume(Number(($event.target as HTMLInputElement).value))"
                                                 />
                                             </div>
@@ -951,7 +951,7 @@ onBeforeUnmount(() => {
                                         <div class="settings-chip-group flex flex-wrap gap-1">
                                             <button
                                                 type="button"
-                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
+                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-colors hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                 :class="{
                                                     'border-primary bg-primary text-primary-foreground font-semibold shadow-xs': isMuted,
                                                 }"
@@ -963,7 +963,7 @@ onBeforeUnmount(() => {
                                                 v-for="v in [25, 50, 75, 100]"
                                                 :key="v"
                                                 type="button"
-                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
+                                                class="settings-chip flex-1 min-w-[48px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-colors hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                 :class="{
                                                     'border-primary bg-primary text-primary-foreground font-semibold shadow-xs':
                                                         !isMuted && volumeLevel === v,
@@ -1023,7 +1023,7 @@ onBeforeUnmount(() => {
                                                             v-for="opt in subtitleSizeOptions"
                                                             :key="opt.value"
                                                             type="button"
-                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all duration-120 hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
+                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-colors duration-120 hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                             :class="{
                                                                 'border-primary bg-primary text-primary-foreground font-semibold shadow-xs':
                                                                     subtitleFontSize === opt.value,
@@ -1044,7 +1044,7 @@ onBeforeUnmount(() => {
                                                             v-for="opt in subtitleBgOptions"
                                                             :key="opt.value"
                                                             type="button"
-                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-all duration-120 hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
+                                                            class="settings-chip flex-1 min-w-[52px] cursor-pointer rounded-lg border bg-muted/80 px-2 py-1.5 text-center text-xs font-medium text-foreground transition-colors duration-120 hover:border-foreground/20 hover:bg-accent/80 hover:text-foreground"
                                                             :class="{
                                                                 'border-primary bg-primary text-primary-foreground font-semibold shadow-xs':
                                                                     subtitleBgStyle === opt.value,
@@ -1085,7 +1085,7 @@ onBeforeUnmount(() => {
                             <media-controls-group class="control-row flex w-full items-center justify-between gap-1 sm:gap-3">
                                 <div class="control-cluster flex items-center gap-0.5 sm:gap-1.5 min-w-0">
                                     <media-play-button
-                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-all duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-[color,background-color,transform] duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
                                         :aria-label="
                                             isPlaying ? $t('post_detail.viewer.player.pause') : $t('post_detail.viewer.player.play')
                                         "
@@ -1114,7 +1114,7 @@ onBeforeUnmount(() => {
                                     <button
                                         v-if="loadedCaptions.length > 0"
                                         type="button"
-                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-all duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-[color,background-color,transform] duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
                                         :class="{ 'bg-white/20 text-white': isSettingsOpen && activeSettingsTab === 'subtitles' }"
                                         :aria-label="$t('post_detail.viewer.player.subtitles')"
                                         @click.stop="toggleSettings('subtitles')"
@@ -1124,7 +1124,7 @@ onBeforeUnmount(() => {
 
                                     <button
                                         type="button"
-                                        class="control-button relative hidden sm:flex h-8 px-2 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold text-white/90 transition-all duration-140 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative hidden sm:flex h-8 px-2 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold text-white/90 transition-colors duration-140 hover:bg-white/15 hover:text-white"
                                         :class="{ 'bg-white/20 text-white font-bold': isSettingsOpen && activeSettingsTab === 'speed' }"
                                         :aria-label="$t('post_detail.viewer.player.speed')"
                                         @click.stop="toggleSettings('speed')"
@@ -1133,7 +1133,7 @@ onBeforeUnmount(() => {
                                     </button>
 
                                     <media-mute-button
-                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-all duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-[color,background-color,transform] duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
                                         :aria-label="
                                             isMuted ? $t('post_detail.viewer.player.unmute') : $t('post_detail.viewer.player.mute')
                                         "
@@ -1143,7 +1143,7 @@ onBeforeUnmount(() => {
                                     </media-mute-button>
 
                                     <media-pip-button
-                                        class="control-button relative hidden sm:grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-all duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative hidden sm:grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-[color,background-color,transform] duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
                                         :aria-label="$t('post_detail.viewer.player.pip')"
                                     >
                                         <PictureInPicture2 class="h-4 w-4" />
@@ -1151,7 +1151,7 @@ onBeforeUnmount(() => {
 
                                     <button
                                         type="button"
-                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-all duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-[color,background-color,transform] duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
                                         :class="{ 'bg-white/20 text-white': isSettingsOpen && activeSettingsTab === 'all' }"
                                         :aria-label="$t('common.more')"
                                         @click.stop="toggleSettings('all')"
@@ -1160,7 +1160,7 @@ onBeforeUnmount(() => {
                                     </button>
 
                                     <media-fullscreen-button
-                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-all duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
+                                        class="control-button relative grid h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 cursor-pointer place-items-center rounded-lg text-white/85 transition-[color,background-color,transform] duration-140 hover:scale-105 hover:bg-white/15 hover:text-white"
                                         :aria-label="
                                             isFullscreen
                                                 ? $t('post_detail.viewer.player.exit_fullscreen')

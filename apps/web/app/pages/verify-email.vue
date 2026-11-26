@@ -97,9 +97,7 @@ const handleResendOTP = async () => {
     <main
         class="min-h-dvh flex items-center justify-center bg-radial from-emerald-500/10 via-background to-muted p-4 font-sans antialiased"
     >
-        <div
-            class="relative w-full max-w-md bg-card/80 backdrop-blur-xl rounded-2xl shadow-2xl border overflow-hidden flex flex-col transition-all duration-300"
-        >
+        <div class="relative w-full max-w-md bg-card/80 backdrop-blur-xl rounded-2xl shadow-2xl border overflow-hidden flex flex-col">
             <div class="absolute top-4 right-4 z-50">
                 <LanguageSwitcher />
             </div>
@@ -112,7 +110,7 @@ const handleResendOTP = async () => {
                     <img
                         src="/logo.svg"
                         alt="Stationary Logo"
-                        class="relative w-16 h-16 transform group-hover:scale-105 transition-all duration-300"
+                        class="relative w-16 h-16 transform group-hover:scale-105 transition-transform duration-300"
                     />
                 </div>
 
@@ -138,14 +136,14 @@ const handleResendOTP = async () => {
                                 maxLength="6"
                                 placeholder="123456"
                                 required
-                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-muted/50 border rounded-xl focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-all duration-200"
+                                class="w-full text-center tracking-[0.5em] text-xl font-mono py-3 bg-muted/50 border rounded-xl focus:outline-none focus:ring-[3px] focus:ring-ring/50 focus:border-ring transition-[color,background-color,border-color,box-shadow] duration-200"
                             />
                         </div>
 
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.verifying_btn") }}</span>
                             <span v-else>{{ $t("auth.confirm_code_btn") }}</span>

@@ -523,7 +523,7 @@ onUnmounted(() => {
                         <div
                             v-for="file in sessionFiles"
                             :key="file.id"
-                            class="group relative flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-xs shadow-sm hover:shadow transition-all duration-200"
+                            class="group relative flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-xs shadow-sm hover:shadow transition-shadow duration-200"
                         >
                             <img
                                 v-if="file.mime_type?.startsWith('image/')"

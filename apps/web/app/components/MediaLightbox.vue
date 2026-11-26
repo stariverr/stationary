@@ -534,7 +534,7 @@ const handleAddTag = async (tagToAdd: string) => {
                         <!-- Close Button -->
                         <button
                             @click="closeLightbox"
-                            class="absolute top-4 left-4 p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-all z-[210] cursor-pointer"
+                            class="absolute top-4 left-4 p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] z-[210] cursor-pointer"
                             title="Close preview"
                         >
                             <X class="w-5 h-5" />
@@ -545,7 +545,7 @@ const handleAddTag = async (tagToAdd: string) => {
                             <!-- Sidebar Toggle Button -->
                             <button
                                 @click="isSidebarOpen = !isSidebarOpen"
-                                class="p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-all cursor-pointer"
+                                class="p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] cursor-pointer"
                                 :title="isSidebarOpen ? 'Hide asset details' : 'Show asset details'"
                             >
                                 <Info class="w-5 h-5" />
@@ -631,7 +631,7 @@ const handleAddTag = async (tagToAdd: string) => {
                         <!-- Navigation Arrows -->
                         <button
                             v-if="displayMode === 'stacked' || currentIndex > 0"
-                            class="absolute left-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-all hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
+                            class="absolute left-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-[opacity,background-color,transform] hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
                             @pointerdown.stop
                             @click.stop="scrollPrev"
                         >
@@ -639,7 +639,7 @@ const handleAddTag = async (tagToAdd: string) => {
                         </button>
                         <button
                             v-if="displayMode === 'stacked' || currentIndex < postSiblings.length - 1"
-                            class="absolute right-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-all hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
+                            class="absolute right-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-[opacity,background-color,transform] hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
                             @pointerdown.stop
                             @click.stop="scrollNext"
                         >
@@ -656,7 +656,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                 :key="media.id || index"
                                 @pointerdown.stop
                                 @click="swiperInstance?.slideToLoop(index)"
-                                class="w-12 h-12 shrink-0 rounded-md overflow-hidden border-2 cursor-pointer transition-all duration-200 hover:opacity-100"
+                                class="w-12 h-12 shrink-0 rounded-md overflow-hidden border-2 cursor-pointer transition-[opacity,border-color,transform] duration-200 hover:opacity-100"
                                 :class="
                                     index === currentIndex
                                         ? 'border-primary opacity-100 scale-105 shadow-xs'
@@ -684,7 +684,7 @@ const handleAddTag = async (tagToAdd: string) => {
                     <div
                         v-if="isSidebarOpen"
                         @pointerdown="startResize"
-                        class="w-1 hover:w-1.5 bg-border hover:bg-info/50 cursor-col-resize h-full shrink-0 relative z-[220] transition-all hidden md:block"
+                        class="w-1 hover:w-1.5 bg-border hover:bg-info/50 cursor-col-resize h-full shrink-0 relative z-[220] transition-[width,background-color] hidden md:block"
                         :class="isResizing ? 'bg-info/70 w-1.5 border-x border-border' : 'border-x border-background'"
                     ></div>
 
@@ -926,7 +926,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                 <button
                                     :disabled="!currentMediaItem || regeneratingPreviewsMediaId === currentMediaItem.id"
                                     @click="currentMediaItem && handleRegeneratePreviews(currentMediaItem.id)"
-                                    class="w-full flex items-center justify-center gap-2 px-4 py-2 border rounded-xl text-sm font-semibold text-foreground bg-card hover:bg-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer"
+                                    class="w-full flex items-center justify-center gap-2 px-4 py-2 border rounded-xl text-sm font-semibold text-foreground bg-card hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer"
                                 >
                                     <Loader2
                                         v-if="currentMediaItem && regeneratingPreviewsMediaId === currentMediaItem.id"
@@ -963,7 +963,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                 </div>
                                 <div
                                     v-else-if="postDetail"
-                                    class="bg-card/60 hover:bg-card border rounded-xl p-4 transition-all cursor-pointer shadow-sm group/post-card"
+                                    class="bg-card/60 hover:bg-card border rounded-xl p-4 transition-colors cursor-pointer shadow-sm group/post-card"
                                     @click="navigateTo(`/posts/${postDetail.id}`)"
                                 >
                                     <div class="flex items-center gap-2 mb-2">
@@ -988,7 +988,7 @@ const handleAddTag = async (tagToAdd: string) => {
                                         {{ postDetail.description || postDetail.title || "View the original post context." }}
                                     </p>
                                     <div
-                                        class="mt-3 flex items-center text-info text-xs font-semibold gap-1.5 transition-all group-hover/post-card:text-info/80"
+                                        class="mt-3 flex items-center text-info text-xs font-semibold gap-1.5 transition-colors group-hover/post-card:text-info/80"
                                     >
                                         View Full Post
                                         <ChevronRight class="w-3.5 h-3.5 transition-transform group-hover/post-card:translate-x-0.5" />
