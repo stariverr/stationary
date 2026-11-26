@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, useAttrs } from "vue";
+import { onMounted, ref, watch, useAttrs } from "vue";
 import { isHeic, supportsHeicNatively, decodeHeicToBlobUrl } from "@/utils/heic-decoder";
 
 const props = defineProps<{
@@ -25,11 +25,13 @@ const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAE
 /**
  * What the <img> shows. A HEIC outside Safari is decoded to a blob URL first, and until it is ready the previous image
  * stays up, so a source change (a low-res cover upgrading to the original) never blanks the element. Before the first
- * decode the placeholder stands in, or a transparent pixel instead of a broken-image icon.
+ * decode the placeholder stands in, or a transparent pixel instead of a broken-image icon. Only the browser can tell
+ * whether a HEIC needs decoding, so the server and the hydrating client both start a HEIC on the stand-in.
  */
-const displaySrc = ref(props.placeholder || TRANSPARENT_PIXEL);
+const displaySrc = ref(isHeic(props.src, props.mimeType) ? props.placeholder || TRANSPARENT_PIXEL : props.src);
 /** Whether the <img> shows a stand-in rather than an image of `src`. */
-const isStandIn = () => displaySrc.value === TRANSPARENT_PIXEL || (displaySrc.value === props.placeholder && props.placeholder !== props.src);
+const isStandIn = () =>
+    displaySrc.value === TRANSPARENT_PIXEL || (displaySrc.value === props.placeholder && props.placeholder !== props.src);
 const isLoading = ref(false);
 const error = ref<string | null>(null);
 const nativeFailed = ref(false);
@@ -52,24 +54,24 @@ const performDecode = async (url: string) => {
     }
 };
 
-watch(
-    [() => props.src, () => props.mimeType],
-    ([newSrc, newMime]) => {
-        if (!import.meta.client) return; // Prevent SSR decode attempts
-        nativeFailed.value = false;
-        error.value = null;
+const show = (src: string, mimeType: string | undefined) => {
+    nativeFailed.value = false;
+    error.value = null;
 
-        if (isHeic(newSrc, newMime) && !supportsHeicNatively()) {
-            // Non-Safari browsers (Chrome, Edge, Firefox) decode via libheif-js WASM
-            performDecode(newSrc);
-        } else {
-            // Safari decodes HEIC natively; other formats need no decoding
-            displaySrc.value = newSrc;
-            isLoading.value = false;
-        }
-    },
-    { immediate: true },
-);
+    if (isHeic(src, mimeType) && !supportsHeicNatively()) {
+        // Non-Safari browsers (Chrome, Edge, Firefox) decode via libheif-js WASM
+        performDecode(src);
+    } else {
+        // Safari decodes HEIC natively; other formats need no decoding
+        displaySrc.value = src;
+        isLoading.value = false;
+    }
+};
+
+watch([() => props.src, () => props.mimeType], ([src, mimeType]) => show(src, mimeType));
+onMounted(() => {
+    if (isHeic(props.src, props.mimeType)) show(props.src, props.mimeType);
+});
 
 const handleImgLoad = (event: Event) => {
     if (isStandIn()) return;
@@ -91,7 +93,10 @@ const handleImgError = (event: Event) => {
 </script>
 
 <template>
-    <div v-if="isLoading && !props.noSpinner && displaySrc === TRANSPARENT_PIXEL" class="flex items-center justify-center w-full h-full min-h-[100px]">
+    <div
+        v-if="isLoading && !props.noSpinner && displaySrc === TRANSPARENT_PIXEL"
+        class="flex items-center justify-center w-full h-full min-h-[100px]"
+    >
         <slot name="loading">
             <div class="flex flex-col items-center gap-2 text-gray-400">
                 <svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">

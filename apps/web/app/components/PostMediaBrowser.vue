@@ -190,17 +190,15 @@ const mediaListWithPreview = computed(() =>
             </div>
 
             <template v-else>
-                <button
+                <div
                     v-for="item in mediaListWithPreview"
                     :key="item.id"
-                    type="button"
-                    class="group relative flex w-full items-center gap-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 text-left transition hover:border-zinc-400 dark:hover:border-zinc-700 cursor-pointer"
+                    class="group relative flex w-full items-center gap-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 text-left transition hover:border-zinc-400 dark:hover:border-zinc-700"
                     :class="
                         activeMediaId === item.id
                             ? 'border-zinc-900 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-800 ring-1 ring-zinc-900/10 dark:ring-zinc-100/10'
                             : ''
                     "
-                    @click="emit('select-media', item.id)"
                 >
                     <span
                         v-if="activeMediaId === item.id"
@@ -238,10 +236,15 @@ const mediaListWithPreview = computed(() =>
                         </span>
                     </span>
 
-                    <span
-                        class="shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
-                        @click.stop
-                    >
+                    <!-- Covers the row to select it. The actions menu stays a sibling above it, since a button cannot hold another. -->
+                    <button
+                        type="button"
+                        class="absolute inset-0 rounded-md cursor-pointer"
+                        :aria-label="item.title || fallbackTitle(item.position)"
+                        @click="emit('select-media', item.id)"
+                    ></button>
+
+                    <span class="relative shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                         <DropdownMenu>
                             <DropdownMenuTrigger as-child>
                                 <button
@@ -293,7 +296,7 @@ const mediaListWithPreview = computed(() =>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </span>
-                </button>
+                </div>
             </template>
         </div>
 
