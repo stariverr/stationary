@@ -20,7 +20,15 @@ import {
     Image as ImageIcon,
     Video as VideoIcon,
 } from "@lucide/vue";
-import { useMediaStore, type MediaListItem, type MappedMediaItem, type MatchedDetails } from "@/stores/media";
+import { useMediaStore } from "@/stores/media";
+import {
+    useMediaListQuery,
+    useReplaceMediaTags,
+    useUpdateMediaInfo,
+    type MediaListItem,
+    type MappedMediaItem,
+    type MatchedDetails,
+} from "@/queries/media";
 import { type ApiPostDetail, type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { toast } from "vue-sonner";
@@ -31,7 +39,11 @@ import { useApi } from "@/composables/useApi";
 import type { MediaAiView } from "@/types/ai";
 
 const store = useMediaStore();
-const { selectedMediaId, selectedMedia, medias, displayMode } = storeToRefs(store);
+const { selectedMediaId, displayMode } = storeToRefs(store);
+const { medias, refetch: refetchMedia } = useMediaListQuery();
+const { mutateAsync: updateMediaInfo } = useUpdateMediaInfo();
+const { mutateAsync: replaceMediaTags } = useReplaceMediaTags();
+const selectedMedia = computed(() => medias.value.find((media) => media.id === selectedMediaId.value) ?? null);
 
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
@@ -357,14 +369,11 @@ const saveEditingMedia = async () => {
     try {
         const publishedTimeInstant = fromLocalDatetimeString(editMediaPublishedTime.value);
 
-        const response = await store.updateMediaInfo(currentMediaItem.value.id, {
+        await updateMediaInfo({
+            id: currentMediaItem.value.id,
             title: editMediaTitle.value.trim(),
             published_time: publishedTimeInstant,
         });
-
-        if (!response || !response.success) {
-            throw new Error("Failed to update media info");
-        }
 
         toast.success("Media updated successfully!");
         isEditingMedia.value = false;
@@ -391,9 +400,6 @@ const saveEditingMedia = async () => {
                 const mapped = mediaResponse.data.list.map(toPostSibling);
                 postSiblings.value = mapped;
             }
-        } else {
-            // Otherwise refetch media list
-            store.refetchMedia();
         }
     } catch (err: any) {
         console.error("Save media error:", err);
@@ -434,12 +440,12 @@ const activeTab = ref<"details" | "files">("details");
 /** An edit changes what the media plays and its previews: reload its detail and the list around it. */
 const handleMediaEdited = (mediaId: string) => {
     void fetchMediaDetails(mediaId);
-    store.refetchMedia();
+    refetchMedia();
 };
 
 /** A media moved to the trash leaves the library, so the lightbox showing it closes. */
 const handleMediaTrashed = () => {
-    store.refetchMedia();
+    refetchMedia();
     closeLightbox();
 };
 
@@ -472,10 +478,7 @@ const handleRemoveTag = async (tagToRemove: string) => {
     }
 
     try {
-        const res = await store.replaceMediaTags(currentMediaItem.value.id, newTags);
-        if (!res || !res.success) {
-            throw new Error("Failed to remove tag");
-        }
+        await replaceMediaTags({ id: currentMediaItem.value.id, tags: newTags });
     } catch (err) {
         console.error("Failed to remove tag:", err);
         toast.error("Failed to remove tag");
@@ -504,10 +507,7 @@ const handleAddTag = async (tagToAdd: string) => {
     }
 
     try {
-        const res = await store.replaceMediaTags(currentMediaItem.value.id, newTags);
-        if (!res || !res.success) {
-            throw new Error("Failed to add tag");
-        }
+        await replaceMediaTags({ id: currentMediaItem.value.id, tags: newTags });
     } catch (err) {
         console.error("Failed to add tag:", err);
         toast.error("Failed to add tag");

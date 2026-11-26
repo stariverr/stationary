@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2 } from "@lucide/vue";
 import { useApi } from "@/composables/useApi";
-import type { MediaListItem } from "@/stores/media";
+import type { MediaListItem } from "@/queries/media";
 import { toast } from "vue-sonner";
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);

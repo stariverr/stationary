@@ -75,6 +75,7 @@ const selectedPostIds = ref<Set<string>>(new Set());
 const isSelectionMode = ref(false);
 const showFilters = ref(false);
 const selectedPostIdList = computed(() => Array.from(selectedPostIds.value));
+const selectedPosts = computed(() => ((posts.value as Post[]) || []).filter((post) => selectedPostIds.value.has(String(post.id))));
 const selectedPostCount = computed(() => selectedPostIds.value.size);
 const visiblePostIds = computed(() => ((posts.value as Post[]) || []).map((post) => String(post.id)));
 const areAllVisiblePostsSelected = computed(
@@ -1341,6 +1342,7 @@ onUnmounted(() => {
         <MoveItemsBar
             v-if="isSelectionMode || selectedPostCount > 0"
             :post-ids="selectedPostIdList"
+            :posts="selectedPosts"
             :media-ids="[]"
             :all-visible-selected="areAllVisiblePostsSelected"
             :can-select-visible="visiblePostIds.length > 0"

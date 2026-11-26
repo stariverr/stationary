@@ -6,7 +6,9 @@ import { Label } from "@/components/ui/label";
 import { toast } from "vue-sonner";
 import { useActiveLibrary, useMoveItems } from "@/queries/libraries";
 import { CheckSquare, Loader2, MoveRight, X, FileImage, RotateCcw, Sparkles, Link } from "@lucide/vue";
-import { useMediaStore, type MappedMediaItem } from "@/stores/media";
+import { useQueryClient } from "@tanstack/vue-query";
+import { useQueueMediaAi, useRetryMediaSync, type MappedMediaItem } from "@/queries/media";
+import { mediaKeys, postKeys } from "@/queries/keys";
 import { usePostStore } from "@/stores/posts";
 import { canRetry } from "@/utils/source-errors";
 import type { Post, PostMedia } from "@/types/post";
@@ -16,12 +18,18 @@ const props = withDefaults(
     defineProps<{
         postIds?: string[];
         mediaIds?: string[];
+        /** The selected posts the grid has loaded, for the actions that look at their sync state or media. */
+        posts?: Post[];
+        /** The selected media the grid has loaded, for the actions that look at their sync state. */
+        media?: MappedMediaItem[];
         allVisibleSelected?: boolean;
         canSelectVisible?: boolean;
     }>(),
     {
         postIds: () => [],
         mediaIds: () => [],
+        posts: () => [],
+        media: () => [],
         allVisibleSelected: false,
         canSelectVisible: false,
     },
@@ -35,8 +43,10 @@ const emit = defineEmits<{
 
 const { libraries, activeLibraryId } = useActiveLibrary();
 const { mutateAsync: moveItems } = useMoveItems();
-const mediaStore = useMediaStore();
 const postStore = usePostStore();
+const queryClient = useQueryClient();
+const { mutateAsync: retryMediaSync } = useRetryMediaSync();
+const { mutateAsync: queueMediaAi } = useQueueMediaAi();
 const { t } = useI18n();
 
 const targetLibraryId = ref("");
@@ -86,6 +96,8 @@ async function handleLinkToPost() {
         if (res && res.success) {
             toast.success("Media successfully linked to post");
             isPostPickerOpen.value = false;
+            void queryClient.invalidateQueries({ queryKey: mediaKeys.all });
+            void queryClient.invalidateQueries({ queryKey: postKeys.all });
             emit("moved");
         }
     } catch (e: any) {
@@ -99,16 +111,14 @@ async function handleLinkToPost() {
 
 /** Whether a selected item has a failure a retry can get past; the others need the post shared again or the editor. */
 const hasSelectedRetryableFailure = computed(
-    () =>
-        mediaStore.medias.some((m: MappedMediaItem) => props.mediaIds.includes(String(m.id)) && canRetry(m.sync_status, m.error_kind)) ||
-        postStore.posts.some((p: Post) => props.postIds.includes(String(p.id)) && canRetry(p.sync_status, p.error_kind)),
+    () => props.media.some((m) => canRetry(m.sync_status, m.error_kind)) || props.posts.some((p) => canRetry(p.sync_status, p.error_kind)),
 );
 
 const handleBatchRetrySync = async () => {
     if (props.postIds.length === 0 && props.mediaIds.length === 0) return;
     isRetryingSync.value = true;
     try {
-        const response = props.postIds.length > 0 ? await postStore.retrySync(props.postIds) : await mediaStore.retrySync(props.mediaIds);
+        const response = props.postIds.length > 0 ? await postStore.retrySync(props.postIds) : await retryMediaSync(props.mediaIds);
         if (!response?.success) throw new Error();
         const count = response.data?.retriedCount ?? 0;
         if (count > 0) toast.success(t("sync.retry_queued", { count }));
@@ -129,7 +139,7 @@ const handleBatchQueueAi = async () => {
         if (props.postIds.length > 0) {
             response = await postStore.queueAi(props.postIds);
         } else if (props.mediaIds.length > 0) {
-            response = await mediaStore.queueAi(props.mediaIds);
+            response = await queueMediaAi(props.mediaIds);
         }
         if (response && response.success) {
             toast.success("Batch AI enrichment queued.");
@@ -147,18 +157,9 @@ const handleBatchQueueAi = async () => {
 type MediaItemLike = MappedMediaItem | PostMedia;
 
 const selectedMediaItems = computed<MediaItemLike[]>(() => {
-    const directMedia = mediaStore.medias.filter((m: MappedMediaItem) => props.mediaIds.includes(String(m.id)));
-
-    const postMedia: PostMedia[] = [];
-    if (props.postIds && props.postIds.length > 0) {
-        const selectedPosts = postStore.posts.filter((p: Post) => props.postIds.includes(String(p.id)));
-        for (const post of selectedPosts) {
-            postMedia.push(...(post.media ?? []));
-        }
-    }
-
+    const postMedia = props.posts.flatMap((post) => post.media ?? []);
     const uniqueMap = new Map<string, MediaItemLike>();
-    for (const v of [...directMedia, ...postMedia]) {
+    for (const v of [...props.media, ...postMedia]) {
         uniqueMap.set(String(v.id), v);
     }
     return Array.from(uniqueMap.values());

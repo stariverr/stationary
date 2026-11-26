@@ -1,90 +1,11 @@
 import { defineStore } from "pinia";
-import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/vue-query";
-import { useActiveLibrary } from "@/queries/libraries";
-import { previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
+import { useLibraryStore } from "@/stores/library";
 
-import * as v from "valibot";
-import { MediaPreviewsSchema, SourceErrorKindSchema, type MediaPreviews, type SourceErrorKind } from "@/types/post";
-
-export const MediaListResponseBodySchema = v.object({
-    id: v.string(),
-    eid: v.string(),
-    post_id: v.nullable(v.string()),
-    source: v.string(),
-    title: v.nullable(v.string()),
-    type: v.string(),
-    create_time: v.string(),
-    published_time: v.nullable(v.string()),
-    post_media_count: v.nullable(v.number()),
-    media_count: v.number(),
-    url: v.nullable(v.string()),
-    mime_type: v.optional(v.nullable(v.string())),
-    previews: MediaPreviewsSchema,
-    sync_status: v.optional(v.nullable(v.string())),
-    /** The kind that sums up the errors on its imported sources; only `/media/list` items carry it. */
-    error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
-    ai_status: v.optional(v.nullable(v.string())),
-    ai_error: v.optional(v.nullable(v.string())),
-    matched_details: v.optional(v.nullable(v.unknown())),
-    score: v.optional(v.nullable(v.number())),
-});
-
-export type MediaListItem = v.InferOutput<typeof MediaListResponseBodySchema>;
-
-/** An AI channel that did not take part in a search, as reported by `/search`. */
-export interface SearchDegradation {
-    channel: "ai" | "text_semantic" | "visual_semantic" | "rerank";
-    reason: string;
-}
-
-export interface MatchedDetails {
-    keyword?: Record<string, unknown> | null;
-    text_semantic?: {
-        distance?: number | null;
-        caption?: string | null;
-    } | null;
-    visual_semantic?: {
-        distance?: number | null;
-        scene?: string | null;
-        styles?: string[] | null;
-    } | null;
-    /** Reranker relevance score; higher is more relevant. */
-    rerank?: { score: number } | null;
-}
-
-export interface MappedMediaItem {
-    id: string;
-    eid: string;
-    post_id: string | null;
-    source: string;
-    title: string | null;
-    type: string;
-    create_time: string;
-    published_time: string | null;
-    post_media_count: number | null;
-    media_count: number;
-    url: string | null;
-    mime_type: string | null;
-    previews: MediaPreviews;
-    thumbnail: string | null;
-    poster: string | null;
-    srcset: string | null;
-    sync_status: string;
-    error_kind: SourceErrorKind | null;
-    ai_status: string;
-    ai_error: string | null;
-    matched_details?: MatchedDetails;
-    score?: number | null;
-    date: string;
-    tags?: string[];
-}
-
+/** The media grid's filters and pagination (mirrored in the URL) and the media open in the lightbox. */
 export const useMediaStore = defineStore("media", () => {
     const route = useRoute();
     const router = useRouter();
-    const queryClient = useQueryClient();
-
-    const { activeLibraryId: libraryId } = useActiveLibrary();
+    const libraryStore = useLibraryStore();
 
     // State
     const keyword = ref((route.query.keyword as string) || "");
@@ -132,7 +53,7 @@ export const useMediaStore = defineStore("media", () => {
 
     // Reset page to 1 when library changes
     watch(
-        () => libraryId.value,
+        () => libraryStore.selectedLibraryId,
         () => {
             page.value = 1;
         },
@@ -249,245 +170,8 @@ export const useMediaStore = defineStore("media", () => {
         { deep: true },
     );
 
-    const mapApiMediaToUiMedia = (apiMedia: MediaListItem): MappedMediaItem => {
-        const displayTime = apiMedia.published_time ?? apiMedia.create_time;
-        return {
-            ...apiMedia,
-            mime_type: apiMedia.mime_type || null,
-            thumbnail: previewThumbnailUrl(apiMedia.previews),
-            poster: previewPosterUrl(apiMedia.previews),
-            srcset: previewSrcset(apiMedia.previews),
-            sync_status: apiMedia.sync_status || "PENDING",
-            error_kind: apiMedia.error_kind ?? null,
-            ai_status: apiMedia.ai_status || "PENDING",
-            ai_error: apiMedia.ai_error || null,
-            matched_details: (apiMedia.matched_details as MatchedDetails) || undefined,
-            date: displayTime
-                ? Temporal.Instant.from(displayTime).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                  })
-                : "Unknown",
-        };
-    };
-
-    interface ApiSearchItem {
-        id: string;
-        title: string | null;
-        type?: string;
-        create_time?: string;
-        published_time?: string | null;
-        media_url?: string | null;
-        url?: string | null;
-        previews: MediaPreviews;
-        sync_status?: string | null;
-        ai_status?: string | null;
-        ai_error?: string | null;
-        matched_details?: unknown;
-        score?: number | null;
-    }
-
-    const isListEnabled = computed(() => !!libraryId.value && (route.path.startsWith("/media") || route.path === "/"));
-
-    const {
-        data: mediaData,
-        isLoading: isLoadingMediaQuery,
-        refetch: refetchMedia,
-    } = useQuery({
-        queryKey: computed(() => [
-            "media",
-            {
-                page: page.value,
-                count: count.value,
-                keyword: searchKeyword.value,
-                source: source.value,
-                sortBy: sortBy.value,
-                sortOrder: sortOrder.value,
-                mediaType: mediaType.value,
-                syncStatus: syncStatus.value,
-                display_mode: displayMode.value,
-                library_id: libraryId.value,
-                ai: useAiSearch.value,
-                aiCoverage: aiCoverage.value,
-            },
-        ]),
-        enabled: isListEnabled,
-        placeholderData: keepPreviousData,
-        queryFn: async (): Promise<{ list: MappedMediaItem[]; total: number; degraded: SearchDegradation[] }> => {
-            const hasKeyword = !!searchKeyword.value?.trim();
-            const isAi = useAiSearch.value;
-            console.log("[DEBUG STORE] queryFn called. hasKeyword:", hasKeyword, "isAi:", isAi, "useAiSearch:", useAiSearch.value);
-            // `/search` takes neither filter, so a keyword with one of them falls back to the list's title match.
-            if (hasKeyword && isAi && !aiCoverage.value && !syncStatus.value) {
-                console.log("[DEBUG STORE] Fetching from /search");
-                const response = await useApi<{
-                    success: boolean;
-                    data: { list: ApiSearchItem[]; total: number; hasMore: boolean; degraded: SearchDegradation[] };
-                }>("/search", {
-                    query: {
-                        page: page.value,
-                        count: count.value,
-                        keyword: searchKeyword.value,
-                        source: source.value,
-                        library_id: libraryId.value,
-                    },
-                });
-
-                if (response && response.success && response.data) {
-                    const mappedList: MappedMediaItem[] = response.data.list.map((item) => {
-                        const displayTime = item.published_time ?? item.create_time;
-                        const mediaUrl = item.media_url || item.url || null;
-                        return {
-                            id: item.id,
-                            eid: "",
-                            post_id: null,
-                            source: source.value || "UNKNOWN",
-                            title: item.title,
-                            type: item.type || "IMAGE",
-                            create_time: item.create_time || "",
-                            published_time: item.published_time || null,
-                            post_media_count: 1,
-                            media_count: 1,
-                            url: mediaUrl,
-                            mime_type: null,
-                            previews: item.previews,
-                            thumbnail: previewThumbnailUrl(item.previews),
-                            poster: previewPosterUrl(item.previews),
-                            srcset: previewSrcset(item.previews),
-                            sync_status: item.sync_status || "PENDING",
-                            error_kind: null,
-                            ai_status: item.ai_status || "PENDING",
-                            ai_error: item.ai_error || null,
-                            matched_details: (item.matched_details as MatchedDetails) || undefined,
-                            score: item.score || null,
-                            date: displayTime
-                                ? Temporal.Instant.from(displayTime)
-                                      .toZonedDateTimeISO(Temporal.Now.timeZoneId())
-                                      .toLocaleString(undefined, {
-                                          year: "numeric",
-                                          month: "2-digit",
-                                          day: "2-digit",
-                                          hour: "2-digit",
-                                          minute: "2-digit",
-                                          second: "2-digit",
-                                      })
-                                : "Unknown",
-                        };
-                    });
-
-                    return {
-                        list: mappedList,
-                        total: response.data.total || 0,
-                        degraded: response.data.degraded ?? [],
-                    };
-                }
-            } else {
-                console.log("[DEBUG STORE] Fetching from /media/list");
-                const response = await useApi<{
-                    success: boolean;
-                    data: { list: MediaListItem[]; total?: number };
-                }>("/media/list", {
-                    query: {
-                        page: page.value,
-                        count: count.value,
-                        keyword: searchKeyword.value,
-                        source: source.value,
-                        sort_by: sortBy.value,
-                        sort_order: sortOrder.value,
-                        type: mediaType.value,
-                        sync_status: syncStatus.value,
-                        display_mode: displayMode.value,
-                        library_id: libraryId.value,
-                        ai_coverage: aiCoverage.value,
-                    },
-                });
-                if (response && response.success && response.data) {
-                    return {
-                        list: response.data.list.map(mapApiMediaToUiMedia),
-                        total: response.data.total || 0,
-                        degraded: [],
-                    };
-                }
-            }
-            return { list: [], total: 0, degraded: [] };
-        },
-    });
-
-    const medias = computed<MappedMediaItem[]>(() => mediaData.value?.list || []);
-    const total = computed(() => mediaData.value?.total || 0);
-    /** AI channels the last search ran without; non-empty means results may be incomplete. */
-    const searchDegraded = computed<SearchDegradation[]>(() => mediaData.value?.degraded ?? []);
-    const isLoadingMedia = computed(() => isLoadingMediaQuery.value);
-
-    watch(useAiSearch, () => {
-        refetchMedia();
-    });
-
-    const selectedMedia = computed<MappedMediaItem | null>(() => {
-        if (!selectedMediaId.value) return null;
-        return medias.value.find((m) => m.id === selectedMediaId.value) || null;
-    });
-
     const selectMedia = (id: string | null) => {
         selectedMediaId.value = id;
-    };
-
-    interface ApiResponse<T = unknown> {
-        success: boolean;
-        message?: string;
-        data?: T;
-    }
-
-    /** Retries the sources of the media that failed for a network or server error; `retriedCount` is how many had one. */
-    const retrySync = async (mediaIds: string[]): Promise<ApiResponse<{ retriedCount: number }>> => {
-        const response = await useApi<ApiResponse<{ retriedCount: number }>>("/task/retry-sync", {
-            method: "POST",
-            body: { media_ids: mediaIds },
-        });
-        if (response && response.success) {
-            refetchMedia();
-        }
-        return response;
-    };
-
-    const queueAi = async (mediaIds: string[]): Promise<ApiResponse> => {
-        const response = await useApi<ApiResponse>("/ai/media/process", {
-            method: "POST",
-            body: { media_ids: mediaIds },
-        });
-        if (response && response.success) {
-            refetchMedia();
-        }
-        return response;
-    };
-
-    const updateMediaInfo = async (id: string, fields: { title?: string; description?: string; published_time?: string | null }) => {
-        const response = await useApi<any>(`/media/update-info/${id}`, {
-            method: "POST",
-            body: fields,
-        });
-        if (response && response.success) {
-            queryClient.invalidateQueries({ queryKey: ["media", id] });
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-        }
-        return response;
-    };
-
-    const replaceMediaTags = async (id: string, tags: string[]) => {
-        const response = await useApi<any>(`/media/${id}/tags/replace`, {
-            method: "POST",
-            body: { tags },
-        });
-        if (response && response.success) {
-            // Do not invalidate the single media detail query to avoid resetting component states.
-            // The tags are updated optimistically in the components.
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-        }
-        return response;
     };
 
     return {
@@ -500,20 +184,11 @@ export const useMediaStore = defineStore("media", () => {
         displayMode,
         page,
         count,
+        searchKeyword,
         useAiSearch,
         aiCoverage,
         clearAiCoverage,
-        medias,
-        total,
-        searchDegraded,
-        isLoadingMedia,
-        refetchMedia,
         selectedMediaId,
-        selectedMedia,
         selectMedia,
-        retrySync,
-        queueAi,
-        updateMediaInfo,
-        replaceMediaTags,
     };
 });

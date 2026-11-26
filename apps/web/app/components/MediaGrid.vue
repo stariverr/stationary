@@ -20,31 +20,19 @@ import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, Pag
 import { Button } from "@/components/ui/button";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
-import { useMediaStore, type MappedMediaItem } from "@/stores/media";
+import { useMediaStore } from "@/stores/media";
+import { useMediaListQuery, type MappedMediaItem } from "@/queries/media";
 import MediaEditorDialog from "@/components/MediaEditorDialog.vue";
 import { useActiveLibrary } from "@/queries/libraries";
 import { storeToRefs } from "pinia";
 
 const store = useMediaStore();
-const {
-    medias,
-    isLoadingMedia,
-    keyword,
-    source,
-    displayMode,
-    total,
-    searchDegraded,
-    page,
-    count,
-    selectedMediaId,
-    useAiSearch,
-    sortBy,
-    sortOrder,
-    mediaType,
-    syncStatus,
-    aiCoverage,
-} = storeToRefs(store);
-const { refetchMedia, selectMedia, clearAiCoverage } = store;
+const { keyword, source, displayMode, page, count, selectedMediaId, useAiSearch, sortBy, sortOrder, mediaType, syncStatus, aiCoverage } =
+    storeToRefs(store);
+const { selectMedia, clearAiCoverage } = store;
+const mediaListQuery = useMediaListQuery();
+const { medias, total, searchDegraded, isLoading: isLoadingMedia, refetch: refetchMedia } = mediaListQuery;
+useServerPrefetch(mediaListQuery);
 
 /** The media whose sync failure is being fixed in the editor, opened from its card. */
 const editingMediaId = ref<string | null>(null);
@@ -82,6 +70,7 @@ const selectedMediaIds = ref<Set<string>>(new Set());
 const isSelectionMode = ref(false);
 const showFilters = ref(false);
 const selectedMediaIdList = computed(() => Array.from(selectedMediaIds.value));
+const selectedMediaItems = computed(() => medias.value.filter((media) => selectedMediaIds.value.has(String(media.id))));
 const selectedMediaCount = computed(() => selectedMediaIds.value.size);
 const movableVisibleMediaIds = computed(() => (medias.value || []).filter((media) => !media.post_id).map((media) => String(media.id)));
 const areAllMovableVisibleMediaSelected = computed(
@@ -278,9 +267,8 @@ const toggleVisibleMedia = () => {
     }
 };
 
-const handleMoved = async () => {
+const handleMoved = () => {
     exitSelectionMode();
-    await refetchMedia();
 };
 
 const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
@@ -292,10 +280,6 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
 
     selectMedia(media.id);
 };
-
-onMounted(() => {
-    refetchMedia(); // Initial fetch
-});
 </script>
 
 <template>
@@ -790,6 +774,7 @@ onMounted(() => {
             v-if="isSelectionMode || selectedMediaCount > 0"
             :post-ids="[]"
             :media-ids="selectedMediaIdList"
+            :media="selectedMediaItems"
             :all-visible-selected="areAllMovableVisibleMediaSelected"
             :can-select-visible="movableVisibleMediaIds.length > 0"
             @toggle-visible="toggleVisibleMedia"

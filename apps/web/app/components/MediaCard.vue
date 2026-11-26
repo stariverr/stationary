@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from "vue";
-import type { MediaListItem, MappedMediaItem } from "@/stores/media";
+import { useQueryClient } from "@tanstack/vue-query";
+import { useQueueMediaAi, useRetryMediaSync, type MappedMediaItem } from "@/queries/media";
+import { mediaKeys, trashKeys } from "@/queries/keys";
 import { Play, Layers, Loader2, FileImage, Trash, Clock, AlertCircle, Sparkles, RotateCcw } from "@lucide/vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import { canRetry } from "@/utils/source-errors";
@@ -9,7 +11,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 
 import { toast } from "vue-sonner";
 import { useApi } from "@/composables/useApi";
-import { useMediaStore } from "@/stores/media";
 
 const { t } = useI18n();
 
@@ -57,7 +58,9 @@ const handleMouseLeave = () => {
     isHovered.value = false;
 };
 
-const mediaStore = useMediaStore();
+const queryClient = useQueryClient();
+const { mutateAsync: retrySync, isPending: isRetryingSync } = useRetryMediaSync();
+const { mutateAsync: queueAi, isPending: isQueueingAi } = useQueueMediaAi();
 const isRegenerating = ref(false);
 
 interface ApiResponse {
@@ -89,7 +92,8 @@ const handleDelete = async () => {
         const response = await useApi<ApiResponse>(`/media/trash/${media.id}`, { method: "POST" });
         if (response && response.success) {
             toast.success(t("toasts.media_trashed", "Media moved to trash."));
-            mediaStore.refetchMedia();
+            void queryClient.invalidateQueries({ queryKey: mediaKeys.all });
+            void queryClient.invalidateQueries({ queryKey: trashKeys.all });
         } else {
             throw new Error();
         }
@@ -98,37 +102,23 @@ const handleDelete = async () => {
     }
 };
 
-const isRetryingSync = ref(false);
-const isQueueingAi = ref(false);
-
 const handleRetrySync = async () => {
-    isRetryingSync.value = true;
     try {
-        const res = await mediaStore.retrySync([media.id]);
-        if (!res?.success) throw new Error();
+        const res = await retrySync([media.id]);
         const count = res.data?.retriedCount ?? 0;
         if (count > 0) toast.success(t("sync.retry_queued", { count }));
         else toast.info(t("sync.nothing_to_retry"));
     } catch {
         toast.error(t("sync.retry_failed"));
-    } finally {
-        isRetryingSync.value = false;
     }
 };
 
 const handleQueueAi = async () => {
-    isQueueingAi.value = true;
     try {
-        const res = await mediaStore.queueAi([media.id]);
-        if (res && res.success) {
-            toast.success(t("toasts.ai_queued", "AI enrichment queued."));
-        } else {
-            throw new Error();
-        }
+        await queueAi([media.id]);
+        toast.success(t("toasts.ai_queued", "AI enrichment queued."));
     } catch {
         toast.error(t("toasts.ai_queue_failed", "Unable to queue AI enrichment. Try again."));
-    } finally {
-        isQueueingAi.value = false;
     }
 };
 </script>
