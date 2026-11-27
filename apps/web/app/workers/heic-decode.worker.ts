@@ -47,8 +47,7 @@ export type HeicDecodeResponse = { id: number; blob: Blob } | { id: number; erro
 
 const mod = libheif as LibheifModule;
 // Workaround for a libheif-js bug: HeifImage.prototype.is_primary calls an undeclared global.
-(globalThis as any).heif_image_handle_is_primary_image =
-    mod.heif_image_handle_is_primary_image || mod._heif_image_handle_is_primary_image;
+(globalThis as any).heif_image_handle_is_primary_image = mod.heif_image_handle_is_primary_image || mod._heif_image_handle_is_primary_image;
 
 /** Whether the image carries a Display P3 / DCI-P3 colour profile (ICC or NCLX). */
 const detectColorSpace = (handle: unknown): PredefinedColorSpace => {
@@ -140,13 +139,14 @@ const decode = async (url: string): Promise<Blob> => {
         decoder.free?.();
     }
 
-    const primary = images.find((image) => {
-        try {
-            return image.is_primary();
-        } catch {
-            return false;
-        }
-    }) ?? images[0];
+    const primary =
+        images.find((image) => {
+            try {
+                return image.is_primary();
+            } catch {
+                return false;
+            }
+        }) ?? images[0];
     if (!primary) throw new Error("No images found in HEIC file");
     for (const image of images) {
         if (image !== primary) {

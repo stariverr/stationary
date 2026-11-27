@@ -13,9 +13,7 @@ export default defineNuxtPlugin(() => {
         ? (config.apiBaseUrl as string).replace(/\/+$/, "")
         : (config.public.apiBaseUrl as string).replace(/\/+$/, "");
 
-    const baseURL = import.meta.server
-        ? `${apiBaseUrl}/auth`
-        : new URL(`${apiBaseUrl}/auth`, window.location.origin).href;
+    const baseURL = import.meta.server ? `${apiBaseUrl}/auth` : new URL(`${apiBaseUrl}/auth`, window.location.origin).href;
 
     return {
         provide: {
