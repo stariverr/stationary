@@ -140,6 +140,8 @@ Access endpoint:
 
 The server reads the client IP for its sign-in rate limits from one header, `CLIENT_IP_HEADER`, that the proxy in front of it overwrites. Docker Compose sets it to `x-real-ip`, which the bundled Caddy fills in with the address that connected to it. Behind Cloudflare that address is Cloudflare's, so either set `CLIENT_IP_HEADER=cf-connecting-ip` when only Cloudflare can reach the host, or configure Caddy's [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies) with Cloudflare's ranges and `client_ip_headers CF-Connecting-IP`. On Kubernetes, set `config.CLIENT_IP_HEADER` in the chart values to the header your gateway sets. Left unset, no header is trusted and the per-IP limits are off.
 
+When fetching user-provided URLs (media imports and custom AI provider endpoints), private, loopback, link-local, CGNAT, and cloud metadata addresses are blocked by default (server-configured connections such as S3, PostgreSQL, and Redis are unaffected). If a self-hosted deployment needs to reach a local service such as Ollama or a LAN NAS, set `ALLOWED_PRIVATE_CIDRS` to the allowed CIDR blocks (for example `192.168.0.0/16,172.16.0.0/12,10.0.0.0/8,fc00::/7`, or `127.0.0.0/8` when running directly on the host).
+
 ---
 
 ## ☸️ Kubernetes & GitOps (k3s + ArgoCD + Helm OCI)

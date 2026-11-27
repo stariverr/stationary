@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import * as dns from "node:dns/promises";
 import type { AiModelCapabilities, AiModelCategory } from "@/features/ai/model-schema";
 import { probeModel, summarizeProbeFailures } from "@/features/ai/probe";
 import type { ResolvedModelConfig } from "@/features/ai/types";
@@ -25,11 +26,15 @@ interface Gateway {
 }
 
 const originalFetch = globalThis.fetch;
+let lookupSpy: ReturnType<typeof spyOn> | undefined;
 afterEach(() => {
     globalThis.fetch = originalFetch;
+    lookupSpy?.mockRestore();
+    lookupSpy = undefined;
 });
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 function chatCompletion(content: string) {
     return json({
@@ -43,6 +48,7 @@ function chatCompletion(content: string) {
 }
 
 function mockGateway(gateway: Gateway) {
+    lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
     globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
         const request = input instanceof Request ? input : new Request(String(input), init);
         const body = (await request.json()) as any;
@@ -50,17 +56,31 @@ function mockGateway(gateway: Gateway) {
 
         if (path.endsWith("/chat/completions")) {
             if (body.response_format) {
-                return gateway.structuredOutput ? chatCompletion('{"sum":5}') : json({ error: { message: "response_format is not supported" } }, 400);
+                return gateway.structuredOutput
+                    ? chatCompletion('{"sum":5}')
+                    : json({ error: { message: "response_format is not supported" } }, 400);
             }
-            const hasImage = body.messages.some((message: any) => Array.isArray(message.content) && message.content.some((part: any) => part.type === "image_url"));
+            const hasImage = body.messages.some(
+                (message: any) => Array.isArray(message.content) && message.content.some((part: any) => part.type === "image_url"),
+            );
             return chatCompletion(hasImage && gateway.seesImages ? "red" : "I can't see any image.");
         }
         if (path.endsWith("/embeddings")) {
             const embedding = Array.from({ length: gateway.dimension ?? 0 }, (_, index) => index);
-            return json({ object: "list", data: [{ object: "embedding", index: 0, embedding }], model: "some-model", usage: { prompt_tokens: 1, total_tokens: 1 } });
+            return json({
+                object: "list",
+                data: [{ object: "embedding", index: 0, embedding }],
+                model: "some-model",
+                usage: { prompt_tokens: 1, total_tokens: 1 },
+            });
         }
         if (path.endsWith("/rerank")) {
-            return json({ results: [{ index: 0, relevance_score: 0.9 }, { index: 1, relevance_score: 0.1 }] });
+            return json({
+                results: [
+                    { index: 0, relevance_score: 0.9 },
+                    { index: 1, relevance_score: 0.1 },
+                ],
+            });
         }
         return json({ error: { message: "not found" } }, 404);
     }) as unknown as typeof fetch;

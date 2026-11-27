@@ -13,6 +13,7 @@ import { mediaStoragePath } from "@/features/media/storage";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { ReconcileContext, ReconcileResult, SubjectPipelineHandler } from "@/infra/queue/types";
+import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import { DownloadStatusError, downloadStream, getBodyLength, getExtensionFromContentType, uploadToS3 } from "@/lib/utils/media";
 import { classifySourceError, KindMismatchError, SourceTransferError, type SourceError } from "./source-errors";
 
@@ -127,7 +128,7 @@ async function fetchSource(ctx: ReconcileContext, media: MediaRow, source: Sourc
     try {
         response = await openSource(sourceUrl, ctx.signal);
     } catch (error) {
-        if (ctx.signal.aborted || error instanceof DownloadStatusError) throw error;
+        if (ctx.signal.aborted || error instanceof DownloadStatusError || error instanceof BlockedUrlError) throw error;
         throw new SourceTransferError(error);
     }
     if (!response?.body) throw new SourceTransferError(new Error(`Download of ${sourceUrl} returned no body`));

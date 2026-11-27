@@ -16,7 +16,7 @@ services:
       REDIS_URL: ${REDIS_URL}
       AUTH_SECRET: ${AUTH_SECRET}
       SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY}
-      AI_BLOCKED_CIDRS: ${AI_BLOCKED_CIDRS:-}
+      ALLOWED_PRIVATE_CIDRS: ${ALLOWED_PRIVATE_CIDRS:-}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
       # The bundled Caddy sets X-Real-IP; see the README before changing it behind another proxy.
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-real-ip}

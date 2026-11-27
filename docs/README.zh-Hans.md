@@ -140,6 +140,8 @@ bun run docker:logs # 或: docker compose logs -f
 
 服务端登录相关的按 IP 限流只从一个请求头 `CLIENT_IP_HEADER` 读取客户端 IP，该请求头必须由前置代理覆盖写入。Docker Compose 默认设为 `x-real-ip`，由内置 Caddy 填入与其建立连接的地址。若部署在 Cloudflare 之后，该地址是 Cloudflare 的节点 IP，此时可在只有 Cloudflare 能访问主机的前提下设置 `CLIENT_IP_HEADER=cf-connecting-ip`，或为 Caddy 配置 [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies)（Cloudflare 的 IP 段）与 `client_ip_headers CF-Connecting-IP`。Kubernetes 部署请在 Chart values 中把 `config.CLIENT_IP_HEADER` 设为网关写入的请求头。未设置时不信任任何请求头，按 IP 的限流不生效。
 
+服务端代为请求用户填写的 URL（媒体导入与自定义 AI 供应商地址）时，默认拦截私网、回环、链路本地、CGNAT 与云元数据地址（不影响 S3、PostgreSQL、Redis 等服务端自身连接）。若自托管需要连接本地 Ollama 或局域网 NAS，可通过 `ALLOWED_PRIVATE_CIDRS` 显式放行对应 CIDR 网段（例如 `192.168.0.0/16,172.16.0.0/12,10.0.0.0/8,fc00::/7`，本机直跑时可按需加入 `127.0.0.0/8`）。
+
 ---
 
 ## ☸️ Kubernetes & GitOps 编排 (k3s + ArgoCD + Helm OCI)

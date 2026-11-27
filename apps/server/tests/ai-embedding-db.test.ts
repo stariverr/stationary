@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import * as dns from "node:dns/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
     AssetAiMetadata,
@@ -80,8 +81,10 @@ const requests: Array<{ contents: Array<{ text?: string }>; dimension: number }>
 let rejectedText: string | null = null;
 let rejectedStatus = 413;
 const originalFetch = globalThis.fetch;
+let lookupSpy: ReturnType<typeof spyOn> | undefined;
 
 function fakeDashScope() {
+    lookupSpy ??= spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
     globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
         const request = input instanceof Request ? input : new Request(String(input), init);
         if (request.url.startsWith("https://rerank.test/")) return fakeRerank(request);
@@ -207,6 +210,8 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
 
     afterAll(async () => {
         globalThis.fetch = originalFetch;
+        lookupSpy?.mockRestore();
+        lookupSpy = undefined;
         if (process.env.RUN_DB_TESTS !== "1") return;
         await db.delete(JobQueue).where(eq(JobQueue.library_id, libraryId));
         await db.delete(AssetEmbedding).where(eq(AssetEmbedding.library_id, libraryId));
@@ -638,6 +643,8 @@ describe("AI search reranking (PostgreSQL + Redis)", () => {
 
     afterAll(async () => {
         globalThis.fetch = originalFetch;
+        lookupSpy?.mockRestore();
+        lookupSpy = undefined;
         if (process.env.RUN_DB_TESTS !== "1") return;
         await db.delete(AssetSearchDocument).where(eq(AssetSearchDocument.library_id, rerankLibraryId));
         await db.delete(Media).where(eq(Media.library_id, rerankLibraryId));

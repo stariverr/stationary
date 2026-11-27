@@ -23,7 +23,7 @@ import { computeEmbeddingSpaceId } from "@/features/ai/utils";
 import { AI_PROVIDER_TEMPLATES, adapterSupportsModel, getProviderTemplate } from "@/features/ai/provider-templates";
 import { probeModel, summarizeProbeFailures } from "@/features/ai/probe";
 import { listProviderModels } from "@/features/ai/providers/connection";
-import { assertAllowedEndpoint } from "@/features/ai/providers/egress";
+import { assertAllowedEndpoint } from "@/infra/url-fetch-guard";
 import { resolveBindingConfig } from "@/features/ai/resolver";
 import { db } from "@/global/db";
 import { secretBox } from "@/global/secrets";
@@ -103,7 +103,7 @@ function toProviderResponse(provider: ProviderRow) {
     };
 }
 
-/** Rejects base URLs the server must not request (see providers/egress.ts); returns the reason, or null. */
+/** Rejects base URLs the server must not request (see infra/url-fetch-guard.ts); returns the reason, or null. */
 async function checkBaseUrl(baseUrl: string): Promise<string | null> {
     try {
         await assertAllowedEndpoint(baseUrl);

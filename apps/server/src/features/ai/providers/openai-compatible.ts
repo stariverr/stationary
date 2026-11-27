@@ -2,7 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 import type { EmbeddingModelCapabilities, GeneratedTextModelCapabilities } from "../model-schema";
 import type { DescribeImageRequestOptions, LanguageProvider, ResolvedModelConfig } from "../types";
-import { guardedFetch } from "./egress";
+import { guardedFetch } from "@/infra/url-fetch-guard";
 import { SdkTextEmbeddingProvider } from "./sdk-embedding";
 
 /**

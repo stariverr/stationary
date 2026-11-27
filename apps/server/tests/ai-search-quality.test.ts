@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import * as dns from "node:dns/promises";
 import { isSupportedLanguage, languageName, normalizeImageAiMetadata } from "@/features/ai/image-metadata";
 import { parseModelCapabilities, supportsAiBindingRole } from "@/features/ai/model-schema";
 import { adapterSupportsModel } from "@/features/ai/provider-templates";
@@ -10,8 +11,11 @@ import { CohereRerankProvider } from "@/features/ai/providers/cohere-rerank";
 import type { ResolvedModelConfig } from "@/features/ai/types";
 
 const originalFetch = globalThis.fetch;
+let lookupSpy: ReturnType<typeof spyOn> | undefined;
 afterEach(() => {
     globalThis.fetch = originalFetch;
+    lookupSpy?.mockRestore();
+    lookupSpy = undefined;
 });
 
 const rerankConfig: ResolvedModelConfig = {
@@ -39,6 +43,7 @@ describe("rerank models", () => {
 
     it("call the Cohere-style /rerank endpoint and return scores in input order", async () => {
         let body: any;
+        lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
         globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
             const request = input instanceof Request ? input : new Request(String(input), init);
             expect(request.url).toBe("http://rerank.test/v1/rerank");

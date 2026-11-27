@@ -1,3 +1,5 @@
+import { BlockedUrlError, UrlResolutionError } from "@/infra/url-fetch-guard";
+
 export type QueueAiErrorKind = "NOT_FOUND" | "INVALID_PARAMETER";
 
 export class QueueAiError extends Error {
@@ -172,8 +174,12 @@ export function getSafeAiErrorMessage(error: unknown): string {
  * place and use status/message signals from the SDKs that do not go through http.ts.
  */
 export function classifyAiError(error: unknown): AiErrorClassification {
-    if (error instanceof AiConfigurationError) {
+    if (error instanceof AiConfigurationError || error instanceof BlockedUrlError) {
         return { kind: "CONFIGURATION" };
+    }
+
+    if (error instanceof UrlResolutionError) {
+        return { kind: "TRANSIENT" };
     }
 
     if (error instanceof AiThrottledError) {

@@ -114,11 +114,12 @@ const envSchema = v.object({
     ),
 
     /**
-     * Comma-separated IPv4/IPv6 CIDR blocks AI provider URLs must not resolve to. Empty by default,
-     * so every destination is allowed; set it when untrusted users can add providers, e.g.
-     * "169.254.0.0/16,fe80::/10" to keep cloud metadata endpoints out of reach.
+     * Comma-separated IPv4/IPv6 CIDR blocks allowed in addition to public destinations when the server
+     * fetches user-provided URLs (media imports and custom AI provider base URLs). Private, loopback,
+     * link-local, CGNAT, and cloud metadata addresses are blocked by default; set this when a local
+     * service (e.g. Ollama or a LAN NAS) must be reached, such as "192.168.0.0/16,fc00::/7".
      */
-    AI_BLOCKED_CIDRS: v.pipe(
+    ALLOWED_PRIVATE_CIDRS: v.pipe(
         v.optional(v.string(), ""),
         v.transform((value) =>
             value
@@ -128,7 +129,7 @@ const envSchema = v.object({
         ),
         v.check(
             (cidrs) => cidrs.every(isCidr),
-            "AI_BLOCKED_CIDRS must be comma-separated IPv4 or IPv6 CIDR blocks, e.g. 10.0.0.0/8,fc00::/7",
+            "ALLOWED_PRIVATE_CIDRS must be comma-separated IPv4 or IPv6 CIDR blocks, e.g. 192.168.0.0/16,fc00::/7",
         ),
     ),
 });

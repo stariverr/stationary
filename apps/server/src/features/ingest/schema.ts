@@ -3,11 +3,30 @@ import * as v from "valibot";
 import { MediaType, ORIGINAL_KINDS, PostSource } from "@/db/schema";
 import { compositionError } from "@/lib/validation/media-composition";
 
+const isHttpUrl = (value: string) => {
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
+
+const OptionalHttpUrlSchema = v.optional(
+    v.nullable(
+        v.pipe(
+            v.string(),
+            v.trim(),
+            v.check((value) => value === "" || isHttpUrl(value), "url must be a valid http or https URL"),
+        ),
+    ),
+);
+
 export const AuthorSchema = v.object({
     name: v.optional(v.string(), ""),
     short_id: v.optional(v.string()),
     external_id: v.optional(v.string()),
-    avatar_file_url: v.optional(v.nullable(v.string())),
+    avatar_file_url: OptionalHttpUrlSchema,
     signature: v.optional(v.nullable(v.string())),
 });
 
@@ -31,7 +50,12 @@ export const TimestampSchema = v.pipe(
     }),
 );
 
-const SourceUrlSchema = v.pipe(v.string(), v.trim(), v.minLength(1, "url is required"));
+const SourceUrlSchema = v.pipe(
+    v.string(),
+    v.trim(),
+    v.minLength(1, "url is required"),
+    v.check(isHttpUrl, "url must be a valid http or https URL"),
+);
 /** Names a source within its media, stable across syncs (e.g. `video`, `audio:ja`, `caption:zh-CN`). */
 const SourceKeySchema = v.pipe(v.string(), v.trim(), v.minLength(1, "source_key is required"), v.maxLength(200));
 const DeclaredTextSchema = v.pipe(

@@ -11,7 +11,7 @@ import type {
 } from "../types";
 import { AiProviderError } from "../errors";
 import { imageBase64, toEmbeddingResult } from "../utils";
-import { guardedFetch } from "./egress";
+import { guardedFetch } from "@/infra/url-fetch-guard";
 import { postJson } from "./http";
 import { SdkTextEmbeddingProvider } from "./sdk-embedding";
 

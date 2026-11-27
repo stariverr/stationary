@@ -1,6 +1,6 @@
 import { HTTPError, NetworkError, TimeoutError, default as ky } from "ky";
 import { AiProviderError, getSafeAiErrorMessage, parseRetryAfterHeader, type AiProviderErrorKind } from "../errors";
-import { guardedFetch } from "./egress";
+import { guardedFetch } from "@/infra/url-fetch-guard";
 
 export interface RequestJsonOptions {
     headers?: Record<string, string>;

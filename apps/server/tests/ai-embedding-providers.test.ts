@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import * as dns from "node:dns/promises";
 import { AiConfigurationError, AiProviderError } from "@/features/ai/errors";
 import { parseModelCapabilities, type EmbeddingModelCapabilities } from "@/features/ai/model-schema";
 import {
@@ -36,11 +37,15 @@ function config(overrides: Partial<ResolvedModelConfig> = {}): ResolvedModelConf
 type CapturedRequest = { url: string; headers: Headers; body: any };
 
 const originalFetch = globalThis.fetch;
+let lookupSpy: ReturnType<typeof spyOn> | undefined;
 afterEach(() => {
     globalThis.fetch = originalFetch;
+    lookupSpy?.mockRestore();
+    lookupSpy = undefined;
 });
 
 function mockFetch(responseBody: unknown): CapturedRequest[] {
+    lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
     const requests: CapturedRequest[] = [];
     globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
         const request = input instanceof Request ? input : new Request(String(input), init);
@@ -194,7 +199,12 @@ describe("self-hosted multimodal embedding adapters", () => {
     const image = { imageBuffer: new Uint8Array([1, 2, 3]), mimeType: "image/png" };
 
     it("llama.cpp wraps image parts in a content object per input", async () => {
-        const requests = mockFetch({ data: [{ index: 0, embedding: vector(1024) }, { index: 1, embedding: vector(1024) }] });
+        const requests = mockFetch({
+            data: [
+                { index: 0, embedding: vector(1024) },
+                { index: 1, embedding: vector(1024) },
+            ],
+        });
         const provider = new LlamaCppEmbeddingProvider(selfHosted());
 
         await provider.embedImages([image, image]);
@@ -206,7 +216,12 @@ describe("self-hosted multimodal embedding adapters", () => {
     });
 
     it("pass an image URL through for the server to download", async () => {
-        const requests = mockFetch({ data: [{ index: 0, embedding: vector(1024) }, { index: 1, embedding: vector(1024) }] });
+        const requests = mockFetch({
+            data: [
+                { index: 0, embedding: vector(1024) },
+                { index: 1, embedding: vector(1024) },
+            ],
+        });
         const provider = new LlamaCppEmbeddingProvider(selfHosted());
 
         await provider.embedImages([{ url: "https://s3.local/cover.avif?sig", mimeType: "image/avif" }, image]);

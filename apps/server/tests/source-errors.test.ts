@@ -3,6 +3,7 @@ import { SourceErrorKind, SyncStatus } from "@/db/schema";
 import { classifySourceError, KindMismatchError, SourceTransferError } from "@/features/ingest/source-errors";
 import { ProbeRejectedError } from "@/features/media/probe";
 import { isRetryable, NO_SOURCE_ERROR, refreshSource } from "@/features/media/source-rows";
+import { BlockedUrlError, UrlResolutionError } from "@/infra/url-fetch-guard";
 import { DownloadStatusError } from "@/lib/utils/media";
 
 describe("classifySourceError", () => {
@@ -17,7 +18,10 @@ describe("classifySourceError", () => {
 
     test("other statuses and broken transfers are network errors, retried", () => {
         for (const status of [401, 408, 429, 500, 503]) {
-            expect(classifySourceError(new DownloadStatusError(status, "https://a"))).toMatchObject({ kind: SourceErrorKind.NETWORK, retryable: true });
+            expect(classifySourceError(new DownloadStatusError(status, "https://a"))).toMatchObject({
+                kind: SourceErrorKind.NETWORK,
+                retryable: true,
+            });
         }
         expect(classifySourceError(new SourceTransferError(new Error("socket hang up")))).toEqual({
             kind: SourceErrorKind.NETWORK,
@@ -27,7 +31,10 @@ describe("classifySourceError", () => {
     });
 
     test("a file the tools cannot read is final", () => {
-        expect(classifySourceError(new ProbeRejectedError("not a media file"))).toMatchObject({ kind: SourceErrorKind.UNREADABLE, retryable: false });
+        expect(classifySourceError(new ProbeRejectedError("not a media file"))).toMatchObject({
+            kind: SourceErrorKind.UNREADABLE,
+            retryable: false,
+        });
     });
 
     test("a file that does not hold its declared kind is final", () => {
@@ -35,6 +42,19 @@ describe("classifySourceError", () => {
             kind: SourceErrorKind.KIND_MISMATCH,
             retryable: false,
             message: "Declared as VIDEO, but the file holds AUDIO",
+        });
+    });
+
+    test("a URL blocked by outbound policy is final, while DNS failure is retryable", () => {
+        expect(classifySourceError(new BlockedUrlError("Host 10.0.0.1 is blocked"))).toEqual({
+            kind: SourceErrorKind.SOURCE_UNAVAILABLE,
+            retryable: false,
+            message: "Host 10.0.0.1 is blocked",
+        });
+        expect(classifySourceError(new SourceTransferError(new UrlResolutionError("Host could not be resolved")))).toEqual({
+            kind: SourceErrorKind.NETWORK,
+            retryable: true,
+            message: "Host could not be resolved",
         });
     });
 
@@ -61,7 +81,10 @@ describe("refreshSource", () => {
     });
 
     test("a new URL only replaces the URL of a downloaded source", () => {
-        expect(refreshSource({ status: SyncStatus.COMPLETED, source_url: url }, resigned)).toEqual({ values: { source_url: resigned }, pending: false });
+        expect(refreshSource({ status: SyncStatus.COMPLETED, source_url: url }, resigned)).toEqual({
+            values: { source_url: resigned },
+            pending: false,
+        });
     });
 
     test("the same URL leaves a failed source failed and a waiting one waiting", () => {

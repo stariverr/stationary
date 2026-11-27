@@ -3,6 +3,7 @@ import { Author, DeleteStatus, File } from "@/db/schema";
 import { db } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
+import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
 import { DownloadStatusError, downloadStream, getBodyLength, getExtensionFromContentType, uploadToS3 } from "@/lib/utils/media";
 
@@ -76,7 +77,9 @@ export const avatarPipeline: SubjectPipelineHandler = {
             try {
                 response = await downloadStream(url, { signal: ctx.signal });
             } catch (error) {
-                if (error instanceof DownloadStatusError && error.rejected) return { kind: "rejected", error: error.message };
+                if ((error instanceof DownloadStatusError && error.rejected) || error instanceof BlockedUrlError) {
+                    return { kind: "rejected", error: error.message };
+                }
                 throw error;
             }
             if (!response?.body) throw new Error(`Download of ${url} returned no body`);

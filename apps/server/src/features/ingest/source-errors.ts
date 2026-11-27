@@ -4,6 +4,7 @@
  */
 import { SourceErrorKind, type OriginalKind } from "@/db/schema";
 import { ProbeRejectedError } from "@/features/media/probe";
+import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import { getErrorMessage } from "@/lib/utils/error";
 import { DownloadStatusError } from "@/lib/utils/media";
 
@@ -40,6 +41,7 @@ export function classifySourceError(error: unknown): SourceError {
             ? { kind: SourceErrorKind.SOURCE_UNAVAILABLE, retryable: false, message }
             : { kind: SourceErrorKind.NETWORK, retryable: true, message };
     }
+    if (error instanceof BlockedUrlError) return { kind: SourceErrorKind.SOURCE_UNAVAILABLE, retryable: false, message };
     if (error instanceof ProbeRejectedError) return { kind: SourceErrorKind.UNREADABLE, retryable: false, message };
     if (error instanceof KindMismatchError) return { kind: SourceErrorKind.KIND_MISMATCH, retryable: false, message };
     if (error instanceof SourceTransferError) return { kind: SourceErrorKind.NETWORK, retryable: true, message };

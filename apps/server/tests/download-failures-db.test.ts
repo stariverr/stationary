@@ -7,6 +7,7 @@ import { refreshMediaSyncStatus } from "@/features/media/composition";
 import { loadMainErrorKinds, loadPostErrorKinds, mainErrorKind } from "@/features/media/source-rows";
 import { retrySync } from "@/features/sync/retry-sync";
 import { db } from "@/global/db";
+import { env } from "@/global/env";
 import { Priority } from "@/infra/queue/policy";
 import { listFailureGroups } from "@/infra/queue/status";
 import type { ReconcileContext } from "@/infra/queue/types";
@@ -19,9 +20,11 @@ const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 const hits = new Map<string, number>();
 let server: ReturnType<typeof Bun.serve> | undefined;
+const originalAllowed = env.ALLOWED_PRIVATE_CIDRS;
 
 beforeAll(() => {
     if (process.env.RUN_DB_TESTS !== "1") return;
+    env.ALLOWED_PRIVATE_CIDRS = ["127.0.0.0/8"];
     server = Bun.serve({
         port: 0,
         fetch(request) {
@@ -32,7 +35,10 @@ beforeAll(() => {
     });
 });
 
-afterAll(() => server?.stop(true));
+afterAll(() => {
+    env.ALLOWED_PRIVATE_CIDRS = originalAllowed;
+    server?.stop(true);
+});
 
 let libraryId = crypto.randomUUID();
 

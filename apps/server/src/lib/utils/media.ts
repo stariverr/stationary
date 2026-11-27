@@ -1,5 +1,6 @@
 import ky from "ky";
 import { s3 } from "@/global/s3";
+import { guardedRedirectFetch } from "@/infra/url-fetch-guard";
 import { v7 as createUuidV7 } from "uuid";
 
 const uuidv7 = { generate: createUuidV7 };
@@ -112,6 +113,7 @@ function createResumableStream(
                                 timeout: false,
                                 signal: requestControl.signal,
                                 throwHttpErrors: false,
+                                fetch: guardedRedirectFetch as typeof fetch,
                             });
                         } finally {
                             requestControl.cleanup();
@@ -254,6 +256,7 @@ export async function downloadStream(
                 timeout: false,
                 signal: requestControl.signal,
                 throwHttpErrors: false,
+                fetch: guardedRedirectFetch as typeof fetch,
                 retry: {
                     limit: 3,
                     methods: ["get"],
@@ -311,6 +314,7 @@ export async function downloadMedia(
             },
             timeout: timeout,
             throwHttpErrors: false,
+            fetch: guardedRedirectFetch as typeof fetch,
             headers: {
                 ...refererHeaders,
                 ...headers,
