@@ -98,7 +98,7 @@ const handleImgError = (event: Event) => {
         class="flex items-center justify-center w-full h-full min-h-[100px]"
     >
         <slot name="loading">
-            <div class="flex flex-col items-center gap-2 text-gray-400">
+            <div class="flex flex-col items-center gap-2 text-muted-foreground">
                 <svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path

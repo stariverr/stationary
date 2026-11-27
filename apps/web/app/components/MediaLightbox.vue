@@ -32,6 +32,7 @@ import {
 import { type ApiPostDetail, type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { toast } from "vue-sonner";
+import { apiErrorMessage } from "@/composables/useApi";
 import { storeToRefs } from "pinia";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
@@ -406,9 +407,9 @@ const saveEditingMedia = async () => {
                 postSiblings.value = mapped;
             }
         }
-    } catch (err: any) {
+    } catch (err) {
         console.error("Save media error:", err);
-        toast.error(err.message || "Failed to save changes");
+        toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(err, t("common.load_error.hint")) });
     } finally {
         isSavingMedia.value = false;
     }

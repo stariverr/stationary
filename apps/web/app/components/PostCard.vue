@@ -229,10 +229,7 @@ const getPlatformBadgeClass = (platform: string) => {
                     </div>
 
                     <!-- Video Card -->
-                    <div
-                        v-else-if="post.type === 'MULTI_MEDIA' && post.media?.[0]?.type === 'VIDEO'"
-                        class="w-full h-full relative bg-gray-900"
-                    >
+                    <div v-else-if="post.type === 'MULTI_MEDIA' && post.media?.[0]?.type === 'VIDEO'" class="w-full h-full relative">
                         <video
                             v-if="isHovered"
                             ref="videoRef"
@@ -258,7 +255,7 @@ const getPlatformBadgeClass = (platform: string) => {
                         <!-- Fallback placeholder if no poster and not hovered -->
                         <div
                             v-else-if="!post.media?.[0]?.poster && !isHovered"
-                            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-400 pointer-events-none"
+                            class="absolute inset-0 flex flex-col items-center justify-center bg-muted/50 text-muted-foreground pointer-events-none"
                         >
                             <Play class="w-8 h-8 opacity-40" />
                         </div>

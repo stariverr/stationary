@@ -883,9 +883,9 @@ onUnmounted(() => {
                                     <!-- Video -->
                                     <div
                                         v-else-if="getFileCategory(file.mime_type, file.name) === 'video'"
-                                        class="w-full h-full flex items-center justify-center bg-zinc-900 text-white/80"
+                                        class="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground"
                                     >
-                                        <Video class="w-8 h-8 text-muted-foreground" />
+                                        <Video class="w-8 h-8" />
                                     </div>
                                     <!-- Audio -->
                                     <div

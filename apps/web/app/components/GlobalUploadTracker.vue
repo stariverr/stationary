@@ -140,16 +140,16 @@ onUnmounted(() => {
     <Transition name="fade">
         <div
             v-if="isDragActive"
-            class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/70 backdrop-blur-md pointer-events-none transition-opacity duration-300 ease-in-out"
+            class="fixed inset-0 z-50 flex flex-col items-center justify-center dark bg-background/70 text-foreground backdrop-blur-md pointer-events-none transition-opacity duration-300 ease-in-out"
         >
             <div
-                class="m-8 p-12 border-2 border-dashed border-white/50 rounded-3xl flex flex-col items-center gap-4 max-w-lg text-center bg-white/5 backdrop-blur-lg shadow-2xl"
+                class="m-8 p-12 border-2 border-dashed border-foreground/50 rounded-3xl flex flex-col items-center gap-4 max-w-lg text-center bg-foreground/5 backdrop-blur-lg shadow-2xl"
             >
-                <div class="w-20 h-20 rounded-2xl bg-white/10 flex items-center justify-center">
-                    <Upload class="w-10 h-10 text-white animate-bounce" />
+                <div class="w-20 h-20 rounded-2xl bg-foreground/10 flex items-center justify-center">
+                    <Upload class="w-10 h-10 motion-safe:animate-bounce" />
                 </div>
-                <h2 class="text-2xl font-semibold text-white tracking-tight">{{ $t("draft_box.drop_title") }}</h2>
-                <p class="text-white/70 text-sm leading-relaxed">
+                <h2 class="text-2xl font-semibold tracking-tight">{{ $t("draft_box.drop_title") }}</h2>
+                <p class="text-muted-foreground text-sm leading-relaxed">
                     {{ $t("draft_box.drop_desc") }}
                 </p>
             </div>
@@ -160,7 +160,7 @@ onUnmounted(() => {
     <Transition name="slide-up">
         <div
             v-if="activeUploads.length > 0 || showCompletedNotice"
-            class="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] sm:w-96 bg-popover/95 backdrop-blur-md border rounded-2xl shadow-xl shadow-zinc-950/5 overflow-hidden text-xs select-none"
+            class="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] sm:w-96 bg-popover/95 backdrop-blur-md border rounded-2xl shadow-xl overflow-hidden text-xs select-none"
         >
             <!-- 1. Active Uploading State -->
             <div v-if="activeUploads.length > 0" class="p-3.5 flex flex-col gap-2.5">
@@ -208,9 +208,9 @@ onUnmounted(() => {
             </div>
 
             <!-- 2. Completed State Notice -->
-            <div v-else-if="showCompletedNotice" class="p-3.5 flex items-center justify-between gap-3 bg-zinc-900 text-white">
+            <div v-else-if="showCompletedNotice" class="p-3.5 flex items-center justify-between gap-3 text-foreground">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <CheckCircle2 class="w-4 h-4 text-emerald-400 shrink-0" />
+                    <CheckCircle2 class="w-4 h-4 text-success shrink-0" />
                     <span class="truncate font-medium text-xs">
                         {{ $t("draft_box.toasts.import_success", { count: completedCount }) }}
                     </span>
@@ -220,7 +220,7 @@ onUnmounted(() => {
                     <Button
                         size="sm"
                         variant="secondary"
-                        class="h-7 px-2.5 text-xs font-medium gap-1 bg-background text-foreground hover:bg-accent cursor-pointer shadow-xs active:scale-95"
+                        class="h-7 px-2.5 text-xs font-medium gap-1 cursor-pointer"
                         @click="navigateToDrafts"
                     >
                         <span>{{ $t("draft_box.view_in_drafts") }}</span>
@@ -230,7 +230,7 @@ onUnmounted(() => {
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        class="text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        class="text-muted-foreground hover:text-foreground cursor-pointer"
                         :aria-label="$t('common.close')"
                         @click="dismissNotice"
                     >

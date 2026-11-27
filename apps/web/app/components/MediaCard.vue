@@ -183,7 +183,7 @@ const handleQueueAi = async () => {
                     </div>
 
                     <!-- Video Card -->
-                    <div v-else class="w-full h-full relative bg-gray-900">
+                    <div v-else class="w-full h-full relative">
                         <video
                             v-if="isHovered"
                             ref="videoRef"
@@ -209,7 +209,7 @@ const handleQueueAi = async () => {
                         <!-- Fallback placeholder if no poster and not hovered -->
                         <div
                             v-else-if="!media.poster && !isHovered"
-                            class="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-400 pointer-events-none"
+                            class="absolute inset-0 flex flex-col items-center justify-center bg-muted/50 text-muted-foreground pointer-events-none"
                         >
                             <Play class="w-8 h-8 opacity-40" />
                         </div>

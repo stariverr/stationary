@@ -143,7 +143,7 @@ const handleResendOTP = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg shadow-zinc-900/20 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50"
+                            class="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-medium shadow-lg transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50"
                         >
                             <span v-if="loading">{{ $t("auth.verifying_btn") }}</span>
                             <span v-else>{{ $t("auth.confirm_code_btn") }}</span>

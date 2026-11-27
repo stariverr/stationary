@@ -32,6 +32,7 @@ import { usePostAuthors, usePostListQuery } from "@/queries/posts";
 import { usePostStore } from "@/stores/posts";
 import { storeToRefs } from "pinia";
 
+const { t } = useI18n();
 const postStore = usePostStore();
 const { selectedPostId, keyword, source, page, count, sortBy, sortOrder, authorIds, tagIds, mediaType, syncStatus, authorSearchKeyword } =
     storeToRefs(postStore);
@@ -145,7 +146,7 @@ const removeAuthor = (id: string) => {
 
 const getAuthorName = (id: string) => {
     const auth = authorById.value.get(id);
-    return auth ? auth.nickname : "Loading...";
+    return auth ? auth.nickname : t("common.loading");
 };
 
 const getAuthorPlatform = (id: string) => {
@@ -182,7 +183,7 @@ const localTagSearch = ref("");
 const filteredTags = computed(() => {
     const search = localTagSearch.value.trim().toLowerCase();
     if (!search) return activeTags.value;
-    return activeTags.value.filter((t) => t.name.toLowerCase().includes(search));
+    return activeTags.value.filter((tag) => tag.name.toLowerCase().includes(search));
 });
 
 onClickOutside(tagDropdownRef, () => {
@@ -203,12 +204,12 @@ const removeTag = (id: string) => {
 };
 
 const getTagName = (id: string) => {
-    const tag = tags.value.find((t) => t.id === id);
-    return tag ? tag.name : "Loading...";
+    const tag = tags.value.find((item) => item.id === id);
+    return tag ? tag.name : t("common.loading");
 };
 
 const getTagColor = (id: string) => {
-    const tag = tags.value.find((t) => t.id === id);
+    const tag = tags.value.find((item) => item.id === id);
     return tag ? tag.color : null;
 };
 

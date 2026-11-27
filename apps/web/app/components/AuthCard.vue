@@ -410,7 +410,7 @@ const handleSubmit = async () => {
                         <button
                             type="submit"
                             :disabled="loading"
-                            class="w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-md shadow-zinc-900/10 hover:shadow-zinc-900/20 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                            class="w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-md transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                         >
                             <span v-if="loading">
                                 {{ currentMode === "login" ? $t("auth.sign_in_loading") : $t("auth.sign_up_loading") }}
