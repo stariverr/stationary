@@ -17,6 +17,11 @@
   capability without checking its documentation and types.
 - Make architectural decisions for the long term. Do not accept a stopgap
   that only works for now and is meant to be replaced later.
+- Commit only documents that stay true as the code evolves: architecture,
+  design rules, contracts, guides. Plans, audits, verification notes, status
+  and other material that goes stale once the work is done belong in Linear
+  (project `stationary`), not in git; scratch files and one-off scripts stay
+  out of the repo entirely.
 
 ## Frontend (`apps/web`)
 
