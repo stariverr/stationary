@@ -3,7 +3,6 @@ import {
     AssetEmbedding,
     Author,
     DeleteStatus,
-    File,
     Library,
     LibraryEmbeddingSpace,
     LibraryGroupAccess,
@@ -14,6 +13,7 @@ import {
     PostTag,
     Tag,
 } from "@/db/schema";
+import { softDeleteFiles } from "@/features/media/storage";
 import { db, type Transaction } from "@/global/db";
 import { getErrorMessage } from "@/lib/utils/error";
 import { LibraryDeleteError } from "./errors";
@@ -65,12 +65,7 @@ export async function deleteLibrary(libraryId: string, auth: LibraryDeleteAuth) 
                 .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime, jobs_paused: false })
                 .where(eq(Library.id, libraryId));
 
-            if (library.cover_file_id) {
-                await tx
-                    .update(File)
-                    .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime })
-                    .where(and(eq(File.id, library.cover_file_id), eq(File.delete_status, DeleteStatus.ACTIVE)));
-            }
+            await softDeleteFiles(tx, [library.cover_file_id], deleteTime);
 
             const authors = await tx
                 .select({
@@ -88,16 +83,8 @@ export async function deleteLibrary(libraryId: string, auth: LibraryDeleteAuth) 
                     .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
                     .where(inArray(Author.id, authorIds));
 
-                const avatarFileIds = authors
-                    .flatMap((author) => [author.avatar_file_id, author.avatar_thumb_file_id])
-                    .filter((fileId): fileId is string => Boolean(fileId));
-
-                if (avatarFileIds.length > 0) {
-                    await tx
-                        .update(File)
-                        .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime })
-                        .where(and(inArray(File.id, avatarFileIds), eq(File.delete_status, DeleteStatus.ACTIVE)));
-                }
+                const avatarFileIds = authors.flatMap((author) => [author.avatar_file_id, author.avatar_thumb_file_id]);
+                await softDeleteFiles(tx, avatarFileIds, deleteTime);
             }
 
             const tags = await tx.select({ id: Tag.id }).from(Tag).where(eq(Tag.library_id, libraryId));

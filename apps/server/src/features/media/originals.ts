@@ -9,8 +9,8 @@ import {
     AvFile,
     AvStream,
     AvStreamType,
-    DeleteStatus,
     File as DbFile,
+    FileStatus,
     Media,
     MediaCaption,
     MediaOriginal,
@@ -25,6 +25,7 @@ import { Aspect } from "@/infra/queue/pipelines";
 import { insertEmbeddedCaptions } from "./captions";
 import { deleteEmbeddedLyrics, insertEmbeddedLyrics } from "./lyrics";
 import { displaySize, isImageFile, isPdfFile, type AvProbe, type OriginalProbe } from "./probe";
+import { softDeleteFiles } from "./storage";
 
 type OriginalRow = typeof MediaOriginal.$inferSelect;
 type FileRow = typeof DbFile.$inferSelect;
@@ -76,7 +77,7 @@ export async function loadOriginalStates(client: DbClient, mediaIds: readonly st
     const rows = await client
         .select({ original: MediaOriginal, file: DbFile, avFile: AvFile })
         .from(MediaOriginal)
-        .leftJoin(DbFile, and(eq(DbFile.id, MediaOriginal.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+        .leftJoin(DbFile, and(eq(DbFile.id, MediaOriginal.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
         .leftJoin(AvFile, eq(AvFile.file_id, MediaOriginal.file_id))
         .where(inArray(MediaOriginal.media_id, [...mediaIds]))
         .orderBy(asc(MediaOriginal.create_time), asc(MediaOriginal.id));
@@ -116,10 +117,12 @@ export async function loadOriginalFiles(client: DbClient, mediaIds: readonly str
         .select({
             mediaId: MediaOriginal.media_id,
             file: { id: DbFile.id, path: DbFile.path, bucket: DbFile.bucket, mime_type: DbFile.mime_type, extension: DbFile.extension },
-            av: sql<"VIDEO" | "AUDIO" | null>`case when ${AvFile.id} is null then null when ${exists(videoStreams)} then 'VIDEO' else 'AUDIO' end`,
+            av: sql<
+                "VIDEO" | "AUDIO" | null
+            >`case when ${AvFile.id} is null then null when ${exists(videoStreams)} then 'VIDEO' else 'AUDIO' end`,
         })
         .from(MediaOriginal)
-        .innerJoin(DbFile, and(eq(DbFile.id, MediaOriginal.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+        .innerJoin(DbFile, and(eq(DbFile.id, MediaOriginal.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
         .leftJoin(AvFile, eq(AvFile.file_id, MediaOriginal.file_id))
         .where(inArray(MediaOriginal.media_id, [...mediaIds]))
         .orderBy(asc(MediaOriginal.create_time), asc(MediaOriginal.id));
@@ -282,19 +285,15 @@ export async function insertUploadedOriginal(
     return original!.id;
 }
 
-async function settleAfterOriginalChange(client: DbClient, media: { id: string; type: MediaType }, priority: number, preferredAudio?: string) {
+async function settleAfterOriginalChange(
+    client: DbClient,
+    media: { id: string; type: MediaType },
+    priority: number,
+    preferredAudio?: string,
+) {
     await refreshAvSummary(client, media);
     await settleDefaultAudio(client, media.id, preferredAudio);
     await markChanged(client, Aspect.MEDIA_CONTENT, [media.id], priority);
-}
-
-async function softDeleteFiles(client: DbClient, fileIds: (string | null)[]) {
-    const ids = fileIds.filter((id): id is string => Boolean(id));
-    if (ids.length === 0) return;
-    await client
-        .update(DbFile)
-        .set({ delete_status: DeleteStatus.DELETED, delete_time: Temporal.Now.instant() })
-        .where(and(inArray(DbFile.id, ids), eq(DbFile.delete_status, DeleteStatus.ACTIVE)));
 }
 
 /**

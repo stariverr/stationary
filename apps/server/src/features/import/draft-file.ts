@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { DraftFile, DraftFileStatus, File as DbFile, DeleteStatus } from "@/db/schema";
+import { DraftFile, DraftFileStatus } from "@/db/schema";
+import { softDeleteFiles } from "@/features/media/storage";
 import type { Transaction } from "@/global/db";
 import { TaggedError } from "better-result";
 import { Code } from "@/lib/code";
@@ -49,13 +50,7 @@ export async function deleteDraftFile(tx: Transaction, draftFileId: string, libr
 
     if (!updatedDraft) return false;
 
-    await tx
-        .update(DbFile)
-        .set({
-            delete_status: DeleteStatus.DELETED,
-            delete_time: now,
-        })
-        .where(eq(DbFile.id, updatedDraft.file_id));
+    await softDeleteFiles(tx, [updatedDraft.file_id], now);
 
     return true;
 }

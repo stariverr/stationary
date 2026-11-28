@@ -55,19 +55,18 @@ const handleFileSelected = async (event: Event) => {
 
     isUploading.value = true;
     try {
-        const presign = await useApi<ApiResponse<{ url: string; path: string; bucket: string; mime_type: string; extension: string }>>(
-            `/media/${props.mediaId}/cover/presign-upload`,
-            { method: "POST", body: { fileName: file.name } },
-        );
+        const presign = await useApi<
+            ApiResponse<{ url: string; file_id: string; path: string; bucket: string; mime_type: string; extension: string }>
+        >(`/media/${props.mediaId}/cover/presign-upload`, { method: "POST", body: { fileName: file.name } });
         if (!presign?.success || !presign.data) throw new Error(presign?.message);
 
-        const { url, path, bucket, mime_type, extension } = presign.data;
+        const { url, file_id, path, bucket, mime_type, extension } = presign.data;
         const upload = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": mime_type } });
         if (!upload.ok) throw new Error(`Upload failed with ${upload.status}`);
 
         const saved = await useApi<ApiResponse<unknown>>(`/media/${props.mediaId}/cover`, {
             method: "POST",
-            body: { file: { path, bucket, mime_type, extension, size: file.size } },
+            body: { file: { file_id, path, bucket, mime_type, extension, size: file.size } },
         });
         if (!saved?.success) throw new Error(saved?.message);
 

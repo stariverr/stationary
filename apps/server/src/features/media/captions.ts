@@ -3,12 +3,12 @@
  * imported file and its WebVTT conversion; clients only ever get the WebVTT.
  */
 import { and, eq, inArray, ne, type SQL } from "drizzle-orm";
-import { AssetOrigin, DeleteStatus, File as DbFile, MediaCaption, SourceErrorKind, SyncStatus } from "@/db/schema";
+import { AssetOrigin, File as DbFile, FileStatus, MediaCaption, SourceErrorKind, SyncStatus } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
 import { ProbeRejectedError, type EmbeddedCaption } from "./probe";
-import { mediaStoragePath } from "./storage";
+import { activateFile, softDeleteFiles, uploadNewFile } from "./storage";
 
 const CONVERT_TIMEOUT_MS = 120_000;
 
@@ -26,7 +26,11 @@ export async function convertToVtt(file: { bucket: string; path: string }): Prom
         stderr: "pipe",
         timeout: CONVERT_TIMEOUT_MS,
     });
-    const [stdout, stderr, code] = await Promise.all([new Response(process.stdout).bytes(), new Response(process.stderr).text(), process.exited]);
+    const [stdout, stderr, code] = await Promise.all([
+        new Response(process.stdout).bytes(),
+        new Response(process.stderr).text(),
+        process.exited,
+    ]);
     if (process.signalCode) throw new Error("Caption conversion timed out");
     if (code !== 0 || stdout.byteLength === 0) {
         throw new ProbeRejectedError(`The caption could not be converted to WebVTT: ${stderr.trim().slice(0, 500) || `exit ${code}`}`);
@@ -34,21 +38,17 @@ export async function convertToVtt(file: { bucket: string; path: string }): Prom
     return stdout;
 }
 
-/** Stores the WebVTT of a caption and returns its file. */
-export async function storeVtt(
-    client: DbClient,
-    media: { id: string; post_id: string | null },
-    captionKey: string,
-    vtt: Uint8Array,
-): Promise<string> {
-    const path = mediaStoragePath(media, `caption_${captionKey}.vtt`);
-    await s3.write(path, vtt, { bucket: env.S3_BUCKET, type: "text/vtt", contentLength: vtt.byteLength });
-    const [file] = await client
-        .insert(DbFile)
-        .values({ path, bucket: env.S3_BUCKET, mime_type: "text/vtt", extension: "vtt", size: vtt.byteLength })
-        .onConflictDoUpdate({ target: DbFile.path, set: { size: vtt.byteLength, delete_status: DeleteStatus.ACTIVE, delete_time: null } })
-        .returning({ id: DbFile.id });
-    return file!.id;
+/** Stores the WebVTT of a caption and activates its file in `client`. */
+export async function storeVtt(client: DbClient, vtt: Uint8Array): Promise<string> {
+    const uploaded = await uploadNewFile({
+        data: vtt,
+        bucket: env.S3_BUCKET,
+        mimeType: "text/vtt",
+        extension: "vtt",
+        size: vtt.byteLength,
+    });
+    await activateFile(client, uploaded.id);
+    return uploaded.id;
 }
 
 /** Makes `captionId` the only default caption of its media. */
@@ -98,7 +98,7 @@ export async function insertEmbeddedCaptions(
         const stream = streams.find((item) => item.stream_index === extracted.stream_index);
         if (!stream) continue;
         const completed = "vtt" in extracted;
-        const vttFileId = completed ? await storeVtt(client, media, `embedded_${stream.id}`, extracted.vtt) : null;
+        const vttFileId = completed ? await storeVtt(client, extracted.vtt) : null;
         const [caption] = await client
             .insert(MediaCaption)
             .values({
@@ -131,12 +131,7 @@ async function deleteCaptionsWhere(client: DbClient, condition: SQL): Promise<st
         .where(condition)
         .returning({ id: MediaCaption.id, vtt: MediaCaption.vtt_file_id, source: MediaCaption.source_file_id });
     const fileIds = captions.flatMap((caption) => [caption.vtt, caption.source]).filter((id): id is string => Boolean(id));
-    if (fileIds.length > 0) {
-        await client
-            .update(DbFile)
-            .set({ delete_status: DeleteStatus.DELETED, delete_time: Temporal.Now.instant() })
-            .where(and(inArray(DbFile.id, fileIds), eq(DbFile.delete_status, DeleteStatus.ACTIVE)));
-    }
+    await softDeleteFiles(client, fileIds);
     return captions.map((caption) => caption.id);
 }
 

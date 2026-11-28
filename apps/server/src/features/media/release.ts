@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { DeleteStatus, File as DbFile, MediaCaption, MediaCover, MediaLyrics, MediaOriginal, MediaPreview } from "@/db/schema";
+import { File as DbFile, FileStatus, MediaCaption, MediaCover, MediaLyrics, MediaOriginal, MediaPreview } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { deleteMediaCaptions } from "./captions";
 import { deleteMediaImages } from "./cover";
@@ -23,7 +23,7 @@ export async function releaseMediaAssets(client: DbClient, mediaIds: readonly st
     const [{ count }] = await client
         .select({ count: sql<number>`count(*)::int` })
         .from(DbFile)
-        .where(and(sql`${DbFile.id} IN ${owned}`, eq(DbFile.delete_status, DeleteStatus.ACTIVE)));
+        .where(and(sql`${DbFile.id} IN ${owned}`, eq(DbFile.status, FileStatus.ACTIVE)));
     await deleteOriginals(client, { mediaIds: ids });
     await deleteMediaCaptions(client, ids);
     await deleteMediaImages(client, ids);

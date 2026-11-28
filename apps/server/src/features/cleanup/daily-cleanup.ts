@@ -1,4 +1,3 @@
-import { purgeStaleDrafts } from "@/features/import/purge-stale-drafts";
 import { sweepOrphanTags } from "@/features/tag/sweep-orphan-tags";
 import { purgeExpiredFiles } from "@/features/trash/purge-expired-files";
 import { getErrorMessage } from "@/lib/utils/error";
@@ -27,7 +26,6 @@ async function runStep(name: string, step: () => Promise<object>) {
  */
 async function runDailyCleanup(): Promise<void> {
     await runStep("Expired files", purgeExpiredFiles);
-    await runStep("Stale drafts", purgeStaleDrafts);
     await runStep("Orphan tags", sweepOrphanTags);
 }
 

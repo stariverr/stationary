@@ -5,6 +5,7 @@ import {
     Author,
     DeleteStatus,
     File as DbFile,
+    FileStatus,
     Library,
     Media,
     MediaType,
@@ -125,7 +126,7 @@ export class TrashService {
                 })
                 .from(Post)
                 .leftJoin(Author, eq(Post.author_id, Author.id))
-                .leftJoin(DbFile, eq(Author.avatar_file_id, DbFile.id))
+                .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
                 .where(and(...postConditions))
                 .orderBy(orderExpr)
                 .limit(pageSize)
@@ -236,7 +237,7 @@ export class TrashService {
                       })
                       .from(Post)
                       .leftJoin(Author, eq(Post.author_id, Author.id))
-                      .leftJoin(DbFile, eq(Author.avatar_file_id, DbFile.id))
+                      .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
                       .where(inArray(Post.id, postIds))
                 : Promise.resolve([]),
             mediaIds.length > 0

@@ -8,6 +8,7 @@ import {
     EmbeddingRole,
     EntityType,
     File as DbFile,
+    FileStatus,
     Library,
     Media,
     MediaPreview,
@@ -50,7 +51,7 @@ const hasImageSource = exists(
     db
         .select(one)
         .from(MediaPreview)
-        .innerJoin(previewFile, and(eq(previewFile.id, MediaPreview.file_id), eq(previewFile.delete_status, DeleteStatus.ACTIVE)))
+        .innerJoin(previewFile, and(eq(previewFile.id, MediaPreview.file_id), eq(previewFile.status, FileStatus.ACTIVE)))
         .where(eq(MediaPreview.media_id, Media.id)),
 );
 

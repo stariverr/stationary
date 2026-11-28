@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { and, desc, eq } from "drizzle-orm";
-import { v7 as uuidv7 } from "uuid";
-import { DraftFile, DraftFileStatus, File as DbFile, DeleteStatus, Library } from "@/db/schema";
+import { DraftFile, DraftFileStatus, File as DbFile, FileStatus, Library } from "@/db/schema";
+import { activateFile, createPendingFile, FileActivationError, markFileUploaded } from "@/features/media/storage";
 import { db } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
@@ -13,15 +13,15 @@ import { assertLibraryAccess } from "./access";
 import { ImportError } from "./errors";
 import type { ConfirmDraftInput, PresignDraftInput } from "./schema";
 
-function generateUploadToken(libraryId: string, path: string, expiresAt: number): string {
-    const data = `${libraryId}:${path}:${expiresAt}`;
+function generateUploadToken(libraryId: string, fileId: string, path: string, expiresAt: number): string {
+    const data = `${libraryId}:${fileId}:${path}:${expiresAt}`;
     const hmac = crypto.createHmac("sha256", env.AUTH_SECRET);
     hmac.update(data);
     const signature = hmac.digest("hex");
     return `${expiresAt}.${signature}`;
 }
 
-function verifyUploadToken(libraryId: string, path: string, token: string): boolean {
+function verifyUploadToken(libraryId: string, fileId: string, path: string, token: string): boolean {
     try {
         const [expiresAtStr, signature] = token.split(".");
         if (!expiresAtStr || !signature) return false;
@@ -30,12 +30,15 @@ function verifyUploadToken(libraryId: string, path: string, token: string): bool
         const nowMs = Temporal.Now.instant().epochMilliseconds;
         if (nowMs > expiresAt) return false;
 
-        const data = `${libraryId}:${path}:${expiresAt}`;
+        const data = `${libraryId}:${fileId}:${path}:${expiresAt}`;
         const hmac = crypto.createHmac("sha256", env.AUTH_SECRET);
         hmac.update(data);
         const expectedSignature = hmac.digest("hex");
 
-        return crypto.timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expectedSignature, "hex"));
+        const sigBuf = Buffer.from(signature, "hex");
+        const expectedBuf = Buffer.from(expectedSignature, "hex");
+        if (sigBuf.length !== expectedBuf.length) return false;
+        return crypto.timingSafeEqual(sigBuf, expectedBuf);
     } catch {
         return false;
     }
@@ -45,125 +48,102 @@ export async function presignDraftUpload(input: PresignDraftInput, auth: Library
     await assertLibraryAccess(input.library_id, auth);
 
     const ext = getFileExtension(input.fileName) || "bin";
-    const fileId = uuidv7();
-    const path = `v2/l/${input.library_id.slice(-2)}/${input.library_id}/drafts/${fileId}.${ext}`;
     const mimeType = getMimeTypeByExt(ext);
+    const file = await createPendingFile(db, {
+        bucket: env.S3_BUCKET,
+        mimeType,
+        extension: ext,
+        size: null,
+    });
 
-    const uploadUrl = await s3.getUploadPresignedUrl(path, {
+    const uploadUrl = await s3.getUploadPresignedUrl(file.path, {
         bucket: env.S3_BUCKET,
         contentType: mimeType,
         expiresInSeconds: 3600,
     });
 
     const expiresAt = Temporal.Now.instant().add({ hours: 1 }).epochMilliseconds;
-    const uploadToken = generateUploadToken(input.library_id, path, expiresAt);
-
-    const draftFileId = await db.transaction(async (tx) => {
-        const [newFile] = await tx
-            .insert(DbFile)
-            .values({
-                path,
-                bucket: env.S3_BUCKET,
-                mime_type: mimeType,
-                extension: ext,
-                size: 0,
-                delete_status: DeleteStatus.ACTIVE,
-            })
-            .returning();
-
-        const [newDraft] = await tx
-            .insert(DraftFile)
-            .values({
-                file_id: newFile.id,
-                library_id: input.library_id,
-                owner_id: auth.ownerId,
-                original_name: input.fileName,
-                status: DraftFileStatus.PENDING,
-            })
-            .returning();
-
-        return newDraft.id;
-    });
+    const uploadToken = generateUploadToken(input.library_id, file.id, file.path, expiresAt);
 
     return {
         url: uploadUrl,
-        path,
+        file_id: file.id,
+        path: file.path,
         bucket: env.S3_BUCKET,
         mime_type: mimeType,
         upload_token: uploadToken,
-        draft_file_id: draftFileId,
     };
 }
 
 export async function confirmDraftUpload(input: ConfirmDraftInput, auth: LibraryAuth) {
     await assertLibraryAccess(input.library_id, auth);
 
-    if (!verifyUploadToken(input.library_id, input.path, input.upload_token)) {
+    if (!verifyUploadToken(input.library_id, input.file_id, input.path, input.upload_token)) {
         throw new ImportError("INVALID_PARAMETER", "Invalid or expired upload token");
     }
 
     const fileExtension = getFileExtension(input.fileName) || "bin";
     const pathExtension = getFileExtension(input.path);
     const expectedMimeType = getMimeTypeByExt(fileExtension);
-    const expectedPathPrefix = `v2/l/${input.library_id.slice(-2)}/${input.library_id}/drafts/`;
 
     if (input.bucket !== env.S3_BUCKET) {
         throw new ImportError("INVALID_PARAMETER", "Draft upload bucket does not match the presigned upload");
     }
-    if (!input.path.startsWith(expectedPathPrefix) || pathExtension !== fileExtension) {
+    if (pathExtension !== fileExtension) {
         throw new ImportError("INVALID_PARAMETER", "Draft upload path does not match the selected file");
     }
     if (input.mime_type !== expectedMimeType) {
         throw new ImportError("INVALID_PARAMETER", "Draft MIME type does not match the selected file");
     }
 
-    const [draftRow] = await db
-        .select()
-        .from(DraftFile)
-        .where(and(eq(DraftFile.id, input.draft_file_id), eq(DraftFile.library_id, input.library_id)))
-        .limit(1);
-
-    if (!draftRow) {
-        throw new ImportError("NOT_FOUND", "Draft file not found");
+    const [fileRow] = await db.select().from(DbFile).where(eq(DbFile.id, input.file_id)).limit(1);
+    if (!fileRow || fileRow.path !== input.path || fileRow.bucket !== env.S3_BUCKET) {
+        throw new ImportError("INVALID_PARAMETER", "Draft file record does not match the presigned upload");
     }
-    if (draftRow.status !== DraftFileStatus.PENDING) {
-        throw new ImportError("CONFLICT", "Draft file is already confirmed or deleted");
+    if (fileRow.status !== FileStatus.PENDING) {
+        throw new ImportError("CONFLICT", "Draft upload is already confirmed or expired");
     }
 
-    return db.transaction(async (tx) => {
-        const [updatedFile] = await tx
-            .update(DbFile)
-            .set({ size: input.size })
-            .where(eq(DbFile.id, draftRow.file_id))
-            .returning();
+    const stat = await s3.stat(fileRow.path, { bucket: fileRow.bucket });
+    if (!stat) {
+        throw new ImportError("INVALID_PARAMETER", "Uploaded object does not exist in storage");
+    }
 
-        if (!updatedFile) {
-            throw new Error("Physical file record not found for draft file");
+    const uploadedFile = await markFileUploaded(db, fileRow.id, { size: stat.size });
+    if (!uploadedFile) {
+        throw new ImportError("CONFLICT", "Draft upload is already confirmed or expired");
+    }
+
+    try {
+        return await db.transaction(async (tx) => {
+            const activatedFile = await activateFile(tx, uploadedFile.id);
+            const [createdDraft] = await tx
+                .insert(DraftFile)
+                .values({
+                    file_id: activatedFile.id,
+                    library_id: input.library_id,
+                    owner_id: auth.ownerId,
+                    original_name: input.fileName,
+                    status: DraftFileStatus.DRAFT,
+                })
+                .returning();
+
+            return {
+                id: createdDraft!.id,
+                file_id: activatedFile.id,
+                name: createdDraft!.original_name,
+                size: activatedFile.size ?? 0,
+                mime_type: activatedFile.mime_type,
+                url: buildCdnUrl(activatedFile.bucket, activatedFile.path),
+                create_time: createdDraft!.create_time.toString(),
+            };
+        });
+    } catch (error) {
+        if (error instanceof FileActivationError) {
+            throw new ImportError("CONFLICT", "Draft upload was claimed or already confirmed");
         }
-
-        const [updatedDraft] = await tx
-            .update(DraftFile)
-            .set({
-                status: DraftFileStatus.DRAFT,
-                update_time: Temporal.Now.instant(),
-            })
-            .where(and(eq(DraftFile.id, draftRow.id), eq(DraftFile.status, DraftFileStatus.PENDING)))
-            .returning();
-
-        if (!updatedDraft) {
-            throw new Error("Draft file was modified or already confirmed by another request");
-        }
-
-        return {
-            id: updatedDraft.id,
-            file_id: updatedFile.id,
-            name: updatedDraft.original_name,
-            size: updatedFile.size ?? input.size,
-            mime_type: updatedFile.mime_type,
-            url: buildCdnUrl(updatedFile.bucket, updatedFile.path),
-            create_time: updatedDraft.create_time.toString(),
-        };
-    });
+        throw error;
+    }
 }
 
 export async function listDraftFiles(libraryId: string, auth: LibraryAuth) {
@@ -173,13 +153,7 @@ export async function listDraftFiles(libraryId: string, auth: LibraryAuth) {
         .select({ draft: DraftFile, file: DbFile })
         .from(DraftFile)
         .innerJoin(DbFile, eq(DraftFile.file_id, DbFile.id))
-        .where(
-            and(
-                eq(DraftFile.library_id, libraryId),
-                eq(DraftFile.status, DraftFileStatus.DRAFT),
-                eq(DbFile.delete_status, DeleteStatus.ACTIVE),
-            ),
-        )
+        .where(and(eq(DraftFile.library_id, libraryId), eq(DraftFile.status, DraftFileStatus.DRAFT), eq(DbFile.status, FileStatus.ACTIVE)))
         .orderBy(desc(DraftFile.create_time));
 
     return list.map((item) => ({

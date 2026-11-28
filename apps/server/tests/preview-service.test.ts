@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DeleteStatus, File as DbFile, Media, MediaPreview, MediaType, PreviewSize } from "@/db/schema";
+import { File as DbFile, FileStatus, Media, MediaPreview, MediaType, PreviewSize } from "@/db/schema";
 import { pickContentSource, planPreviews, previewSourceOf, previewsNeedWork, type PreviewState } from "@/features/media/preview";
 import { detectFormatStrategy } from "@/lib/utils/preview_renderer";
 import { PREVIEW_PROFILES, RECIPE_VERSION } from "@/lib/utils/preview_profiles";
@@ -8,7 +8,7 @@ import { readVvic } from "@/lib/utils/vvic";
 type FileRow = typeof DbFile.$inferSelect;
 
 const file = (id: string, extension = "jpg"): FileRow =>
-    ({ id, path: `p/${id}.${extension}`, bucket: "b", extension, delete_status: DeleteStatus.ACTIVE }) as FileRow;
+    ({ id, path: `p/${id}.${extension}`, bucket: "b", extension, status: FileStatus.ACTIVE }) as FileRow;
 
 const content = (fileId: string, kind: "IMAGE" | "VIDEO", extension?: string) => ({ kind, file: file(fileId, extension) });
 

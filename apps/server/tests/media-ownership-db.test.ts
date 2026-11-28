@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
 import * as v from "valibot";
 import {
@@ -6,6 +6,7 @@ import {
     AvStream,
     AvStreamType,
     File as DbFile,
+    FileStatus,
     JobQueue,
     Library,
     Media,
@@ -22,9 +23,12 @@ import { saveIngestMetadata } from "@/features/ingest/persistence";
 import { refreshMediaSyncStatus } from "@/features/media/composition";
 import { PostItemSchema } from "@/features/ingest/schema";
 import { changeType, deleteCaption, deleteOriginal, MediaEditError, removeCover, retrySource, setCover } from "@/features/media/edit";
+import { createPendingFile } from "@/features/media/storage";
 import { updateMediaInfo } from "@/features/media/update-info";
 import { PostService } from "@/features/post/post-service";
 import { db } from "@/global/db";
+import { env } from "@/global/env";
+import { s3 } from "@/global/s3";
 
 /**
  * Ownership of imported media and the editor's repairs (docs/failure_handling.zh-Hans.md, 8, 9.1): what the user
@@ -34,6 +38,7 @@ import { db } from "@/global/db";
 const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 
 let libraryId = crypto.randomUUID();
+const createdFileIds: string[] = [];
 
 afterEach(async () => {
     if (process.env.RUN_DB_TESTS !== "1") return;
@@ -42,6 +47,11 @@ afterEach(async () => {
     const posts = await db.select({ id: Post.id }).from(Post).where(eq(Post.library_id, libraryId));
     if (mediaIds.length > 0) {
         for (const table of [MediaOriginal, MediaCaption, MediaCover]) await db.delete(table).where(inArray(table.media_id, mediaIds));
+    }
+    if (createdFileIds.length > 0) {
+        await db.delete(AvFile).where(inArray(AvFile.file_id, createdFileIds));
+        await db.delete(DbFile).where(inArray(DbFile.id, createdFileIds));
+        createdFileIds.length = 0;
     }
     await db.delete(JobQueue).where(inArray(JobQueue.subject_id, [...mediaIds, ...posts.map((post) => post.id), libraryId]));
     await db.delete(Media).where(eq(Media.library_id, libraryId));
@@ -93,8 +103,16 @@ const keysOf = async (mediaId: string) => (await originalsOf(mediaId)).map((orig
 async function storedFile(mime: string, extension: string) {
     const [file] = await db
         .insert(DbFile)
-        .values({ path: `test/${crypto.randomUUID()}.${extension}`, bucket: "test", mime_type: mime, extension, size: 1 })
+        .values({
+            path: `test/${crypto.randomUUID()}.${extension}`,
+            bucket: "test",
+            mime_type: mime,
+            extension,
+            size: 1,
+            status: FileStatus.ACTIVE,
+        })
         .returning({ id: DbFile.id });
+    createdFileIds.push(file!.id);
     return file!.id;
 }
 
@@ -230,8 +248,26 @@ describe("media ownership", () => {
         await importPost(eid, video);
         expect(await coverOf(mediaId)).toBeUndefined();
 
-        const upload = { path: `test/${crypto.randomUUID()}.jpg`, bucket: "test", mime_type: "image/jpeg", extension: "jpg", size: 1 };
-        await setCover(await mediaOf(mediaId), upload);
+        const pending = await createPendingFile(db, {
+            bucket: env.S3_BUCKET,
+            mimeType: "image/jpeg",
+            extension: "jpg",
+            size: null,
+        });
+        createdFileIds.push(pending.id);
+        const statSpy = spyOn(s3, "stat").mockResolvedValue({ size: 1 });
+        try {
+            await setCover(await mediaOf(mediaId), {
+                file_id: pending.id,
+                path: pending.path,
+                bucket: pending.bucket,
+                mime_type: pending.mime_type,
+                extension: pending.extension!,
+                size: 1,
+            });
+        } finally {
+            statSpy.mockRestore();
+        }
         await importPost(eid, { ...video, cover: "cover_v2" });
         expect(await coverOf(mediaId)).toMatchObject({ source_key: null, status: SyncStatus.COMPLETED });
     });

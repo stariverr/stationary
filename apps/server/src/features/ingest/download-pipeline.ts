@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { DeleteStatus, File, Media, MediaCaption, MediaCover, MediaOriginal, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
-import { db, type DbClient, type Transaction } from "@/global/db";
+import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
+import { db, type Transaction } from "@/global/db";
 import { env } from "@/global/env";
 import { convertToVtt, makeDefaultCaption, storeVtt } from "@/features/media/captions";
 import { lockPosts, refreshMediaSyncStatus } from "@/features/media/composition";
@@ -9,7 +9,7 @@ import { completeOriginal, kindOfProbe } from "@/features/media/originals";
 import { probeOriginal } from "@/features/media/probe";
 import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
 import { mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources, retryableKinds } from "@/features/media/source-rows";
-import { mediaStoragePath } from "@/features/media/storage";
+import { activateFile, createPendingFile, markFileUploaded } from "@/features/media/storage";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { ReconcileContext, ReconcileResult, SubjectPipelineHandler } from "@/infra/queue/types";
@@ -43,46 +43,6 @@ function pendingSource(table: SourceTable): SQL {
 
 /** How long to wait before trying a source that answered 403 once more: CDNs also refuse for a moment. */
 const FORBIDDEN_RETRY_DELAY_MS = 3_000;
-
-/** Objects are named after the source key, so a new source never overwrites a file a CDN may still serve. */
-const keyName = (sourceKey: string) => new Bun.CryptoHasher("sha256").update(sourceKey).digest("hex").slice(0, 16);
-
-/** Inserts the file at `path`, or revives the row a previous download of the same object left there. */
-async function upsertFile(
-    client: DbClient,
-    values: {
-        path: string;
-        mime_type: string;
-        extension: string;
-        size: number | null;
-    },
-) {
-    const [file] = await client
-        .insert(File)
-        .values({ ...values, bucket: env.S3_BUCKET })
-        .onConflictDoUpdate({
-            target: File.path,
-            set: {
-                mime_type: values.mime_type,
-                extension: values.extension,
-                size: values.size,
-                delete_status: DeleteStatus.ACTIVE,
-                delete_time: null,
-            },
-        })
-        .returning();
-    return file!;
-}
-
-async function softDeleteFile(client: DbClient, fileId: string) {
-    await client
-        .update(File)
-        .set({
-            delete_status: DeleteStatus.DELETED,
-            delete_time: Temporal.Now.instant(),
-        })
-        .where(and(eq(File.id, fileId), eq(File.delete_status, DeleteStatus.ACTIVE)));
-}
 
 /** Opens a source; a 403 is tried once more after a short pause, as a CDN may refuse for a moment. */
 async function openSource(url: string, signal: AbortSignal): Promise<Response | null> {
@@ -119,10 +79,10 @@ function watchSource(body: ReadableStream<Uint8Array>) {
 }
 
 /**
- * Downloads a source into storage under `media`, as `<prefix>_<key>.<ext>`, and records its file. A refusal keeps its
- * status and a source that cannot be reached or breaks off is a SourceTransferError; storage errors stay as they are.
+ * Downloads a source into storage under an immutable v3 key and leaves its File row in `UPLOADED`. A refusal keeps
+ * its status and a source that cannot be reached or breaks off is a SourceTransferError; storage errors stay as they are.
  */
-async function fetchSource(ctx: ReconcileContext, media: MediaRow, source: SourceRow, prefix: string) {
+async function fetchSource(ctx: ReconcileContext, source: SourceRow) {
     const sourceUrl = source.source_url!;
     let response: Response | null;
     try {
@@ -136,33 +96,34 @@ async function fetchSource(ctx: ReconcileContext, media: MediaRow, source: Sourc
     const contentType = response.headers.get("Content-Type") || "application/octet-stream";
     const size = getBodyLength(response) ?? null;
     const ext = getExtensionFromContentType(contentType, sourceUrl);
-    const path = mediaStoragePath(media, `${prefix}_${keyName(source.source_key!)}.${ext}`);
+    const pending = await createPendingFile(db, {
+        bucket: env.S3_BUCKET,
+        mimeType: contentType,
+        extension: ext,
+        size,
+    });
     const body = watchSource(response.body);
     try {
-        await uploadToS3(path, body.stream, contentType, env.S3_BUCKET, size ?? undefined, ctx.signal);
+        await uploadToS3(pending.path, body.stream, contentType, env.S3_BUCKET, size ?? undefined, ctx.signal);
     } catch (error) {
         if (!ctx.signal.aborted && body.error !== undefined) throw new SourceTransferError(body.error);
         throw error;
     }
     ctx.signal.throwIfAborted();
-    return upsertFile(db, { path, mime_type: contentType, extension: ext, size });
+    const uploaded = await markFileUploaded(db, pending.id);
+    if (!uploaded) throw new Error(`File ${pending.id} left PENDING before download finished`);
+    return uploaded;
 }
 
 /**
  * Downloads and probes one original, then completes it unless the import replaced or removed it meanwhile. An original
- * that is not the kind the import declared is not admitted: its file goes and nothing of its probe is kept.
+ * that is not the kind the import declared is not admitted: its file stays UPLOADED for orphan cleanup and nothing of its probe is kept.
  */
 async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original: OriginalRow): Promise<void> {
-    const file = await fetchSource(ctx, media, original, "original");
-    let probe;
-    try {
-        probe = await probeOriginal(file);
-        const probed = kindOfProbe(probe);
-        if (probed !== original.declared_kind) throw new KindMismatchError(original.declared_kind!, probed);
-    } catch (error) {
-        await softDeleteFile(db, file.id);
-        throw error;
-    }
+    const file = await fetchSource(ctx, original);
+    const probe = await probeOriginal(file);
+    const probed = kindOfProbe(probe);
+    if (probed !== original.declared_kind) throw new KindMismatchError(original.declared_kind!, probed);
 
     await db.transaction(async (tx) => {
         await lockPosts(tx, { mediaIds: [media.id] });
@@ -171,7 +132,8 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
             .from(MediaOriginal)
             .where(and(eq(MediaOriginal.id, original.id), eq(MediaOriginal.source_key, original.source_key!)))
             .for("update");
-        if (!current) return softDeleteFile(tx, file.id);
+        if (!current) return;
+        await activateFile(tx, file.id);
         await completeOriginal(tx, media, original.id, file.id, probe, ctx.priority);
         await refreshMediaSyncStatus(tx, [media.id]);
         await ctx.fence(tx);
@@ -180,14 +142,8 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
 
 /** Downloads one caption and converts it to WebVTT, keeping the downloaded file as its source. */
 async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: CaptionRow): Promise<void> {
-    const file = await fetchSource(ctx, media, caption, "caption_source");
-    let vtt: Uint8Array;
-    try {
-        vtt = await convertToVtt(file);
-    } catch (error) {
-        await softDeleteFile(db, file.id);
-        throw error;
-    }
+    const file = await fetchSource(ctx, caption);
+    const vtt = await convertToVtt(file);
 
     await db.transaction(async (tx) => {
         await lockPosts(tx, { mediaIds: [media.id] });
@@ -196,8 +152,9 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
             .from(MediaCaption)
             .where(and(eq(MediaCaption.id, caption.id), eq(MediaCaption.source_key, caption.source_key!)))
             .for("update");
-        if (!current) return softDeleteFile(tx, file.id);
-        const vttFileId = await storeVtt(tx, media, keyName(caption.source_key!), vtt);
+        if (!current) return;
+        await activateFile(tx, file.id);
+        const vttFileId = await storeVtt(tx, vtt);
         await tx
             .update(MediaCaption)
             .set({
@@ -216,14 +173,20 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
 }
 
 /**
- * Downloads the imported cover into storage and completes it, unless the import replaced its source meanwhile. The
- * object is named after its source URL, so a new cover never overwrites one a CDN may still serve.
+ * Downloads the imported cover into storage and completes it, unless the import replaced its source meanwhile.
  */
 async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: CoverRow): Promise<void> {
-    const file = await fetchSource(ctx, media, cover, "cover");
+    const file = await fetchSource(ctx, cover);
     await db.transaction(async (tx) => {
         await lockPosts(tx, { mediaIds: [media.id] });
-        const completed = await tx
+        const [current] = await tx
+            .select({ id: MediaCover.id })
+            .from(MediaCover)
+            .where(and(eq(MediaCover.id, cover.id), eq(MediaCover.source_key, cover.source_key!)))
+            .for("update");
+        if (!current) return;
+        await activateFile(tx, file.id);
+        await tx
             .update(MediaCover)
             .set({
                 file_id: file.id,
@@ -231,9 +194,7 @@ async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: Cove
                 ...NO_SOURCE_ERROR,
                 update_time: Temporal.Now.instant(),
             })
-            .where(and(eq(MediaCover.id, cover.id), eq(MediaCover.source_key, cover.source_key!)))
-            .returning({ id: MediaCover.id });
-        if (completed.length === 0) return softDeleteFile(tx, file.id);
+            .where(eq(MediaCover.id, current.id));
         await refreshMediaSyncStatus(tx, [media.id]);
         await ctx.fence(tx);
         await markChanged(tx, Aspect.MEDIA_COVER, [media.id], ctx.priority);

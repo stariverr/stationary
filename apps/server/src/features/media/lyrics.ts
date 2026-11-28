@@ -4,25 +4,26 @@
  */
 import { and, eq, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
-import { AssetOrigin, DeleteStatus, File as DbFile, LyricsTiming, MediaLyrics, SyncStatus } from "@/db/schema";
+import { AssetOrigin, LyricsTiming, MediaLyrics, SyncStatus } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { env } from "@/global/env";
-import { s3 } from "@/global/s3";
 import type { EmbeddedLyrics } from "./probe";
-import { mediaStoragePath } from "./storage";
+import { activateFile, softDeleteFiles, uploadNewFile } from "./storage";
 
-/** Stores an LRC file of a media and returns its file. */
-async function storeLrc(client: DbClient, media: { id: string; post_id: string | null }, lyricsId: string, lrc: string): Promise<string> {
+/** Stores an LRC file of a media and activates it in `client`. */
+async function storeLrc(client: DbClient, lrc: string): Promise<string> {
     const bytes = new TextEncoder().encode(lrc);
-    const path = mediaStoragePath(media, `lyrics_${lyricsId}.lrc`);
     // The charset matters: clients that decode by Content-Type would read UTF-8 as Latin-1 without it.
-    await s3.write(path, bytes, { bucket: env.S3_BUCKET, type: "text/plain; charset=utf-8", contentLength: bytes.byteLength });
-    const [file] = await client
-        .insert(DbFile)
-        .values({ path, bucket: env.S3_BUCKET, mime_type: "text/plain", extension: "lrc", size: bytes.byteLength })
-        .onConflictDoUpdate({ target: DbFile.path, set: { size: bytes.byteLength, delete_status: DeleteStatus.ACTIVE, delete_time: null } })
-        .returning({ id: DbFile.id });
-    return file!.id;
+    const uploaded = await uploadNewFile({
+        data: bytes,
+        bucket: env.S3_BUCKET,
+        mimeType: "text/plain",
+        contentType: "text/plain; charset=utf-8",
+        extension: "lrc",
+        size: bytes.byteLength,
+    });
+    await activateFile(client, uploaded.id);
+    return uploaded.id;
 }
 
 /**
@@ -43,7 +44,7 @@ export async function insertEmbeddedLyrics(
         .limit(1);
     for (const [index, item] of lyrics.entries()) {
         const id = uuidv7();
-        const lrcFileId = await storeLrc(client, media, id, `${item.text}\n`);
+        const lrcFileId = await storeLrc(client, `${item.text}\n`);
         await client.insert(MediaLyrics).values({
             id,
             media_id: media.id,
@@ -66,10 +67,8 @@ export async function deleteEmbeddedLyrics(client: DbClient, originalIds: readon
         .delete(MediaLyrics)
         .where(inArray(MediaLyrics.original_id, [...originalIds]))
         .returning({ lrc: MediaLyrics.lrc_file_id });
-    const fileIds = lyrics.flatMap((item) => (item.lrc ? [item.lrc] : []));
-    if (fileIds.length === 0) return;
-    await client
-        .update(DbFile)
-        .set({ delete_status: DeleteStatus.DELETED, delete_time: Temporal.Now.instant() })
-        .where(and(inArray(DbFile.id, fileIds), eq(DbFile.delete_status, DeleteStatus.ACTIVE)));
+    await softDeleteFiles(
+        client,
+        lyrics.map((item) => item.lrc),
+    );
 }

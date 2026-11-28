@@ -124,13 +124,13 @@ export function useUploadDraftFile() {
         try {
             queueItem.status = "uploading";
             const presignRes = await api<
-                ApiResponse<{ url: string; path: string; bucket: string; mime_type: string; upload_token: string; draft_file_id: string }>
+                ApiResponse<{ url: string; file_id: string; path: string; bucket: string; mime_type: string; upload_token: string }>
             >("/import/draft/presign", {
                 method: "POST",
                 body: { library_id: libraryId, fileName: file.name },
             });
             if (!presignRes?.data) throw new Error("Failed to get presigned URL");
-            const { url, path, bucket, mime_type, upload_token, draft_file_id } = presignRes.data;
+            const { url, file_id, path, bucket, mime_type, upload_token } = presignRes.data;
 
             const metadata = await readMediaMetadata(file);
 
@@ -156,7 +156,7 @@ export function useUploadDraftFile() {
                 method: "POST",
                 body: {
                     library_id: libraryId,
-                    draft_file_id,
+                    file_id,
                     fileName: file.name,
                     path,
                     bucket,

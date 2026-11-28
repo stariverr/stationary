@@ -166,14 +166,28 @@ export const AccessRoleEnum = pgEnum("access_role", [AccessRole.VIEWER, AccessRo
 /** Soft delete status enum
  * - `ACTIVE`: Not deleted
  * - `DELETED`: Soft deleted, but affiliated records may still exist
- *
- * The database type still lists the retired `PURGED` value; nothing writes it.
  */
 export enum DeleteStatus {
     ACTIVE = "ACTIVE",
     DELETED = "DELETED",
 }
-export const DeleteStatusEnum = pgEnum("delete_status", [DeleteStatus.ACTIVE, DeleteStatus.DELETED, "PURGED"]);
+export const DeleteStatusEnum = pgEnum("delete_status", [DeleteStatus.ACTIVE, DeleteStatus.DELETED]);
+
+/** Physical file lifecycle status in S3. */
+export enum FileStatus {
+    PENDING = "PENDING",
+    UPLOADED = "UPLOADED",
+    ACTIVE = "ACTIVE",
+    DELETED = "DELETED",
+    PURGING = "PURGING",
+}
+export const FileStatusEnum = pgEnum("file_status", [
+    FileStatus.PENDING,
+    FileStatus.UPLOADED,
+    FileStatus.ACTIVE,
+    FileStatus.DELETED,
+    FileStatus.PURGING,
+]);
 
 export enum TagStatus {
     ACTIVE = "ACTIVE",
@@ -892,26 +906,30 @@ export const User = pgTable(
 );
 
 // Files (The physical assets in S3)
-export const File = pgTable("file", {
-    id: uuid("id")
-        .primaryKey()
-        .notNull()
-        .$defaultFn(() => uuidv7.generate()),
-    // TODO: determine nullability
-    hash: text("hash"), // SHA-256 for deduplication
-    // TODO: determine nullability
-    size: bigint("size", { mode: "number" }),
-    mime_type: text("mime_type").notNull(),
-    // TODO: determine nullability
-    extension: text("extension"),
-    path: text("path").notNull().unique(), // Path in bucket
-    bucket: text("bucket").notNull(),
-    create_time: temporal("create_time")
-        .default(sql`now()`)
-        .notNull(),
-    delete_status: DeleteStatusEnum("delete_status").default(DeleteStatus.ACTIVE).notNull(),
-    delete_time: temporal("delete_time"),
-});
+export const File = pgTable(
+    "file",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        // TODO: determine nullability
+        hash: text("hash"), // SHA-256 for deduplication
+        // TODO: determine nullability
+        size: bigint("size", { mode: "number" }),
+        mime_type: text("mime_type").notNull(),
+        // TODO: determine nullability
+        extension: text("extension"),
+        path: text("path").notNull().unique(), // Path in bucket
+        bucket: text("bucket").notNull(),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        status: FileStatusEnum("status").default(FileStatus.PENDING).notNull(),
+        delete_time: temporal("delete_time"),
+    },
+    (table) => [index("file_status_idx").on(table.status)],
+);
 
 // ==== Better Auth Tables: START ====
 
@@ -1236,17 +1254,11 @@ export const LibraryEmbeddingSpace = pgTable(
 // ==== AI & Search Tables: END ====
 
 export enum DraftFileStatus {
-    PENDING = "PENDING",
     DRAFT = "DRAFT",
     CONSUMED = "CONSUMED",
     DELETED = "DELETED",
 }
-export const DraftFileStatusEnum = pgEnum("draft_file_status", [
-    DraftFileStatus.PENDING,
-    DraftFileStatus.DRAFT,
-    DraftFileStatus.CONSUMED,
-    DraftFileStatus.DELETED,
-]);
+export const DraftFileStatusEnum = pgEnum("draft_file_status", [DraftFileStatus.DRAFT, DraftFileStatus.CONSUMED, DraftFileStatus.DELETED]);
 
 export const DraftFile = pgTable("draft_file", {
     id: uuid("id")
@@ -1264,8 +1276,6 @@ export const DraftFile = pgTable("draft_file", {
     update_time: temporal("update_time")
         .default(sql`now()`)
         .notNull(),
-    expire_time: temporal("expire_time"),
-    consume_time: temporal("consume_time"),
 });
 
 /**

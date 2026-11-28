@@ -152,7 +152,7 @@ class S3 {
         await s3Client.send(command, { abortSignal: options.signal });
     }
 
-    public async exists(key: string, options: { bucket: string; signal?: AbortSignal }): Promise<boolean> {
+    public async stat(key: string, options: { bucket: string; signal?: AbortSignal }): Promise<{ size: number } | null> {
         options.signal?.throwIfAborted();
         const path = key.startsWith("/") ? key.slice(1) : key;
         const command = new HeadObjectCommand({
@@ -160,14 +160,18 @@ class S3 {
             Key: path,
         });
         try {
-            await s3Client.send(command, { abortSignal: options.signal });
-            return true;
+            const response = await s3Client.send(command, { abortSignal: options.signal });
+            return { size: response.ContentLength ?? 0 };
         } catch (error) {
             if (error instanceof NotFound || (error instanceof Error && error.name === "NotFound")) {
-                return false;
+                return null;
             }
             throw error;
         }
+    }
+
+    public async exists(key: string, options: { bucket: string; signal?: AbortSignal }): Promise<boolean> {
+        return (await this.stat(key, options)) !== null;
     }
 }
 

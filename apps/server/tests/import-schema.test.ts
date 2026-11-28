@@ -19,7 +19,7 @@ describe("draft import schemas", () => {
     test("requires all upload confirmation fields", () => {
         const parsed = v.safeParse(ConfirmDraftSchema, {
             library_id: libraryId,
-            draft_file_id: draftFileId,
+            file_id: draftFileId,
             fileName: "cover.jpg",
         });
 

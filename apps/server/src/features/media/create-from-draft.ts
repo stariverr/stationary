@@ -115,12 +115,18 @@ export async function createMediaFromDraft({ tx, libraryId, prepared, sortOrder,
     });
 
     for (const original of prepared.originals) {
-        await insertUploadedOriginal(tx, media, await consumeDraftFile(tx, original.draftFileId, libraryId), original.probe, Priority.CHANGE);
+        await insertUploadedOriginal(
+            tx,
+            media,
+            await consumeDraftFile(tx, original.draftFileId, libraryId),
+            original.probe,
+            Priority.CHANGE,
+        );
     }
     if (draft.cover) await CoverService.setFile(tx, media, await consumeDraftFile(tx, draft.cover, libraryId), Priority.CHANGE);
     for (const caption of prepared.captions) {
         const sourceFileId = await consumeDraftFile(tx, caption.draftFileId, libraryId);
-        const vttFileId = await storeVtt(tx, media, caption.draftFileId, caption.vtt);
+        const vttFileId = await storeVtt(tx, caption.vtt);
         await insertUploadedCaption(tx, mediaId, { sourceFileId, vttFileId }, caption.declared);
     }
 

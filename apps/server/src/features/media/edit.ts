@@ -15,6 +15,7 @@ import {
     DraftFile,
     DraftFileStatus,
     File as DbFile,
+    FileStatus,
     Media,
     MediaCaption,
     MediaCover,
@@ -23,6 +24,8 @@ import {
     SyncStatus,
 } from "@/db/schema";
 import { db, type Transaction } from "@/global/db";
+import { env } from "@/global/env";
+import { s3 } from "@/global/s3";
 import { consumeDraftFile } from "@/features/import/draft-file";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -39,6 +42,7 @@ import {
 } from "./captions";
 import { lockPosts, refreshMediaSyncStatus } from "./composition";
 import { CoverNotAllowedError, CoverService, type UploadedCoverFile } from "./cover";
+import { FileActivationError, markFileUploaded } from "./storage";
 import {
     deleteOriginals,
     insertUploadedOriginal,
@@ -60,7 +64,7 @@ type MediaRow = typeof Media.$inferSelect;
 
 export class MediaEditError extends Error {
     constructor(
-        public readonly status: 400 | 404,
+        public readonly status: 400 | 404 | 409,
         message: string,
     ) {
         super(message);
@@ -244,7 +248,7 @@ export async function addCaption(media: MediaRow, draftFileId: string, declared:
             await deleteCaptions(tx, current.id, [replaced.id]);
         }
         const sourceFileId = await consumeDraftFile(tx, draftFileId, current.library_id);
-        const vttFileId = await storeVtt(tx, current, draftFileId, vtt);
+        const vttFileId = await storeVtt(tx, vtt);
         return insertUploadedCaption(tx, current.id, { sourceFileId, vttFileId }, { ...inherited, ...definedOnly(declared) });
     });
 }
@@ -294,12 +298,30 @@ async function coverKey(tx: Transaction, mediaId: string) {
 
 /** Sets the cover to an image the user uploaded; an imported cover it replaces is excluded. */
 export async function setCover(media: MediaRow, upload: UploadedCoverFile): Promise<void> {
+    if (!COVER_MEDIA_TYPES.has(media.type)) throw new MediaEditError(400, `${media.type} media cannot have a cover`);
+    if (upload.bucket !== env.S3_BUCKET) throw new MediaEditError(400, "Cover upload bucket does not match storage");
+
+    const [fileRow] = await db.select().from(DbFile).where(eq(DbFile.id, upload.file_id)).limit(1);
+    if (!fileRow || fileRow.path !== upload.path || fileRow.bucket !== env.S3_BUCKET) {
+        throw new MediaEditError(400, "Cover upload file does not match presigned record");
+    }
+    if (fileRow.status !== FileStatus.PENDING) {
+        throw new MediaEditError(409, "Cover upload is already confirmed or expired");
+    }
+
+    const stat = await s3.stat(fileRow.path, { bucket: fileRow.bucket });
+    if (!stat) throw new MediaEditError(400, "Uploaded cover object not found in storage");
+
+    const uploaded = await markFileUploaded(db, fileRow.id, { size: stat.size });
+    if (!uploaded) throw new MediaEditError(409, "Cover upload is already confirmed or expired");
+
     await editMedia(media.id, async (tx, current) => {
         const replaced = await coverKey(tx, current.id);
         try {
-            await CoverService.setUploaded(tx, current, upload, Priority.CHANGE);
+            await CoverService.setUploaded(tx, current, uploaded.id, Priority.CHANGE);
         } catch (error) {
             if (error instanceof CoverNotAllowedError) throw new MediaEditError(400, error.message);
+            if (error instanceof FileActivationError) throw new MediaEditError(409, "Cover upload was claimed or expired");
             throw error;
         }
         await excludeSources(tx, current.id, [{ kind: "cover", sourceKey: replaced?.source_key ?? null }]);

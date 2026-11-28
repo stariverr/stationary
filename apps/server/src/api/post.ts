@@ -8,6 +8,7 @@ import {
     Media,
     Post,
     File as DbFile,
+    FileStatus,
     DeleteStatus,
     PostSource,
     Author,
@@ -171,7 +172,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
         })
         .from(Post)
         .leftJoin(Author, eq(Post.author_id, Author.id))
-        .leftJoin(DbFile, eq(Author.avatar_file_id, DbFile.id))
+        .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(and(activePostFilter, ...where))
         .orderBy(orderByExpr)
         .limit(pageSize)
@@ -332,7 +333,7 @@ router.get("/authors", requireAuth, validate("query", PostAuthorsQuerySchema), a
         })
         .from(Author)
         .innerJoin(Post, eq(Post.author_id, Author.id))
-        .leftJoin(DbFile, eq(Author.avatar_file_id, DbFile.id))
+        .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(and(...whereClause))
         .groupBy(Author.id, Author.nickname, Author.platform, Author.avatar_file_id, DbFile.bucket, DbFile.path)
         .orderBy(asc(Author.nickname))
@@ -387,7 +388,7 @@ router.get("/detail/:id", requireAuth, validate("param", PostDetailRequestPathPa
         })
         .from(Post)
         .leftJoin(Author, eq(Post.author_id, Author.id))
-        .leftJoin(authorAvatarFile, eq(Author.avatar_file_id, authorAvatarFile.id))
+        .leftJoin(authorAvatarFile, and(eq(Author.avatar_file_id, authorAvatarFile.id), eq(authorAvatarFile.status, FileStatus.ACTIVE)))
         .where(eq(Post.id, id))
         .limit(1);
 

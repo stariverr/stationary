@@ -15,6 +15,7 @@ import {
     DraftFile,
     ExternalApiToken,
     File as DbFile,
+    FileStatus,
     JobQueue,
     Library,
     Media,
@@ -98,7 +99,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
     const createDraft = async (libraryId: string, ownerId: string) => {
         const [file] = await db
             .insert(DbFile)
-            .values({ path: `tests/${crypto.randomUUID()}.png`, bucket: "test", mime_type: "image/png" })
+            .values({ path: `tests/${crypto.randomUUID()}.png`, bucket: "test", mime_type: "image/png", status: FileStatus.ACTIVE })
             .returning();
         fileIds.push(file.id);
         const [draft] = await db
@@ -151,7 +152,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
                 "POST",
                 {
                     library_id: id,
-                    draft_file_id: anyId,
+                    file_id: anyId,
                     fileName: "a.png",
                     path: "a.png",
                     bucket: "b",
@@ -185,7 +186,21 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
         [mediaRouter, `/${mediaId}/audio-tracks/018f0000-0000-7000-8000-000000000000/update`, "POST", { label: "x" }],
         [mediaRouter, `/${mediaId}/regenerate-previews`, "POST"],
         [mediaRouter, `/${mediaId}/cover/presign-upload`, "POST", { fileName: "cover.jpg" }],
-        [mediaRouter, `/${mediaId}/cover`, "POST", { file: { path: "p", bucket: "b", mime_type: "image/jpeg", extension: "jpg", size: 1 } }],
+        [
+            mediaRouter,
+            `/${mediaId}/cover`,
+            "POST",
+            {
+                file: {
+                    file_id: "018f0000-0000-7000-8000-000000000000",
+                    path: "p",
+                    bucket: "b",
+                    mime_type: "image/jpeg",
+                    extension: "jpg",
+                    size: 1,
+                },
+            },
+        ],
         [mediaRouter, `/${mediaId}/cover/delete`, "POST"],
         [tagRouter, "/update", "POST", { id: tagId, name: "stolen" }],
         [tagRouter, `/delete/${tagId}`, "POST"],

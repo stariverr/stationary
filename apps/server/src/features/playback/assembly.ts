@@ -7,8 +7,8 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import {
     AvStreamType,
-    DeleteStatus,
     File as DbFile,
+    FileStatus,
     Media,
     MediaCaption,
     MediaLyrics,
@@ -85,7 +85,13 @@ export interface MediaPlayback {
 }
 
 /** The sidx facts of a single-stream fMP4 original. */
-type SidxAvFile = AvFileRow & { init_size: number; index_offset: number; index_size: number; timescale: number; earliest_presentation_time: number };
+type SidxAvFile = AvFileRow & {
+    init_size: number;
+    index_offset: number;
+    index_size: number;
+    timescale: number;
+    earliest_presentation_time: number;
+};
 
 /**
  * Where a manifest gets a stream's segments (7, step 4): byte ranges of a single-stream fMP4 original with a sidx,
@@ -149,8 +155,7 @@ function assemble(
     // 8.1: a manifest is offered when direct play cannot give a client everything: several originals, several audio
     // tracks, or captions (which an external player can only get from a manifest). It needs the video stream; audio
     // streams that cannot go in (16) are left out.
-    const needsManifest =
-        media.type !== MediaType.LIVE_PHOTO && (completed.length > 1 || audio.length > 1 || captions.length > 0);
+    const needsManifest = media.type !== MediaType.LIVE_PHOTO && (completed.length > 1 || audio.length > 1 || captions.length > 0);
     let manifest: AssembledPlayback["manifest"] = null;
     if (needsManifest) {
         const video = videoStream ? manifestSource(main, videoStream) : null;
@@ -207,13 +212,13 @@ export async function assemblePlayback(mediaIds: readonly string[]): Promise<Map
         db
             .select({ caption: MediaCaption, file: DbFile })
             .from(MediaCaption)
-            .innerJoin(DbFile, and(eq(DbFile.id, MediaCaption.vtt_file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+            .innerJoin(DbFile, and(eq(DbFile.id, MediaCaption.vtt_file_id), eq(DbFile.status, FileStatus.ACTIVE)))
             .where(and(inArray(MediaCaption.media_id, ids), eq(MediaCaption.status, SyncStatus.COMPLETED)))
             .orderBy(asc(MediaCaption.create_time)),
         db
             .select({ lyrics: MediaLyrics, file: DbFile })
             .from(MediaLyrics)
-            .innerJoin(DbFile, and(eq(DbFile.id, MediaLyrics.lrc_file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+            .innerJoin(DbFile, and(eq(DbFile.id, MediaLyrics.lrc_file_id), eq(DbFile.status, FileStatus.ACTIVE)))
             .where(and(inArray(MediaLyrics.media_id, ids), eq(MediaLyrics.status, SyncStatus.COMPLETED)))
             .orderBy(asc(MediaLyrics.create_time), asc(MediaLyrics.id)),
     ]);

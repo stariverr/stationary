@@ -1,14 +1,14 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { DeleteStatus, File as DbFile, Media, MediaCover, MediaPreview, MediaType, PreviewSize, SyncStatus } from "@/db/schema";
+import { DeleteStatus, File as DbFile, FileStatus, Media, MediaCover, MediaPreview, MediaType, PreviewSize, SyncStatus } from "@/db/schema";
 import { db, type DbClient, type Transaction } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
 import { buildCdnUrl } from "@/lib/utils/cdn";
-import { uploadToS3 } from "@/lib/utils/media";
 import { renderPreview, type PreparedPreviewSource } from "@/lib/utils/preview_renderer";
 import { RECIPE_VERSION } from "@/lib/utils/preview_profiles";
 import { COVER_MEDIA_TYPES } from "@/lib/validation/media-composition";
 import { loadOriginalFiles, type OriginalFile } from "./originals";
+import { activateFile, softDeleteFiles, uploadNewFile } from "./storage";
 
 export const PREVIEW_SIZES = [PreviewSize.SMALL, PreviewSize.MEDIUM, PreviewSize.LARGE] as const;
 
@@ -86,7 +86,7 @@ export async function loadPreviewStates(client: DbClient, mediaIds: readonly str
         client
             .select({ mediaId: MediaCover.media_id, file: { id: DbFile.id, path: DbFile.path, bucket: DbFile.bucket } })
             .from(MediaCover)
-            .innerJoin(DbFile, and(eq(DbFile.id, MediaCover.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+            .innerJoin(DbFile, and(eq(DbFile.id, MediaCover.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
             .where(and(inArray(MediaCover.media_id, ids), eq(MediaCover.status, SyncStatus.COMPLETED))),
         loadOriginalFiles(client, ids),
         client
@@ -107,7 +107,7 @@ export async function loadPreviewStates(client: DbClient, mediaIds: readonly str
             ? await client
                   .select({ id: DbFile.id })
                   .from(DbFile)
-                  .where(and(inArray(DbFile.id, previewFileIds), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+                  .where(and(inArray(DbFile.id, previewFileIds), eq(DbFile.status, FileStatus.ACTIVE)))
             : [];
     const activePreviewFileIds = new Set(activePreviewFiles.map((file) => file.id));
 
@@ -147,18 +147,9 @@ export function previewsNeedWork(state: PreviewState, skipFailed: boolean): bool
     return state.source ? planPreviews(state, skipFailed).length > 0 : state.previews.length > 0;
 }
 
-/** Soft deletes the files of the given previews that are not reused by the rows replacing them. */
-async function deleteFiles(tx: DbClient, fileIds: readonly string[]): Promise<void> {
-    if (fileIds.length === 0) return;
-    await tx
-        .update(DbFile)
-        .set({ delete_status: DeleteStatus.DELETED, delete_time: Temporal.Now.instant() })
-        .where(and(inArray(DbFile.id, [...fileIds]), eq(DbFile.delete_status, DeleteStatus.ACTIVE)));
-}
-
 /**
  * Deletes the previews of `mediaIds` and soft deletes their files; returns whether any were deleted. Used when a media
- * has no preview source any more, and by an explicit regenerate (rendering the same source again reuses the path).
+ * has no preview source any more, and by an explicit regenerate.
  */
 export async function clearPreviews(client: DbClient, mediaIds: readonly string[]): Promise<boolean> {
     if (mediaIds.length === 0) return false;
@@ -166,9 +157,9 @@ export async function clearPreviews(client: DbClient, mediaIds: readonly string[
         .delete(MediaPreview)
         .where(inArray(MediaPreview.media_id, [...mediaIds]))
         .returning({ fileId: MediaPreview.file_id });
-    await deleteFiles(
+    await softDeleteFiles(
         client,
-        deleted.flatMap((row) => (row.fileId ? [row.fileId] : [])),
+        deleted.map((row) => row.fileId),
     );
     return deleted.length > 0;
 }
@@ -179,17 +170,10 @@ export async function clearLibraryPreviews(client: DbClient, libraryId: string):
         .delete(MediaPreview)
         .where(inArray(MediaPreview.media_id, client.select({ id: Media.id }).from(Media).where(eq(Media.library_id, libraryId))))
         .returning({ fileId: MediaPreview.file_id });
-    await deleteFiles(
+    await softDeleteFiles(
         client,
-        deleted.flatMap((row) => (row.fileId ? [row.fileId] : [])),
+        deleted.map((row) => row.fileId),
     );
-}
-
-function previewKey(media: PreviewState["media"], size: PreviewSize, sourceFileId: string): string {
-    const name = `preview/${size.toLowerCase()}/v${RECIPE_VERSION}-${sourceFileId}.avif`;
-    return media.post_id
-        ? `v2/p/${media.post_id.slice(-2)}/${media.post_id}/media_${media.id}/${name}`
-        : `v2/m/${media.id.slice(-2)}/${media.id}/${name}`;
 }
 
 /** Writes one preview row for `size` and soft deletes the file it replaces. */
@@ -209,7 +193,7 @@ async function upsertPreview(
         .insert(MediaPreview)
         .values({ media_id: mediaId, size, ...row })
         .onConflictDoUpdate({ target: [MediaPreview.media_id, MediaPreview.size], set: row });
-    if (existing?.fileId && existing.fileId !== values.file_id) await deleteFiles(tx, [existing.fileId]);
+    if (existing?.fileId && existing.fileId !== values.file_id) await softDeleteFiles(tx, [existing.fileId]);
 }
 
 export interface RenderPreviewParams {
@@ -239,31 +223,24 @@ export async function renderAndStorePreview({ state, size, signal, preparedSourc
           );
     signal?.throwIfAborted();
 
-    const key = previewKey(media, size, source.fileId);
-    await uploadToS3(key, rendered.buffer, "image/avif", env.S3_BUCKET, rendered.size, signal);
+    const uploaded = await uploadNewFile({
+        data: rendered.buffer,
+        bucket: env.S3_BUCKET,
+        mimeType: "image/avif",
+        extension: "avif",
+        size: rendered.size,
+        signal,
+    });
     signal?.throwIfAborted();
 
     return db.transaction(async (tx) => {
         const [current] = await loadPreviewStates(tx, [media.id]);
         if (current?.source?.fileId !== source.fileId) return false;
 
-        const [file] = await tx
-            .insert(DbFile)
-            .values({ path: key, mime_type: "image/avif", extension: "avif", bucket: env.S3_BUCKET, size: rendered.size })
-            .onConflictDoUpdate({
-                target: DbFile.path,
-                set: {
-                    mime_type: "image/avif",
-                    extension: "avif",
-                    size: rendered.size,
-                    delete_status: DeleteStatus.ACTIVE,
-                    delete_time: null,
-                },
-            })
-            .returning({ id: DbFile.id });
+        await activateFile(tx, uploaded.id);
         await upsertPreview(tx, media.id, size, {
             source_file_id: source.fileId,
-            file_id: file!.id,
+            file_id: uploaded.id,
             width: rendered.width,
             height: rendered.height,
             last_error: null,
@@ -315,7 +292,7 @@ export async function loadPreviewImages(mediaIds: readonly string[]): Promise<Ma
             file: DbFile,
         })
         .from(MediaPreview)
-        .innerJoin(DbFile, and(eq(DbFile.id, MediaPreview.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+        .innerJoin(DbFile, and(eq(DbFile.id, MediaPreview.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(inArray(MediaPreview.media_id, [...mediaIds]));
     for (const row of rows) {
         const images = result.get(row.mediaId);

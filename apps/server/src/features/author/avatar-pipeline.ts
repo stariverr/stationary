@@ -1,11 +1,11 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
-import { Author, DeleteStatus, File } from "@/db/schema";
+import { Author, DeleteStatus, File, FileStatus } from "@/db/schema";
+import { activateFile, copyToNewFile, softDeleteFiles, uploadNewFile, type FileRow } from "@/features/media/storage";
 import { db } from "@/global/db";
 import { env } from "@/global/env";
-import { s3 } from "@/global/s3";
 import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
-import { DownloadStatusError, downloadStream, getBodyLength, getExtensionFromContentType, uploadToS3 } from "@/lib/utils/media";
+import { DownloadStatusError, downloadStream, getBodyLength, getExtensionFromContentType } from "@/lib/utils/media";
 
 type AvatarSource = Pick<typeof Author.$inferSelect, "avatar_source_url" | "avatar_source_file_id">;
 
@@ -32,16 +32,6 @@ const failedAuthors = (libraryIds: readonly string[]) =>
 
 const activeAuthor = (authorId: string) => and(eq(Author.id, authorId), eq(Author.delete_status, DeleteStatus.ACTIVE));
 
-const avatarPath = (authorId: string, ext: string) => `v2/a/${authorId.slice(-2)}/${authorId}/original.${ext}`;
-
-interface StoredAvatar {
-    path: string;
-    bucket: string;
-    mimeType: string;
-    extension: string;
-    size: number | null;
-}
-
 /**
  * `avatar`: makes an author's avatar file come from its wanted source. Ingest sets a remote URL, which is downloaded;
  * moving a post to another library sets the source author's file, which is copied so each author owns its file.
@@ -53,24 +43,23 @@ export const avatarPipeline: SubjectPipelineHandler = {
         const origin = avatarOrigin(author);
         if (!origin || (author.avatar_file_id && author.avatar_origin === origin)) return { kind: "done" };
 
-        let stored: StoredAvatar;
+        let uploaded: FileRow;
         if (author.avatar_source_file_id) {
             const [source] = await db
                 .select()
                 .from(File)
-                .where(and(eq(File.id, author.avatar_source_file_id), eq(File.delete_status, DeleteStatus.ACTIVE)))
+                .where(and(eq(File.id, author.avatar_source_file_id), eq(File.status, FileStatus.ACTIVE)))
                 .limit(1);
             if (!source) return { kind: "rejected", error: "The avatar file to copy no longer exists" };
             const extension = source.extension || "bin";
-            const path = avatarPath(author.id, extension);
-            await s3.copy(source.path, path, { bucket: source.bucket, signal: ctx.signal });
-            stored = {
-                path,
+            uploaded = await copyToNewFile({
+                sourcePath: source.path,
                 bucket: source.bucket,
                 mimeType: source.mime_type || "application/octet-stream",
                 extension,
                 size: source.size,
-            };
+                signal: ctx.signal,
+            });
         } else {
             const url = author.avatar_source_url!;
             let response;
@@ -86,48 +75,47 @@ export const avatarPipeline: SubjectPipelineHandler = {
             const mimeType = response.headers.get("Content-Type") || "application/octet-stream";
             const size = getBodyLength(response) ?? null;
             const extension = getExtensionFromContentType(mimeType, url);
-            const path = avatarPath(author.id, extension);
-            await uploadToS3(path, response.body, mimeType, env.S3_BUCKET, size ?? undefined, ctx.signal);
-            stored = { path, bucket: env.S3_BUCKET, mimeType, extension, size };
+            uploaded = await uploadNewFile({
+                data: response.body,
+                bucket: env.S3_BUCKET,
+                mimeType,
+                extension,
+                size,
+                signal: ctx.signal,
+            });
         }
         ctx.signal.throwIfAborted();
 
         await db.transaction(async (tx) => {
-            const [file] = await tx
-                .insert(File)
-                .values({
-                    path: stored.path,
-                    mime_type: stored.mimeType,
-                    extension: stored.extension,
-                    bucket: stored.bucket,
-                    size: stored.size,
+            // Lock the author first: if it was deleted or its wanted source changed during download, leave the upload unactivated.
+            const [current] = await tx
+                .select({
+                    id: Author.id,
+                    avatar_file_id: Author.avatar_file_id,
+                    avatar_source_url: Author.avatar_source_url,
+                    avatar_source_file_id: Author.avatar_source_file_id,
                 })
-                .onConflictDoUpdate({
-                    target: File.path,
-                    set: {
-                        mime_type: stored.mimeType,
-                        extension: stored.extension,
-                        size: stored.size,
-                        delete_status: DeleteStatus.ACTIVE,
-                        delete_time: null,
-                    },
-                })
-                .returning({ id: File.id });
+                .from(Author)
+                .where(activeAuthor(author.id))
+                .for("update");
+            if (!current || avatarOrigin(current) !== origin) {
+                await ctx.fence(tx);
+                return;
+            }
+
+            await activateFile(tx, uploaded.id);
             await tx
                 .update(Author)
                 .set({
-                    avatar_file_id: file!.id,
+                    avatar_file_id: uploaded.id,
                     avatar_origin: origin,
                     avatar_error: null,
                     avatar_error_origin: null,
                     update_time: Temporal.Now.instant(),
                 })
-                .where(activeAuthor(author.id));
-            if (author.avatar_file_id && author.avatar_file_id !== file!.id) {
-                await tx
-                    .update(File)
-                    .set({ delete_status: DeleteStatus.DELETED, delete_time: Temporal.Now.instant() })
-                    .where(and(eq(File.id, author.avatar_file_id), eq(File.delete_status, DeleteStatus.ACTIVE)));
+                .where(eq(Author.id, current.id));
+            if (current.avatar_file_id && current.avatar_file_id !== uploaded.id) {
+                await softDeleteFiles(tx, [current.avatar_file_id]);
             }
             await ctx.fence(tx);
         });

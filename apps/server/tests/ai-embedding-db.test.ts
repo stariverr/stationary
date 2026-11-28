@@ -6,6 +6,7 @@ import {
     AssetSearchDocument,
     EntityType,
     File as DbFile,
+    FileStatus,
     JobQueue,
     SyncStatus,
     MediaOriginal,
@@ -840,6 +841,7 @@ describe("AI description (PostgreSQL + Redis)", () => {
             mime_type: "image/jpeg",
             path: `ai-enrich/${fileId}.jpg`,
             bucket: "test",
+            status: FileStatus.ACTIVE,
         });
         await db.insert(MediaOriginal).values({ media_id: mediaId, file_id: fileId, status: SyncStatus.COMPLETED });
         // AI reads the large preview, which is as unreadable as its source here.
@@ -849,6 +851,7 @@ describe("AI description (PostgreSQL + Redis)", () => {
             mime_type: "image/avif",
             path: `ai-enrich/${previewFileId}.avif`,
             bucket: "test",
+            status: FileStatus.ACTIVE,
         });
         await db.insert(MediaPreview).values({
             media_id: mediaId,

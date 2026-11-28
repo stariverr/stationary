@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { DeleteStatus, File as DbFile, MediaCover, MediaType, SyncStatus } from "@/db/schema";
+import { File as DbFile, FileStatus, MediaCover, MediaType, SyncStatus } from "@/db/schema";
 import { db, type DbClient } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -7,11 +7,13 @@ import { buildCdnUrl } from "@/lib/utils/cdn";
 import { COVER_MEDIA_TYPES } from "@/lib/validation/media-composition";
 import { clearPreviews } from "./preview";
 import { NO_SOURCE_ERROR, refreshSource } from "./source-rows";
+import { activateFile, softDeleteFiles } from "./storage";
 
 type CoverRow = typeof MediaCover.$inferSelect;
 type CoverSource = Pick<CoverRow, "status" | "last_error" | "error_kind">;
 
 export interface UploadedCoverFile {
+    file_id: string;
     path: string;
     bucket: string;
     mime_type: string;
@@ -26,14 +28,6 @@ export class CoverNotAllowedError extends Error {
     }
 }
 
-async function softDeleteFile(client: DbClient, fileId: string | null): Promise<void> {
-    if (!fileId) return;
-    await client
-        .update(DbFile)
-        .set({ delete_status: DeleteStatus.DELETED, delete_time: Temporal.Now.instant() })
-        .where(and(eq(DbFile.id, fileId), eq(DbFile.delete_status, DeleteStatus.ACTIVE)));
-}
-
 async function lockCover(client: DbClient, mediaId: string): Promise<CoverRow | undefined> {
     const [row] = await client.select().from(MediaCover).where(eq(MediaCover.media_id, mediaId)).for("update");
     return row;
@@ -43,7 +37,7 @@ async function lockCover(client: DbClient, mediaId: string): Promise<CoverRow | 
 async function deleteCover(client: DbClient, mediaId: string): Promise<boolean> {
     const [deleted] = await client.delete(MediaCover).where(eq(MediaCover.media_id, mediaId)).returning({ fileId: MediaCover.file_id });
     if (!deleted) return false;
-    await softDeleteFile(client, deleted.fileId);
+    await softDeleteFiles(client, [deleted.fileId]);
     return true;
 }
 
@@ -54,7 +48,10 @@ export async function deleteMediaImages(client: DbClient, mediaIds: readonly str
         .delete(MediaCover)
         .where(inArray(MediaCover.media_id, [...mediaIds]))
         .returning({ fileId: MediaCover.file_id });
-    for (const cover of covers) await softDeleteFile(client, cover.fileId);
+    await softDeleteFiles(
+        client,
+        covers.map((cover) => cover.fileId),
+    );
     await clearPreviews(client, mediaIds);
 }
 
@@ -79,24 +76,15 @@ export const CoverService = {
             .insert(MediaCover)
             .values({ media_id: media.id, ...values })
             .onConflictDoUpdate({ target: MediaCover.media_id, set: values });
-        if (existing?.file_id !== fileId) await softDeleteFile(client, existing?.file_id ?? null);
+        if (existing?.file_id !== fileId) await softDeleteFiles(client, [existing?.file_id]);
         await markChanged(client, Aspect.MEDIA_COVER, [media.id], priority);
     },
 
-    /** Sets the cover to a file the user uploaded through a presigned URL. */
-    async setUploaded(client: DbClient, media: { id: string; type: MediaType }, upload: UploadedCoverFile, priority: number): Promise<void> {
+    /** Activates an uploaded cover file inside the transaction and sets it as the media's cover. */
+    async setUploaded(client: DbClient, media: { id: string; type: MediaType }, fileId: string, priority: number): Promise<void> {
         if (!COVER_MEDIA_TYPES.has(media.type)) throw new CoverNotAllowedError(media.type);
-        const [file] = await client
-            .insert(DbFile)
-            .values({
-                path: upload.path,
-                bucket: upload.bucket,
-                mime_type: upload.mime_type,
-                extension: upload.extension,
-                size: upload.size,
-            })
-            .returning({ id: DbFile.id });
-        await CoverService.setFile(client, media, file!.id, priority);
+        await activateFile(client, fileId);
+        await CoverService.setFile(client, media, fileId, priority);
     },
 
     /** Removes the cover; previews fall back to the content. Returns whether the media had one. */
@@ -151,7 +139,7 @@ export const CoverService = {
             .values({ media_id: media.id, ...values })
             .onConflictDoUpdate({ target: MediaCover.media_id, set: values });
         if (existing?.file_id) {
-            await softDeleteFile(client, existing.file_id);
+            await softDeleteFiles(client, [existing.file_id]);
             // The old cover is gone until the new one arrives; previews fall back to the content meanwhile.
             await markChanged(client, Aspect.MEDIA_COVER, [media.id], priority);
         }
@@ -179,7 +167,7 @@ export const CoverService = {
         const rows = await db
             .select({ mediaId: MediaCover.media_id, bucket: DbFile.bucket, path: DbFile.path })
             .from(MediaCover)
-            .innerJoin(DbFile, and(eq(DbFile.id, MediaCover.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+            .innerJoin(DbFile, and(eq(DbFile.id, MediaCover.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
             .where(and(inArray(MediaCover.media_id, [...mediaIds]), eq(MediaCover.status, SyncStatus.COMPLETED)));
         return new Map(rows.map((row) => [row.mediaId, { url: buildCdnUrl(row.bucket, row.path) }]));
     },

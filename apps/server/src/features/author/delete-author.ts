@@ -1,5 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { Author, DeleteStatus, File, Post } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { Author, DeleteStatus, Post } from "@/db/schema";
+import { softDeleteFiles } from "@/features/media/storage";
 import { db } from "@/global/db";
 
 export async function deleteAuthor(authorId: string) {
@@ -23,13 +24,7 @@ export async function deleteAuthor(authorId: string) {
             .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
             .where(eq(Author.id, authorId));
 
-        const fileIds = [author.avatar_file_id, author.avatar_thumb_file_id].filter((fileId): fileId is string => Boolean(fileId));
-        if (fileIds.length > 0) {
-            await tx
-                .update(File)
-                .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime })
-                .where(and(inArray(File.id, fileIds), eq(File.delete_status, DeleteStatus.ACTIVE)));
-        }
+        await softDeleteFiles(tx, [author.avatar_file_id, author.avatar_thumb_file_id], deleteTime);
 
         await tx.update(Post).set({ author_id: null }).where(eq(Post.author_id, authorId));
 

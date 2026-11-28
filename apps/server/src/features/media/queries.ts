@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/global/db";
-import { DeleteStatus, File as DbFile, Media, MediaCaption, MediaType, Post } from "@/db/schema";
+import { File as DbFile, FileStatus, Media, MediaCaption, MediaType, Post } from "@/db/schema";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp } from "@/lib/utils/time";
 import { assemblePlayback } from "@/features/playback/assembly";
@@ -40,7 +40,7 @@ export const MediaService = {
                 db
                     .select({ caption: MediaCaption, file: DbFile })
                     .from(MediaCaption)
-                    .leftJoin(DbFile, and(eq(DbFile.id, MediaCaption.vtt_file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+                    .leftJoin(DbFile, and(eq(DbFile.id, MediaCaption.vtt_file_id), eq(DbFile.status, FileStatus.ACTIVE)))
                     .where(inArray(MediaCaption.media_id, mediaIds))
                     .orderBy(asc(MediaCaption.create_time)),
                 loadMainErrorKinds(db, mediaIds),

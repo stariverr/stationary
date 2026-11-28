@@ -4,7 +4,7 @@
  * stale) and in memory in front of it; segments are generated per request from byte ranges of the original.
  */
 import { and, eq } from "drizzle-orm";
-import { AvFile, AvStream, DeleteStatus, File as DbFile, MediaOriginal, SyncStatus } from "@/db/schema";
+import { AvFile, AvStream, File as DbFile, FileStatus, MediaOriginal, SyncStatus } from "@/db/schema";
 import { db } from "@/global/db";
 import { kv } from "@/global/kv";
 import { s3 } from "@/global/s3";
@@ -68,7 +68,7 @@ async function streamOfMedia(mediaId: string, streamId: string) {
         .from(AvStream)
         .innerJoin(AvFile, eq(AvFile.id, AvStream.av_file_id))
         .innerJoin(MediaOriginal, and(eq(MediaOriginal.file_id, AvFile.file_id), eq(MediaOriginal.status, SyncStatus.COMPLETED)))
-        .innerJoin(DbFile, and(eq(DbFile.id, AvFile.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+        .innerJoin(DbFile, and(eq(DbFile.id, AvFile.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(and(eq(AvStream.id, streamId), eq(MediaOriginal.media_id, mediaId)))
         .limit(1);
     return row && isPackageableContainer(row.container) ? row : null;

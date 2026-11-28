@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { DeleteStatus, File as DbFile, MediaPreview, PreviewSize } from "@/db/schema";
+import { File as DbFile, FileStatus, MediaPreview, PreviewSize } from "@/db/schema";
 import { db } from "@/global/db";
 import { isQueued } from "@/infra/queue/store";
 import { s3, S3ObjectTooLargeError } from "@/global/s3";
@@ -49,7 +49,7 @@ export async function loadAiImageSources(mediaIds: readonly string[]): Promise<M
             source: { id: sourceFile.id, hash: sourceFile.hash },
         })
         .from(MediaPreview)
-        .innerJoin(DbFile, and(eq(DbFile.id, MediaPreview.file_id), eq(DbFile.delete_status, DeleteStatus.ACTIVE)))
+        .innerJoin(DbFile, and(eq(DbFile.id, MediaPreview.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
         .innerJoin(sourceFile, eq(sourceFile.id, MediaPreview.source_file_id))
         .where(and(inArray(MediaPreview.media_id, [...mediaIds]), isNotNull(MediaPreview.width), isNotNull(MediaPreview.height)));
 

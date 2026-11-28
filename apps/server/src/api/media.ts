@@ -23,7 +23,6 @@ import { containsPattern } from "@/lib/utils/like";
 import { AuthEnv, ownedLibrary, requireAuth } from "@/lib/auth/middleware";
 import { verifyMediaSignature } from "@/lib/utils/media-signer";
 import { MediaService } from "@/features/media/queries";
-import { v7 as uuidv7 } from "uuid";
 import { env } from "@/global/env";
 import { CoverService } from "@/features/media/cover";
 import { clearPreviews, loadPreviewImages, NO_PREVIEWS } from "@/features/media/preview";
@@ -47,7 +46,7 @@ import {
 } from "@/features/media/edit";
 import { loadOriginalStates } from "@/features/media/originals";
 import { loadMainErrorKinds } from "@/features/media/source-rows";
-import { mediaStoragePath } from "@/features/media/storage";
+import { createPendingFile } from "@/features/media/storage";
 import { buildMediaDashManifest, buildMediaHlsMaster, buildMediaHlsRendition } from "@/features/playback/manifests";
 import { readPackagedPart } from "@/features/playback/packaging";
 import { deleteMedia, restoreMedia, trashMedia } from "@/features/media/lifecycle";
@@ -425,16 +424,35 @@ router.post(
         }
 
         const ext = getFileExtension(fileName) || "bin";
-        const path = mediaStoragePath(media, `cover_${uuidv7()}.${ext}`);
         const mimeType = getMimeTypeByExt(ext);
-        const url = await s3.getUploadPresignedUrl(path, { bucket: env.S3_BUCKET, contentType: mimeType, expiresInSeconds: 3600 });
+        const file = await createPendingFile(db, {
+            bucket: env.S3_BUCKET,
+            mimeType,
+            extension: ext,
+            size: null,
+        });
+        const url = await s3.getUploadPresignedUrl(file.path, {
+            bucket: env.S3_BUCKET,
+            contentType: mimeType,
+            expiresInSeconds: 3600,
+        });
 
-        return c.json(success(Code.SUCCESS, { url, path, bucket: env.S3_BUCKET, mime_type: mimeType, extension: ext }));
+        return c.json(
+            success(Code.SUCCESS, {
+                url,
+                file_id: file.id,
+                path: file.path,
+                bucket: env.S3_BUCKET,
+                mime_type: mimeType,
+                extension: ext,
+            }),
+        );
     },
 );
 
 const SetCoverSchema = v.object({
     file: v.object({
+        file_id: v.pipe(v.string(), v.uuid()),
         path: v.pipe(v.string(), v.nonEmpty()),
         bucket: v.pipe(v.string(), v.nonEmpty()),
         mime_type: v.pipe(v.string(), v.nonEmpty()),
@@ -674,7 +692,8 @@ const StreamParamSchema = v.object({
 
 function editErrorResponse(c: Context, cause: unknown) {
     if (!(cause instanceof MediaEditError)) throw cause;
-    return c.json(error(cause.status === 404 ? Code.NOT_FOUND : Code.INVALID_PARAMETER, cause.message), cause.status);
+    const code = cause.status === 404 ? Code.NOT_FOUND : cause.status === 409 ? Code.ALREADY_EXISTS : Code.INVALID_PARAMETER;
+    return c.json(error(code, cause.message), cause.status);
 }
 
 /** A short-lived link that downloads an original under the media's title. */

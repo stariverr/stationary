@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, test } from "bun:test";
-import { DraftFileStatus, MediaType, DeleteStatus } from "../src/db/schema";
+import { DraftFileStatus, MediaType, FileStatus } from "../src/db/schema";
 import { compositionError, draftStructureError, validateDraftMediaGroups, type MediaDraft } from "../src/lib/validation/media-composition";
 import { PostItemSchema } from "../src/features/ingest/schema";
 import { consumeDraftFile, deleteDraftFile, DraftFileUnavailableError } from "../src/features/import/draft-file";
@@ -224,7 +224,7 @@ describe("draft file atomic transitions", () => {
 
         await expect(deleteDraftFile(tx as never, draftId, libraryId)).resolves.toBe(true);
         expect(updates[0]?.status).toBe(DraftFileStatus.DELETED);
-        expect(updates[1]?.delete_status).toBe(DeleteStatus.DELETED);
+        expect(updates[1]?.status).toBe(FileStatus.DELETED);
     });
 
     test("does not delete the physical File after losing the draft transition race", async () => {

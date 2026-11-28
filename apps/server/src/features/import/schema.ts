@@ -8,7 +8,7 @@ export const PresignDraftSchema = v.object({
 
 export const ConfirmDraftSchema = v.object({
     library_id: v.pipe(v.string(), v.uuid()),
-    draft_file_id: v.pipe(v.string(), v.uuid()),
+    file_id: v.pipe(v.string(), v.uuid()),
     fileName: v.pipe(v.string(), v.nonEmpty("fileName is required")),
     path: v.pipe(v.string(), v.nonEmpty()),
     bucket: v.pipe(v.string(), v.nonEmpty()),
