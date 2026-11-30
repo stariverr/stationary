@@ -26,20 +26,22 @@ import { AI_MODEL_CATEGORIES, EMBEDDING_DIMENSIONS } from "@/features/ai/model-s
 
 const uuidv7 = { generate: createUuidV7 };
 
+/**
+ * A `timestamptz` column read and written as text, so its microseconds survive the round trip. Drizzle's node-postgres
+ * session hands timestamptz over as PostgreSQL's text (`2026-11-27 06:47:20.735919+00`) and nested relations as JSON
+ * (`2026-11-27T06:47:20.735919+00:00`); `Temporal.Instant.from` reads both.
+ */
 export const temporal = customType<{
     data: Temporal.Instant;
-    driverData: string; // 👈 改为 string，利用 ISO 8601 字符串保留微秒精度
+    driverData: string;
 }>({
     dataType() {
         return "timestamptz";
     },
-    fromDriver(value: unknown) {
-        // 驱动返回的可能是 Date 对象或 string，统一转成 ISO 字符串让 Temporal 解析
-        const isoString = value instanceof Date ? value.toISOString() : String(value);
-        return Temporal.Instant.from(isoString);
+    fromDriver(value: string) {
+        return Temporal.Instant.from(value);
     },
     toDriver(value: Temporal.Instant) {
-        // 直接输出带高精度的 ISO 字符串：'2026-05-24T14:28:08.564888Z'
         return value.toString();
     },
 });
