@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { avatarOrigin } from "@/features/author/avatar-pipeline";
 import { refreshMediaSyncStatus, refreshPostSyncStatus } from "@/features/media/composition";
 import { releaseMediaAssets } from "@/features/media/release";
+import { renumberPostMedia } from "@/features/media/sort-order";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
@@ -179,7 +180,8 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
                     title: mediaData.title || "",
                     description: mediaData.description || "",
                     type: mediaData.type,
-                    sort_order: index,
+                    // Below every order in use; renumberPostMedia below gives the final one.
+                    sort_order: -(index + 1),
                     published_time: fallbackPublishedTime,
                     sync_status: SyncStatus.PENDING,
                     update_time: Temporal.Now.instant(),
@@ -202,7 +204,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
                     },
                     edited,
                 ),
-                sort_order: index,
                 update_time: Temporal.Now.instant(),
                 // Importing a media from the recycle bin restores it.
                 recycle_time: null,
@@ -220,6 +221,8 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
 
         await syncImportedSources(tx, target, mediaData);
     }
+
+    await renumberPostMedia(tx, postId, mediaIds);
 
     // The media's sources changed with the import; their status and the post's follow.
     await refreshMediaSyncStatus(tx, mediaIds);

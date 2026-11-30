@@ -1,8 +1,9 @@
-import { and, count, eq, isNull, inArray, sql } from "drizzle-orm";
+import { and, count, eq, isNull, inArray } from "drizzle-orm";
 import { db, Transaction } from "@/global/db";
 import { DeleteStatus, Media, Post, POST_EDITABLE_FIELDS, PostTag, Tag } from "@/db/schema";
 import { refreshPostSyncStatus } from "@/features/media/composition";
 import { markMediaMetaChanged, markPostMetaChanged } from "@/features/media/meta-changes";
+import { renumberPostMedia } from "@/features/media/sort-order";
 import { changedFields, withValues } from "@/features/media/ownership";
 
 /**
@@ -296,16 +297,7 @@ export const PostService = {
                 }
             }
 
-            // Perform single SQL bulk update using CASE WHEN to update all sort orders in 1 query
-            const now = Temporal.Now.instant();
-            const caseStatements = uniqueMediaIds.map((id, index) => sql`WHEN id = ${id} THEN ${index}`);
-
-            await tx.execute(sql`
-                UPDATE media
-                SET sort_order = CASE ${sql.join(caseStatements, sql` `)} END,
-                    update_time = ${now.toString()}::timestamptz
-                WHERE post_id = ${postId} AND delete_status = 'ACTIVE' AND recycle_time IS NULL
-            `);
+            await renumberPostMedia(tx, postId, uniqueMediaIds);
 
             return { success: true };
         });
@@ -373,16 +365,11 @@ export const PostService = {
                 .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)))
                 .orderBy(Media.sort_order);
 
-            if (remainingMedias.length > 0) {
-                const now = Temporal.Now.instant();
-                const caseStatements = remainingMedias.map((m, index) => sql`WHEN id = ${m.id} THEN ${index}`);
-                await tx.execute(sql`
-                    UPDATE media
-                    SET sort_order = CASE ${sql.join(caseStatements, sql` `)} END,
-                        update_time = ${now.toString()}::timestamptz
-                    WHERE post_id = ${postId} AND delete_status = 'ACTIVE' AND recycle_time IS NULL
-                `);
-            }
+            await renumberPostMedia(
+                tx,
+                postId,
+                remainingMedias.map((m) => m.id),
+            );
 
             // Sync the updated count back to the post metadata
             await tx

@@ -1,10 +1,11 @@
-import { and, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { releaseMediaAssets } from "@/features/media/release";
 import { db } from "@/global/db";
 import { DeleteStatus, File, Media, MediaTag, Post } from "@/db/schema";
 import { deleteMediaAiData } from "@/features/ai/cleanup";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markRestored } from "@/features/media/restored";
+import { renumberPostMedia } from "@/features/media/sort-order";
 
 export async function trashMedia(mediaId: string) {
     const recycleTime = Temporal.Now.instant();
@@ -43,21 +44,15 @@ export async function trashMedia(mediaId: string) {
 
         if (media.post_id) {
             const remainingMedia = await tx
-                .select({ id: Media.id, sort_order: Media.sort_order })
+                .select({ id: Media.id })
                 .from(Media)
                 .where(and(eq(Media.post_id, media.post_id), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)))
                 .orderBy(Media.sort_order);
-
-            for (let index = 0; index < remainingMedia.length; index++) {
-                await tx
-                    .update(Media)
-                    .set({ sort_order: -1000 - index })
-                    .where(eq(Media.id, remainingMedia[index].id));
-            }
-
-            for (let index = 0; index < remainingMedia.length; index++) {
-                await tx.update(Media).set({ sort_order: index }).where(eq(Media.id, remainingMedia[index].id));
-            }
+            await renumberPostMedia(
+                tx,
+                media.post_id,
+                remainingMedia.map((row) => row.id),
+            );
 
             await tx.update(Post).set({ media_count: remainingMedia.length, update_time: recycleTime }).where(eq(Post.id, media.post_id));
         }
@@ -142,13 +137,20 @@ export async function batchDeleteMedia(mediaIds: string[]): Promise<{ mediaUpdat
             const fileUpdated = await releaseMediaAssets(tx, validMediaIds);
 
             for (const postId of postIds) {
-                const [activeCount] = await tx
-                    .select({ count: count() })
+                // Every active row of the post holds a place in media_post_sort_unique, recycled ones included.
+                const remaining = await tx
+                    .select({ id: Media.id, recycle_time: Media.recycle_time })
                     .from(Media)
-                    .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)));
+                    .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)))
+                    .orderBy(Media.sort_order);
+                await renumberPostMedia(
+                    tx,
+                    postId,
+                    remaining.map((row) => row.id),
+                );
                 await tx
                     .update(Post)
-                    .set({ media_count: activeCount?.count ?? 0, update_time: deleteTime })
+                    .set({ media_count: remaining.filter((row) => row.recycle_time === null).length, update_time: deleteTime })
                     .where(eq(Post.id, postId));
             }
             await refreshPostSyncStatus(tx, postIds, deleteTime);
