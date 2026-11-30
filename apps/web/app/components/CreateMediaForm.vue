@@ -668,8 +668,10 @@ onUnmounted(() => {
                         >
                             <div class="flex items-center gap-3 min-w-0">
                                 <Checkbox
-                                    :checked="selectedDraftFileIds.includes(draft.id)"
-                                    @update:checked="(checked: boolean) => toggleDraftSelection(draft.id, checked)"
+                                    :model-value="selectedDraftFileIds.includes(draft.id)"
+                                    @update:model-value="
+                                        (checked: boolean | 'indeterminate') => toggleDraftSelection(draft.id, checked === true)
+                                    "
                                 />
                                 <div class="shrink-0">
                                     <img

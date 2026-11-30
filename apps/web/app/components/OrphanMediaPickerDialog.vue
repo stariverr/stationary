@@ -83,10 +83,10 @@ const handleAttachOrphans = async () => {
                     <div v-for="orphan in orphanMediaList" :key="orphan.id" class="py-2.5 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-3 min-w-0">
                             <Checkbox
-                                :checked="selectedOrphanIds.includes(orphan.id)"
-                                @update:checked="
-                                    (checked: boolean) => {
-                                        if (checked) selectedOrphanIds.push(orphan.id);
+                                :model-value="selectedOrphanIds.includes(orphan.id)"
+                                @update:model-value="
+                                    (checked: boolean | 'indeterminate') => {
+                                        if (checked === true) selectedOrphanIds.push(orphan.id);
                                         else selectedOrphanIds = selectedOrphanIds.filter((id) => id !== orphan.id);
                                     }
                                 "

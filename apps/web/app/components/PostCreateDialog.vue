@@ -728,8 +728,9 @@ async function handleSubmit() {
                                 @click="toggleLibrarySelection(media.id)"
                             >
                                 <Checkbox
-                                    :checked="tempSelectedMediaIds.includes(media.id)"
-                                    @click.stop="toggleLibrarySelection(media.id)"
+                                    :model-value="tempSelectedMediaIds.includes(media.id)"
+                                    @update:model-value="toggleLibrarySelection(media.id)"
+                                    @click.stop
                                 />
                                 <!-- Media Thumbnail -->
                                 <div class="shrink-0 w-10 h-10 bg-muted border rounded overflow-hidden flex items-center justify-center">
