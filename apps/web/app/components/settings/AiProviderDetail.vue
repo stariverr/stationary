@@ -113,7 +113,8 @@ const save = async () => {
                 base_url: current.baseUrl.trim(),
                 ...(current.apiKey.trim() ? { api_key: current.apiKey.trim() } : {}),
                 max_concurrency: current.maxConcurrency,
-                // A cleared number field reports NaN: both mean no per-minute limit. requests_per_minute: Number.isFinite(current.requestsPerMinute) ? current.requestsPerMinute : null,
+                // A cleared number field reports NaN: both mean no per-minute limit.
+                requests_per_minute: Number.isFinite(current.requestsPerMinute) ? current.requestsPerMinute : null,
             },
         });
         toast.success(t("settings.ai_config.provider_saved"));
