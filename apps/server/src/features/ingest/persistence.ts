@@ -29,44 +29,37 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
     let authorId: string | null = null;
     const avatarUrl = postData.author.avatar_file_url || null;
     if (postData.author.external_id && postData.platform) {
-        try {
-            const results = await tx
-                .insert(Author)
-                .values({
-                    library_id: targetLibraryId,
-                    eid: postData.author.external_id,
-                    short_eid: postData.author.short_id ?? "",
-                    signature: postData.author.signature ?? "",
+        const results = await tx
+            .insert(Author)
+            .values({
+                library_id: targetLibraryId,
+                eid: postData.author.external_id,
+                short_eid: postData.author.short_id ?? "",
+                signature: postData.author.signature ?? "",
+                nickname: postData.author.name,
+                platform: postData.platform,
+                avatar_source_url: avatarUrl,
+            })
+            .onConflictDoUpdate({
+                target: [Author.library_id, Author.platform, Author.eid],
+                set: {
                     nickname: postData.author.name,
-                    platform: postData.platform,
-                    avatar_source_url: avatarUrl,
-                })
-                .onConflictDoUpdate({
-                    target: [Author.library_id, Author.platform, Author.eid],
-                    set: {
-                        nickname: postData.author.name,
-                        short_eid: postData.author.short_id ?? undefined,
-                        signature: postData.author.signature ?? undefined,
-                        delete_status: DeleteStatus.ACTIVE,
-                        delete_time: null,
-                        // A fresh avatar URL from the platform replaces any other wanted source.
-                        ...(avatarUrl ? { avatar_source_url: avatarUrl, avatar_source_file_id: null } : {}),
-                    },
-                })
-                .returning();
-            const author = results[0];
-            if (author) {
-                authorId = author.id;
-                const origin = avatarOrigin(author);
-                if (origin && origin !== author.avatar_origin && origin !== author.avatar_error_origin) {
-                    await markChanged(tx, Aspect.AUTHOR_AVATAR_SOURCE, [author.id], Priority.CHANGE);
-                }
+                    short_eid: postData.author.short_id ?? undefined,
+                    signature: postData.author.signature ?? undefined,
+                    delete_status: DeleteStatus.ACTIVE,
+                    delete_time: null,
+                    // A fresh avatar URL from the platform replaces any other wanted source.
+                    ...(avatarUrl ? { avatar_source_url: avatarUrl, avatar_source_file_id: null } : {}),
+                },
+            })
+            .returning();
+        const author = results[0];
+        if (author) {
+            authorId = author.id;
+            const origin = avatarOrigin(author);
+            if (origin && origin !== author.avatar_origin && origin !== author.avatar_error_origin) {
+                await markChanged(tx, Aspect.AUTHOR_AVATAR_SOURCE, [author.id], Priority.CHANGE);
             }
-        } catch (e) {
-            console.error(
-                `[INGEST_DB] Failed to save/upsert author (platform=${postData.platform}, external_id=${postData.author.external_id}):`,
-                e,
-            );
         }
     }
 

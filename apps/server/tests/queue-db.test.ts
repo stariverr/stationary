@@ -194,6 +194,29 @@ describe("job_queue store", () => {
         expect(await rowOf("avatar", id)).toBeDefined();
     });
 
+    databaseTest("defer and postpone release a row marked dirty meanwhile to run now from scratch", async () => {
+        for (const release of [defer, postpone]) {
+            const id = subject();
+            await queue("avatar", [id]);
+            await db.update(JobQueue).set({ attempts: 3, interruptions: 1, cursor: "page-2" }).where(eq(JobQueue.subject_id, id));
+            const [row] = await claimOurs(1);
+            await queue("avatar", [id]);
+            expect((await rowOf("avatar", id))?.dirty).toBe(true);
+
+            expect(await release(row!, 3600)).toBe(true);
+            expect(await rowOf("avatar", id)).toMatchObject({
+                dirty: false,
+                attempts: 0,
+                interruptions: 0,
+                cursor: null,
+                lease_token: null,
+            });
+            const [again] = await claimOurs(1);
+            expect(again).toMatchObject({ subjectId: id, attempts: 1 });
+            await finish(again!);
+        }
+    });
+
     databaseTest("defer backs off and giveUp records the failure once", async () => {
         const id = subject();
         await queue("avatar", [id]);

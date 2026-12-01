@@ -234,18 +234,22 @@ export async function finish(lease: Lease, client: DbClient = db): Promise<boole
 }
 
 /**
- * The run failed and will be retried after `delaySeconds`. A row marked dirty meanwhile reruns now with a fresh
- * count instead, since the failure may be about input that has changed since.
+ * Releases the row to run again after `delaySeconds`, in one statement so a mark set while the run went on cannot
+ * slip in between: a row marked dirty meanwhile reruns now from scratch instead, and `idle` is not applied to it.
+ * Like every UPDATE, the CASEs read the row as it was before this statement.
  */
-export async function defer(lease: Lease, delaySeconds: number): Promise<boolean> {
-    if (await rerun(db, lease)) return true;
+async function release(lease: Lease, delaySeconds: number, idle: { attempts: SQL; interruptions: SQL }): Promise<boolean> {
+    const dirty = JobQueue.dirty;
     const rows = await db
         .update(JobQueue)
         .set({
             lease_token: null,
             lease_expires_at: null,
-            interruptions: 0,
-            available_at: sql`now() + make_interval(secs => ${delaySeconds})`,
+            dirty: false,
+            available_at: sql`CASE WHEN ${dirty} THEN now() ELSE now() + make_interval(secs => ${delaySeconds}) END`,
+            attempts: sql`CASE WHEN ${dirty} THEN 0 ELSE ${idle.attempts} END`,
+            interruptions: sql`CASE WHEN ${dirty} THEN 0 ELSE ${idle.interruptions} END`,
+            cursor: sql`CASE WHEN ${dirty} THEN NULL ELSE ${JobQueue.cursor} END`,
         })
         .where(holds(lease))
         .returning({ pipeline: JobQueue.pipeline });
@@ -253,23 +257,20 @@ export async function defer(lease: Lease, delaySeconds: number): Promise<boolean
 }
 
 /**
+ * The run failed and will be retried after `delaySeconds`. A row marked dirty meanwhile reruns now with a fresh
+ * count instead, since the failure may be about input that has changed since.
+ */
+export function defer(lease: Lease, delaySeconds: number): Promise<boolean> {
+    return release(lease, delaySeconds, { attempts: sql`${JobQueue.attempts}`, interruptions: sql`0` });
+}
+
+/**
  * The run could not start yet (a provider at its rate limit): release the row to run after `delaySeconds` and take
  * its attempt back. It says nothing about the subject, so a count of interruptions stands. A row marked dirty
  * meanwhile reruns now.
  */
-export async function postpone(lease: Lease, delaySeconds: number): Promise<boolean> {
-    if (await rerun(db, lease)) return true;
-    const rows = await db
-        .update(JobQueue)
-        .set({
-            lease_token: null,
-            lease_expires_at: null,
-            attempts: sql`${JobQueue.attempts} - 1`,
-            available_at: sql`now() + make_interval(secs => ${delaySeconds})`,
-        })
-        .where(holds(lease))
-        .returning({ pipeline: JobQueue.pipeline });
-    return rows.length > 0;
+export function postpone(lease: Lease, delaySeconds: number): Promise<boolean> {
+    return release(lease, delaySeconds, { attempts: sql`${JobQueue.attempts} - 1`, interruptions: sql`${JobQueue.interruptions}` });
 }
 
 /** Rolls back a giveUp whose queue row turned out to be dirty or gone. */
