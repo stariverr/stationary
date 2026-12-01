@@ -179,7 +179,6 @@ export async function batchDeletePost(postIds: string[]): Promise<{
                 fileUpdated = await releaseMediaAssets(tx, mediaIds);
             }
 
-
             return {
                 postUpdated: updatedPosts.length,
                 mediaUpdated,

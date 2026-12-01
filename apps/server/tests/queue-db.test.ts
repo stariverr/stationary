@@ -1308,12 +1308,24 @@ describe("download pipeline", () => {
             type: MediaType.IMAGE,
             sort_order: 0,
         });
-        await db.insert(MediaOriginal).values({ media_id: mediaId, source_url: "https://cdn.test/a.jpg", source_key: "image", declared_kind: "IMAGE", status: SyncStatus.PENDING });
+        await db.insert(MediaOriginal).values({
+            media_id: mediaId,
+            source_url: "https://cdn.test/a.jpg",
+            source_key: "image",
+            declared_kind: "IMAGE",
+            status: SyncStatus.PENDING,
+        });
         try {
             expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([mediaId]);
 
             await db.transaction((tx) =>
-                downloadPipeline.recordFailure(tx, { subjectId: mediaId, space: null, priority: Priority.CHANGE, error: "503 from the CDN", errorKind: null }),
+                downloadPipeline.recordFailure(tx, {
+                    subjectId: mediaId,
+                    space: null,
+                    priority: Priority.CHANGE,
+                    error: "503 from the CDN",
+                    errorKind: null,
+                }),
             );
 
             expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([]);

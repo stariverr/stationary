@@ -1,5 +1,13 @@
 {
     "tabWidth": 4,
     "printWidth": 140,
-    "singleAttributePerLine": false
+    "singleAttributePerLine": false,
+    "ignorePatterns": [
+        ".agents/",
+        "skills-lock.json",
+        "charts/stationary/templates/",
+        "apps/server/drizzle/",
+        "apps/server/src/features/ai/catalog/catalog.json",
+        "*.xcassets/"
+    ]
 }

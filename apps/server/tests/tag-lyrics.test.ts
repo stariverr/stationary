@@ -27,7 +27,9 @@ function encode(name: string, args: string[]): string {
 }
 
 function probe(path: string): FfprobeOutput {
-    return JSON.parse(run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-i", path])) as FfprobeOutput;
+    return JSON.parse(
+        run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-i", path]),
+    ) as FfprobeOutput;
 }
 
 const synchsafe = (n: number) => [(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f];

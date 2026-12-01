@@ -102,7 +102,10 @@ function probeEmbedding(config: ResolvedModelConfig): Promise<ModelProbeResult[]
     if (spec.multimodal) {
         checks.push(
             runCheck("imageEmbedding", async (abortSignal) => {
-                const [result] = await buildVisualEmbeddingProvider(config).embedImages([{ imageBuffer: RED_PNG, mimeType: "image/png" }], abortSignal);
+                const [result] = await buildVisualEmbeddingProvider(config).embedImages(
+                    [{ imageBuffer: RED_PNG, mimeType: "image/png" }],
+                    abortSignal,
+                );
                 return result ? verifyDimension(result.embedding.length, spec.dimension) : "The provider returned no image embedding.";
             }),
         );

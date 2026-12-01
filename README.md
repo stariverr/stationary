@@ -47,17 +47,21 @@
 ## 🎨 User Interface & Views
 
 ### 1. Board View (Posts)
+
 Presents content grouped by **Posts**. Each card displays author details, publication timestamps, tags, and a thumbnail of the primary media asset.
 
 ![Board View (Posts)](./assets/screenshots/post_list.png)
 
 ### 2. Inspector Drawer (Post Details)
+
 Slides out from the right when selecting any post. Features a Swiper-powered interactive media carousel alongside complete post metadata inspectors.
 
 ![Inspector Drawer (Post Details)](./assets/screenshots/post_detail.png)
 
 ### 3. Media Grid (All Pins)
+
 Directly displays individual **Media** assets with two flexible layout modes:
+
 - **Flat Mode**: Displays all images and videos as independent cards for granular searching and asset inspection.
 - **Stacked Mode**: Groups media belonging to the same post into a single card with stack badges (`+N`).
 
@@ -77,40 +81,47 @@ stationary/
 └── docs/             # Technical specifications & architecture blueprints
 ```
 
-| Component | Stack | Responsibilities |
-| :--- | :--- | :--- |
-| **`apps/server`** | Bun, Hono, Drizzle ORM, PostgreSQL, Redis, `@ai-sdk/google` | REST APIs, authentication (Better Auth), task execution engine, S3 asset handling |
-| **`apps/web`** | Nuxt 4, Vue 3, Pinia, Vue Query, Tailwind CSS v4, Video.js, hls.js, dash.js | Web desktop client, Card-on-Canvas layout, video player (direct, HLS, DASH), HEIC renderer |
-| **`apps/flutter`** | Flutter, Dart, Chewie, PhotoView | Mobile and desktop cross-platform application |
-| **`apps/apple`** | SwiftUI, Swift 6, AVKit, Liquid Glass Theme | Native iOS/iPadOS/macOS multiplatform app with Liquid Glass UI, Post List & Detail. ⏸️ **Deferred**: development is paused and the app does not follow server changes; to be reworked later. Before it resumes it has to catch up with the current API and drop the Turnstile test key hard-coded in `LoginView.swift`. |
+| Component          | Stack                                                                       | Responsibilities                                                                                                                                                                                                                                                                                                        |
+| :----------------- | :-------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`apps/server`**  | Bun, Hono, Drizzle ORM, PostgreSQL, Redis, `@ai-sdk/google`                 | REST APIs, authentication (Better Auth), task execution engine, S3 asset handling                                                                                                                                                                                                                                       |
+| **`apps/web`**     | Nuxt 4, Vue 3, Pinia, Vue Query, Tailwind CSS v4, Video.js, hls.js, dash.js | Web desktop client, Card-on-Canvas layout, video player (direct, HLS, DASH), HEIC renderer                                                                                                                                                                                                                              |
+| **`apps/flutter`** | Flutter, Dart, Chewie, PhotoView                                            | Mobile and desktop cross-platform application                                                                                                                                                                                                                                                                           |
+| **`apps/apple`**   | SwiftUI, Swift 6, AVKit, Liquid Glass Theme                                 | Native iOS/iPadOS/macOS multiplatform app with Liquid Glass UI, Post List & Detail. ⏸️ **Deferred**: development is paused and the app does not follow server changes; to be reworked later. Before it resumes it has to catch up with the current API and drop the Turnstile test key hard-coded in `LoginView.swift`. |
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
+
 - **Bun**: `v1.3.0` or higher
 - **PostgreSQL**: `v15` or higher (with `pgvector` & `pg_trgm` extensions enabled)
 - **Redis**: For KV caching and rate limiting
 
 ### 1. Install Dependencies
+
 ```bash
 bun install
 ```
 
 ### 2. Environment Configuration
+
 Set up environment configuration files:
+
 - **Backend**: Copy `apps/server/.env.example` to `apps/server/.env` and update PostgreSQL, Redis, and S3 credentials.
 - **Frontend**: Copy `apps/web/.env.example` to `apps/web/.env` and set `NUXT_PUBLIC_API_BASE_URL` (default: `http://localhost:9400`).
 
 ### 3. Initialize Database Migrations
+
 ```bash
 cd apps/server
 bun run db:migrate
 ```
 
 ### 4. Launch Development Servers
+
 From the repository root, start development servers concurrently:
+
 ```bash
 bun run dev
 ```
@@ -136,6 +147,7 @@ bun run docker:logs # Or: docker compose logs -f
 ```
 
 Access endpoint:
+
 - **Stationary App (Web & API)**: `http://localhost:4000`
 
 The server reads the client IP for its sign-in rate limits from one header, `CLIENT_IP_HEADER`, that the proxy in front of it overwrites. Docker Compose sets it to `x-real-ip`, which the bundled Caddy fills in with the address that connected to it. Behind Cloudflare that address is Cloudflare's, so either set `CLIENT_IP_HEADER=cf-connecting-ip` when only Cloudflare can reach the host, or configure Caddy's [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies) with Cloudflare's ranges and `client_ip_headers CF-Connecting-IP`. On Kubernetes, set `config.CLIENT_IP_HEADER` in the chart values to the header your gateway sets. Left unset, no header is trusted and the per-IP limits are off.
@@ -152,7 +164,6 @@ Stationary uses a two-repository GitOps workflow for Kubernetes / k3s:
 - **Cluster GitOps (`stariverr/stationary-gitops`)**: ArgoCD reconciles the OCI Helm chart alongside environment `values.yaml`, Sealed Secrets, and Traefik Gateway API (`HTTPRoute` routing `/api` to `server:9400` and `/` to `web:3000`), running `PreSync` Drizzle SQL migrations before rolling out `web`, `server`, and `worker`.
 
 For architecture details, see [docs/k8s_gitops_redesign.zh-Hans.md](./docs/k8s_gitops_redesign.zh-Hans.md).
-
 
 ## 📚 Documentation
 

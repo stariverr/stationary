@@ -112,7 +112,16 @@ describe("DASH manifest generator", () => {
                     bandwidth: 1_500_000,
                     width: 1280,
                     height: 720,
-                    segments: { kind: "base", url: "https://cdn.example.test/video.mp4", segment_base: { initialization: "0-781", index_range: "782-941", timescale: 15_360, earliest_presentation_time: "1024" } },
+                    segments: {
+                        kind: "base",
+                        url: "https://cdn.example.test/video.mp4",
+                        segment_base: {
+                            initialization: "0-781",
+                            index_range: "782-941",
+                            timescale: 15_360,
+                            earliest_presentation_time: "1024",
+                        },
+                    },
                 },
             ],
             audio: [
@@ -124,7 +133,16 @@ describe("DASH manifest generator", () => {
                     label: "English",
                     role: "main",
                     channels: 2,
-                    segments: { kind: "base", url: "https://cdn.example.test/audio.mp4", segment_base: { initialization: "0-731", index_range: "732-783", timescale: 48_000, earliest_presentation_time: "0" } },
+                    segments: {
+                        kind: "base",
+                        url: "https://cdn.example.test/audio.mp4",
+                        segment_base: {
+                            initialization: "0-731",
+                            index_range: "732-783",
+                            timescale: 48_000,
+                            earliest_presentation_time: "0",
+                        },
+                    },
                 },
             ],
         });
@@ -142,7 +160,11 @@ describe("DASH manifest generator", () => {
             label: id,
             role: "main",
             channels: 2,
-            segments: { kind: "base" as const, url: `https://cdn.example.test/${id}.mp4`, segment_base: { initialization: "0-99", index_range: "100-199", timescale, earliest_presentation_time: ept } },
+            segments: {
+                kind: "base" as const,
+                url: `https://cdn.example.test/${id}.mp4`,
+                segment_base: { initialization: "0-99", index_range: "100-199", timescale, earliest_presentation_time: ept },
+            },
         });
         // Video starts at 10 s + 1 tick of a 90 kHz clock; the earliest stream starts at exactly 10 s.
         // Large values on purpose: they are past 2^53 after scaling, where float math would round.
@@ -155,7 +177,16 @@ describe("DASH manifest generator", () => {
                     bandwidth: 1_500_000,
                     width: 1280,
                     height: 720,
-                    segments: { kind: "base", url: "https://cdn.example.test/video.mp4", segment_base: { initialization: "0-99", index_range: "100-199", timescale: 90_000, earliest_presentation_time: "900001" } },
+                    segments: {
+                        kind: "base",
+                        url: "https://cdn.example.test/video.mp4",
+                        segment_base: {
+                            initialization: "0-99",
+                            index_range: "100-199",
+                            timescale: 90_000,
+                            earliest_presentation_time: "900001",
+                        },
+                    },
                 },
             ],
             audio: [representation("a", 48_000, "480000"), representation("b", 1_000_000_007, "10000000071")],
@@ -199,11 +230,22 @@ describe("DASH manifest generator", () => {
                     role: "main",
                     channels: 2,
                     // An fMP4 original that starts late: with a packaged stream in the Period it keeps its own time.
-                    segments: { kind: "base", url: "https://cdn.example.test/a.mp4", segment_base: { initialization: "0-9", index_range: "10-99", timescale: 48_000, earliest_presentation_time: "4800" } },
+                    segments: {
+                        kind: "base",
+                        url: "https://cdn.example.test/a.mp4",
+                        segment_base: {
+                            initialization: "0-9",
+                            index_range: "10-99",
+                            timescale: 48_000,
+                            earliest_presentation_time: "4800",
+                        },
+                    },
                 },
             ],
         });
-        expect(manifest).toContain('<SegmentTemplate timescale="15360" initialization="/api/media/m/packaged/video/init.mp4?expires=1&amp;sig=a" media="/api/media/m/packaged/video/$Number$.m4s?expires=1&amp;sig=a" startNumber="0">');
+        expect(manifest).toContain(
+            '<SegmentTemplate timescale="15360" initialization="/api/media/m/packaged/video/init.mp4?expires=1&amp;sig=a" media="/api/media/m/packaged/video/$Number$.m4s?expires=1&amp;sig=a" startNumber="0">',
+        );
         expect(manifest).toContain('<S t="0" d="92160" r="1" /><S t="184320" d="30720" />');
         expect(manifest).not.toContain("presentationTimeOffset");
     });

@@ -58,12 +58,7 @@ export function describeInputHash(sourceHash: string, target: DescribeTarget): P
 }
 
 /** Deletes the description a media kept from its previous library; the new library describes it again. */
-async function dropForeignDescription(
-    tx: Transaction,
-    mediaId: string,
-    libraryId: string,
-    ctx: ReconcileContext,
-): Promise<void> {
+async function dropForeignDescription(tx: Transaction, mediaId: string, libraryId: string, ctx: ReconcileContext): Promise<void> {
     const deleted = await tx
         .delete(AssetAiMetadata)
         .where(and(metadataOf([mediaId]), sql`${AssetAiMetadata.library_id} <> ${libraryId}`))
@@ -193,10 +188,7 @@ export const describePipeline: SubjectPipelineHandler = {
         if (!target || page.length === 0) return { subjectIds: [], nextCursor };
 
         const ids = page.map((media) => media.id);
-        const [sources, storedRows] = await Promise.all([
-            loadAiImageSources(ids),
-            loadStored(ids),
-        ]);
+        const [sources, storedRows] = await Promise.all([loadAiImageSources(ids), loadStored(ids)]);
         const storedById = new Map(storedRows.map((row) => [row.entity_id, row]));
 
         const subjectIds: string[] = [];

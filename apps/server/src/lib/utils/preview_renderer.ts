@@ -384,7 +384,20 @@ function buildFFmpegCommand(sourcePath: string, strategy: MediaFormatStrategy, p
     const filterOptions = ["-filter_complex", `[0:v]${buildScaleFilter(profile.maxEdge)}[outv]`, "-map", "[outv]"];
 
     // 6. Encoder settings: Capture a single frame using SVT-AV1 still-picture mode
-    const encoderOptions = ["-frames:v", "1", "-map_metadata", "-1", "-c:v", "libsvtav1", "-svtav1-params", "lp=1", "-crf", String(profile.crf), "-f", "avif"];
+    const encoderOptions = [
+        "-frames:v",
+        "1",
+        "-map_metadata",
+        "-1",
+        "-c:v",
+        "libsvtav1",
+        "-svtav1-params",
+        "lp=1",
+        "-crf",
+        String(profile.crf),
+        "-f",
+        "avif",
+    ];
 
     // 7. Output file target: Overwrite output path
     const outputOptions = ["-y", outputPath];

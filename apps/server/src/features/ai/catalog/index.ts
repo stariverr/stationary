@@ -17,7 +17,9 @@ function newestFirst(a: CatalogModel, b: CatalogModel): number {
 
 /** A model can fill some role: generation models only serve image description. */
 function isUsable(model: CatalogModel): boolean {
-    return model.category !== "generation" || ("inputModalities" in model.capabilities && model.capabilities.inputModalities.includes("image"));
+    return (
+        model.category !== "generation" || ("inputModalities" in model.capabilities && model.capabilities.inputModalities.includes("image"))
+    );
 }
 
 export function createModelCatalog(data: CatalogData) {
@@ -48,7 +50,8 @@ export function createModelCatalog(data: CatalogData) {
          * vendor's models, so they get every vendor's own models grouped by vendor.
          */
         getProviderCatalog(template: AiProviderTemplate): CatalogGroup[] {
-            const offered = (model: CatalogModel) => isUsable(model) && adapterSupportsModel(template.adapter, model.category, model.capabilities);
+            const offered = (model: CatalogModel) =>
+                isUsable(model) && adapterSupportsModel(template.adapter, model.category, model.capabilities);
             if (template.catalogProviderId) {
                 const models = (data.providers[template.catalogProviderId] ?? []).filter(offered).sort(newestFirst);
                 return models.length > 0 ? [{ name: template.name, models }] : [];

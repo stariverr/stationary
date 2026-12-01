@@ -13,10 +13,10 @@
 
 后台工作分两类：
 
-| 类型 | 例子 | 机制 |
-|---|---|---|
-| 衍生数据：让状态收敛到期望，分两种（[failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 3 节）。持续衍生：由源数据和配置算出来，应当一直保持最新；一次性落地：把导入给的来源取到存储里，取到就不再变 | 持续衍生：预览图、AI 描述、搜索文档、文本和图片向量；一次性落地：下载、头像 | reconcile 队列（本文） |
-| 操作：由用户发起，有开始和结束，要能列出、看进度、取消 | 导出 ZIP、存储迁移、外部 Batch API | operation 层，还没有建（11 节） |
+| 类型                                                                                                                                                                                                             | 例子                                                                        | 机制                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------- |
+| 衍生数据：让状态收敛到期望，分两种（[failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 3 节）。持续衍生：由源数据和配置算出来，应当一直保持最新；一次性落地：把导入给的来源取到存储里，取到就不再变 | 持续衍生：预览图、AI 描述、搜索文档、文本和图片向量；一次性落地：下载、头像 | reconcile 队列（本文）          |
+| 操作：由用户发起，有开始和结束，要能列出、看进度、取消                                                                                                                                                           | 导出 ZIP、存储迁移、外部 Batch API                                          | operation 层，还没有建（11 节） |
 
 衍生数据不按"命令"排队，而是按 Kubernetes controller 的思路做 reconcile：
 
@@ -31,39 +31,39 @@
 
 **同类产品：Immich（自托管相册，也有 AI 搜索）**
 
-| | Immich | 我们 |
-|---|---|---|
-| 执行 | BullMQ（Redis），每种工作一个队列：缩略图、CLIP 语义搜索、人脸、OCR、转码 | Postgres 里一张 `job_queue`，每条流水线（向量按空间）一个队列名 |
-| 下一步怎么触发 | `JobService.onDone` 里一个集中的 switch：缩略图完成后入队语义搜索、人脸、OCR。入队不在业务事务里 | 上游只报告"哪个方面变了"，由声明表决定谁跟着更新；入队和业务写入在同一个事务里 |
-| 状态 | 每个资源一行 `asset_job_status`，记各类处理的完成时间；"补齐缺失"就是查完成时间为空的行，"全部重做"加 `force` | 结果行自己记 provenance 和失败时的输入，期望状态现算，不另存一份完成时间 |
-| 界面 | 按队列显示进行中、等待、失败的计数，提供"缺失 / 全部"两个按钮，没有"每次操作一条任务记录" | 按"库 × 流水线"显示，进度就是覆盖率；同样没有任务历史 |
+|                | Immich                                                                                                        | 我们                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 执行           | BullMQ（Redis），每种工作一个队列：缩略图、CLIP 语义搜索、人脸、OCR、转码                                     | Postgres 里一张 `job_queue`，每条流水线（向量按空间）一个队列名                |
+| 下一步怎么触发 | `JobService.onDone` 里一个集中的 switch：缩略图完成后入队语义搜索、人脸、OCR。入队不在业务事务里              | 上游只报告"哪个方面变了"，由声明表决定谁跟着更新；入队和业务写入在同一个事务里 |
+| 状态           | 每个资源一行 `asset_job_status`，记各类处理的完成时间；"补齐缺失"就是查完成时间为空的行，"全部重做"加 `force` | 结果行自己记 provenance 和失败时的输入，期望状态现算，不另存一份完成时间       |
+| 界面           | 按队列显示进行中、等待、失败的计数，提供"缺失 / 全部"两个按钮，没有"每次操作一条任务记录"                     | 按"库 × 流水线"显示，进度就是覆盖率；同样没有任务历史                          |
 
 Immich 的界面和"补缺失"思路我们照搬了。没有学它在完成回调里串下一步：我们的入口很多（改标签、改信息、替换文件、移动库、回收站恢复都会让下游过期，而它们都不是"上一步完成"），一个产出又有多个下游（封面一变，描述和每个空间的图片向量都要更新），在回调里串的话，每加一条流水线都要回头改所有上游。
 
 **reconcile 和依赖声明：Kubernetes、Dagster、Dropbox Cape**
 
-| 我们的做法 | 来源 |
-|---|---|
-| 队列只存 key，worker 读当前状态、只做差异 | Kubernetes controller 的 level-triggered reconcile；Dagster 判断资产是否最新 |
-| `(流水线, 对象)` 主键去重，运行中再入队就标 `dirty`，跑完再跑一次 | client-go workqueue 的 dirty / processing 集合，语义一致 |
-| 按对象指数退避，加随机抖动 | client-go 的 `ItemExponentialFailureRateLimiter` |
-| 失败记在结果行上，带当时的输入 | Kubernetes 的 `status.conditions` 加 `observedGeneration` |
-| 下游声明自己读什么，上游不知道谁在用它 | Kubernetes controller 的 `Watches(...)`；Dagster 资产的 `deps` 加 `AutomationCondition.eager()`；Dropbox Cape 每个 lambda 在配置里声明订阅的 domain |
-| 写入方只报告"某对象的某方面变了" | Cape 的写入方只发一个轻量的 ping，不点名谁去处理 |
-| 定期巡检补漏 | Kubernetes 的 resync；Dagster 的 `on_missing`；Cape 的 Refresh worker 持续扫库 |
-| 改配置后边扫描边入队 | Dagster backfill；Kubernetes 的 list 加 resync |
-| 进度现算 | Kubernetes Deployment 的 status 也是算出来的 |
-| 取消就是把期望改回去，另加库级暂停 | Kubernetes 改 spec。暂停是我们补的：用户想停掉一次大回填，又不想改回配置 |
+| 我们的做法                                                        | 来源                                                                                                                                                |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 队列只存 key，worker 读当前状态、只做差异                         | Kubernetes controller 的 level-triggered reconcile；Dagster 判断资产是否最新                                                                        |
+| `(流水线, 对象)` 主键去重，运行中再入队就标 `dirty`，跑完再跑一次 | client-go workqueue 的 dirty / processing 集合，语义一致                                                                                            |
+| 按对象指数退避，加随机抖动                                        | client-go 的 `ItemExponentialFailureRateLimiter`                                                                                                    |
+| 失败记在结果行上，带当时的输入                                    | Kubernetes 的 `status.conditions` 加 `observedGeneration`                                                                                           |
+| 下游声明自己读什么，上游不知道谁在用它                            | Kubernetes controller 的 `Watches(...)`；Dagster 资产的 `deps` 加 `AutomationCondition.eager()`；Dropbox Cape 每个 lambda 在配置里声明订阅的 domain |
+| 写入方只报告"某对象的某方面变了"                                  | Cape 的写入方只发一个轻量的 ping，不点名谁去处理                                                                                                    |
+| 定期巡检补漏                                                      | Kubernetes 的 resync；Dagster 的 `on_missing`；Cape 的 Refresh worker 持续扫库                                                                      |
+| 改配置后边扫描边入队                                              | Dagster backfill；Kubernetes 的 list 加 resync                                                                                                      |
+| 进度现算                                                          | Kubernetes Deployment 的 status 也是算出来的                                                                                                        |
+| 取消就是把期望改回去，另加库级暂停                                | Kubernetes 改 spec。暂停是我们补的：用户想停掉一次大回填，又不想改回配置                                                                            |
 
 **Postgres 队列的执行细节：River、Oban、graphile-worker、pg-boss、DBOS**
 
-| 我们的做法 | 来源 |
-|---|---|
-| 租约 + `SKIP LOCKED` 认领 + fencing token | River、Oban、graphile-worker 都是这一套；我们用更轻的 `FOR NO KEY UPDATE` |
-| 入队和业务写入在同一个事务里（transactional enqueue） | River 文档把它当作构建可靠系统的默认做法，Oban、graphile-worker 也以此为卖点；Rails 8 的 Solid Queue 也说明业界在从 Redis 队列转回数据库队列 |
-| 中止后 30 秒不返回就算卡死，让出槽位 | River 的 stuck job 处理 |
-| 索引尽量少、认领事务保持很短 | DBOS 的 "Making Postgres queues scale"：删除频繁的队列表死元组多，会拖慢查询计划 |
-| 重试 5 次后记到结果行，等输入变化或用户重试 | River 默认 25 次、约 3 周，Sidekiq 默认 25 次、约 20 天。我们的失败记在结果行上，用户能看到并一键重试，输入一变也会自动重来，所以不需要用几周的重试来等外部恢复 |
+| 我们的做法                                            | 来源                                                                                                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 租约 + `SKIP LOCKED` 认领 + fencing token             | River、Oban、graphile-worker 都是这一套；我们用更轻的 `FOR NO KEY UPDATE`                                                                                       |
+| 入队和业务写入在同一个事务里（transactional enqueue） | River 文档把它当作构建可靠系统的默认做法，Oban、graphile-worker 也以此为卖点；Rails 8 的 Solid Queue 也说明业界在从 Redis 队列转回数据库队列                    |
+| 中止后 30 秒不返回就算卡死，让出槽位                  | River 的 stuck job 处理                                                                                                                                         |
+| 索引尽量少、认领事务保持很短                          | DBOS 的 "Making Postgres queues scale"：删除频繁的队列表死元组多，会拖慢查询计划                                                                                |
+| 重试 5 次后记到结果行，等输入变化或用户重试           | River 默认 25 次、约 3 周，Sidekiq 默认 25 次、约 20 天。我们的失败记在结果行上，用户能看到并一键重试，输入一变也会自动重来，所以不需要用几周的重试来等外部恢复 |
 
 **攒批：AWS Lambda**
 
@@ -71,13 +71,13 @@ Immich 的界面和"补缺失"思路我们照搬了。没有学它在完成回�
 
 **为什么没有直接用现成的库**
 
-| 候选 | 能提供的 | 没选的原因 |
-|---|---|---|
-| pg-boss | Postgres、支持 Bun、带 Drizzle 适配器、可以事务内入队；`singletonKey` 加 `stately` 能做到"一个在跑时再排一个"；`batchSize`、`group` | 执行端没有限流（throttle 只在发送时起作用），`groupConcurrency` 是每组封顶而不是轮转，表达不了每个 provider 各自的并发上限；`stately` 下同一个 key 只能有一个在重试；`flow()` 只能连接同一次调用里建的 job。按 provider 限流和熔断、按库暂停、按空间攒批都还得自己写进认领条件 |
-| graphile-worker | Postgres、`job_key` 去重和替换、数组 payload 合并 | 正在执行的 job 不动，另建一个新 job；分组公平、限流文档里没有 |
-| BullMQ | Node 的事实标准，Immich 在用，我们也已经部署了 Redis | 入队不能和业务写入在同一个事务里；状态在 Redis，必须开持久化；按组公平调度在付费的 Pro 版 |
-| DBOS | Postgres、持久工作流 | 同一个去重 id 在排队或执行中时，再入队直接报错，执行期间的修改会丢；几十万个媒体各建一条持久工作流，每步写检查点，开销偏大；Bun 没有官方支持，社区小 |
-| Temporal、Hatchet、Inngest、Restate | 完整的工作流编排 | 要另外部署服务，对自托管的媒体应用太重；我们的衍生数据不需要分支、汇合、补偿 |
+| 候选                                | 能提供的                                                                                                                            | 没选的原因                                                                                                                                                                                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| pg-boss                             | Postgres、支持 Bun、带 Drizzle 适配器、可以事务内入队；`singletonKey` 加 `stately` 能做到"一个在跑时再排一个"；`batchSize`、`group` | 执行端没有限流（throttle 只在发送时起作用），`groupConcurrency` 是每组封顶而不是轮转，表达不了每个 provider 各自的并发上限；`stately` 下同一个 key 只能有一个在重试；`flow()` 只能连接同一次调用里建的 job。按 provider 限流和熔断、按库暂停、按空间攒批都还得自己写进认领条件 |
+| graphile-worker                     | Postgres、`job_key` 去重和替换、数组 payload 合并                                                                                   | 正在执行的 job 不动，另建一个新 job；分组公平、限流文档里没有                                                                                                                                                                                                                  |
+| BullMQ                              | Node 的事实标准，Immich 在用，我们也已经部署了 Redis                                                                                | 入队不能和业务写入在同一个事务里；状态在 Redis，必须开持久化；按组公平调度在付费的 Pro 版                                                                                                                                                                                      |
+| DBOS                                | Postgres、持久工作流                                                                                                                | 同一个去重 id 在排队或执行中时，再入队直接报错，执行期间的修改会丢；几十万个媒体各建一条持久工作流，每步写检查点，开销偏大；Bun 没有官方支持，社区小                                                                                                                           |
+| Temporal、Hatchet、Inngest、Restate | 完整的工作流编排                                                                                                                    | 要另外部署服务，对自托管的媒体应用太重；我们的衍生数据不需要分支、汇合、补偿                                                                                                                                                                                                   |
 
 另一个考虑是后端以后可能迁到 Go。换语言时，没有哪个引擎能把正在跑的工作带过去：pg-boss、BullMQ 的任务格式绑定在库上；Temporal、DBOS 虽然有 Go SDK，但进行中的工作流要靠同一份代码重放才能恢复。我们的队列里只有 key，Go 那边照着同一张表重写 worker 即可，那时 River 仍是候选（它的去重可以设为只在等待中生效，加 advisory lock 就能得到同样的语义）。
 
@@ -98,25 +98,25 @@ flowchart TD
 
 ## 3. 代码地图
 
-| 位置 | 内容 |
-|---|---|
-| `apps/server/src/infra/queue/pipelines.ts` | 声明表：每条流水线读哪些方面（aspect）、产出哪些方面；队列名的格式；加锁顺序；启动时的环检查 |
-| `infra/queue/changes.ts` | `markChanged`、`requeue`（"重试失败"用）、`requestScan` |
-| `infra/queue/store.ts` | 对 `job_queue` 的全部 SQL：`enqueue`、`claim`、`claimBatch`、`fence`、`finish`、`defer`、`postpone`、`giveUp`、`advance`（scan 翻页）、暂停开关、计数；`queue_patrol` 上的 `claimPatrol` |
-| `infra/queue/worker.ts` | `QueueWorker`：轮询、槽位、心跳、超时和中止、卡死检测、scan 执行、巡检、drain |
-| `infra/queue/types.ts` | handler 接口：`reconcile` / `reconcileBatch` 的返回值、`recordFailure`、`scanPage` 等 |
-| `infra/queue/policy.ts` | 常量：租约、心跳、重试次数和退避、超时、scan 页大小、巡检间隔、优先级 |
-| `infra/queue/status.ts` | 任务页用的状态、失败列表、"重试失败" |
-| `infra/queue/handlers.ts` | 流水线名到 handler 的注册表 |
-| `features/ingest/download-pipeline.ts` | `download` |
-| `features/author/avatar-pipeline.ts` | `avatar` |
-| `features/media/preview-pipeline.ts` | `preview` |
-| `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts` | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（共用一个文件） |
-| `features/ai/rate-limit.ts` | Redis 限流器和熔断 |
-| `features/ai/embedding-spaces.ts` | 向量空间的提升和删除 |
-| `api/jobs.ts` | `GET /api/jobs/pipelines`、暂停开关、失败列表、"重试失败" |
-| `apps/web/app/pages/jobs.vue`、`components/jobs/`、`components/GlobalProviderNotice.vue` | 任务页和顶部的 provider 封锁提醒 |
-| `docker/entrypoint.ts` | 容器的 1 号进程，负责把关停信号传给 server 并等它退出 |
+| 位置                                                                                     | 内容                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server/src/infra/queue/pipelines.ts`                                               | 声明表：每条流水线读哪些方面（aspect）、产出哪些方面；队列名的格式；加锁顺序；启动时的环检查                                                                                             |
+| `infra/queue/changes.ts`                                                                 | `markChanged`、`requeue`（"重试失败"用）、`requestScan`                                                                                                                                  |
+| `infra/queue/store.ts`                                                                   | 对 `job_queue` 的全部 SQL：`enqueue`、`claim`、`claimBatch`、`fence`、`finish`、`defer`、`postpone`、`giveUp`、`advance`（scan 翻页）、暂停开关、计数；`queue_patrol` 上的 `claimPatrol` |
+| `infra/queue/worker.ts`                                                                  | `QueueWorker`：轮询、槽位、心跳、超时和中止、卡死检测、scan 执行、巡检、drain                                                                                                            |
+| `infra/queue/types.ts`                                                                   | handler 接口：`reconcile` / `reconcileBatch` 的返回值、`recordFailure`、`scanPage` 等                                                                                                    |
+| `infra/queue/policy.ts`                                                                  | 常量：租约、心跳、重试次数和退避、超时、scan 页大小、巡检间隔、优先级                                                                                                                    |
+| `infra/queue/status.ts`                                                                  | 任务页用的状态、失败列表、"重试失败"                                                                                                                                                     |
+| `infra/queue/handlers.ts`                                                                | 流水线名到 handler 的注册表                                                                                                                                                              |
+| `features/ingest/download-pipeline.ts`                                                   | `download`                                                                                                                                                                               |
+| `features/author/avatar-pipeline.ts`                                                     | `avatar`                                                                                                                                                                                 |
+| `features/media/preview-pipeline.ts`                                                     | `preview`                                                                                                                                                                                |
+| `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（共用一个文件）                                                                                                                        |
+| `features/ai/rate-limit.ts`                                                              | Redis 限流器和熔断                                                                                                                                                                       |
+| `features/ai/embedding-spaces.ts`                                                        | 向量空间的提升和删除                                                                                                                                                                     |
+| `api/jobs.ts`                                                                            | `GET /api/jobs/pipelines`、暂停开关、失败列表、"重试失败"                                                                                                                                |
+| `apps/web/app/pages/jobs.vue`、`components/jobs/`、`components/GlobalProviderNotice.vue` | 任务页和顶部的 provider 封锁提醒                                                                                                                                                         |
+| `docker/entrypoint.ts`                                                                   | 容器的 1 号进程，负责把关停信号传给 server 并等它退出                                                                                                                                    |
 
 ## 4. 队列
 
@@ -154,10 +154,10 @@ worker 轮询到期的行，最多同时跑 8 个 run（所有流水线共用）
 
 流水线可以声明 `concurrency`，限制自己在一个 worker 里同时跑几个 run。它只是上限，不额外给槽位，这些 run 仍然占 8 个里的位置：
 
-| 流水线 | 上限 | 原因 |
-|---|---|---|
-| `download` | 4 | 单次最长 2 小时。不限的话，一批慢下载能占满 8 个槽位，`preview` 和 AI 流水线只能等 |
-| `preview` | 2 | 一次渲染可能要约 800 MiB，要防的是一个容器的内存（[media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 5 节） |
+| 流水线     | 上限 | 原因                                                                                                                 |
+| ---------- | ---- | -------------------------------------------------------------------------------------------------------------------- |
+| `download` | 4    | 单次最长 2 小时。不限的话，一批慢下载能占满 8 个槽位，`preview` 和 AI 流水线只能等                                   |
+| `preview`  | 2    | 一次渲染可能要约 800 MiB，要防的是一个容器的内存（[media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 5 节） |
 
 这类流水线单独认领，最多认领到上限；通用认领跳过它们的对象行，所以排着队的下载和预览图不占空位，其他流水线照常跑。8 个槽位里 AI 流水线至少还有 2 个。上限按进程算，多开副本时各自独立。scan 行不受限制。
 
@@ -176,15 +176,15 @@ worker 轮询到期的行，最多同时跑 8 个 run（所有流水线共用）
 
 ### 5.1 声明表
 
-| 流水线 | 对象 | 读的方面 | 产出 | 失败记在哪 |
-|---|---|---|---|---|
-| `download` | media | `media.source` | `media.content`、`media.cover`（原件、字幕和封面的文件） | 来源行（`media_original`、`media_caption`、`media_cover`）的 `status`、`last_error`、`error_kind`、`error_source_url`，汇总到 media 和 post 的 `sync_status`（[failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 4 节） |
-| `avatar` | author | `author.avatar_source` | `author.avatar_file_id` | `author.avatar_error`、`avatar_error_origin` |
-| `preview` | media | `media.content`、`media.cover` | `media.preview`（`media_preview`，三种尺寸） | `media_preview.last_error`，连同失败时的 `source_file_id`、`recipe_version` |
-| `ai.describe` | media | `media.preview`、`media.library`、`library.ai_config` | `media.description`（`asset_ai_metadata`） | `asset_ai_metadata.last_error`、`error_input_hash` |
-| `ai.index` | media | `media.description`、`media.meta`、`media.library` | `media.search_doc`（`asset_search_document`） | 不调用 provider，只打日志 |
-| `ai.text:<空间>` | media | `media.search_doc`、`media.library`、`library.spaces` | `asset_embedding` | `asset_embedding.last_error`、`error_input_hash` |
-| `ai.image:<空间>` | media | `media.preview`、`media.library`、`library.spaces` | `asset_embedding` | `asset_embedding.last_error`、`error_input_hash` |
+| 流水线            | 对象   | 读的方面                                              | 产出                                                     | 失败记在哪                                                                                                                                                                                                                           |
+| ----------------- | ------ | ----------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `download`        | media  | `media.source`                                        | `media.content`、`media.cover`（原件、字幕和封面的文件） | 来源行（`media_original`、`media_caption`、`media_cover`）的 `status`、`last_error`、`error_kind`、`error_source_url`，汇总到 media 和 post 的 `sync_status`（[failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 4 节） |
+| `avatar`          | author | `author.avatar_source`                                | `author.avatar_file_id`                                  | `author.avatar_error`、`avatar_error_origin`                                                                                                                                                                                         |
+| `preview`         | media  | `media.content`、`media.cover`                        | `media.preview`（`media_preview`，三种尺寸）             | `media_preview.last_error`，连同失败时的 `source_file_id`、`recipe_version`                                                                                                                                                          |
+| `ai.describe`     | media  | `media.preview`、`media.library`、`library.ai_config` | `media.description`（`asset_ai_metadata`）               | `asset_ai_metadata.last_error`、`error_input_hash`                                                                                                                                                                                   |
+| `ai.index`        | media  | `media.description`、`media.meta`、`media.library`    | `media.search_doc`（`asset_search_document`）            | 不调用 provider，只打日志                                                                                                                                                                                                            |
+| `ai.text:<空间>`  | media  | `media.search_doc`、`media.library`、`library.spaces` | `asset_embedding`                                        | `asset_embedding.last_error`、`error_input_hash`                                                                                                                                                                                     |
+| `ai.image:<空间>` | media  | `media.preview`、`media.library`、`library.spaces`    | `asset_embedding`                                        | `asset_embedding.last_error`、`error_input_hash`                                                                                                                                                                                     |
 
 - `ai.describe` 和 `ai.image` 只看大尺寸预览图，不直接读内容或封面。
 - 失败旁边都记着失败时的输入（`error_input_hash`、预览图的 `source_file_id` 和 `recipe_version`、来源行的 `error_source_url`、`avatar_error_origin` 等）。输入一变，scan 就会重新拉起它。描述的哈希由图片、模型、prompt 版本、语言算出；向量的哈希是搜索文档或图片的哈希。
@@ -194,7 +194,7 @@ worker 轮询到期的行，最多同时跑 8 个 run（所有流水线共用）
 ### 5.2 markChanged
 
 ```ts
-markChanged(tx, aspect, ids, priority)
+markChanged(tx, aspect, ids, priority);
 ```
 
 - 对象级的方面（`media.*`、`author.*`）：ids 就是读它的流水线的对象，直接入队。`ai.text` / `ai.image` 展开成该库正在写入的每个空间各一条。
@@ -221,11 +221,11 @@ markChanged(tx, aspect, ids, priority)
 
 handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）：
 
-| 类别 | 例子 | 处理 |
-|---|---|---|
-| 输入被拒（`rejected`） | 图片超过大小上限或格式不支持、provider 返回 413、FFmpeg 解不开文件、连续中断 | 不重试，失败连同输入写到结果行。scan 跳过它，直到输入变化或用户点"重试失败" |
+| 类别                                  | 例子                                                                         | 处理                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 输入被拒（`rejected`）                | 图片超过大小上限或格式不支持、provider 返回 413、FFmpeg 解不开文件、连续中断 | 不重试，失败连同输入写到结果行。scan 跳过它，直到输入变化或用户点"重试失败"           |
 | 其他失败（`retry`），未知错误也算这类 | provider 返回 400 / 422、其他 4xx、5xx、超时、网络错误、鉴权失败、存储不可用 | 退避重试（5 秒 × 4ⁿ，加抖动，最长 300 秒），默认最多 5 次，用完后和被拒一样写到结果行 |
-| 限流（`deferred`） | provider 打满、熔断中 | `postpone` 到限流器给出的时间，不计次数 |
+| 限流（`deferred`）                    | provider 打满、熔断中                                                        | `postpone` 到限流器给出的时间，不计次数                                               |
 
 - 判断不准的错误一律当作可重试，只有确定是输入的问题才拒绝。provider 对配置错误也会返回 400 / 422，所以这些都按其他失败处理。
 - `download` 按来源分类错误（[failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 5 节）：400 / 403 / 404 / 410 和读不出的文件让那个来源立刻 `FAILED`，其他来源照常下载，媒体在这次运行结束时失败；有来源可以重试时整个媒体返回 `retry`。CDN 偶尔临时返回 403，所以 403 先在这次运行里等几秒再试一次。"重试失败"只重置网络和内部错误的来源；媒体编辑器也能单独重试这样的一个来源。
@@ -242,11 +242,11 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 两个计数回答的问题不一样：
 
-| | `attempts` | `interruptions` |
-|---|---|---|
-| 回答 | 这个对象还值不值得再试 | 运行它会不会把 worker 打挂（毒丸） |
-| 增加 | 每次认领加 1，被中断的那次也算 | 认领时发现上一次的租约没有释放，加 1 |
-| 清零 | 输入变化、"重试失败"、scan 翻页 | 同左，另外 run 正常失败（`defer`）也清零；`postpone` 不动，因为被限流的 run 根本没开始 |
+|      | `attempts`                                                          | `interruptions`                                                                                                 |
+| ---- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 回答 | 这个对象还值不值得再试                                              | 运行它会不会把 worker 打挂（毒丸）                                                                              |
+| 增加 | 每次认领加 1，被中断的那次也算                                      | 认领时发现上一次的租约没有释放，加 1                                                                            |
+| 清零 | 输入变化、"重试失败"、scan 翻页                                     | 同左，另外 run 正常失败（`defer`）也清零；`postpone` 不动，因为被限流的 run 根本没开始                          |
 | 检查 | run 返回 `retry` 时：没到上限就退避重试，到了就放弃，记下这次的错误 | 开跑前：连续中断达到上限（默认 5）就不再运行，记成"输入被拒"，错误是 "The run was interrupted N times in a row" |
 
 中断要在开跑前检查，因为被中断的 run 走不到跑完后的那一步。不设这条，毒丸每次巡检都会被重新拉起，把 worker 再打挂一轮。失败和中断交替出现时不算毒丸，最后由 `attempts` 按普通失败放弃。攒批的流水线也不把有中断记录的行放进批里（7.4 节）。
@@ -292,17 +292,17 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 - **限流**：provider 打满时，Redis 限流器（`rate-limit.ts`）给出可重试的时间，行按这个时间 `postpone`，不计失败。限流在多个进程之间共享。
 - **熔断**：也在 Redis 限流器里，和限流共用冷却键，另加一个连续失败计数。指向 provider 的失败（鉴权、不可用、模型、未知）连续 5 次后封锁 30 秒，之后每次探测失败时长翻倍，最长 1 小时；任何一次成功都会清零。封锁期间调用方看到的和限流一样，行走 `deferred`，不计次数，也不请求 provider。输入错误和 429 不计入。provider 的 Key、地址或模板更新时清除封锁。熔断开始时打 `[AI LIMIT]` 日志。
 - **优先级**：两档，用户操作是 `Priority.CHANGE`，scan 找到的是 `Priority.BACKFILL`。认领用 `ORDER BY priority DESC NULLS LAST, available_at`，正好用上 `job_queue_claim_idx`。
-  - **下游继承上游的优先级。** run 里报告的变化，用这次 run 那一行的优先级入队，不一律提成 CHANGE。写结果时、`recordFailure` 里、返回 `{ kind: "done", changed }` 时报告的都算（后两种见 5.2 节预览图的例外），所以认领到的行要带上 `priority`，交给 `ReconcileContext` 和 `FailureRecord`。一次回填沿着整条链（下载 → 预览图 → AI）都是 BACKFILL，新内容在每条流水线上都排在它前面；用户的修改沿链都是 CHANGE。
-  - 同一行被两种优先级入队时取较高的（4.2 节），所以回填中的对象被用户改了，会升到 CHANGE，它的下游也跟着是 CHANGE。
-  - "重试失败"（`requeue`）是用户操作，用 CHANGE。
-  - API 和 run 共用的 helper（`CoverService`、`originals.ts` 里写原件的函数）不自己定优先级，由调用方传入。
-  - 攒批的流水线（`ai.text`、`ai.image`）没有下游，不需要按行区分优先级。以后有攒批的流水线要报告变化，每个对象用自己那一行的优先级。
-  - 起因：2026-11-14 上线迁移时，迁移脚本请求的 `download` scan 是 BACKFILL，但下载完成时报告的 `media.content`、`media.cover` 一律按 CHANGE 入队，1.8 万个媒体的预览图全成了 CHANGE。新导入的媒体和它们同一档，只能按时间排在后面，要等好几天。
+    - **下游继承上游的优先级。** run 里报告的变化，用这次 run 那一行的优先级入队，不一律提成 CHANGE。写结果时、`recordFailure` 里、返回 `{ kind: "done", changed }` 时报告的都算（后两种见 5.2 节预览图的例外），所以认领到的行要带上 `priority`，交给 `ReconcileContext` 和 `FailureRecord`。一次回填沿着整条链（下载 → 预览图 → AI）都是 BACKFILL，新内容在每条流水线上都排在它前面；用户的修改沿链都是 CHANGE。
+    - 同一行被两种优先级入队时取较高的（4.2 节），所以回填中的对象被用户改了，会升到 CHANGE，它的下游也跟着是 CHANGE。
+    - "重试失败"（`requeue`）是用户操作，用 CHANGE。
+    - API 和 run 共用的 helper（`CoverService`、`originals.ts` 里写原件的函数）不自己定优先级，由调用方传入。
+    - 攒批的流水线（`ai.text`、`ai.image`）没有下游，不需要按行区分优先级。以后有攒批的流水线要报告变化，每个对象用自己那一行的优先级。
+    - 起因：2026-11-14 上线迁移时，迁移脚本请求的 `download` scan 是 BACKFILL，但下载完成时报告的 `media.content`、`media.cover` 一律按 CHANGE 入队，1.8 万个媒体的预览图全成了 CHANGE。新导入的媒体和它们同一档，只能按时间排在后面，要等好几天。
 - **暂停**：`library.jobs_paused`，用户在任务页按库开关，存在数据库里，重启后仍然有效，作用于该库所有流水线。
-  - 只有认领读这个字段：运行中的 run 继续跑完；入队、scan 和巡检照常，行留在队列里，恢复后按原来的优先级和时间处理。
-  - 恢复后 worker 在下一次轮询（空闲时 10 秒内）认领。暂停和恢复只写 `library`，不碰队列行，所以不会打乱加锁顺序。
-  - 删除库时清掉暂停，否则排队的行没人能放行。
-  - 成本：20 万行到期积压（pg18），没有暂停的库时选行 0.04 毫秒，暂停库的 20 万行排在前面时 17.6 毫秒；库增加到 2 万个时分别是 0.8 和 18.4 毫秒，所以 `library` 上没加索引。
+    - 只有认领读这个字段：运行中的 run 继续跑完；入队、scan 和巡检照常，行留在队列里，恢复后按原来的优先级和时间处理。
+    - 恢复后 worker 在下一次轮询（空闲时 10 秒内）认领。暂停和恢复只写 `library`，不碰队列行，所以不会打乱加锁顺序。
+    - 删除库时清掉暂停，否则排队的行没人能放行。
+    - 成本：20 万行到期积压（pg18），没有暂停的库时选行 0.04 毫秒，暂停库的 20 万行排在前面时 17.6 毫秒；库增加到 2 万个时分别是 0.8 和 18.4 毫秒，所以 `library` 上没加索引。
 
 ## 9. 进度、界面和测试
 
@@ -310,11 +310,11 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 进度直接从状态算，没有任务计数器：
 
-| 显示项 | 算法 |
-|---|---|
-| 总数 | 库里有效媒体的数量 |
-| 剩余 | `job_queue` 里该库、该流水线的行数 |
-| 已处理 | 总数 − 剩余（scan 只入队需要处理的对象，所以成立） |
+| 显示项            | 算法                                                 |
+| ----------------- | ---------------------------------------------------- |
+| 总数              | 库里有效媒体的数量                                   |
+| 剩余              | `job_queue` 里该库、该流水线的行数                   |
+| 已处理            | 总数 − 剩余（scan 只入队需要处理的对象，所以成立）   |
 | 正在处理 / 重试中 | 剩余行里租约有效的 / `attempts > 0` 且没有有效租约的 |
 
 - 该库的 scan 行还在时显示"正在统计…"，否则剩余数会偏小。
@@ -339,12 +339,12 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 1. 在 `pipelines.ts` 的 `PIPELINES` 里声明对象、读的方面和产出，按依赖顺序放（读它产出的流水线排在它后面）。需要新方面时加到 `Aspect`。
 2. 实现 handler（`types.ts`）：
-   - `reconcile`：读当前状态，只做差异；写结果的事务里先写，再 `ctx.fence(tx)`，再 `markChanged` 产出的方面（只在真的变了时，优先级传 `ctx.priority`）。
-   - `recordFailure`：把失败连同输入写到结果行。结果行上没有地方记失败的话，先加字段。
-   - `scanPage`：按对象 id 翻页，只返回需要处理、且失败不适用于当前输入的对象。
-   - `countFailures`、`listFailures`：任务页用。`listFailures` 可以给每条失败填 `kind`（任务页按它分组），主体是媒体的再填 `media` 和 `post`（用 `features/media/failure-subject.ts`）；不分类的流水线不填 `kind`。按时间排序时加上主体 id，翻页才稳定。任务页每 5 秒、顶部提醒每 60 秒都会把所有流水线的 `countFailures` 算一遍，所以它要走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`、`media_library_failed_idx`），别扫全表。
-   - 分类的流水线再实现 `retryable(kind, targeted)`：批量重试（`targeted` 为假）和点名的重试能不能让这类失败过去。不实现就都算能。重试要先改结果行的，再实现 `resetFailures`。
-   - 可选：`maxAttempts`、`timeoutMs`、`blockedMs`、`patrol`、`settled`。
+    - `reconcile`：读当前状态，只做差异；写结果的事务里先写，再 `ctx.fence(tx)`，再 `markChanged` 产出的方面（只在真的变了时，优先级传 `ctx.priority`）。
+    - `recordFailure`：把失败连同输入写到结果行。结果行上没有地方记失败的话，先加字段。
+    - `scanPage`：按对象 id 翻页，只返回需要处理、且失败不适用于当前输入的对象。
+    - `countFailures`、`listFailures`：任务页用。`listFailures` 可以给每条失败填 `kind`（任务页按它分组），主体是媒体的再填 `media` 和 `post`（用 `features/media/failure-subject.ts`）；不分类的流水线不填 `kind`。按时间排序时加上主体 id，翻页才稳定。任务页每 5 秒、顶部提醒每 60 秒都会把所有流水线的 `countFailures` 算一遍，所以它要走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`、`media_library_failed_idx`），别扫全表。
+    - 分类的流水线再实现 `retryable(kind, targeted)`：批量重试（`targeted` 为假）和点名的重试能不能让这类失败过去。不实现就都算能。重试要先改结果行的，再实现 `resetFailures`。
+    - 可选：`maxAttempts`、`timeoutMs`、`blockedMs`、`patrol`、`settled`。
 3. 在 `handlers.ts` 注册。
 4. 让所有改动输入的写入方，在自己的事务里调用 `markChanged`。
 5. 加测试，跑第 9.5 节的命令。新流水线可以滚动发布，旧版本只认领自己认识的队列名。删掉一条流水线时，它留下的行要在上线步骤里手动删。
@@ -394,17 +394,17 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 ## 11. 还没做的
 
 - **operation 层。** 第一个"操作"（导出 ZIP、存储迁移等）要做时再建：
-  - 一张 `operation` 表（owner、库、类型、状态、上下文、进度、取消标志、结果、错误），队列里放一行 `op` / operation_id 驱动它。
-  - 步骤写成 `await ctx.step(name, fn)`，每步结果存进 operation 行，重试时已完成的步骤直接返回存好的结果，不手写状态机。
-  - 长步骤靠心跳续租，取消标志通过心跳传到 AbortSignal，在步骤之间停下；等待（比如导出文件 24 小时后删除）用 `available_at`。
-  - 动手前先评估 [Absurd](https://github.com/earendil-works/absurd)（只依赖 Postgres，2026-10 时为 v0.5.1，Go SDK 仍是实验性），不成熟就自己写 `ctx.step`。
-  - 不做操作内部的扇出再汇合、分支、补偿，真需要时再评估 Temporal。
+    - 一张 `operation` 表（owner、库、类型、状态、上下文、进度、取消标志、结果、错误），队列里放一行 `op` / operation_id 驱动它。
+    - 步骤写成 `await ctx.step(name, fn)`，每步结果存进 operation 行，重试时已完成的步骤直接返回存好的结果，不手写状态机。
+    - 长步骤靠心跳续租，取消标志通过心跳传到 AbortSignal，在步骤之间停下；等待（比如导出文件 24 小时后删除）用 `available_at`。
+    - 动手前先评估 [Absurd](https://github.com/earendil-works/absurd)（只依赖 Postgres，2026-10 时为 v0.5.1，Go SDK 仍是实验性），不成熟就自己写 `ctx.step`。
+    - 不做操作内部的扇出再汇合、分支、补偿，真需要时再评估 Temporal。
 - **Batch API。** 2026-10-14 删掉了旧实现（只覆盖文本向量回填，有一套独立的作业状态机）。以后要建在 operation 层上，分提交、轮询、写回三步：
-  - 场景优先级：图片描述（单次最贵）优先，向量回填其次。实时路径一直保留，batch 只用于用户明确选择、能接受延迟的整库回填，开关放在"发起回填"这个动作上，不放在供应商连接上。
-  - 提交时带可追溯的 `metadata`（比如 OpenAI Batch 的 `metadata`），恢复时先查有没有孤儿作业，避免重复计费。
-  - 在途的媒体，各自的 reconcile 跳过；没拿到结果的媒体仍然过期，reconcile 会用实时路径补上，所以部分结果和降级不需要特殊处理。
-  - 取消操作时同时取消 provider 端的作业。
-  - 协议差异放在 provider 适配器（`submit / poll / cancel`）：OpenAI 和百炼兼容模式用 Files + Batches，Gemini 的 Batch Mode 是另一种格式。
+    - 场景优先级：图片描述（单次最贵）优先，向量回填其次。实时路径一直保留，batch 只用于用户明确选择、能接受延迟的整库回填，开关放在"发起回填"这个动作上，不放在供应商连接上。
+    - 提交时带可追溯的 `metadata`（比如 OpenAI Batch 的 `metadata`），恢复时先查有没有孤儿作业，避免重复计费。
+    - 在途的媒体，各自的 reconcile 跳过；没拿到结果的媒体仍然过期，reconcile 会用实时路径补上，所以部分结果和降级不需要特殊处理。
+    - 取消操作时同时取消 provider 端的作业。
+    - 协议差异放在 provider 适配器（`submit / poll / cancel`）：OpenAI 和百炼兼容模式用 Files + Batches，Gemini 的 Batch Mode 是另一种格式。
 - **复制 post 或媒体到别的库。** 在目标库新建 post、media、track 行，再对新媒体 `markChanged("media.source")`。删除如果是按引用的（删一条记录不会删掉别人还在用的文件），新行直接引用同一批文件，复制就是一次同步请求；否则要真的拷贝文件，量大时做成 operation。
 - **按库轮转、按 provider 划分槽位、通知系统、指标和告警**：见 10 节，有需要时再做。
 - **推送进度。** 前端目前轮询；需要时从 `finish` 发 `NOTIFY` 转 SSE。
@@ -423,12 +423,12 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 - 2026-10 之前：`async_task` / `async_task_unit` 任务引擎（JobRunner、JobSweeper）加一套独立的 embedding 队列。主要问题：两套重试和关停语义；新内容和编辑不会自动建索引；同一媒体被并发描述；任务之间的依赖靠扫描任务表；限流和调度互不知道，没有熔断；AI 状态存了两份；已被后来的成功解决的失败一直显示。
 - 2026-10-25 确定 reconcile 队列方案，分三层实施，都在 `refactor/job-queue` 分支：
-  1. 队列、声明表、scan、巡检，迁移 `download`、`avatar`、`cover`（2026-10-27）。
-  2. 迁移四条 AI 流水线，含攒批和限流；删除旧引擎、两张任务表和 embedding 队列（2026-10-30）。
-  3. 熔断提醒、优先级、库级暂停（2026-10-30）。
+    1. 队列、声明表、scan、巡检，迁移 `download`、`avatar`、`cover`（2026-10-27）。
+    2. 迁移四条 AI 流水线，含攒批和限流；删除旧引擎、两张任务表和 embedding 队列（2026-10-30）。
+    3. 熔断提醒、优先级、库级暂停（2026-10-30）。
 - 2026-11-04 加固并简化：中断单独计数、drain 和容器入口、超时；删掉被中断行的单独运行、限流时的内存暂停表和 `LISTEN/NOTIFY`。
 - 2026-11-18 定下：
-  - run 里报告的变化继承这次 run 的优先级，`markChanged` 的优先级改为必填（8 节）。当时排着的回填行已经跑完，生产队列为空，不需要降级已有的行。
-  - `download` 加并发上限 4（4.2 节）。
-  - 考虑过把帖子状态做成一条流水线，没有采用：库暂停时帖子状态会跟着冻住，新帖子会先闪一下 PENDING，还要为它加对象类型和专用槽位。帖子状态不进队列，由 `refreshPostSyncStatus` 先锁帖子行再计算，规则写在它的注释里。
+    - run 里报告的变化继承这次 run 的优先级，`markChanged` 的优先级改为必填（8 节）。当时排着的回填行已经跑完，生产队列为空，不需要降级已有的行。
+    - `download` 加并发上限 4（4.2 节）。
+    - 考虑过把帖子状态做成一条流水线，没有采用：库暂停时帖子状态会跟着冻住，新帖子会先闪一下 PENDING，还要为它加对象类型和专用槽位。帖子状态不进队列，由 `refreshPostSyncStatus` 先锁帖子行再计算，规则写在它的注释里。
 - 旧的问题清单和逐层记录在 git 历史的 `docs/async_task_improvements.zh-Hans.md` 里。

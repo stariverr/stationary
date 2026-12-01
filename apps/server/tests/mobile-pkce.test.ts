@@ -69,7 +69,10 @@ describe("mobileConfirmPage", () => {
         const page = String(await mobileConfirmPage("a@example.com", challenge, ["github", "google"]));
 
         expect(page).toContain("Use another account");
-        for (const [provider, name] of [["github", "GitHub"], ["google", "Google"]]) {
+        for (const [provider, name] of [
+            ["github", "GitHub"],
+            ["google", "Google"],
+        ]) {
             expect(page).toContain(`href="login/social/${provider}?code_challenge=${challenge}&amp;switch_account=1"`);
             expect(page).toContain(`>Sign in with ${name}</a`);
         }

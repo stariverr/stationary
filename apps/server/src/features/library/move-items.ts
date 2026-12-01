@@ -22,7 +22,13 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
     const [targetLibrary] = await db
         .select({ id: Library.id })
         .from(Library)
-        .where(and(eq(Library.id, input.target_library_id), eq(Library.owner_id, auth.ownerId), eq(Library.delete_status, DeleteStatus.ACTIVE)))
+        .where(
+            and(
+                eq(Library.id, input.target_library_id),
+                eq(Library.owner_id, auth.ownerId),
+                eq(Library.delete_status, DeleteStatus.ACTIVE),
+            ),
+        )
         .limit(1);
 
     if (!targetLibrary || (auth.scopedLibraryId && auth.scopedLibraryId !== input.target_library_id)) {

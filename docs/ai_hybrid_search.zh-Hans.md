@@ -120,10 +120,11 @@ MVP 会在 `apps/server/src/db/schema/index.ts` 中引入以下逻辑表。
 
 - `status = ACTIVE`：检索使用的空间，每个角色一个。
 - `status = BUILDING`：更换模型后正在填充的新空间。回填任务结束、队列清空，并且满足下面两个条件，才会替换 ACTIVE：
-  - 失败的向量不超过已完成的 5%；
-  - READY 向量数不少于 ACTIVE 空间的 95%。
+    - 失败的向量不超过已完成的 5%；
+    - READY 向量数不少于 ACTIVE 空间的 95%。
 
-  不满足时空间停在 BUILDING，`/api/ai/status` 返回 `blocked`（`too_many_failures` / `low_coverage`）。设置页的"继续处理"（`POST /api/ai/status/:library_id/process`）会把失败的向量重新排队，并发起一次库级处理；覆盖不足的空间以这次处理作为回填。
+    不满足时空间停在 BUILDING，`/api/ai/status` 返回 `blocked`（`too_many_failures` / `low_coverage`）。设置页的"继续处理"（`POST /api/ai/status/:library_id/process`）会把失败的向量重新排队，并发起一次库级处理；覆盖不足的空间以这次处理作为回填。
+
 - `status = RETIRED`：被替换下来的旧 ACTIVE 空间，向量保留 7 天，既不检索也不写入。期间重新选择它的模型，会直接把它恢复为 BUILDING，只补齐这段时间的变化，不需要重新计算全部向量。过期后由 embedding worker 删除。每个角色最多一个 RETIRED。
 - `model_id`：提供该空间向量的模型；同一空间换供应商只更新这里，不重建。
 - `backfill_task_id`：把整个媒体库重新处理一遍的 AI 任务（按页发现媒体）。
@@ -282,16 +283,17 @@ CREATE INDEX search_doc_library_idx ON asset_search_document (library_id);
 
 1. **规范化**（数据库表达式，文档和查询共用）：NFKC 统一全角与半角（`ＩＰＨＯＮＥ１５` → `iphone15`，`ｶﾀｶﾅ` → `カタカナ`），转小写，`ß` → `ss`。不去变音符号，以免 `Bar` 匹配 `Bär`。`title` 和 `content` 保留原文，供 embedding 和 rerank 使用；规范化后的副本存在生成列里。
 2. **查询分词**：先按空白切分，英文和德文到此为止。含汉字或假名的片段再交给 `Intl.Segmenter`（运行时自带的 ICU）切分，之后：
-   - 把相邻的单个汉字拼回去，还原 ICU 词典没有的新词（ICU 会把 `赛博朋克` 切成单字）；
-   - 去掉单独的平假名（`の`、`は`、`が` 等助词）。
+    - 把相邻的单个汉字拼回去，还原 ICU 词典没有的新词（ICU 会把 `赛博朋克` 切成单字）；
+    - 去掉单独的平假名（`の`、`は`、`が` 等助词）。
 
-   每一段都必须作为子串出现在标题或正文中。整句自然语言查询可能因此匹配不到，交给语义通道。
+    每一段都必须作为子串出现在标题或正文中。整句自然语言查询可能因此匹配不到，交给语义通道。
+
 3. **排序**（让 RRF 名次有意义）：
-   1. 标题包含完整查询；
-   2. 完整单词命中的数量（`\m…\M` 词边界：`art` 排在 `start` 前，`Tür` 排在 `Haustür` 前；中日文没有词边界，此项不起作用）；
-   3. 标题命中的词数；
-   4. 正文包含完整查询；
-   5. 创建时间。
+    1. 标题包含完整查询；
+    2. 完整单词命中的数量（`\m…\M` 词边界：`art` 排在 `start` 前，`Tür` 排在 `Haustür` 前；中日文没有词边界，此项不起作用）；
+    3. 标题命中的词数；
+    4. 正文包含完整查询；
+    5. 创建时间。
 
 已知局限：
 
@@ -300,15 +302,16 @@ CREATE INDEX search_doc_library_idx ON asset_search_document (library_id);
 
 升级路径（达到触发条件再做，架构不变）：
 
-| 触发条件 | 升级方向 |
-|---|---|
-| 双字词查询明显变慢 | 引入 `pg_bigm` |
-| ICU 加拼字规则处理不好的情况增多 | 分词函数中，中文换 jieba，日文换 Lindera / kuromoji（只用切出的原样片段，不用词形还原） |
-| 文档变长（OCR、语音转写、PDF 正文）且能控制 Postgres 镜像 | ParadeDB `pg_search`（BM25） |
-| 产品要求边打字边出结果、拼写容错 | Meilisearch 只承担关键词通道，Postgres 仍是唯一数据来源 |
+| 触发条件                                                  | 升级方向                                                                                |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 双字词查询明显变慢                                        | 引入 `pg_bigm`                                                                          |
+| ICU 加拼字规则处理不好的情况增多                          | 分词函数中，中文换 jieba，日文换 Lindera / kuromoji（只用切出的原样片段，不用词形还原） |
+| 文档变长（OCR、语音转写、PDF 正文）且能控制 Postgres 镜像 | ParadeDB `pg_search`（BM25）                                                            |
+| 产品要求边打字边出结果、拼写容错                          | Meilisearch 只承担关键词通道，Postgres 仍是唯一数据来源                                 |
 
 不采用的方案：`tsvector`（需要按文档区分语言配置，默认解析器不切中文）、SPLADE 等稀疏向量（关键词通道会依赖 AI 配置）、Elasticsearch / Typesense（自托管运维成本过高）。
-```
+
+````
 
 同时维护过滤用 B-tree index：
 
@@ -321,7 +324,7 @@ ON asset_embedding (embedding_space_id, library_id);
 
 CREATE INDEX IF NOT EXISTS asset_embedding_entity_idx
 ON asset_embedding (entity_type, entity_id);
-```
+````
 
 ---
 

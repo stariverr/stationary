@@ -3,12 +3,7 @@ import { validate } from "@/lib/validation/validator";
 import { error, success } from "@/lib/response";
 import { Code } from "@/lib/code";
 import { AuthEnv, requireAuth } from "@/lib/auth/middleware";
-import {
-    TagCreateBodySchema,
-    TagListQuerySchema,
-    TagMergeBodySchema,
-    TagUpdateBodySchema,
-} from "@/features/tag/schema";
+import { TagCreateBodySchema, TagListQuerySchema, TagMergeBodySchema, TagUpdateBodySchema } from "@/features/tag/schema";
 import { TagError } from "@/features/tag/errors";
 import { createTag, deleteTag, listTags, mergeTags, updateTag } from "@/features/tag/tag-service";
 

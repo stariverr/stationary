@@ -41,7 +41,9 @@ describe("models.dev mapping", () => {
         expect(toGenerationCatalogModel({ ...visionModel, limit: {} })).toBeNull();
         expect(toGenerationCatalogModel({ ...visionModel, id: "text-embedding-3-small" })).toBeNull();
         expect(toGenerationCatalogModel({ ...visionModel, modalities: { input: ["text"], output: ["image"] } })).toBeNull();
-        expect(toGenerationCatalogModel({ ...visionModel, modalities: { input: ["text", "image"], output: ["text", "audio"] } })).toBeNull();
+        expect(
+            toGenerationCatalogModel({ ...visionModel, modalities: { input: ["text", "image"], output: ["text", "audio"] } }),
+        ).toBeNull();
     });
 
     it("maps effort levels the AI SDK can request and defaults to low reasoning", () => {
@@ -191,7 +193,11 @@ describe("catalog lookup", () => {
     const catalog = createModelCatalog({
         providers: {
             deepseek: [generation("deepseek-flash", 1000)],
-            "alibaba-cn": [generation("deepseek-flash", 2000, false), generation("qwen-vl", 3000), ...CATALOG_DATA.providers["alibaba-cn"]!],
+            "alibaba-cn": [
+                generation("deepseek-flash", 2000, false),
+                generation("qwen-vl", 3000),
+                ...CATALOG_DATA.providers["alibaba-cn"]!,
+            ],
             google: [generation("gemini-3-flash", 4000)],
             "open-weights": CATALOG_DATA.providers["open-weights"]!,
         },
@@ -207,13 +213,17 @@ describe("catalog lookup", () => {
     it("resolves other ids through a gateway namespace, then the model's vendor", () => {
         expect(match(custom, "alibaba-cn/deepseek-flash")?.capabilities).toMatchObject({ contextWindow: 2000 });
         expect(match(custom, "aliyun/deepseek-flash")?.capabilities).toMatchObject({ contextWindow: 1000 });
-        expect(match(custom, "Google/Gemini-3-Flash")).toMatchObject({ name: "Google/Gemini-3-Flash", capabilities: { contextWindow: 4000 } });
+        expect(match(custom, "Google/Gemini-3-Flash")).toMatchObject({
+            name: "Google/Gemini-3-Flash",
+            capabilities: { contextWindow: 4000 },
+        });
         expect(match(custom, "unknown-model")).toBeNull();
     });
 
     it("only offers what the provider's adapter can serve", () => {
         const native = getProviderTemplate("dashscope-native")!;
-        const offered = (template: typeof custom) => catalog.getProviderCatalog(template).flatMap((group) => group.models.map((model) => model.name));
+        const offered = (template: typeof custom) =>
+            catalog.getProviderCatalog(template).flatMap((group) => group.models.map((model) => model.name));
         expect(offered(native)).toEqual(["qwen3-vl-embedding"]);
         expect(offered(getProviderTemplate("llama-cpp")!)).toEqual(["embeddinggemma-2", "qwen3-vl-embedding"]);
         expect(match(getProviderTemplate("vllm")!, "google/EmbeddingGemma-2")?.capabilities).toMatchObject({ dimension: 768, mrl: true });

@@ -15,17 +15,29 @@ export interface ModelVendor {
 }
 
 export const MODEL_VENDORS: ModelVendor[] = [
-    { name: "OpenAI", catalogProviderId: "openai", prefixes: ["gpt-", "chatgpt-", "o1", "o3", "o4"], imageFormats: ["image/png", "image/jpeg", "image/webp", "image/gif"] },
-    { name: "Anthropic", catalogProviderId: "anthropic", prefixes: ["claude-"], imageFormats: ["image/jpeg", "image/png", "image/gif", "image/webp"] },
     {
-        name: "Google", catalogProviderId: "google",
+        name: "OpenAI",
+        catalogProviderId: "openai",
+        prefixes: ["gpt-", "chatgpt-", "o1", "o3", "o4"],
+        imageFormats: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+    },
+    {
+        name: "Anthropic",
+        catalogProviderId: "anthropic",
+        prefixes: ["claude-"],
+        imageFormats: ["image/jpeg", "image/png", "image/gif", "image/webp"],
+    },
+    {
+        name: "Google",
+        catalogProviderId: "google",
         prefixes: ["gemini-", "gemma-"],
         imageFormats: ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"],
     },
     { name: "DeepSeek", catalogProviderId: "deepseek", prefixes: ["deepseek-"] },
     { name: "xAI", catalogProviderId: "xai", prefixes: ["grok-"], imageFormats: ["image/jpeg", "image/png"] },
     {
-        name: "Mistral", catalogProviderId: "mistral",
+        name: "Mistral",
+        catalogProviderId: "mistral",
         prefixes: ["mistral-", "ministral-", "pixtral-", "magistral-", "devstral-", "codestral-", "voxtral-"],
     },
     { name: "Qwen", catalogProviderId: "alibaba", prefixes: ["qwen", "qwq-", "qvq-"] },

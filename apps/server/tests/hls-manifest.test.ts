@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { buildHlsMasterManifest, buildHlsPackagedManifest, buildHlsSubtitleManifest, buildHlsVariantManifest } from "@/lib/utils/hls-manifest";
+import {
+    buildHlsMasterManifest,
+    buildHlsPackagedManifest,
+    buildHlsSubtitleManifest,
+    buildHlsVariantManifest,
+} from "@/lib/utils/hls-manifest";
 
 describe("HLS manifest generator", () => {
     test("builds master manifest with clean query parameters and signatures", () => {

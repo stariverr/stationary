@@ -18,9 +18,7 @@ const ModelsDevModelSchema = v.object({
     status: v.optional(v.nullable(v.string())),
     release_date: v.optional(v.nullable(v.string())),
     structured_output: v.optional(v.nullable(v.boolean())),
-    reasoning_options: v.optional(
-        v.nullable(v.array(v.object({ type: v.string(), values: v.optional(v.array(v.string())) }))),
-    ),
+    reasoning_options: v.optional(v.nullable(v.array(v.object({ type: v.string(), values: v.optional(v.array(v.string())) })))),
     modalities: v.optional(
         v.object({
             input: v.optional(v.array(v.string()), []),
@@ -110,7 +108,12 @@ export function buildCatalog(modelsDev: Record<string, unknown>): CatalogData {
     for (const providerId of catalogProviderIds()) {
         const curated = CURATED_EMBEDDING_MODELS.filter((model) => model.catalogProviderId === providerId);
         const listing = modelsDev[providerId];
-        const hasListing = Boolean(listing) && typeof listing === "object" && "models" in listing! && Boolean(listing.models) && typeof listing.models === "object";
+        const hasListing =
+            Boolean(listing) &&
+            typeof listing === "object" &&
+            "models" in listing! &&
+            Boolean(listing.models) &&
+            typeof listing.models === "object";
         if (!hasListing && providerId !== OPEN_WEIGHTS_PROVIDER) {
             throw new Error(`models.dev has no provider '${providerId}'; update the vendors or templates that reference it.`);
         }

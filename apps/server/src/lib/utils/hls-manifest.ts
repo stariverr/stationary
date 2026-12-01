@@ -36,15 +36,14 @@ export interface HlsMasterInput {
 }
 
 /** Exactly one audio rendition is DEFAULT=YES: the first one marked default, else the first one. */
-const defaultIndex = (renditions: { is_default?: boolean }[]) => Math.max(0, renditions.findIndex((r) => r.is_default));
+const defaultIndex = (renditions: { is_default?: boolean }[]) =>
+    Math.max(
+        0,
+        renditions.findIndex((r) => r.is_default),
+    );
 
 export function buildHlsMasterManifest(input: HlsMasterInput): string {
-    const lines: string[] = [
-        "#EXTM3U",
-        "#EXT-X-VERSION:6",
-        "#EXT-X-INDEPENDENT-SEGMENTS",
-        "",
-    ];
+    const lines: string[] = ["#EXTM3U", "#EXT-X-VERSION:6", "#EXT-X-INDEPENDENT-SEGMENTS", ""];
 
     const hasAudio = input.audio.length > 0;
     const hasSubtitles = Boolean(input.subtitle && input.subtitle.length > 0);

@@ -67,12 +67,7 @@ const cases: Case[] = [
     video("H.264 Baseline 3.0", "libx264", ["-profile:v", "baseline", "-level", "3.0"], "avc1.42C01E"),
     video("H.264 Main 4.0", "libx264", ["-profile:v", "main", "-level", "4.0"], "avc1.4D4028"),
     video("H.264 High 4.1", "libx264", ["-profile:v", "high", "-level", "4.1"], "avc1.640029"),
-    video(
-        "H.264 High 10 5.1",
-        "libx264",
-        ["-pix_fmt", "yuv420p10le", "-profile:v", "high10", "-level", "5.1"],
-        "avc1.6E0033",
-    ),
+    video("H.264 High 10 5.1", "libx264", ["-pix_fmt", "yuv420p10le", "-profile:v", "high10", "-level", "5.1"], "avc1.6E0033"),
     video("H.264 avc3 sample entry", "libx264", ["-tag:v", "avc3", "-level", "2.0"], "avc3.640014"),
 
     // hvcC: profile_idc, reversed compatibility flags, tier + level_idc (level
@@ -94,12 +89,7 @@ const cases: Case[] = [
     video("HEVC hev1 sample entry", "libx265", ["-tag:v", "hev1", ...x265("level-idc=2")], "hev1.1.6.L60.90"),
     // Main 4:4:4 (RExt, profile 4): compatibility bit 4 reversed is 0x10, and
     // the constraint bytes carry max_12/10/8bit (0x9E) and lower_bit_rate (0x08).
-    video(
-        "HEVC Main 4:4:4",
-        "libx265",
-        ["-pix_fmt", "yuv444p", "-tag:v", "hvc1", ...x265("level-idc=1")],
-        "hvc1.4.10.L30.9E.8",
-    ),
+    video("HEVC Main 4:4:4", "libx265", ["-pix_fmt", "yuv444p", "-tag:v", "hvc1", ...x265("level-idc=1")], "hvc1.4.10.L30.9E.8"),
 
     // av1C: SVT-AV1 always writes seq_level_idx 0 (level 2.0) and only encodes
     // the Main profile, so other levels, the High tier and 12-bit are covered

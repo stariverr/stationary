@@ -71,7 +71,19 @@ const packets = (path: string, map: string) =>
 
 describe("just-in-time MP4 packaging", () => {
     test("packages every track of a file with moov at the end, sample for sample", async () => {
-        const path = await encode("multi.mp4", [...VIDEO, ...tone(1000), ...tone(2000), "-map", "0", "-map", "1", "-map", "2", ...H264, ...AAC]);
+        const path = await encode("multi.mp4", [
+            ...VIDEO,
+            ...tone(1000),
+            ...tone(2000),
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-map",
+            "2",
+            ...H264,
+            ...AAC,
+        ]);
         const file = await index(path);
         expect(file.tracks.map((track) => [track.trakIndex, track.kind])).toEqual([
             [0, "video"],
@@ -127,7 +139,18 @@ describe("just-in-time MP4 packaging", () => {
 
     test("reads runs longer than a read piece in order", async () => {
         // A video-only file is one byte run per segment; lossless video makes that run longer than a 1 MiB piece.
-        const path = await encode("big.mp4", ["-f", "lavfi", "-i", "testsrc=size=640x360:rate=30", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0"]);
+        const path = await encode("big.mp4", [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=640x360:rate=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-qp",
+            "0",
+        ]);
         const [video] = (await index(path)).tracks;
         const firstSegment = video!.sizes.slice(0, video!.segmentSamples[1]).reduce((total, size) => total + size, 0);
         expect(firstSegment).toBeGreaterThan(1024 * 1024);

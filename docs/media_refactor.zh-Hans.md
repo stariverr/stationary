@@ -20,9 +20,9 @@ Track 一张表要同时表示五类东西：原件、平台给的低画质版�
 - **语义靠组合列推断。** 一行到底是什么，要看 `type`、`purpose`、`is_original`、`is_generated`、`quality`、`stream_layout` 这几列的组合才知道，需要专门的组合校验（`media-composition.ts`）和推导代码（`media-playback.ts`、`track-format.ts`）。
 - **元数据散在三处。** 同一个信息可能在独立列里，也可能在 `metadata` JSONB 或 `streams` JSONB 里，读的时候要层层回退。`queries.ts` 拿不到真实的编码字符串时，只能硬编码一个，比如把所有 H.264 都写成 `avc1.640028`。
 - **播放能力受限。**
-  - Video.js 10.3 的 `dash-video` 不把音轨交给播放器，网页上的音轨菜单一直是空的；
-  - AVPlayer 不支持 DASH，iOS 和 macOS 上带分轨的媒体播不了；
-  - 现在的 DASH 清单给每个文件单独设 `presentationTimeOffset`，音画可能不同步。
+    - Video.js 10.3 的 `dash-video` 不把音轨交给播放器，网页上的音轨菜单一直是空的；
+    - AVPlayer 不支持 DASH，iOS 和 macOS 上带分轨的媒体播不了；
+    - 现在的 DASH 清单给每个文件单独设 `presentationTimeOffset`，音画可能不同步。
 - **不支持多语言音轨。** "日语原声 + 中文配音 + 英文配音"这种常见情况放不进去。
 
 ## 2. 原则
@@ -59,10 +59,10 @@ media ─┬─ media_original ── file
 media  （现有列）+ display_width, display_height, duration
 ```
 
-| 列 | IMAGE | VIDEO | LIVE_PHOTO | AUDIO | PDF |
-|---|---|---|---|---|---|
-| `display_width`、`display_height` | 图片按 EXIF 方向旋转后的宽高 | 视频流的宽高再套上旋转 | 图片原件的宽高 | 必须为空 | 必须为空 |
-| `duration` | 必须为空 | 音视频原件里最长的时长 | 视频原件的时长 | 原件的时长 | 必须为空 |
+| 列                                | IMAGE                        | VIDEO                  | LIVE_PHOTO     | AUDIO      | PDF      |
+| --------------------------------- | ---------------------------- | ---------------------- | -------------- | ---------- | -------- |
+| `display_width`、`display_height` | 图片按 EXIF 方向旋转后的宽高 | 视频流的宽高再套上旋转 | 图片原件的宽高 | 必须为空   | 必须为空 |
+| `duration`                        | 必须为空                     | 音视频原件里最长的时长 | 视频原件的时长 | 原件的时长 | 必须为空 |
 
 - CHECK：`display_width` 和 `display_height` 同时为空或同时有值；表中"必须为空"的组合，用按 `type` 区分的 CHECK 约束。
 - 适用的类型下为空，只表示还没探测完。
@@ -152,13 +152,13 @@ CHECK 约束：
 各列说明：
 
 - **`codec`**：ffprobe 的 `codec_name`，必填，比如 `h264`、`hevc`、`av1`、`vp9`、`aac`、`opus`、`flac`、`ac3`、`eac3`、`dts`、`truehd`、`webvtt`、`subrip`、`ass`、`hdmv_pgs_subtitle`。
-  - 原样存储，不维护映射表。新出的编码也不用改枚举。
-  - 界面上显示的 "HEVC"、"AAC" 这类名称，由前端映射。
+    - 原样存储，不维护映射表。新出的编码也不用改枚举。
+    - 界面上显示的 "HEVC"、"AAC" 这类名称，由前端映射。
 - **`codec_string`**：RFC 6381 字符串，比如 `avc1.640028`、`hvc1.2.4.L153.B0`、`av01.0.08M.10`、`mp4a.40.2`、`mp4a.40.5`、`opus`、`ec-3`。
-  - 探测时从 init 段里的 sample entry 配置盒（avcC、hvcC、av1C、esds、dOps 等）解析出来，不靠猜。
-  - RFC 6381 由 MP4 的 sample entry 定义，所以只有 MP4 或 fMP4 文件里的视频流和音频流才有。MKV 等其他容器里的流没有，这条由探测代码保证，并写在列注释里。
-  - 进清单的流只来自 MP4 或 fMP4（直接引用或即时打包），所以一定有 `codec_string`。
-  - 用途：HLS 的 `CODECS`、DASH 的 `codecs`，以及客户端调用 `MediaSource.isTypeSupported()`。
+    - 探测时从 init 段里的 sample entry 配置盒（avcC、hvcC、av1C、esds、dOps 等）解析出来，不靠猜。
+    - RFC 6381 由 MP4 的 sample entry 定义，所以只有 MP4 或 fMP4 文件里的视频流和音频流才有。MKV 等其他容器里的流没有，这条由探测代码保证，并写在列注释里。
+    - 进清单的流只来自 MP4 或 fMP4（直接引用或即时打包），所以一定有 `codec_string`。
+    - 用途：HLS 的 `CODECS`、DASH 的 `codecs`，以及客户端调用 `MediaSource.isTypeSupported()`。
 - **`width`、`height`**：编码尺寸，HLS、DASH 和解码能力判断都要用它。显示尺寸由宽高和 `rotation` 推出。
 - **`rotation`**：取自视频的 display matrix。手机竖拍的视频通常编码为 1920×1080，旋转 90°。
 - **专辑封面不写入本表。** 它在 ffprobe 里是一条带 `attached_pic` 的视频流，提取到 `media_cover`，记为 `EMBEDDED`。
@@ -206,13 +206,13 @@ media_lyrics  id, media_id, origin (FILE|EMBEDDED), language, label, is_default,
 
 ## 4. 组合规则
 
-| 类型 | 原件 | 封面 |
-|---|---|---|
-| VIDEO | 恰好 1 个含视频流的原件，加上 0 到 N 个只有音频的原件 | 可以有 |
-| AUDIO | 1 个 | 可以有 |
-| LIVE_PHOTO | 1 个图片原件 + 1 个含视频流的原件 | 不能有 |
-| IMAGE | 1 个 | 不能有 |
-| PDF | 1 个 | 可以有 |
+| 类型       | 原件                                                  | 封面   |
+| ---------- | ----------------------------------------------------- | ------ |
+| VIDEO      | 恰好 1 个含视频流的原件，加上 0 到 N 个只有音频的原件 | 可以有 |
+| AUDIO      | 1 个                                                  | 可以有 |
+| LIVE_PHOTO | 1 个图片原件 + 1 个含视频流的原件                     | 不能有 |
+| IMAGE      | 1 个                                                  | 不能有 |
+| PDF        | 1 个                                                  | 可以有 |
 
 - 这些规则由应用层的统一写入入口校验，取代 `media-composition.ts` 里按 Track 组合的规则。上传和编辑按探测出的类型校验；导入按声明的 `kind` 在入口校验，下载时再逐个原件核对（第 6.2 节），所以导入不需要在下载完成后再校验一次组合。
 - 媒体的音轨列表，就是它所有原件里所有 AUDIO 类型的 `av_stream` 合在一起。混流文件里的多条音频流，和单独的音频文件，处理方式完全相同。
@@ -222,33 +222,33 @@ media_lyrics  id, media_id, origin (FILE|EMBEDDED), language, label, is_default,
 
 预览图来源：
 
-| 类型 | 预览图来源 |
-|---|---|
-| VIDEO | 有封面用封面，否则截一帧 |
-| AUDIO | 有封面用封面，否则不生成 |
-| PDF | 有封面用封面，否则取第一页 |
-| IMAGE、LIVE_PHOTO | 图片原件 |
+| 类型              | 预览图来源                 |
+| ----------------- | -------------------------- |
+| VIDEO             | 有封面用封面，否则截一帧   |
+| AUDIO             | 有封面用封面，否则不生成   |
+| PDF               | 有封面用封面，否则取第一页 |
+| IMAGE、LIVE_PHOTO | 图片原件                   |
 
 - 封面或原件发生变化时，删除这个媒体的所有预览图，由 `preview` 流水线重新生成。
 - 截哪一帧、怎么缩放，都写在配方代码里，由 `recipe_version` 管理，不存进数据库。
 - 生成时显式加上 `-map_metadata -1`，避免把原图的 EXIF（包括 GPS）带进预览图。
 - **每个进程同一时间最多生成两张预览图**（`preview` 流水线的 `concurrency: 2`，见 [job_queue.zh-Hans.md](./job_queue.zh-Hans.md) 4.2 节）。2026-11-14 线上 2 GiB 的容器因为同时跑好几个 `magick` 被 OOM 杀掉，之后先降到 1。
-  - FFmpeg 加 `-threads 2`（解码）和 `-svtav1-params lp=1`（编码）。解码器和 SVT-AV1 按宿主机的核数开线程，不看容器的 CPU 限制，每个线程都带自己的帧缓冲。实测（Alpine、FFmpeg 8.1.3、SVT-AV1 4.1.0、可见 10 核、限 2 CPU，生成大图）：8K HEVC 从 1917 MiB 降到 679 MiB，4K HEVC 10-bit 从 1046 降到 398，4K H.264 从 816 降到 267，48 MP 图片走 FFmpeg 回退时从约 650 降到 240～380。耗时基本不变，因为 CPU 本来就只有 2 个。
-  - ImageMagick 加了下面的限制后，48 MP 的 JPEG、PNG、WebP、JXL、AVIF 和单图 HEIC 峰值都在 400 MiB 以内。iPhone 那种 512×512 分块的 HEIC 没测过，以前估计 libheif 解码要约 750 MiB。
-  - 在 2 GiB、2 CPU 的容器里按匿名内存（不算页缓存）测：各种格式混在一起，并发 1、2、3 的峰值是 572、864、918 MiB；最坏情况是同时渲染 8K HEVC，两个 1360 MiB，三个 1977 MiB，再加上服务进程就超了。CPU 只有 2 个，并发超过 2 吞吐也上不去。不限线程时并发 2 就被 OOM 杀了 5 次。
+    - FFmpeg 加 `-threads 2`（解码）和 `-svtav1-params lp=1`（编码）。解码器和 SVT-AV1 按宿主机的核数开线程，不看容器的 CPU 限制，每个线程都带自己的帧缓冲。实测（Alpine、FFmpeg 8.1.3、SVT-AV1 4.1.0、可见 10 核、限 2 CPU，生成大图）：8K HEVC 从 1917 MiB 降到 679 MiB，4K HEVC 10-bit 从 1046 降到 398，4K H.264 从 816 降到 267，48 MP 图片走 FFmpeg 回退时从约 650 降到 240～380。耗时基本不变，因为 CPU 本来就只有 2 个。
+    - ImageMagick 加了下面的限制后，48 MP 的 JPEG、PNG、WebP、JXL、AVIF 和单图 HEIC 峰值都在 400 MiB 以内。iPhone 那种 512×512 分块的 HEIC 没测过，以前估计 libheif 解码要约 750 MiB。
+    - 在 2 GiB、2 CPU 的容器里按匿名内存（不算页缓存）测：各种格式混在一起，并发 1、2、3 的峰值是 572、864、918 MiB；最坏情况是同时渲染 8K HEVC，两个 1360 MiB，三个 1977 MiB，再加上服务进程就超了。CPU 只有 2 个，并发超过 2 吞吐也上不去。不限线程时并发 2 就被 OOM 杀了 5 次。
 - ImageMagick 读 JPEG 时加 `-define jpeg:size=<预览边长的两倍>`，按缩小的尺寸解码：48 MP 的 JPEG 生成大图从约 700 MiB 降到约 200 MiB，输出几乎不变（PSNR 58 dB）。另外加 `-limit memory 256MiB -limit map 512MiB`，其他格式的大图超出后像素缓存落到磁盘。Alpine 的 ImageMagick 是 Q16-HDRI（每个通道 4 字节浮点），默认内存上限按宿主机内存算，不看容器的限制，所以不加的话永远不会落盘。
 - **`.vvic`（`image/vvic`，抖音的 VVC/H.266 静态图）可以作为图片原件。** 它是一个 HEIF 文件，主图是一张 VVC 帧内图（`vvc1` 条目）。ImageMagick 和 FFmpeg 都打不开这个容器：Alpine 的 libheif 没有 VVC 解码插件，而且抖音的 `vvcC` 是按标准草案写的（没有 version/flags，profile-tier-level 的布局也不同），libheif 直接拒绝；FFmpeg 的 MP4 解复用器不认 `vvc1` 条目。但 FFmpeg 自带的 VVC 解码器能解裸码流，所以 `lib/utils/vvic.ts` 自己读容器：从 `ispe` 取宽高（探测用），把 `vvcC` 里的参数集和 `iloc` 指向的图像数据拼成 Annex B 码流，写成临时的 `.vvc` 文件交给 FFmpeg 缩放并编码成 AVIF。不需要新增软件包。
-  - 实测（Alpine 3.24、FFmpeg 8.1.3、1 GiB 内存上限的容器，1440×1920、44 KB 的样本）：三档预览图是 270×360（6 KB）、540×720（22 KB）、1080×1440（75 KB），每张 0.15～0.25 秒；FFmpeg 的内存峰值分别约 160、270、460 MiB，其中解码本身约 140 MiB。
-  - 没有用 libheif：libheif 能通过 vvdec 插件解 VVC，但 Alpine 没有 `vvdec` 包，要自己编译 vvdec 和带插件的 libheif；而且抖音的 `vvcC` 在读容器这一步就被拒绝（`ptl_present_flag=0 is not supported`），装了解码器也得先改写文件。libvips 读 HEIF 同样经过 libheif，也不行。
-  - 局限，目前都没处理：
-    - **只支持单张图。** 主图必须是一个 `vvc1` 条目。`grid` 拼图、带 `irot`、`imir`、`clap` 变换的图都会被拒绝（原件 FAILED）；alpha 等辅助图直接忽略。线上 `.vvic` 里有没有这些情况还没统计过，只验证过一个样本。
-    - **`vvcC` 是猜着读的。** 抖音的布局不符合正式标准，代码没有逐字段解析，而是找一个起点，使参数集数组恰好读到盒子末尾、并且每个 NAL 的类型都对得上。换一版抖音编码器写法不同就可能读不出来。
-    - **探测不解码。** 探测只读 `ispe` 里的宽高，不解码，也不和码流里的尺寸核对；码流损坏的文件能通过探测，到生成预览时才失败。
-    - **颜色。** 码流里没有色彩信息，色彩只在 ICC 里（样本是 Display P3）。预览图不带 ICC，也没有色彩标记，广色域的图可能偏淡。
-    - **画质档位和其他图片不同。** 走的是 FFmpeg + SVT-AV1 的 `crf`，不是 ImageMagick 的 `quality`；宽高会取偶数，可能和其他图片差 1 像素。
-    - **类型只看扩展名。** 渲染器按文件的扩展名选 `VVIC_IMAGE`，探测按 mime 或扩展名。mime 是 `image/vvic` 而扩展名不是 `.vvic` 的文件能通过探测，但渲染会走错路径。
-    - **原图本身没法直接看。** 浏览器和 Flutter 都不能显示 `.vvic`，所以 `.vvic` 的画质优势目前只体现在预览图上（最大长边 1440）；要给客户端看原图，需要另外转码。
-    - **测试只覆盖容器解析。** 单元测试用的是合成的字节；真实解码只在 Alpine 容器里手动测过 arm64，没测过 x86_64 和更大的图。
+    - 实测（Alpine 3.24、FFmpeg 8.1.3、1 GiB 内存上限的容器，1440×1920、44 KB 的样本）：三档预览图是 270×360（6 KB）、540×720（22 KB）、1080×1440（75 KB），每张 0.15～0.25 秒；FFmpeg 的内存峰值分别约 160、270、460 MiB，其中解码本身约 140 MiB。
+    - 没有用 libheif：libheif 能通过 vvdec 插件解 VVC，但 Alpine 没有 `vvdec` 包，要自己编译 vvdec 和带插件的 libheif；而且抖音的 `vvcC` 在读容器这一步就被拒绝（`ptl_present_flag=0 is not supported`），装了解码器也得先改写文件。libvips 读 HEIF 同样经过 libheif，也不行。
+    - 局限，目前都没处理：
+        - **只支持单张图。** 主图必须是一个 `vvc1` 条目。`grid` 拼图、带 `irot`、`imir`、`clap` 变换的图都会被拒绝（原件 FAILED）；alpha 等辅助图直接忽略。线上 `.vvic` 里有没有这些情况还没统计过，只验证过一个样本。
+        - **`vvcC` 是猜着读的。** 抖音的布局不符合正式标准，代码没有逐字段解析，而是找一个起点，使参数集数组恰好读到盒子末尾、并且每个 NAL 的类型都对得上。换一版抖音编码器写法不同就可能读不出来。
+        - **探测不解码。** 探测只读 `ispe` 里的宽高，不解码，也不和码流里的尺寸核对；码流损坏的文件能通过探测，到生成预览时才失败。
+        - **颜色。** 码流里没有色彩信息，色彩只在 ICC 里（样本是 Display P3）。预览图不带 ICC，也没有色彩标记，广色域的图可能偏淡。
+        - **画质档位和其他图片不同。** 走的是 FFmpeg + SVT-AV1 的 `crf`，不是 ImageMagick 的 `quality`；宽高会取偶数，可能和其他图片差 1 像素。
+        - **类型只看扩展名。** 渲染器按文件的扩展名选 `VVIC_IMAGE`，探测按 mime 或扩展名。mime 是 `image/vvic` 而扩展名不是 `.vvic` 的文件能通过探测，但渲染会走错路径。
+        - **原图本身没法直接看。** 浏览器和 Flutter 都不能显示 `.vvic`，所以 `.vvic` 的画质优势目前只体现在预览图上（最大长边 1440）；要给客户端看原图，需要另外转码。
+        - **测试只覆盖容器解析。** 单元测试用的是合成的字节；真实解码只在 Alpine 容器里手动测过 arm64，没测过 x86_64 和更大的图。
 
 ## 6. 导入与探测
 
@@ -264,11 +264,11 @@ media_lyrics  id, media_id, origin (FILE|EMBEDDED), language, label, is_default,
 每个原件下载完成后，由 `download` 流水线在同一步里探测，所有结果在同一个事务里写入：
 
 - **音视频原件**
-  - ffprobe 加上 sidx 解析，写入 `av_file` 和 `av_stream`，包括 `codec_string` 和 `rotation`。
-  - 带 `attached_pic` 的流提取为 `EMBEDDED` 封面。
-  - 内嵌的文字字幕提取为 VTT，写入 `media_caption`，记为 `EMBEDDED`。
-  - 标签里的歌词提取为 LRC，写入 `media_lyrics`，记为 `EMBEDDED`。
-  - 把显示尺寸和时长写入 `media`。
+    - ffprobe 加上 sidx 解析，写入 `av_file` 和 `av_stream`，包括 `codec_string` 和 `rotation`。
+    - 带 `attached_pic` 的流提取为 `EMBEDDED` 封面。
+    - 内嵌的文字字幕提取为 VTT，写入 `media_caption`，记为 `EMBEDDED`。
+    - 标签里的歌词提取为 LRC，写入 `media_lyrics`，记为 `EMBEDDED`。
+    - 把显示尺寸和时长写入 `media`。
 - **图片原件**：把按 EXIF 方向旋转后的宽高写入 `media`。
 - **Live Photo**：宽高来自图片原件，时长来自视频原件。换掉哪个原件，就探测哪个、写哪几列。
 - **外挂文件**：字幕和歌词下载完成后马上转换格式。
@@ -315,10 +315,10 @@ ID3、EXIF 这类描述性标签不提取：
 2. 选出视频流：取含视频的原件里的第一条视频流。
 3. 列出所有音轨，标出默认音轨。
 4. 判断是否需要清单（第 8.1 节）。需要时，为每条要放进清单的流找来源，按顺序：
-   - 原件本身就是带 sidx 的单流 fMP4：清单直接按字节范围引用原件；
-   - 原件是普通 MP4、MOV 或 M4A（ISO BMFF，非分片）：即时打包（第 8.7 节）；
-   - 其他格式：这条流不进清单（第 16 节）。视频流不能进清单时，整个媒体不给清单，只能直接播放。
-   - 远期有了派生文件（第 17.2 节）时，派生文件排在即时打包之前。
+    - 原件本身就是带 sidx 的单流 fMP4：清单直接按字节范围引用原件；
+    - 原件是普通 MP4、MOV 或 M4A（ISO BMFF，非分片）：即时打包（第 8.7 节）；
+    - 其他格式：这条流不进清单（第 16 节）。视频流不能进清单时，整个媒体不给清单，只能直接播放。
+    - 远期有了派生文件（第 17.2 节）时，派生文件排在即时打包之前。
 5. 挂上字幕。
 
 服务端不判断编码兼容性。所有流都带上 `codec_string` 下发，由客户端判断。
@@ -352,11 +352,11 @@ playback
 
 **各端怎么选。**
 
-| 媒体形态 | 网页 | Flutter | 外部播放器 |
-|---|---|---|---|
-| 1 个原件，1 条音轨（有没有字幕都一样） | 直接播放，字幕由播放器挂载 | 同左 | 没有字幕时给原件地址；有字幕时给清单地址 |
-| 1 个原件，多条音轨 | 直接播放默认音轨；Safari 用 `audioTracks` 原地切换。其他浏览器只播文件里的第一条，切到别的音轨时从当前位置改用清单，切回第一条时回到原件（默认音轨不是第一条时一开始就用清单） | 直接播放，在播放器里切换（iOS 模拟器已通过，真机待验证；不行就改用清单） | 原件地址，播放器自己能切 |
-| 多个原件（外接音轨、音视频分开） | 默认音轨在原件里时直接播放，选外接音轨时改用清单，选回原件里的音轨时回到原件；否则一开始就用清单 | 清单 | 清单地址 |
+| 媒体形态                               | 网页                                                                                                                                                                           | Flutter                                                                  | 外部播放器                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------- |
+| 1 个原件，1 条音轨（有没有字幕都一样） | 直接播放，字幕由播放器挂载                                                                                                                                                     | 同左                                                                     | 没有字幕时给原件地址；有字幕时给清单地址 |
+| 1 个原件，多条音轨                     | 直接播放默认音轨；Safari 用 `audioTracks` 原地切换。其他浏览器只播文件里的第一条，切到别的音轨时从当前位置改用清单，切回第一条时回到原件（默认音轨不是第一条时一开始就用清单） | 直接播放，在播放器里切换（iOS 模拟器已通过，真机待验证；不行就改用清单） | 原件地址，播放器自己能切                 |
+| 多个原件（外接音轨、音视频分开）       | 默认音轨在原件里时直接播放，选外接音轨时改用清单，选回原件里的音轨时回到原件；否则一开始就用清单                                                                               | 清单                                                                     | 清单地址                                 |
 
 客户端只判断“直接播放能不能拿到需要的东西”，不判断原件格式；需要打包与否完全由服务端决定。
 
@@ -379,17 +379,17 @@ playback
 - 每条音轨一条 `EXT-X-MEDIA TYPE=AUDIO`，带 `LANGUAGE`、`NAME` 和 `DEFAULT`。
 - 字幕写成 `EXT-X-MEDIA TYPE=SUBTITLES`，供外部播放器使用。
 - 每条流一个分片列表，在请求时生成：
-  - fMP4 原件：用 `EXT-X-MAP` 指向 init 段，再用 `EXT-X-BYTERANGE` 逐个列出分片。读 `index_range` 那一小段 sidx 展开，按文件缓存。`mp4-segment.ts` 已经能解析 sidx。
-  - 即时打包：`EXT-X-MAP` 和每个分片都指向我们的打包地址，不带字节范围（第 8.7 节）。
+    - fMP4 原件：用 `EXT-X-MAP` 指向 init 段，再用 `EXT-X-BYTERANGE` 逐个列出分片。读 `index_range` 那一小段 sidx 展开，按文件缓存。`mp4-segment.ts` 已经能解析 sidx。
+    - 即时打包：`EXT-X-MAP` 和每个分片都指向我们的打包地址，不带字节范围（第 8.7 节）。
 
 ### 8.3 各端使用的协议
 
-| 端 | 协议 |
-|---|---|
-| 网页 | 用到清单时默认 HLS；DASH 是高级选项，放在播放器设置的“播放方式”页里，不做自动回退 |
-| iOS、macOS（Flutter） | HLS，AVPlayer 不支持 DASH |
-| Android（Flutter） | 两种都可以 |
-| 外部播放器（VidHub、SenPlayer 等） | 两种都提供 |
+| 端                                 | 协议                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| 网页                               | 用到清单时默认 HLS；DASH 是高级选项，放在播放器设置的“播放方式”页里，不做自动回退 |
+| iOS、macOS（Flutter）              | HLS，AVPlayer 不支持 DASH                                                         |
+| Android（Flutter）                 | 两种都可以                                                                        |
+| 外部播放器（VidHub、SenPlayer 等） | 两种都提供                                                                        |
 
 不做自动回退：HLS 出错就悄悄改用 DASH，会掩盖 HLS 的问题，也说不清某次播放用的是哪种协议。
 
@@ -429,8 +429,8 @@ playback
 - **HLS 在所有浏览器上都用 hls.js。** Chrome、Edge、Firefox 和桌面版 Safari 基于 MSE；iOS 上的浏览器（底层都是 WebKit）基于 ManagedMediaSource，需要 iOS 17.1 以上。Safari 也不切换到原生 HLS，这样各浏览器的音轨列表和清晰度信息都来自 hls.js，行为一致。
 - **DASH 需要一段音轨桥接。** Video.js 10.3 的 `dash-video` 不会填写 `media.audioTracks`，要自己补上：加载后把 dash.js 的 `getTracksFor('audio')` 转换成 `audioTracks`，用户切换时调用 `setCurrentTrack()`。以后 Video.js 官方补上这个功能，就删掉桥接。
 - **兼容性由客户端判断。** 浏览器之间差别很大，有些还取决于硬件（Chrome 能否播放 HEVC 要看有没有硬件解码；AC3 和 EAC3 在 Safari 能播，在 Chrome 一般不能），服务端无法得知：
-  - 不支持的音轨不列出；
-  - 视频流不支持时，提示用户下载原件。
+    - 不支持的音轨不列出；
+    - 视频流不支持时，提示用户下载原件。
 - **iOS 17.1 之前**没有 MSE，只能直接播放原件。
 
 ### 8.5 外部播放器的地址
@@ -479,11 +479,11 @@ playback
 
 ## 11. 任务队列的改动
 
-| 流水线 | 改动 |
-|---|---|
-| `download` | 产出改为写入 `media_original`、`media_cover`、`media_caption`、`media_lyrics`，下载后在同一步里探测（第 6.2 节） |
-| `cover` | 改名为 `preview`，读 `media.content` 和 `media.cover`，产出 `media.preview`。`recordFailure` 写入预览图的失败行。延续 `cover` 的例外：最终失败或无事可做时，也报告 `media.preview`，避免下游永远等不到它 |
-| `ai.describe`、`ai.image:<空间>` | 读的方面从 `media.cover` 改为 `media.preview`，图片来源改用 LARGE 预览图 |
+| 流水线                           | 改动                                                                                                                                                                                                     |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `download`                       | 产出改为写入 `media_original`、`media_cover`、`media_caption`、`media_lyrics`，下载后在同一步里探测（第 6.2 节）                                                                                         |
+| `cover`                          | 改名为 `preview`，读 `media.content` 和 `media.cover`，产出 `media.preview`。`recordFailure` 写入预览图的失败行。延续 `cover` 的例外：最终失败或无事可做时，也报告 `media.preview`，避免下游永远等不到它 |
+| `ai.describe`、`ai.image:<空间>` | 读的方面从 `media.cover` 改为 `media.preview`，图片来源改用 LARGE 预览图                                                                                                                                 |
 
 - 库级的方面 `library.cover_config` 随 `Library.cover_qualities` 一起删除。
 - 即时打包在请求时进行（第 8.7 节），不新增流水线。以后要加流水线（比如第 17 节的派生文件），按 [job_queue.zh-Hans.md](./job_queue.zh-Hans.md) 9.4 节的步骤加入。
@@ -541,9 +541,9 @@ playback
 - 新建 `media_lyrics`（第 3.9 节）。列和 CHECK 约束一次建全，以后加外挂歌词、带时间的歌词都不用改表；现在只会产生 `EMBEDDED` + `NONE`。
 - 探测时读取标签里的歌词（第 6.2 节），和内嵌字幕在同一步、同一个事务里写入。每条存成一个 UTF-8 的 LRC 文件，只有歌词行、没有时间戳（`timing = NONE`），记为 `EMBEDDED`，引用原件。媒体还没有默认歌词时，第一条设为默认。
 - ffprobe 报出的标签名（用 ffmpeg 现场生成的文件核实过）：
-  - MP3 的 USLT：`lyrics-<语言>`，有内容描述时是 `lyrics-<描述>-<语言>`。描述记为 `label`；`XXX`、`und`、`zxx` 当作没有语言。ffmpeg 自己写歌词时用的是 TXXX 帧，读出来的名字相同。
-  - M4A 的 ©lyr：`lyrics`。
-  - FLAC 和 Ogg 的 Vorbis 注释：`LYRICS` 或 `UNSYNCEDLYRICS`。Ogg 的注释在流标签里，不在格式标签里。
+    - MP3 的 USLT：`lyrics-<语言>`，有内容描述时是 `lyrics-<描述>-<语言>`。描述记为 `label`；`XXX`、`und`、`zxx` 当作没有语言。ffmpeg 自己写歌词时用的是 TXXX 帧，读出来的名字相同。
+    - M4A 的 ©lyr：`lyrics`。
+    - FLAC 和 Ogg 的 Vorbis 注释：`LYRICS` 或 `UNSYNCEDLYRICS`。Ogg 的注释在流标签里，不在格式标签里。
 - 删除或替换原件时，在同一个事务里删除它的 `EMBEDDED` 歌词，LRC 文件标为 DELETED（第 10 节）。
 - 详情 DTO 的播放信息加上 `lyrics[]`（第 7.1 节），网页和 Flutter 的类型同步加上，界面暂不显示。
 
@@ -581,19 +581,19 @@ playback
 
 支持有边界，不无限兜底。下表是我们自己的播放器（网页、Flutter）和外部播放器（SenPlayer、VidHub、Infuse 等）的正式支持范围。边界之外的情况在界面上说明原因，不当作故障处理。
 
-| 原件情况 | 网页 | Flutter | 外部播放器 |
-|---|---|---|---|
-| MP4，单音轨 | ✓ 直接播放 | ✓ 直接播放 | ✓ 原件地址 |
-| MP4，内嵌多音轨 | ✓ 先直接播放；Safari 原地切换音轨，其他浏览器切音轨时改用清单（即时打包） | ✓ 直接播放并切换（iOS 真机待验证） | ✓ 原件地址 |
-| MP4 + 外接音轨（MP4、M4A 或 fMP4） | ✓ 默认音轨在原件里时先直接播放，选外接音轨时改用清单 | ✓ 清单 | ✓ 清单地址 |
-| fMP4 视频 + fMP4 音频（如 B 站） | ✓ 清单 | ✓ 清单 | ✓ 清单地址 |
-| 外挂字幕 | ✓ 播放器挂载 | ✓ 播放器挂载 | 视频能进清单时 ✓ 写进清单；VTT 支持待实测 |
-| 内嵌文字字幕（SRT、ASS、mov_text） | ✓ 提取为 VTT（ASS 丢样式） | ✓ 同左 | ✓ 播放器自己读 |
-| 内嵌图形字幕（PGS、VobSub） | ✗ | ✗ | ✓ 播放器自己读 |
-| MKV 视频 | ✗ 不支持 | Android ✓ 直接播放；iOS ✗ | ✓ 原件地址；外接音轨、外挂字幕拿不到 |
-| 外接音轨是 MP3、FLAC、AAC（ADTS）、Opus/Ogg、WebM、MKA | 这条音轨不可用 | 这条音轨不可用 | 这条音轨不可用 |
-| 外接音轨是 fMP4，但不带 sidx，或一个文件里有多条流 | 这条音轨不可用 | 这条音轨不可用 | 这条音轨不可用 |
-| 编码客户端解不了（如 Chrome 上的 AC3） | 不列出这条音轨；视频解不了时提示下载原件 | 同左 | 由播放器决定 |
+| 原件情况                                               | 网页                                                                      | Flutter                            | 外部播放器                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------- |
+| MP4，单音轨                                            | ✓ 直接播放                                                                | ✓ 直接播放                         | ✓ 原件地址                                |
+| MP4，内嵌多音轨                                        | ✓ 先直接播放；Safari 原地切换音轨，其他浏览器切音轨时改用清单（即时打包） | ✓ 直接播放并切换（iOS 真机待验证） | ✓ 原件地址                                |
+| MP4 + 外接音轨（MP4、M4A 或 fMP4）                     | ✓ 默认音轨在原件里时先直接播放，选外接音轨时改用清单                      | ✓ 清单                             | ✓ 清单地址                                |
+| fMP4 视频 + fMP4 音频（如 B 站）                       | ✓ 清单                                                                    | ✓ 清单                             | ✓ 清单地址                                |
+| 外挂字幕                                               | ✓ 播放器挂载                                                              | ✓ 播放器挂载                       | 视频能进清单时 ✓ 写进清单；VTT 支持待实测 |
+| 内嵌文字字幕（SRT、ASS、mov_text）                     | ✓ 提取为 VTT（ASS 丢样式）                                                | ✓ 同左                             | ✓ 播放器自己读                            |
+| 内嵌图形字幕（PGS、VobSub）                            | ✗                                                                         | ✗                                  | ✓ 播放器自己读                            |
+| MKV 视频                                               | ✗ 不支持                                                                  | Android ✓ 直接播放；iOS ✗          | ✓ 原件地址；外接音轨、外挂字幕拿不到      |
+| 外接音轨是 MP3、FLAC、AAC（ADTS）、Opus/Ogg、WebM、MKA | 这条音轨不可用                                                            | 这条音轨不可用                     | 这条音轨不可用                            |
+| 外接音轨是 fMP4，但不带 sidx，或一个文件里有多条流     | 这条音轨不可用                                                            | 这条音轨不可用                     | 这条音轨不可用                            |
+| 编码客户端解不了（如 Chrome 上的 AC3）                 | 不列出这条音轨；视频解不了时提示下载原件                                  | 同左                               | 由播放器决定                              |
 
 后两类以后可以逐步补上：单独的音频格式可以按格式加进即时打包（都是“解析帧、套 fMP4 头”的同类工作），编码兼容需要转码（第 17.2 节）。
 
@@ -638,12 +638,12 @@ av_rendition  id, media_id, source_stream_id → av_stream, recipe, recipe_versi
 
 ## 18. 参考
 
-| 做法 | 来源 |
-|---|---|
+| 做法                                                   | 来源                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------- |
 | 媒体对象带摘要（时长、清晰度），逐条流的细节放在下一层 | YouTube Data API 的 `contentDetails` 和 `fileDetails` |
-| 每条流记录旋转角度 | Jellyfin 的 MediaStream |
-| 同一批 CMAF 分片，Web 和 Android 用 DASH，Apple 用 HLS | YouTube |
-| 只存原件，HLS/DASH 分片在请求时从 MP4 打包 | nginx-vod-module、Unified Origin、AWS MediaPackage |
-| 原件能直接播放就直接播放，不能才重封装或转码 | Jellyfin、Plex |
-| 拍摄时间等 EXIF 信息作为单独字段，不和发布时间混用 | Immich、Apple Photos |
-| 上传时去掉 EXIF | X、小红书。我们保留原件不动，所以改为在对外交付时处理 |
+| 每条流记录旋转角度                                     | Jellyfin 的 MediaStream                               |
+| 同一批 CMAF 分片，Web 和 Android 用 DASH，Apple 用 HLS | YouTube                                               |
+| 只存原件，HLS/DASH 分片在请求时从 MP4 打包             | nginx-vod-module、Unified Origin、AWS MediaPackage    |
+| 原件能直接播放就直接播放，不能才重封装或转码           | Jellyfin、Plex                                        |
+| 拍摄时间等 EXIF 信息作为单独字段，不和发布时间混用     | Immich、Apple Photos                                  |
+| 上传时去掉 EXIF                                        | X、小红书。我们保留原件不动，所以改为在对外交付时处理 |

@@ -30,7 +30,9 @@ describe("AI model capability validation", () => {
 
     it("only accepts reasoning levels the model supports", () => {
         expect(parseModelCapabilities("generation", { ...generationModel, reasoning: "low" })).not.toBeNull();
-        expect(parseModelCapabilities("generation", { ...generationModel, reasoningLevels: ["low", "high"], reasoning: "low" })).not.toBeNull();
+        expect(
+            parseModelCapabilities("generation", { ...generationModel, reasoningLevels: ["low", "high"], reasoning: "low" }),
+        ).not.toBeNull();
         expect(parseModelCapabilities("generation", { ...generationModel, reasoningLevels: ["high"], reasoning: "low" })).toBeNull();
         expect(parseModelCapabilities("generation", { ...generationModel, reasoning: "max" })).toBeNull();
     });

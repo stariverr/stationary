@@ -8,11 +8,11 @@
 
 **路由有三种风格**
 
-| 风格 | 例子 | 所在 |
-|---|---|---|
-| 动作在前 | `GET /post/list`、`GET /post/detail/:id`、`POST /post/delete/:id`、`POST /post/update-info/:id` | post、media、library、tag |
-| 资源在前，只用 POST | `POST /media/:id/cover/delete`、`POST /media/:id/captions/:captionId/update` | media 的编辑接口 |
-| 资源在前，用 HTTP 方法 | `PUT /ai/providers/:id`、`DELETE /ai/models/:id`、`DELETE /user/tokens/:id` | ai、user |
+| 风格                   | 例子                                                                                            | 所在                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------- |
+| 动作在前               | `GET /post/list`、`GET /post/detail/:id`、`POST /post/delete/:id`、`POST /post/update-info/:id` | post、media、library、tag |
+| 资源在前，只用 POST    | `POST /media/:id/cover/delete`、`POST /media/:id/captions/:captionId/update`                    | media 的编辑接口          |
+| 资源在前，用 HTTP 方法 | `PUT /ai/providers/:id`、`DELETE /ai/models/:id`、`DELETE /user/tokens/:id`                     | ai、user                  |
 
 命名也混着用：`bind_media` 是下划线，`regenerate-previews` 是连字符。
 
@@ -28,15 +28,15 @@
 
 **字段不统一**
 
-| 问题 | 现状 |
-|---|---|
-| 同名不同义 | 帖子的 `type` 是 `MULTI_MEDIA` / `TEXT`，由媒体数量推出；媒体的 `type` 是 IMAGE、VIDEO 等 |
-| 名字看不出含义 | 媒体列表的 `media_count` 指“所在帖子的媒体数” |
-| 空值写法不一 | 帖子的 `published_time` 没有值时是 `null`；媒体的 `create_time`、`published_time` 没有值时直接省略 |
-| 列表和详情对不上 | 媒体列表有 `ai_status`、`ai_error`，详情是 `ai` 对象；媒体详情有 `tags`，媒体列表没有；帖子列表有 `tags` |
-| 多余字段 | 媒体详情的 `position`：客户端没有用到，页码和下标就能算出 |
-| 同一概念两个名字 | 帖子和媒体的外部身份叫 `eid`，导入接口里叫 `external_id`；作者字段平铺成 `author_name`、`author_avatar_url`、`author_external_id` |
-| 帖子列表里的媒体另成一套 | 只有 `id`、`post_id`、`type`、`sort_order`、`previews`、`url`，和媒体列表的条目不是同一个形状 |
+| 问题                     | 现状                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 同名不同义               | 帖子的 `type` 是 `MULTI_MEDIA` / `TEXT`，由媒体数量推出；媒体的 `type` 是 IMAGE、VIDEO 等                                         |
+| 名字看不出含义           | 媒体列表的 `media_count` 指“所在帖子的媒体数”                                                                                     |
+| 空值写法不一             | 帖子的 `published_time` 没有值时是 `null`；媒体的 `create_time`、`published_time` 没有值时直接省略                                |
+| 列表和详情对不上         | 媒体列表有 `ai_status`、`ai_error`，详情是 `ai` 对象；媒体详情有 `tags`，媒体列表没有；帖子列表有 `tags`                          |
+| 多余字段                 | 媒体详情的 `position`：客户端没有用到，页码和下标就能算出                                                                         |
+| 同一概念两个名字         | 帖子和媒体的外部身份叫 `eid`，导入接口里叫 `external_id`；作者字段平铺成 `author_name`、`author_avatar_url`、`author_external_id` |
+| 帖子列表里的媒体另成一套 | 只有 `id`、`post_id`、`type`、`sort_order`、`previews`、`url`，和媒体列表的条目不是同一个形状                                     |
 
 ## 2. 规则
 
@@ -48,9 +48,9 @@
 
 - 路径按“资源 → ID → 子资源 → 动词”的顺序写，资源名沿用现在的单数前缀：`/api/post`、`/api/media`。
 - 读用 `GET`：
-  - 列表：`GET /post/list`；
-  - 单个资源：`GET /post/:id`；
-  - 子资源列表：`GET /post/:id/media`。
+    - 列表：`GET /post/list`；
+    - 单个资源：`GET /post/:id`；
+    - 子资源列表：`GET /post/:id/media`。
 - 写一律用 `POST`，路径以动词结尾，如 `POST /post/create`、`POST /post/:id/update`、`POST /post/:id/trash`、`POST /media/:id/cover/delete`。动词从固定的一组里选：`create`、`add`、`update`、`replace`、`reorder`、`remove`、`delete`、`trash`、`restore`、`regenerate`，以及专用的 `upload-url`、`download-url`。
 - `delete` 是删除记录本身；`remove` 是解除关联，比如把媒体移出帖子。
 - 路径里多个单词用连字符：`audio-tracks`、`upload-url`。`bind_media` 这类下划线写法不再使用。
@@ -79,28 +79,28 @@
 
 **MediaSummary**：`GET /media` 的条目，也是帖子摘要里 `media` 的条目。
 
-| 字段 | 说明 |
-|---|---|
-| `id`、`library_id`、`post_id` | `post_id` 可为 `null`（没有归属帖子的媒体） |
-| `post_media_count` | 所在帖子的媒体数；没有帖子时为 `null`。原 `media_count` |
-| `external_id` | 原 `eid` |
-| `type`、`source`、`title`、`description`、`sort_order` | |
-| `width`、`height`、`duration` | 媒体摘要（media_refactor 3.2） |
-| `url` | 主原件地址，可为 `null` |
-| `previews` | `{ small, medium, large }`，每项为 `{ url, width, height }` 或 `null` |
-| `tags` | 标签名数组 |
-| `ai` | `{ status, error }`，原 `ai_status`、`ai_error` |
-| `sync_status`、`last_error` | |
-| `create_time`、`published_time` | |
+| 字段                                                   | 说明                                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| `id`、`library_id`、`post_id`                          | `post_id` 可为 `null`（没有归属帖子的媒体）                           |
+| `post_media_count`                                     | 所在帖子的媒体数；没有帖子时为 `null`。原 `media_count`               |
+| `external_id`                                          | 原 `eid`                                                              |
+| `type`、`source`、`title`、`description`、`sort_order` |                                                                       |
+| `width`、`height`、`duration`                          | 媒体摘要（media_refactor 3.2）                                        |
+| `url`                                                  | 主原件地址，可为 `null`                                               |
+| `previews`                                             | `{ small, medium, large }`，每项为 `{ url, width, height }` 或 `null` |
+| `tags`                                                 | 标签名数组                                                            |
+| `ai`                                                   | `{ status, error }`，原 `ai_status`、`ai_error`                       |
+| `sync_status`、`last_error`                            |                                                                       |
+| `create_time`、`published_time`                        |                                                                       |
 
 **MediaDetail**：`GET /media/:id` 和 `GET /posts/:id/media` 的条目。在 MediaSummary 之上增加：
 
-| 字段 | 说明 |
-|---|---|
-| `cover` | 用户设置的封面，可为 `null` |
-| `playback` | 播放信息（media_refactor 7.1），可为 `null` |
-| `originals`、`captions` | 编辑器用，形状不变 |
-| `ai` | 扩展为完整的 AI 信息（描述、标签建议等），`status`、`error` 两个字段保留 |
+| 字段                    | 说明                                                                     |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `cover`                 | 用户设置的封面，可为 `null`                                              |
+| `playback`              | 播放信息（media_refactor 7.1），可为 `null`                              |
+| `originals`、`captions` | 编辑器用，形状不变                                                       |
+| `ai`                    | 扩展为完整的 AI 信息（描述、标签建议等），`status`、`error` 两个字段保留 |
 
 删除 `position`。
 
@@ -108,14 +108,14 @@
 
 **PostSummary**：`GET /posts` 的条目。
 
-| 字段 | 说明 |
-|---|---|
-| `id`、`library_id`、`external_id`、`source`、`title` | `external_id` 原 `eid` |
-| `author` | `{ name, avatar_url, external_id }`，没有作者时为 `null`。原平铺的三个字段 |
-| `tags` | 标签名数组 |
-| `media_count` | 帖子的媒体总数 |
-| `media` | 前 4 个媒体，每个是 MediaSummary |
-| `sync_status`、`last_error`、`create_time`、`published_time` | |
+| 字段                                                         | 说明                                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `id`、`library_id`、`external_id`、`source`、`title`         | `external_id` 原 `eid`                                                     |
+| `author`                                                     | `{ name, avatar_url, external_id }`，没有作者时为 `null`。原平铺的三个字段 |
+| `tags`                                                       | 标签名数组                                                                 |
+| `media_count`                                                | 帖子的媒体总数                                                             |
+| `media`                                                      | 前 4 个媒体，每个是 MediaSummary                                           |
+| `sync_status`、`last_error`、`create_time`、`published_time` |                                                                            |
 
 删除 `type`：客户端用 `media_count > 0` 判断。
 
@@ -127,45 +127,45 @@
 
 ### 4.1 帖子（前缀 `/api/post` 不变）
 
-| 现在 | 改为 |
-|---|---|
-| `GET /post/list` | 不变 |
-| `GET /post/detail/:id` | `GET /post/:id` |
-| `GET /post/authors` | 不变 |
-| `POST /post/create` | 不变 |
-| `POST /post/update-info/:id` | `POST /post/:id/update` |
-| `POST /post/trash/:id` | `POST /post/:id/trash` |
-| `POST /post/restore/:id` | `POST /post/:id/restore` |
-| `POST /post/delete/:id` | `POST /post/:id/delete` |
-| `POST /post/:id/tags/replace` | 不变 |
-| `GET /post/:id/media` | 不变 |
-| `POST /post/:id/bind_media` | `POST /post/:id/media/add` |
-| `POST /post/:id/media/reorder` | 不变 |
-| `POST /post/:id/media/:mediaId/remove` | 不变 |
+| 现在                                   | 改为                       |
+| -------------------------------------- | -------------------------- |
+| `GET /post/list`                       | 不变                       |
+| `GET /post/detail/:id`                 | `GET /post/:id`            |
+| `GET /post/authors`                    | 不变                       |
+| `POST /post/create`                    | 不变                       |
+| `POST /post/update-info/:id`           | `POST /post/:id/update`    |
+| `POST /post/trash/:id`                 | `POST /post/:id/trash`     |
+| `POST /post/restore/:id`               | `POST /post/:id/restore`   |
+| `POST /post/delete/:id`                | `POST /post/:id/delete`    |
+| `POST /post/:id/tags/replace`          | 不变                       |
+| `GET /post/:id/media`                  | 不变                       |
+| `POST /post/:id/bind_media`            | `POST /post/:id/media/add` |
+| `POST /post/:id/media/reorder`         | 不变                       |
+| `POST /post/:id/media/:mediaId/remove` | 不变                       |
 
 ### 4.2 媒体（前缀 `/api/media` 不变）
 
-| 现在 | 改为 |
-|---|---|
-| `GET /media/list` | 不变 |
-| `GET /media/detail/:id` | `GET /media/:id` |
-| `POST /media/update-info/:id` | `POST /media/:id/update` |
-| `POST /media/trash/:id` | `POST /media/:id/trash` |
-| `POST /media/restore/:id` | `POST /media/:id/restore` |
-| `POST /media/delete/:id` | `POST /media/:id/delete` |
-| `POST /media/:id/tags/replace` | 不变 |
-| `POST /media/:id/regenerate-previews` | `POST /media/:id/previews/regenerate` |
-| `POST /media/regenerate-previews` | `POST /media/previews/regenerate` |
-| `POST /media/:id/cover/presign-upload` | `POST /media/:id/cover/upload-url` |
-| `POST /media/:id/cover` | `POST /media/:id/cover/replace` |
-| `POST /media/:id/cover/delete` | 不变 |
-| `POST /media/:id/originals` | `POST /media/:id/originals/add` |
-| `POST /media/:id/originals/:originalId/delete` | 不变 |
-| `GET /media/:id/originals/:originalId/download-url` | 不变 |
-| `POST /media/:id/captions` | `POST /media/:id/captions/add` |
-| `POST /media/:id/captions/:captionId/update` | 不变 |
-| `POST /media/:id/captions/:captionId/delete` | 不变 |
-| `POST /media/:id/audio-tracks/:streamId/update` | 不变 |
+| 现在                                                | 改为                                  |
+| --------------------------------------------------- | ------------------------------------- |
+| `GET /media/list`                                   | 不变                                  |
+| `GET /media/detail/:id`                             | `GET /media/:id`                      |
+| `POST /media/update-info/:id`                       | `POST /media/:id/update`              |
+| `POST /media/trash/:id`                             | `POST /media/:id/trash`               |
+| `POST /media/restore/:id`                           | `POST /media/:id/restore`             |
+| `POST /media/delete/:id`                            | `POST /media/:id/delete`              |
+| `POST /media/:id/tags/replace`                      | 不变                                  |
+| `POST /media/:id/regenerate-previews`               | `POST /media/:id/previews/regenerate` |
+| `POST /media/regenerate-previews`                   | `POST /media/previews/regenerate`     |
+| `POST /media/:id/cover/presign-upload`              | `POST /media/:id/cover/upload-url`    |
+| `POST /media/:id/cover`                             | `POST /media/:id/cover/replace`       |
+| `POST /media/:id/cover/delete`                      | 不变                                  |
+| `POST /media/:id/originals`                         | `POST /media/:id/originals/add`       |
+| `POST /media/:id/originals/:originalId/delete`      | 不变                                  |
+| `GET /media/:id/originals/:originalId/download-url` | 不变                                  |
+| `POST /media/:id/captions`                          | `POST /media/:id/captions/add`        |
+| `POST /media/:id/captions/:captionId/update`        | 不变                                  |
+| `POST /media/:id/captions/:captionId/delete`        | 不变                                  |
+| `POST /media/:id/audio-tracks/:streamId/update`     | 不变                                  |
 
 三个播放清单 `GET /media/:id/manifest.mpd`、`GET /media/:id/manifest.m3u8`、`GET /media/:id/hls/:renditionId/manifest.m3u8` 不变：播放器按固定的文件名请求，本来就符合规则。
 

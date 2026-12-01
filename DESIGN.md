@@ -16,20 +16,20 @@ The `better-*` skills illustrate motion with React and framer-motion; implement 
 
 Take a role's utility from this table. To change a color, change its token in `main.css`; when a role has no token, add one with both a light and a `.dark` value.
 
-| Role | Utility |
-| --- | --- |
-| Page and pane surface | `bg-background` |
-| Raised surface: card, popover, active sidebar item | `bg-card`, `bg-popover` |
-| Sidebar surface and its hover | `bg-sidebar`, `hover:bg-sidebar-accent` |
-| Subtle fill: table header, hover, neutral tag | `bg-muted`, `bg-accent` |
-| Selected row or item | `bg-accent` plus an inset bar, `shadow-[inset_2px_0_0_var(--primary)]` |
-| Primary text | `text-foreground` |
-| Secondary text and icons | `text-muted-foreground` |
-| Borders and dividers | a bare `border` / `border-b`; the base layer colors every border with `--border` |
-| Primary action | `<Button>` default variant |
-| Destructive action and failed status | `destructive` variant, `text-destructive` |
-| Success, warning and in-progress status | `text-success`, `text-warning`, `text-info`; a callout adds `bg-warning/10` and `border-warning/30` (same for each status) |
-| Category color: platform, media type, provider | `tone-{color}-500`, plus `bg-tone/12` and `border-tone/27` for a badge |
+| Role                                               | Utility                                                                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Page and pane surface                              | `bg-background`                                                                                                            |
+| Raised surface: card, popover, active sidebar item | `bg-card`, `bg-popover`                                                                                                    |
+| Sidebar surface and its hover                      | `bg-sidebar`, `hover:bg-sidebar-accent`                                                                                    |
+| Subtle fill: table header, hover, neutral tag      | `bg-muted`, `bg-accent`                                                                                                    |
+| Selected row or item                               | `bg-accent` plus an inset bar, `shadow-[inset_2px_0_0_var(--primary)]`                                                     |
+| Primary text                                       | `text-foreground`                                                                                                          |
+| Secondary text and icons                           | `text-muted-foreground`                                                                                                    |
+| Borders and dividers                               | a bare `border` / `border-b`; the base layer colors every border with `--border`                                           |
+| Primary action                                     | `<Button>` default variant                                                                                                 |
+| Destructive action and failed status               | `destructive` variant, `text-destructive`                                                                                  |
+| Success, warning and in-progress status            | `text-success`, `text-warning`, `text-info`; a callout adds `bg-warning/10` and `border-warning/30` (same for each status) |
+| Category color: platform, media type, provider     | `tone-{color}-500`, plus `bg-tone/12` and `border-tone/27` for a badge                                                     |
 
 Contrast is measured against the actual background: 4.5:1 for text, 3:1 for icons, control borders and focus indicators. A pair that falls short is fixed in its token, so every screen using it improves at once.
 

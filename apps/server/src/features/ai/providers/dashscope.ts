@@ -81,10 +81,7 @@ export class DashScopeMultimodalEmbeddingProvider implements VisualEmbeddingProv
     async embedImages(params: EmbedImageParams[], abortSignal?: AbortSignal): Promise<EmbeddingResult[]> {
         const results: EmbeddingResult[] = [];
         for (const image of params) {
-            const [result] = await this.embed(
-                [{ image: `data:${image.mimeType};base64,${imageBase64(image)}` }],
-                abortSignal,
-            );
+            const [result] = await this.embed([{ image: `data:${image.mimeType};base64,${imageBase64(image)}` }], abortSignal);
             results.push(result!);
         }
         return results;

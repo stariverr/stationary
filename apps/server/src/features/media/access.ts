@@ -10,11 +10,7 @@ export class MediaAccessError extends Error {
     }
 }
 
-export async function assertMediaAccess(
-    mediaId: string,
-    auth: LibraryAuth,
-    options: { allowRecycled?: boolean } = {},
-) {
+export async function assertMediaAccess(mediaId: string, auth: LibraryAuth, options: { allowRecycled?: boolean } = {}) {
     const [row] = await db
         .select({ media: Media })
         .from(Media)

@@ -88,10 +88,16 @@ function itemProperties(ipco: { type: string; data: Uint8Array }[], ipma: Uint8A
 function itemData(file: Uint8Array, iloc: Uint8Array, itemId: number): Uint8Array {
     const data = view(iloc);
     const version = iloc[0]!;
-    const [offsetSize, lengthSize, baseOffsetSize, indexSize] = [iloc[4]! >> 4, iloc[4]! & 15, iloc[5]! >> 4, version === 0 ? 0 : iloc[5]! & 15];
+    const [offsetSize, lengthSize, baseOffsetSize, indexSize] = [
+        iloc[4]! >> 4,
+        iloc[4]! & 15,
+        iloc[5]! >> 4,
+        version === 0 ? 0 : iloc[5]! & 15,
+    ];
     let offset = 6;
     const read = (size: number): number => {
-        const value = size === 8 ? Number(data.getBigUint64(offset)) : size === 4 ? data.getUint32(offset) : size === 2 ? data.getUint16(offset) : 0;
+        const value =
+            size === 8 ? Number(data.getBigUint64(offset)) : size === 4 ? data.getUint32(offset) : size === 2 ? data.getUint16(offset) : 0;
         offset += size;
         return value;
     };
@@ -160,7 +166,7 @@ function readParameterSets(record: Uint8Array, start: number): Uint8Array[] | nu
 /** Splits length-prefixed NAL units. */
 function nalUnits(bytes: Uint8Array, lengthSize: number): Uint8Array[] {
     const units: Uint8Array[] = [];
-    for (let offset = 0; offset + lengthSize <= bytes.length; ) {
+    for (let offset = 0; offset + lengthSize <= bytes.length;) {
         let length = 0;
         for (let i = 0; i < lengthSize; i++) length = length * 256 + bytes[offset + i]!;
         offset += lengthSize;

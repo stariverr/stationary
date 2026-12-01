@@ -104,7 +104,10 @@ async function loadInputs(space: SpaceRow, mediaIds: readonly string[], forScan:
     return inputs;
 }
 
-type StoredVector = Pick<typeof AssetEmbedding.$inferSelect, "entity_id" | "content_hash" | "dimension" | "last_error" | "error_input_hash">;
+type StoredVector = Pick<
+    typeof AssetEmbedding.$inferSelect,
+    "entity_id" | "content_hash" | "dimension" | "last_error" | "error_input_hash"
+>;
 
 async function loadStored(space: SpaceRow, mediaIds: readonly string[]): Promise<Map<string, StoredVector>> {
     const rows = await db

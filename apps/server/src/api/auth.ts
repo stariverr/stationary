@@ -81,19 +81,14 @@ authRouter.get("/mobile-callback", async (c) => {
     return c.html(mobileConfirmPage(session.user.email, challenge.output, configuredSocialProviders));
 });
 
-authRouter.post(
-    "/mobile-callback",
-    csrf(),
-    validate("form", v.object({ code_challenge: CodeChallengeSchema })),
-    async (c) => {
-        const session = await auth.api.getSession({ headers: c.req.raw.headers });
-        if (!session) {
-            return c.text("Authentication failed. No session found.", 401);
-        }
-        const code = await issueMobileAuthCode(session.session.token, c.req.valid("form").code_challenge);
-        return c.redirect(`stationary://auth?code=${code}`, 303);
-    },
-);
+authRouter.post("/mobile-callback", csrf(), validate("form", v.object({ code_challenge: CodeChallengeSchema })), async (c) => {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!session) {
+        return c.text("Authentication failed. No session found.", 401);
+    }
+    const code = await issueMobileAuthCode(session.session.token, c.req.valid("form").code_challenge);
+    return c.redirect(`stationary://auth?code=${code}`, 303);
+});
 
 /**
  * 3. Mobile Token Exchange (POST /api/auth/mobile-token)

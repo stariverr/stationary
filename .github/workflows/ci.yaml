@@ -1,81 +1,81 @@
 name: CI
 
 on:
-  pull_request:
-    branches:
-      - main
-  push:
-  # The release workflow runs these checks on the tag it publishes.
-  workflow_call:
-    inputs:
-      ref:
-        description: "Ref to check out"
-        required: true
-        type: string
+    pull_request:
+        branches:
+            - main
+    push:
+    # The release workflow runs these checks on the tag it publishes.
+    workflow_call:
+        inputs:
+            ref:
+                description: "Ref to check out"
+                required: true
+                type: string
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
-  lint-and-typecheck:
-    name: Lint & Typecheck
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
+    lint-and-typecheck:
+        name: Lint & Typecheck
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.ref }}
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.5"
+            - name: Setup Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: "1.4.5"
 
-      - name: Install Dependencies
-        run: bun install --frozen-lockfile
+            - name: Install Dependencies
+              run: bun install --frozen-lockfile
 
-      - name: Typecheck
-        run: bun run typecheck
+            - name: Typecheck
+              run: bun run typecheck
 
-      - name: Lint
-        run: bunx oxlint
+            - name: Lint
+              run: bunx oxlint
 
-  test:
-    name: Server Tests
-    runs-on: ubuntu-latest
-    # The media tools match the production image, which renders previews with ImageMagick 7 and FFmpeg.
-    container: oven/bun:1.4.5-alpine
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
+    test:
+        name: Server Tests
+        runs-on: ubuntu-latest
+        # The media tools match the production image, which renders previews with ImageMagick 7 and FFmpeg.
+        container: oven/bun:1.4.5-alpine
+        services:
+            postgres:
+                image: pgvector/pgvector:pg18
+                env:
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: stationary_test
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+            redis:
+                image: redis:8-alpine
         env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: stationary_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      redis:
-        image: redis:8-alpine
-    env:
-      DB_URL: postgresql://postgres:postgres@postgres:5432/stationary_test
-      REDIS_URL: redis://redis:6379
-    steps:
-      - name: Install Media Tools
-        run: apk add --no-cache git ffmpeg imagemagick imagemagick-heic imagemagick-jxl
+            DB_URL: postgresql://postgres:postgres@postgres:5432/stationary_test
+            REDIS_URL: redis://redis:6379
+        steps:
+            - name: Install Media Tools
+              run: apk add --no-cache git ffmpeg imagemagick imagemagick-heic imagemagick-jxl
 
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
+            - name: Checkout Code
+              uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.ref }}
 
-      - name: Install Dependencies
-        run: bun install --frozen-lockfile --filter @stationary/server
+            - name: Install Dependencies
+              run: bun install --frozen-lockfile --filter @stationary/server
 
-      - name: Migrate Database
-        run: bun run --cwd apps/server db:migrate:sql
+            - name: Migrate Database
+              run: bun run --cwd apps/server db:migrate:sql
 
-      - name: Tests
-        run: bun run --cwd apps/server test:db
+            - name: Tests
+              run: bun run --cwd apps/server test:db

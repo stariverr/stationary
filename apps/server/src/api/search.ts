@@ -35,38 +35,34 @@ export const SearchQuerySchema = v.object({
     ),
 });
 
-router.get(
-    "/",
-    validate("query", SearchQuerySchema),
-    async (c) => {
-        const user = c.get("user");
-        if (!user) {
-            return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
-        }
+router.get("/", validate("query", SearchQuerySchema), async (c) => {
+    const user = c.get("user");
+    if (!user) {
+        return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
+    }
 
-        const queryParams = c.req.valid("query");
+    const queryParams = c.req.valid("query");
 
-        const library = await ownedLibrary(c, user.id, queryParams.library_id);
-        if (!library) {
-            return c.json(error(Code.NOT_FOUND, "Library not found"), 404);
-        }
+    const library = await ownedLibrary(c, user.id, queryParams.library_id);
+    if (!library) {
+        return c.json(error(Code.NOT_FOUND, "Library not found"), 404);
+    }
 
-        try {
-            const results = await HybridSearchService.search({
-                keyword: queryParams.keyword,
-                library_id: queryParams.library_id,
-                source: queryParams.source,
-                media_type: queryParams.media_type,
-                page: queryParams.page,
-                count: queryParams.count,
-            });
+    try {
+        const results = await HybridSearchService.search({
+            keyword: queryParams.keyword,
+            library_id: queryParams.library_id,
+            source: queryParams.source,
+            media_type: queryParams.media_type,
+            page: queryParams.page,
+            count: queryParams.count,
+        });
 
-            return c.json(success(Code.SUCCESS, results));
-        } catch (err: any) {
-            console.error(`[API SEARCH ERROR]`, err);
-            return c.json(error(Code.INTERNAL_SERVER_ERROR, err.message || "An unexpected error occurred during search."), 500);
-        }
-    },
-);
+        return c.json(success(Code.SUCCESS, results));
+    } catch (err: any) {
+        console.error(`[API SEARCH ERROR]`, err);
+        return c.json(error(Code.INTERNAL_SERVER_ERROR, err.message || "An unexpected error occurred during search."), 500);
+    }
+});
 
 export default router;

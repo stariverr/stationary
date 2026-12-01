@@ -3,10 +3,7 @@ import type { LanguageProvider, RerankProvider, ResolvedModelConfig, TextEmbeddi
 import { CohereRerankProvider } from "./cohere-rerank";
 import { DashScopeMultimodalEmbeddingProvider } from "./dashscope";
 import { GeminiLanguageProvider, GeminiTextEmbeddingProvider, GeminiVisualEmbeddingProvider } from "./gemini";
-import {
-    OpenAiCompatibleLanguageProvider,
-    OpenAiCompatibleTextEmbeddingProvider,
-} from "./openai-compatible";
+import { OpenAiCompatibleLanguageProvider, OpenAiCompatibleTextEmbeddingProvider } from "./openai-compatible";
 import { LlamaCppEmbeddingProvider, VllmEmbeddingProvider } from "./self-hosted-embedding";
 
 export {

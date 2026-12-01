@@ -41,7 +41,7 @@ export function generateDeterministicVariantKey(
     let key = "";
 
     if (type === "SUBTITLE") {
-        const format = (typeof metadata.format === "string" ? metadata.format : file?.extension ?? "vtt").toLowerCase();
+        const format = (typeof metadata.format === "string" ? metadata.format : (file?.extension ?? "vtt")).toLowerCase();
         key = `${lang}-${format}`;
     } else if (type === "AUDIO") {
         const codec = codecStr.replace(/[^a-z0-9]/g, "") || "aac";

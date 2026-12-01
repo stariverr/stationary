@@ -120,10 +120,11 @@ Records which spaces a library writes, per embedding role (`textEmbedding` / `im
 
 - `status = ACTIVE`: the space search reads; one per role.
 - `status = BUILDING`: a new space being filled after a model change. It replaces the ACTIVE space once its backfill task has finished, its queue has drained, and both of these hold:
-  - failed vectors are at most 5% of the finished ones;
-  - it holds at least 95% as many READY vectors as the ACTIVE space.
+    - failed vectors are at most 5% of the finished ones;
+    - it holds at least 95% as many READY vectors as the ACTIVE space.
 
-  Otherwise it stays BUILDING and `/api/ai/status` reports `blocked` (`too_many_failures` / `low_coverage`). "Continue processing" in settings (`POST /api/ai/status/:library_id/process`) requeues failed vectors and starts a library-wide run, which becomes the backfill of a space held back for low coverage.
+    Otherwise it stays BUILDING and `/api/ai/status` reports `blocked` (`too_many_failures` / `low_coverage`). "Continue processing" in settings (`POST /api/ai/status/:library_id/process`) requeues failed vectors and starts a library-wide run, which becomes the backfill of a space held back for low coverage.
+
 - `status = RETIRED`: the replaced ACTIVE space. Its vectors are kept for 7 days, neither searched nor written. Choosing its model again in that time turns it back into a BUILDING space that only catches up on what changed, without re-embedding everything. The embedding worker drops it once it expires. Each role has at most one RETIRED space.
 - `model_id`: the model producing the space. Serving the same space from another provider only updates this column; nothing is rebuilt.
 - `backfill_task_id`: the AI task that re-processes the whole library (media discovered page by page).
@@ -282,16 +283,17 @@ The keyword channel is for **exact recall**: names, brands, identifiers, proper 
 
 1. **Folding** (a database expression shared by documents and queries): NFKC unifies full-width and half-width forms (`ＩＰＨＯＮＥ１５` → `iphone15`, `ｶﾀｶﾅ` → `カタカナ`), then lowercase, then `ß` → `ss`. Diacritics are kept so `Bar` does not match `Bär`. `title` and `content` keep the original text, which embeddings and reranking use; the folded copies live in generated columns.
 2. **Query segmentation**: split on whitespace first; English and German stop here. Segments containing Han or kana go through `Intl.Segmenter` (the runtime's ICU), then:
-   - adjacent single Han characters are joined back, restoring words missing from ICU's dictionary (ICU splits `赛博朋克` into single characters);
-   - lone hiragana characters (particles such as `の`, `は`, `が`) are dropped.
+    - adjacent single Han characters are joined back, restoring words missing from ICU's dictionary (ICU splits `赛博朋克` into single characters);
+    - lone hiragana characters (particles such as `の`, `は`, `が`) are dropped.
 
-   Every segment must appear as a substring of the title or the content. Full natural-language sentences may therefore miss here and are left to the semantic channels.
+    Every segment must appear as a substring of the title or the content. Full natural-language sentences may therefore miss here and are left to the semantic channels.
+
 3. **Ranking** (so RRF ranks carry meaning):
-   1. the title contains the whole query;
-   2. number of whole-word matches (`\m…\M` word boundaries: `art` ranks above `start`, `Tür` above `Haustür`; Chinese and Japanese have no word boundaries, so this has no effect there);
-   3. number of terms matched in the title;
-   4. the content contains the whole query;
-   5. creation time.
+    1. the title contains the whole query;
+    2. number of whole-word matches (`\m…\M` word boundaries: `art` ranks above `start`, `Tür` above `Haustür`; Chinese and Japanese have no word boundaries, so this has no effect there);
+    3. number of terms matched in the title;
+    4. the content contains the whole query;
+    5. creation time.
 
 Known limitations:
 
@@ -300,15 +302,16 @@ Known limitations:
 
 Upgrade path (only when a trigger is hit; the architecture stays the same):
 
-| Trigger | Upgrade |
-|---|---|
-| Two-character queries become noticeably slow | Add `pg_bigm` |
-| More queries that ICU plus the joining rule handles poorly | In the segmentation function, use jieba for Chinese and Lindera / kuromoji for Japanese (surface forms only, no lemmatization) |
-| Documents get long (OCR, transcripts, PDF text) and the Postgres image is under our control | ParadeDB `pg_search` (BM25) |
-| Product requires search-as-you-type and typo tolerance | Meilisearch for the keyword channel only; Postgres stays the single source of truth |
+| Trigger                                                                                     | Upgrade                                                                                                                        |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Two-character queries become noticeably slow                                                | Add `pg_bigm`                                                                                                                  |
+| More queries that ICU plus the joining rule handles poorly                                  | In the segmentation function, use jieba for Chinese and Lindera / kuromoji for Japanese (surface forms only, no lemmatization) |
+| Documents get long (OCR, transcripts, PDF text) and the Postgres image is under our control | ParadeDB `pg_search` (BM25)                                                                                                    |
+| Product requires search-as-you-type and typo tolerance                                      | Meilisearch for the keyword channel only; Postgres stays the single source of truth                                            |
 
 Rejected: `tsvector` (needs a per-document language configuration; the default parser does not segment Chinese), sparse vectors such as SPLADE (the keyword channel would depend on AI configuration), Elasticsearch / Typesense (too costly to operate for self-hosting).
-```
+
+````
 
 Also maintain B-tree indexes for filtering:
 
@@ -321,7 +324,7 @@ ON asset_embedding (embedding_space_id, library_id);
 
 CREATE INDEX IF NOT EXISTS asset_embedding_entity_idx
 ON asset_embedding (entity_type, entity_id);
-```
+````
 
 ---
 

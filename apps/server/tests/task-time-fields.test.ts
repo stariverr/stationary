@@ -101,8 +101,16 @@ describe("task time fields", () => {
                     author: { name: "Author" },
                     platform: "XHS",
                     media: [
-                        { external_id: "same", type: "IMAGE", originals: [{ url: "https://example.com/a.jpg", source_key: "image", kind: "IMAGE" }] },
-                        { external_id: "same", type: "IMAGE", originals: [{ url: "https://example.com/b.jpg", source_key: "image", kind: "IMAGE" }] },
+                        {
+                            external_id: "same",
+                            type: "IMAGE",
+                            originals: [{ url: "https://example.com/a.jpg", source_key: "image", kind: "IMAGE" }],
+                        },
+                        {
+                            external_id: "same",
+                            type: "IMAGE",
+                            originals: [{ url: "https://example.com/b.jpg", source_key: "image", kind: "IMAGE" }],
+                        },
                     ],
                 },
             ],

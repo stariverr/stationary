@@ -1,7 +1,9 @@
 {
     "name": "stationary-monorepo",
-    "packageManager": "bun@1.4.5",
     "private": true,
+    "workspaces": [
+        "apps/*"
+    ],
     "type": "module",
     "scripts": {
         "dev": "bun --filter \"*\" dev",
@@ -17,16 +19,14 @@
         "docker:down": "docker compose down",
         "docker:logs": "docker compose logs -f"
     },
-    "trustedDependencies": [
-        "@parcel/watcher",
-        "core-js"
-    ],
     "devDependencies": {
         "oxfmt": "^0.59.0",
         "oxlint": "^1.82.0",
         "typescript": "^6.0.3"
     },
-    "workspaces": [
-        "apps/*"
+    "packageManager": "bun@1.4.5",
+    "trustedDependencies": [
+        "@parcel/watcher",
+        "core-js"
     ]
 }

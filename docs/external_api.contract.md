@@ -10,8 +10,8 @@ This specification defines the communication schema, synchronization lifecycles,
 
 The synchronization pipeline is designed around **Separation of Concerns** and **Contract-First Validation** to maintain reliability and idempotency over repetitive synchronization runs.
 
-* **Client Responsibilities**: Resolves source platform metadata, strips anti-leech query tokens, formats the standard payload, and provides a stable, non-empty `external_id` for every Post and Media before calling the synchronization API. Manual uploads use a separate flow where the server generates the Media identity.
-* **Server (`TaskService`) Responsibilities**: Records metadata payloads, coordinates background queues, handles state machines (PENDING, IN_PROGRESS, SUCCESS, FAILED), detects updates, and manages physical files in storage (S3). The server never guesses Media identity from `sort_order` or array indexes.
+- **Client Responsibilities**: Resolves source platform metadata, strips anti-leech query tokens, formats the standard payload, and provides a stable, non-empty `external_id` for every Post and Media before calling the synchronization API. Manual uploads use a separate flow where the server generates the Media identity.
+- **Server (`TaskService`) Responsibilities**: Records metadata payloads, coordinates background queues, handles state machines (PENDING, IN_PROGRESS, SUCCESS, FAILED), detects updates, and manages physical files in storage (S3). The server never guesses Media identity from `sort_order` or array indexes.
 
 ---
 
@@ -31,13 +31,13 @@ If the source platform does not provide a native media identifier, the client mu
 For logical assets composed of multiple physical files (like a Live Photo or a video with a cover image), the `external_id` **must be generated from the primary asset only**.
 
 - **Live Photo (`type: "LIVE_PHOTO"`)**
-  - **Primary Asset**: Static image.
-  - **Secondary Asset**: Dynamic video Track.
-  - **Rule**: `external_id = BLAKE3(cleaned static image URL)`. The dynamic video Track URL is ignored during ID calculation.
+    - **Primary Asset**: Static image.
+    - **Secondary Asset**: Dynamic video Track.
+    - **Rule**: `external_id = BLAKE3(cleaned static image URL)`. The dynamic video Track URL is ignored during ID calculation.
 - **Video (`type: "VIDEO"`)**
-  - **Primary Asset**: Video file.
-  - **Secondary Asset**: Cover image Track.
-  - **Rule**: `external_id = BLAKE3(cleaned video URL)`. The cover Track URL is ignored during ID calculation.
+    - **Primary Asset**: Video file.
+    - **Secondary Asset**: Cover image Track.
+    - **Rule**: `external_id = BLAKE3(cleaned video URL)`. The cover Track URL is ignored during ID calculation.
 
 > [!IMPORTANT]
 > **Why this matters**: If an anti-leech token changes on a secondary asset (such as the dynamic video track of a Live Photo), the primary asset's `external_id` remains unchanged. This allows the server to perform a clean update (updating only the video URL) without deleting and re-downloading the entire Live Photo asset.
@@ -68,56 +68,56 @@ For streaming media, the synchronization flow adapts as follows:
 
 ```json
 {
-  "library_id": "uuid-of-target-library",
-  "posts": [
-    {
-      "title": "Post Title",
-      "url": "https://platform.com/post/12345",
-      "description": "Post description details",
-      "external_id": "platform_post_unique_id",
-      "tags": ["tag1", "tag2"],
-      "platform": "XHS",
-      "published_time": "2026-05-19T10:00:00Z",
-      "author": {
-        "name": "Author Nickname",
-        "short_id": "123456",
-        "external_id": "author_platform_unique_id",
-        "avatar_file_url": "https://platform.com/avatar.jpg"
-      },
-      "media": [
+    "library_id": "uuid-of-target-library",
+    "posts": [
         {
-          "external_id": "media_unique_id",
-          "title": "Sub-title for media",
-          "description": "Media description",
-          "type": "IMAGE",
-          "tracks": [
-            {
-              "url": "https://platform.com/media_primary.jpg",
-              "type": "IMAGE",
-              "purpose": "CONTENT",
-              "quality": "HIGH"
-            }
-          ],
-          "tags": [],
-          "published_time": "2026-05-19T10:00:00Z"
+            "title": "Post Title",
+            "url": "https://platform.com/post/12345",
+            "description": "Post description details",
+            "external_id": "platform_post_unique_id",
+            "tags": ["tag1", "tag2"],
+            "platform": "XHS",
+            "published_time": "2026-05-19T10:00:00Z",
+            "author": {
+                "name": "Author Nickname",
+                "short_id": "123456",
+                "external_id": "author_platform_unique_id",
+                "avatar_file_url": "https://platform.com/avatar.jpg"
+            },
+            "media": [
+                {
+                    "external_id": "media_unique_id",
+                    "title": "Sub-title for media",
+                    "description": "Media description",
+                    "type": "IMAGE",
+                    "tracks": [
+                        {
+                            "url": "https://platform.com/media_primary.jpg",
+                            "type": "IMAGE",
+                            "purpose": "CONTENT",
+                            "quality": "HIGH"
+                        }
+                    ],
+                    "tags": [],
+                    "published_time": "2026-05-19T10:00:00Z"
+                }
+            ]
         }
-      ]
-    }
-  ]
+    ]
 }
 ```
 
 #### Key Field Rules
 
-| Field Path | Type | Required | Description |
-| :--- | :--- | :--- | :--- |
-| `library_id` | String | Yes | UUID of the target library where the post batch is imported. |
-| `posts[].platform` | String | Yes | Enum: `UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM` |
-| `posts[].external_id` | String | Yes | Stable source-platform identity for the Post; must not be empty. |
-| `posts[].media[].external_id` | String | Yes | Stable source-platform identity for the Media; unique within one Post. |
-| `posts[].media[].type` | String | Yes | Enum: `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF` |
-| `posts[].media[].tracks` | Array | Yes | At least one Track; each Track includes `url`, `type`, `purpose`, and `quality`. |
-| `posts[].media[].published_time` | String | No | Original publication time for the Media. Falls back to the Post time when omitted. |
+| Field Path                       | Type   | Required | Description                                                                        |
+| :------------------------------- | :----- | :------- | :--------------------------------------------------------------------------------- |
+| `library_id`                     | String | Yes      | UUID of the target library where the post batch is imported.                       |
+| `posts[].platform`               | String | Yes      | Enum: `UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`           |
+| `posts[].external_id`            | String | Yes      | Stable source-platform identity for the Post; must not be empty.                   |
+| `posts[].media[].external_id`    | String | Yes      | Stable source-platform identity for the Media; unique within one Post.             |
+| `posts[].media[].type`           | String | Yes      | Enum: `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`                               |
+| `posts[].media[].tracks`         | Array  | Yes      | At least one Track; each Track includes `url`, `type`, `purpose`, and `quality`.   |
+| `posts[].media[].published_time` | String | No       | Original publication time for the Media. Falls back to the Post time when omitted. |
 
 ---
 

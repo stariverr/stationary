@@ -71,10 +71,7 @@ export interface AvProbe {
     lyrics: EmbeddedLyrics[];
 }
 
-export type OriginalProbe =
-    | { kind: "AV"; av: AvProbe }
-    | { kind: "IMAGE"; width: number; height: number }
-    | { kind: "PDF" };
+export type OriginalProbe = { kind: "AV"; av: AvProbe } | { kind: "IMAGE"; width: number; height: number } | { kind: "PDF" };
 
 const PROBE_TIMEOUT_MS = 120_000;
 /** Images are read whole to find their orientation; anything larger is not an image we accept. */
@@ -92,7 +89,11 @@ export function isPdfFile(file: { mime_type: string; extension: string | null })
 
 async function run(command: string[], label: string): Promise<string> {
     const process = Bun.spawn(command, { stdout: "pipe", stderr: "pipe", timeout: PROBE_TIMEOUT_MS });
-    const [stdout, stderr, code] = await Promise.all([new Response(process.stdout).text(), new Response(process.stderr).text(), process.exited]);
+    const [stdout, stderr, code] = await Promise.all([
+        new Response(process.stdout).text(),
+        new Response(process.stderr).text(),
+        process.exited,
+    ]);
     if (process.signalCode) throw new Error(`${label} timed out`);
     if (code !== 0) throw new ProbeRejectedError(`${label} could not read the file: ${stderr.trim().slice(0, 500) || `exit ${code}`}`);
     return stdout;
@@ -118,7 +119,7 @@ function frameRate(value: unknown): number | null {
 function rotation(stream: FfprobeStream): 0 | 90 | 180 | 270 {
     const matrix = stream.side_data_list?.find((data) => typeof data.rotation === "number");
     const raw = matrix?.rotation ?? numberOrNull(stream.tags?.rotate) ?? 0;
-    const turn = ((Math.round(-raw / 90) * 90) % 360 + 360) % 360;
+    const turn = (((Math.round(-raw / 90) * 90) % 360) + 360) % 360;
     return turn as 0 | 90 | 180 | 270;
 }
 
@@ -172,7 +173,9 @@ export const isTextSubtitleCodec = (codec: string) => TEXT_SUBTITLE_CODECS.has(c
  * reported with its error; it does not reject the original.
  */
 async function extractTextCaptions(url: string, streams: StreamProbe[]): Promise<EmbeddedCaption[]> {
-    const indexes = streams.filter((stream) => stream.type === AvStreamType.SUBTITLE && isTextSubtitleCodec(stream.codec)).map((stream) => stream.stream_index);
+    const indexes = streams
+        .filter((stream) => stream.type === AvStreamType.SUBTITLE && isTextSubtitleCodec(stream.codec))
+        .map((stream) => stream.stream_index);
     if (indexes.length === 0) return [];
     const dir = await mkdtemp(join(tmpdir(), "captions-"));
     try {
@@ -183,7 +186,11 @@ async function extractTextCaptions(url: string, streams: StreamProbe[]): Promise
             timeout: PROBE_TIMEOUT_MS,
         });
         const [stderr, code] = await Promise.all([new Response(process.stderr).text(), process.exited]);
-        const failure = process.signalCode ? "caption extraction timed out" : code !== 0 ? stderr.trim().slice(0, 500) || `exit ${code}` : null;
+        const failure = process.signalCode
+            ? "caption extraction timed out"
+            : code !== 0
+              ? stderr.trim().slice(0, 500) || `exit ${code}`
+              : null;
         return Promise.all(
             indexes.map(async (index): Promise<EmbeddedCaption> => {
                 const file = Bun.file(join(dir, `${index}.vtt`));
@@ -229,7 +236,11 @@ export function readTagLyrics(output: FfprobeOutput): EmbeddedLyrics[] {
     return lyrics;
 }
 
-const STREAM_TYPES: Record<string, AvStreamType> = { video: AvStreamType.VIDEO, audio: AvStreamType.AUDIO, subtitle: AvStreamType.SUBTITLE };
+const STREAM_TYPES: Record<string, AvStreamType> = {
+    video: AvStreamType.VIDEO,
+    audio: AvStreamType.AUDIO,
+    subtitle: AvStreamType.SUBTITLE,
+};
 
 function toStreamProbe(stream: FfprobeStream, codecStrings: Map<number, string | null>): StreamProbe | null {
     const type = STREAM_TYPES[stream.codec_type ?? ""];
@@ -270,7 +281,8 @@ async function probeAv(file: ProbedFile): Promise<AvProbe> {
     let fragmented = false;
     const codecStrings = new Map<number, string | null>();
     if (/\bmp4\b|\bmov\b/.test(container) && file.size) {
-        const read = (start: number, end: number) => s3.read(file.path, { bucket: file.bucket, maxBytes: end - start + 1, range: { start, end } });
+        const read = (start: number, end: number) =>
+            s3.read(file.path, { bucket: file.bucket, maxBytes: end - start + 1, range: { start, end } });
         const layout = await readMp4Layout(read, file.size);
         segmentIndex = layout.segmentIndex;
         fragmented = layout.fragmented;
@@ -278,7 +290,8 @@ async function probeAv(file: ProbedFile): Promise<AvProbe> {
     }
 
     const streams = (output.streams ?? []).flatMap((stream) => toStreamProbe(stream, codecStrings) ?? []);
-    if (!streams.some((stream) => stream.type !== AvStreamType.SUBTITLE)) throw new ProbeRejectedError("The file has no audio or video stream");
+    if (!streams.some((stream) => stream.type !== AvStreamType.SUBTITLE))
+        throw new ProbeRejectedError("The file has no audio or video stream");
     return {
         container,
         duration: numberOrNull(output.format?.duration),
@@ -294,7 +307,8 @@ async function probeAv(file: ProbedFile): Promise<AvProbe> {
 /** EXIF orientations 5 to 8 turn the image a quarter, which swaps its displayed width and height. */
 const QUARTER_TURN_ORIENTATIONS = new Set(["LeftTop", "RightTop", "RightBottom", "LeftBottom"]);
 
-const isVvicFile = (file: { mime_type: string; extension: string | null }) => file.mime_type === "image/vvic" || (file.extension ?? "").toLowerCase() === "vvic";
+const isVvicFile = (file: { mime_type: string; extension: string | null }) =>
+    file.mime_type === "image/vvic" || (file.extension ?? "").toLowerCase() === "vvic";
 
 /** ImageMagick has no decoder for `.vvic`; the size is read from the container (5). */
 function probeVvic(bytes: Uint8Array): { width: number; height: number } {
@@ -314,7 +328,9 @@ async function probeImage(file: ProbedFile): Promise<{ width: number; height: nu
     try {
         const path = join(dir, `image.${file.extension || "bin"}`);
         await writeFile(path, bytes);
-        const [w, h, orientation] = (await run(["magick", "identify", "-ping", "-format", "%w %h %[orientation]", `${path}[0]`], "magick")).trim().split(" ");
+        const [w, h, orientation] = (await run(["magick", "identify", "-ping", "-format", "%w %h %[orientation]", `${path}[0]`], "magick"))
+            .trim()
+            .split(" ");
         const width = positiveIntOrNull(w);
         const height = positiveIntOrNull(h);
         if (!width || !height) throw new ProbeRejectedError("The image has no size");
@@ -332,5 +348,7 @@ export async function probeOriginal(file: ProbedFile): Promise<OriginalProbe> {
 
 /** The displayed size of a video stream: the coded size turned by its rotation. */
 export function displaySize(stream: { width: number; height: number; rotation: number | null }): { width: number; height: number } {
-    return stream.rotation === 90 || stream.rotation === 270 ? { width: stream.height, height: stream.width } : { width: stream.width, height: stream.height };
+    return stream.rotation === 90 || stream.rotation === 270
+        ? { width: stream.height, height: stream.width }
+        : { width: stream.width, height: stream.height };
 }

@@ -1,15 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
-import {
-    DeleteStatus,
-    DraftFile,
-    DraftFileStatus,
-    File as DbFile,
-    Media,
-    Post,
-    PostSource,
-    SyncStatus,
-} from "@/db/schema";
+import { DeleteStatus, DraftFile, DraftFileStatus, File as DbFile, Media, Post, PostSource, SyncStatus } from "@/db/schema";
 import { findOwnedLibrary, type LibraryAuth } from "@/features/library/access";
 import { db } from "@/global/db";
 import { replacePostTagsTx } from "./post-service";
@@ -112,7 +103,10 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
                         .returning({ id: Media.id });
 
                     if (updated.length === 0) {
-                        throw new CreatePostError("INVALID_PARAMETER", `Media item ${item.media_id} is invalid or already bound to another post`);
+                        throw new CreatePostError(
+                            "INVALID_PARAMETER",
+                            `Media item ${item.media_id} is invalid or already bound to another post`,
+                        );
                     }
                     continue;
                 }

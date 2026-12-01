@@ -212,7 +212,7 @@ interface PlannedRead {
 export function planReads(runs: readonly { start: number; length: number }[]): PlannedRead[] {
     const reads: PlannedRead[] = [];
     for (const run of runs) {
-        for (let done = 0; done < run.length; ) {
+        for (let done = 0; done < run.length;) {
             const start = run.start + done;
             const last = reads[reads.length - 1];
             const lastEnd = last ? last.start + last.length : 0;
@@ -344,7 +344,11 @@ const ARRAYS = [
     ["segmentTimes", Float64Array],
 ] as const;
 
-type TrackHeader = Pick<PackagedTrack, "trackId" | "trakIndex" | "kind" | "timescale"> & { init: number; samples: number; segments: number };
+type TrackHeader = Pick<PackagedTrack, "trackId" | "trakIndex" | "kind" | "timescale"> & {
+    init: number;
+    samples: number;
+    segments: number;
+};
 
 /** A compact binary form of a packaged file, for caching: a JSON header, then every track's bytes. */
 export function encodePackagedFile(file: PackagedFile): Uint8Array {

@@ -89,10 +89,10 @@ const periodOffset = (segments: DashSegments[]): Rational =>
     segments
         .map((item) => (item.kind === "base" ? earliestPresentationTime(item.segment_base) : { value: 0n, timescale: 1n }))
         .reduce<Rational | null>(
-        // a/b < c/d  <=>  a*d < c*b, all positive
-        (min, time) => (min === null || time.value * min.timescale < min.value * time.timescale ? time : min),
-        null,
-    ) ?? { value: 0n, timescale: 1n };
+            // a/b < c/d  <=>  a*d < c*b, all positive
+            (min, time) => (min === null || time.value * min.timescale < min.value * time.timescale ? time : min),
+            null,
+        ) ?? { value: 0n, timescale: 1n };
 
 /** The Period offset expressed in this Representation's timescale, rounded down so no media is cut off. */
 const presentationTimeOffset = (offset: Rational, segmentBase: DashSegmentBase) =>
@@ -112,7 +112,7 @@ ${indentation}</SegmentBase>`;
 /** Runs of equal durations collapse into one `S` with a repeat count. */
 const timelineXml = (timeline: DashTimelineSegment[]) => {
     const entries: string[] = [];
-    for (let i = 0; i < timeline.length; ) {
+    for (let i = 0; i < timeline.length;) {
         let repeat = 0;
         while (i + repeat + 1 < timeline.length && timeline[i + repeat + 1]!.duration === timeline[i]!.duration) repeat++;
         entries.push(`<S t="${timeline[i]!.time}" d="${timeline[i]!.duration}"${repeat ? ` r="${repeat}"` : ""} />`);

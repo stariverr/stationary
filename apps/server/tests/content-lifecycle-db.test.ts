@@ -144,7 +144,10 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         const { postId: inTarget } = await importPost("shared", ["shared-1"], undefined, targetLibraryId);
 
         expect(inTarget).not.toBe(inMain);
-        const rows = await db.select().from(Post).where(inArray(Post.id, [inMain, inTarget]));
+        const rows = await db
+            .select()
+            .from(Post)
+            .where(inArray(Post.id, [inMain, inTarget]));
         expect(rows.map((row) => row.library_id).sort()).toEqual([libraryId, targetLibraryId].sort());
     });
 

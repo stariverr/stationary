@@ -73,7 +73,15 @@ export async function syncEntityTags(
             const reFetched = await client
                 .select()
                 .from(Tag)
-                .where(and(eq(Tag.library_id, libraryId), inArray(Tag.normalized_name, missingItems.map((i) => i.normalized))));
+                .where(
+                    and(
+                        eq(Tag.library_id, libraryId),
+                        inArray(
+                            Tag.normalized_name,
+                            missingItems.map((i) => i.normalized),
+                        ),
+                    ),
+                );
 
             for (const tag of reFetched) {
                 if (!targetTagIds.includes(tag.id) && tag.status !== TagStatus.IGNORED) {

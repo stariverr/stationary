@@ -558,9 +558,9 @@ AI / Search / Job records -> canonical entity
 - `File.size` 评估并迁移为 `bigint`，确保支持多 GB 文件；
 - 明确 `File.hash` 是仅用于审计，还是用于内容去重；
 - 如果实现内容去重，定义 hash 算法、空值策略、碰撞处理和唯一范围；
-当前决策：`File.hash` 仅作为可选审计/内容指纹字段，不参与自动去重；`File.path` 是当前全局唯一的 S3
-对象身份，`bucket` 是存储位置记录。若未来支持多 bucket 下同名 path，需要先新增明确的 `(bucket, path)` 迁移
-和唯一约束。
+  当前决策：`File.hash` 仅作为可选审计/内容指纹字段，不参与自动去重；`File.path` 是当前全局唯一的 S3
+  对象身份，`bucket` 是存储位置记录。若未来支持多 bucket 下同名 path，需要先新增明确的 `(bucket, path)` 迁移
+  和唯一约束。
 
 验收标准：
 

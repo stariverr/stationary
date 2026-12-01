@@ -60,7 +60,10 @@ export function dropSupersededModels(models: CatalogModel[]): CatalogModel[] {
     }
 
     const kept = [...lines.values()].flatMap((entries) => {
-        const newest = entries.reduce((max, entry) => (compareVersions(entry.parsed.version, max) > 0 ? entry.parsed.version : max), entries[0]!.parsed.version);
+        const newest = entries.reduce(
+            (max, entry) => (compareVersions(entry.parsed.version, max) > 0 ? entry.parsed.version : max),
+            entries[0]!.parsed.version,
+        );
         const current = entries.filter((entry) => compareVersions(entry.parsed.version, newest) === 0);
         const stable = current.filter((entry) => !entry.parsed.preview);
         return (stable.length > 0 ? stable : current).map((entry) => entry.model);

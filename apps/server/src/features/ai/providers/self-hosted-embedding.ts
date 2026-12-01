@@ -54,7 +54,9 @@ export abstract class SelfHostedEmbeddingProvider implements VisualEmbeddingProv
         if (items.length !== count) {
             throw new AiProviderError("TRANSIENT", `Model '${this.modelName}' returned ${items.length} embeddings for ${count} inputs.`);
         }
-        return items.map((item) => toEmbeddingResult(shortenMrlVector(item.embedding, this.capabilities), this.modelName, this.capabilities));
+        return items.map((item) =>
+            toEmbeddingResult(shortenMrlVector(item.embedding, this.capabilities), this.modelName, this.capabilities),
+        );
     }
 
     async embedText(params: EmbedTextParams): Promise<EmbeddingResult> {

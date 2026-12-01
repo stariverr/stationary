@@ -62,7 +62,11 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("auth against the database", (
         });
 
     const codeRecords = () => db.select().from(BetterVerification).where(like(BetterVerification.identifier, "mobile-auth-code:%"));
-    const codeRecord = (code: string) => db.select().from(BetterVerification).where(eq(BetterVerification.identifier, `mobile-auth-code:${code}`));
+    const codeRecord = (code: string) =>
+        db
+            .select()
+            .from(BetterVerification)
+            .where(eq(BetterVerification.identifier, `mobile-auth-code:${code}`));
 
     afterAll(async () => {
         await db.delete(BetterVerification).where(like(BetterVerification.identifier, "mobile-auth-code:%"));

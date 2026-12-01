@@ -47,17 +47,21 @@
 ## 🎨 用户界面与视图
 
 ### 1. Board 视图 (Posts)
+
 以 **Posts** 为基本单元陈列。每张卡片展示作者信息、发布时间、标签以及首张 Media 的缩略图封面。
 
 ![Board 视图 (Posts)](../assets/screenshots/post_list.png)
 
 ### 2. 详情抽屉 (Post Inspector)
+
 点击 Post 卡片后从右侧滑出。内置 Swiper 驱动的高清媒体轮播图与完整的 Post 元数据审查面板。
 
 ![详情抽屉 (Post Inspector)](../assets/screenshots/post_detail.png)
 
 ### 3. Media 视图 (All Pins Grid)
+
 越过 Post 容器，直接陈列所有 **Media** 资源（图片/视频），支持两种布局模式：
+
 - **Flat 模式 (平铺)**：所有 Media 独立渲染为卡片，适合精细化物色与搜索特定资产。
 - **Stacked 模式 (堆叠)**：将同一 Post 下的多张 Media 折叠展示，仅显示首图及数量角标 (`+N`)。
 
@@ -77,40 +81,47 @@ stationary/
 └── docs/             # 系统设计规范与架构流转文档
 ```
 
-| 应用/组件 | 技术栈 | 职责与功能 |
-| :--- | :--- | :--- |
-| **`apps/server`** | Bun, Hono, Drizzle ORM, PostgreSQL, Redis, `@ai-sdk/google` | RESTful API、Better Auth 鉴权、异步任务引擎、S3 资产管理 |
-| **`apps/web`** | Nuxt 4, Vue 3, Pinia, Vue Query, Tailwind CSS v4, Video.js, hls.js, dash.js | Web 客户端、Card-on-Canvas 布局系统、视频播放器（直接播放、HLS、DASH）、HEIC 渲染 |
-| **`apps/flutter`** | Flutter, Dart, Chewie, PhotoView | 移动端与桌面端跨平台客户端 |
-| **`apps/apple`** | SwiftUI, Swift 6, AVKit | 原生 iOS/iPadOS/macOS 客户端。⏸️ **暂缓**：暂停开发，不跟随服务端改动更新，之后待改造。恢复前要对齐当前 API，并去掉 `LoginView.swift` 里写死的 Turnstile 测试 key。 |
+| 应用/组件          | 技术栈                                                                      | 职责与功能                                                                                                                                                          |
+| :----------------- | :-------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`apps/server`**  | Bun, Hono, Drizzle ORM, PostgreSQL, Redis, `@ai-sdk/google`                 | RESTful API、Better Auth 鉴权、异步任务引擎、S3 资产管理                                                                                                            |
+| **`apps/web`**     | Nuxt 4, Vue 3, Pinia, Vue Query, Tailwind CSS v4, Video.js, hls.js, dash.js | Web 客户端、Card-on-Canvas 布局系统、视频播放器（直接播放、HLS、DASH）、HEIC 渲染                                                                                   |
+| **`apps/flutter`** | Flutter, Dart, Chewie, PhotoView                                            | 移动端与桌面端跨平台客户端                                                                                                                                          |
+| **`apps/apple`**   | SwiftUI, Swift 6, AVKit                                                     | 原生 iOS/iPadOS/macOS 客户端。⏸️ **暂缓**：暂停开发，不跟随服务端改动更新，之后待改造。恢复前要对齐当前 API，并去掉 `LoginView.swift` 里写死的 Turnstile 测试 key。 |
 
 ---
 
 ## 🚀 快速上手
 
 ### 前置要求
+
 - **Bun**：`v1.3.0` 或更高版本
 - **PostgreSQL**：`v15` 或更高版本（需开启 `pgvector` 与 `pg_trgm` 扩展）
 - **Redis**：用于 KV 缓存与接口限流
 
 ### 1. 安装依赖
+
 ```bash
 bun install
 ```
 
 ### 2. 配置环境变量
+
 在对应目录下分别创建 `.env` 文件：
+
 - **后端 (Server)**：复制 `apps/server/.env.example` 为 `apps/server/.env`，填写 PostgreSQL、Redis 和 S3 凭证。
 - **前端 (Web)**：复制 `apps/web/.env.example` 为 `apps/web/.env`，设置 `NUXT_PUBLIC_API_BASE_URL`（默认 `http://localhost:9400`）。
 
 ### 3. 初始化数据库迁移
+
 ```bash
 cd apps/server
 bun run db:migrate
 ```
 
 ### 4. 启动开发服务器
+
 在根目录下并行启动所有服务：
+
 ```bash
 bun run dev
 ```
@@ -136,6 +147,7 @@ bun run docker:logs # 或: docker compose logs -f
 ```
 
 访问入口：
+
 - **Stationary 统一入口 (Web & API)**：`http://localhost:4000`
 
 服务端登录相关的按 IP 限流只从一个请求头 `CLIENT_IP_HEADER` 读取客户端 IP，该请求头必须由前置代理覆盖写入。Docker Compose 默认设为 `x-real-ip`，由内置 Caddy 填入与其建立连接的地址。若部署在 Cloudflare 之后，该地址是 Cloudflare 的节点 IP，此时可在只有 Cloudflare 能访问主机的前提下设置 `CLIENT_IP_HEADER=cf-connecting-ip`，或为 Caddy 配置 [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies)（Cloudflare 的 IP 段）与 `client_ip_headers CF-Connecting-IP`。Kubernetes 部署请在 Chart values 中把 `config.CLIENT_IP_HEADER` 设为网关写入的请求头。未设置时不信任任何请求头，按 IP 的限流不生效。

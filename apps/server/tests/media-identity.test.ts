@@ -12,8 +12,6 @@ describe("Media external identity", () => {
     });
 
     test("rejects duplicate identities within one scope", () => {
-        expect(() => assertUniqueExternalIds(["a", "b", "a"], "media in post p1")).toThrow(
-            "Duplicate media in post p1 external_id: a",
-        );
+        expect(() => assertUniqueExternalIds(["a", "b", "a"], "media in post p1")).toThrow("Duplicate media in post p1 external_id: a");
     });
 });

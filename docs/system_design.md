@@ -11,10 +11,12 @@ This document details the business domain relationships, database design guideli
 To guarantee high-throughput, low-latency, and horizontal scalability during concurrent sync pipelines, all tables follow these architectural database rules:
 
 ### 1.1 snake_case Naming
+
 - All table names and column names must strictly follow **`snake_case`**. For example: `avatar_file_id`, `create_time`, and `sort_order`.
-- *Note*: Tables created natively by Better Auth (e.g., `better_user`, `better_session`) follow Better Auth's default formatting, but all custom business fields and new tables must use `snake_case`.
+- _Note_: Tables created natively by Better Auth (e.g., `better_user`, `better_session`) follow Better Auth's default formatting, but all custom business fields and new tables must use `snake_case`.
 
 ### 1.2 Foreign-Key-Free Design (No Physical FKs)
+
 - **Rule**: Do not declare physical foreign key constraints (`.references()`) in Drizzle schema definitions.
 - **Why**: Physical foreign keys can trigger lock contention and cascade blocks under high-concurrency writes and make database partitioning or horizontal scaling difficult.
 - **Implementation**: Relationships are treated as **logical associations** handled entirely in the application layer. These relations are declared via Drizzle's `defineRelations` in `relations.ts` to allow type safety and relational `with` queries at the API layer.
@@ -44,12 +46,15 @@ erDiagram
 ```
 
 ### 2.1 Content Layer
+
 - **Author**: Platform-wide unique profile (using the compound index of `library_id` + `platform` + `eid`). Stores nickname, signature, platform, and a reference to their avatar file (`avatar_file_id`).
 - **Post**: Belongs to a specific `Library`. Functions as the container for posts synced from social sites, keeping records of platform `eid`, titles, description, tags, and original publishing date (`published_time`).
 - **Media**: Belongs to a specific `Post` or floats as an independent asset (`post_id` is null). Stores stable external identity `eid`, title, description, ordering (`sort_order`), type (IMAGE, VIDEO, LIVE_PHOTO, AUDIO, PDF), and publication time. It also keeps the displayed size and duration probed from its originals. Media stores no file URLs; its files are reached through the asset tables in 2.2.
 
 ### 2.2 Asset & Storage Layer (`File` and the media asset tables)
+
 Each media's files hang off a few tables, one per role. [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) section 3 has the full definitions.
+
 - **File**: Points to physical file locations on S3. Uses a UUID as primary key, tracking an optional audit hash, `size`, `mime_type`, `path` (the globally unique S3 object key), and `bucket`. A File is never shared: each original, cover, preview, caption or lyrics file, author avatar, library cover, and draft upload gets its own. Dimensions, duration, and codecs live on `media`, `av_file` and `av_stream`, not on File.
 - **media_original**: What the user uploaded or the import fetched, never modified. An imported original carries `source_url` and its stable `source_key`, plus the kind the import declares; `status` turns `COMPLETED` once it is downloaded and probed. Which originals a type needs (one image, one video plus extra audio files, and so on) is checked by the application layer.
 - **media_cover**: At most one per media, for VIDEO, AUDIO and PDF only: a user upload, or a platform cover downloaded from `source_url`.
@@ -65,27 +70,30 @@ Each media's files hang off a few tables, one per role. [media_refactor.zh-Hans.
 When database foreign keys are disabled, the application layer must enforce referential integrity and handle deletes explicitly.
 
 ### 3.1 The Recycle Bin and Deletion Are Different
+
 `Post` and `Media` have three states, set by two columns:
 
-| State | `recycle_time` | `delete_status` | What the user sees | Assets and files |
-|---|---|---|---|---|
-| Live | `NULL` | `ACTIVE` | Listed | Kept |
-| In the recycle bin | set | `ACTIVE` | Only in the recycle bin; can be restored | All kept, untouched |
-| Deleted | — | `DELETED` | Nowhere; cannot be restored | Released (see below) |
+| State              | `recycle_time` | `delete_status` | What the user sees                       | Assets and files     |
+| ------------------ | -------------- | --------------- | ---------------------------------------- | -------------------- |
+| Live               | `NULL`         | `ACTIVE`        | Listed                                   | Kept                 |
+| In the recycle bin | set            | `ACTIVE`        | Only in the recycle bin; can be restored | All kept, untouched  |
+| Deleted            | —              | `DELETED`       | Nowhere; cannot be restored              | Released (see below) |
 
 - **Move to the recycle bin** (`trash`): sets `recycle_time` on the post and its media. Tags, asset rows, files and AI data stay, so a `restore` only clears `recycle_time`.
 - **Delete** (`delete` of one item, deleting from the recycle bin, or emptying it):
-  - Sets `delete_status = DELETED` and `delete_time`, on the post's media too.
-  - In the same transaction it removes tag links, AI data and the media's asset rows (2.2), and marks the `File` rows they own `DELETED`.
-  - An item does not have to be in the recycle bin first.
-  - `Post` and `Media` rows are never removed; they stay as history.
+    - Sets `delete_status = DELETED` and `delete_time`, on the post's media too.
+    - In the same transaction it removes tag links, AI data and the media's asset rows (2.2), and marks the `File` rows they own `DELETED`.
+    - An item does not have to be in the recycle bin first.
+    - `Post` and `Media` rows are never removed; they stay as history.
 - **File cleanup** (`startDailyCleanup`):
-  1. The worker runtime runs a daily cleanup in-process, once on startup and then every 24 hours, in every deployment. Besides expired files, it deletes uploads left `PENDING` for more than 2 hours and `CANDIDATE` tags that no post, media or alias points at. There is no HTTP trigger.
-  2. It fetches `File` rows that have been `DELETED` for more than 30 days, deletes each S3 object and then its row. A file that fails is logged and retried on the next run. A File is never reused by another record.
-  3. With several replicas, each runs the cleanup without a lock. Every step deletes only rows that match its condition, and a row another replica already removed is not found again, so a repeated run has no side effect.
+    1. The worker runtime runs a daily cleanup in-process, once on startup and then every 24 hours, in every deployment. Besides expired files, it deletes uploads left `PENDING` for more than 2 hours and `CANDIDATE` tags that no post, media or alias points at. There is no HTTP trigger.
+    2. It fetches `File` rows that have been `DELETED` for more than 30 days, deletes each S3 object and then its row. A file that fails is logged and retried on the next run. A File is never reused by another record.
+    3. With several replicas, each runs the cleanup without a lock. Every step deletes only rows that match its condition, and a row another replica already removed is not found again, so a repeated run has no side effect.
 
 ### 3.2 Re-import
+
 A sync program may send the same content again. A post's identity is `(library_id, source, eid)`: each library keeps its own copy of a source item, and holds at most one post that is not deleted (`post_library_source_eid_active_unique`, which constrains `ACTIVE` rows only). When a post is imported again:
+
 - **A live post**: its metadata is updated. Fields the user edited keep the user's values.
 - **A post in the recycle bin**: it is restored and then updated as usual. Media the import still lists are restored with it.
 - **A deleted post**: it stays as history. The import creates a new post and downloads all of its media again.
@@ -96,7 +104,9 @@ Deleting therefore removes content only for now: if the source still has it, the
 Moving a post to a library that already has a post for the same source item is rejected.
 
 ### 3.3 Library Deletion Policy
+
 To prevent accidental deletion, non-empty libraries (`Library`) do not support direct deletes.
+
 - **Pre-deletion Check**: Before deleting a `Library` record, the system verifies that there are no `Post` or `Media` items belonging to it, including recycled ones.
 - **Validation**: The deletion is rejected if any content remains under the library. The library can only be deleted when completely empty.
 
@@ -107,15 +117,17 @@ To prevent accidental deletion, non-empty libraries (`Library`) do not support d
 The user interface supports two primary data viewing flows:
 
 ### 4.1 Board View (Post List)
+
 - Focuses on the `Post` unit. Every card renders a Post item, using the media item with `sort_order = 0` as the card's thumbnail cover.
 - Displays author info, post titles, tags, and local publishing times.
 
 ### 4.2 All Pins View (Media List)
+
 - Focuses on the individual `Media` file. Users can browse images and videos directly. Two display modes are supported:
 
-| Display Mode | SQL Filter Logic | Rendering Output |
-| :--- | :--- | :--- |
-| **Flat Mode** | No special filter (lists all `Media` items) | Renders every image and video as an independent card. Ideal for granular asset search. |
+| Display Mode     | SQL Filter Logic                                     | Rendering Output                                                                                                                                                                                                        |
+| :--------------- | :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Flat Mode**    | No special filter (lists all `Media` items)          | Renders every image and video as an independent card. Ideal for granular asset search.                                                                                                                                  |
 | **Stacked Mode** | `or(isNull(Media.post_id), eq(Media.sort_order, 0))` | Folds media assets belonging to the same post. Shows only independent files and the **first media (`sort_order = 0`)** of posts, displaying an overlay badge (e.g., `+5`) indicating other assets are grouped under it. |
 
 ---
@@ -125,17 +137,19 @@ The user interface supports two primary data viewing flows:
 The system supports group collaboration using fine-grained permissions. Ownership (who holds and pays for resources such as AI providers) is separate from access; see [ownership_and_teams.md](ownership_and_teams.md), including the planned team model.
 
 ### 5.1 Resource Entity
+
 - **Library**: The physical isolation boundary for assets. All posts and media files must specify their parent `library_id` on creation.
 
 ### 5.2 Group Sharing & Access Control
+
 - Users can create their own `Library` instances and build `UserGroup` teams.
 - Library shares can be configured via two tables:
-  1. **User-level sharing (`LibraryUserAccess`)**: Grants specific view or edit access to a single `User`.
-  2. **Group-level sharing (`LibraryGroupAccess`)**: Grants access to all members of a `UserGroup`.
+    1. **User-level sharing (`LibraryUserAccess`)**: Grants specific view or edit access to a single `User`.
+    2. **Group-level sharing (`LibraryGroupAccess`)**: Grants access to all members of a `UserGroup`.
 - **Access Roles**:
-  - `VIEWER`: Read-only access to browse and retrieve assets.
-  - `EDITOR`: Read and write access to upload, move, or edit posts and media.
-  - `ADMIN`: Full administrative control, including library deletion and permission management.
+    - `VIEWER`: Read-only access to browse and retrieve assets.
+    - `EDITOR`: Read and write access to upload, move, or edit posts and media.
+    - `ADMIN`: Full administrative control, including library deletion and permission management.
 
 ---
 
@@ -169,6 +183,7 @@ flowchart TD
 ### 6.3 Preview Generation
 
 The `preview` pipeline renders each media's previews ([media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) section 5 has the details):
+
 - **Source**: VIDEO uses its cover, or a frame of the video; AUDIO uses its cover, or gets no preview; PDF uses its cover, or its first page; IMAGE and LIVE_PHOTO use the image original.
 - **Current previews are not rendered again**: A `media_preview` row is current while its `source_file_id` is the media's current preview source and its `recipe_version` is the current recipe. A change to the cover or originals deletes the media's previews and queues the pipeline; raising the recipe version makes every row stale.
 - **Failures**: A failure on the current source and recipe is stored in `last_error`. Library scans skip it; a change or an explicit requeue retries it.
