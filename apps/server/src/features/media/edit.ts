@@ -37,7 +37,7 @@ import {
     deleteMediaCaptions,
     insertUploadedCaption,
     makeDefaultCaption,
-    storeVtt,
+    uploadVtt,
     type CaptionDeclaration,
 } from "./captions";
 import { lockPosts, refreshMediaSyncStatus } from "./composition";
@@ -52,6 +52,7 @@ import {
     refreshAvSummary,
     removeOriginal,
     settleDefaultAudio,
+    uploadProbeFiles,
     type OriginalKind,
     type OriginalState,
 } from "./originals";
@@ -126,6 +127,7 @@ export async function addOriginal(media: MediaRow, draftFileId: string, replaces
         if (error instanceof ProbeRejectedError) throw new MediaEditError(400, `${draft.original_name}: ${error.message}`);
         throw error;
     }
+    const uploaded = await uploadProbeFiles(probe);
 
     return editMedia(media.id, async (tx, current) => {
         const states = await originalStates(tx, current.id);
@@ -134,7 +136,7 @@ export async function addOriginal(media: MediaRow, draftFileId: string, replaces
         const composition = compositionOf(
             current.type,
             states.filter((state) => state !== replaced),
-            [kindOfProbe(probe)],
+            [kindOfProbe(uploaded)],
         );
         if (composition) throw new MediaEditError(400, composition);
 
@@ -143,7 +145,7 @@ export async function addOriginal(media: MediaRow, draftFileId: string, replaces
             await deleteOriginals(tx, { ids: [replaced.original.id] });
         }
         const fileId = await consumeDraftFile(tx, draftFileId, current.library_id);
-        return insertUploadedOriginal(tx, current, fileId, probe, Priority.CHANGE, {
+        return insertUploadedOriginal(tx, current, fileId, uploaded, Priority.CHANGE, {
             language: replaced?.original.declared_language,
             label: replaced?.original.declared_label,
             is_default: replaced?.original.declared_default,
@@ -232,7 +234,7 @@ async function loadCaptionFile(media: MediaRow, draftFileId: string) {
  */
 export async function addCaption(media: MediaRow, draftFileId: string, declared: CaptionDeclaration, replaces?: string): Promise<string> {
     if (!CAPTION_MEDIA_TYPES.has(media.type)) throw new MediaEditError(400, `${media.type} media cannot have captions`);
-    const vtt = await loadCaptionFile(media, draftFileId);
+    const vttFileId = await uploadVtt(await loadCaptionFile(media, draftFileId));
     return editMedia(media.id, async (tx, current) => {
         if (!CAPTION_MEDIA_TYPES.has(current.type)) throw new MediaEditError(400, `${current.type} media cannot have captions`);
         let inherited: CaptionDeclaration = {};
@@ -248,7 +250,6 @@ export async function addCaption(media: MediaRow, draftFileId: string, declared:
             await deleteCaptions(tx, current.id, [replaced.id]);
         }
         const sourceFileId = await consumeDraftFile(tx, draftFileId, current.library_id);
-        const vttFileId = await storeVtt(tx, vtt);
         return insertUploadedCaption(tx, current.id, { sourceFileId, vttFileId }, { ...inherited, ...definedOnly(declared) });
     });
 }

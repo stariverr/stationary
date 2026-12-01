@@ -3,7 +3,7 @@
  * imported file and its WebVTT conversion; clients only ever get the WebVTT.
  */
 import { and, eq, inArray, ne, type SQL } from "drizzle-orm";
-import { AssetOrigin, File as DbFile, FileStatus, MediaCaption, SourceErrorKind, SyncStatus } from "@/db/schema";
+import { AssetOrigin, MediaCaption, SourceErrorKind, SyncStatus } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
@@ -38,8 +38,14 @@ export async function convertToVtt(file: { bucket: string; path: string }): Prom
     return stdout;
 }
 
-/** Stores the WebVTT of a caption and activates its file in `client`. */
-export async function storeVtt(client: DbClient, vtt: Uint8Array): Promise<string> {
+/** An embedded caption whose WebVTT is uploaded, or why it could not be extracted. */
+export type UploadedEmbeddedCaption = { stream_index: number; vttFileId: string } | { stream_index: number; error: string };
+
+/**
+ * Uploads the WebVTT of a caption, outside any transaction, and returns its file, left UPLOADED: the transaction that
+ * references it activates it, and orphan cleanup reclaims it when none does.
+ */
+export async function uploadVtt(vtt: Uint8Array): Promise<string> {
     const uploaded = await uploadNewFile({
         data: vtt,
         bucket: env.S3_BUCKET,
@@ -47,8 +53,16 @@ export async function storeVtt(client: DbClient, vtt: Uint8Array): Promise<strin
         extension: "vtt",
         size: vtt.byteLength,
     });
-    await activateFile(client, uploaded.id);
     return uploaded.id;
+}
+
+/** Uploads the WebVTT of each extracted caption (see `uploadVtt`); a stream that could not be extracted keeps its error. */
+export async function uploadEmbeddedCaptions(captions: EmbeddedCaption[]): Promise<UploadedEmbeddedCaption[]> {
+    return Promise.all(
+        captions.map(async (caption) =>
+            "vtt" in caption ? { stream_index: caption.stream_index, vttFileId: await uploadVtt(caption.vtt) } : caption,
+        ),
+    );
 }
 
 /** Makes `captionId` the only default caption of its media. */
@@ -60,13 +74,14 @@ export async function makeDefaultCaption(client: DbClient, mediaId: string, capt
     await client.update(MediaCaption).set({ is_default: true }).where(eq(MediaCaption.id, captionId));
 }
 
-/** Inserts a caption the user uploaded, already converted. */
+/** Inserts a caption the user uploaded, already converted, and activates its uploaded WebVTT. */
 export async function insertUploadedCaption(
     client: DbClient,
     mediaId: string,
     files: { sourceFileId: string; vttFileId: string },
     declared: CaptionDeclaration,
 ): Promise<string> {
+    await activateFile(client, files.vttFileId);
     const [caption] = await client
         .insert(MediaCaption)
         .values({
@@ -84,7 +99,7 @@ export async function insertUploadedCaption(
 }
 
 /**
- * Records the text subtitle streams of a probed original as EMBEDDED captions (6.2): each extracted WebVTT is stored
+ * Records the text subtitle streams of a probed original as EMBEDDED captions (6.2): each uploaded WebVTT is activated
  * and the caption points at its stream; a stream that could not be extracted is recorded as FAILED. A stream marked
  * default becomes the default caption only when the media has none yet.
  */
@@ -92,13 +107,13 @@ export async function insertEmbeddedCaptions(
     client: DbClient,
     media: { id: string; post_id: string | null },
     streams: { id: string; stream_index: number; language: string | null; label: string | null; is_default: boolean }[],
-    captions: EmbeddedCaption[],
+    captions: UploadedEmbeddedCaption[],
 ): Promise<void> {
     for (const extracted of captions) {
         const stream = streams.find((item) => item.stream_index === extracted.stream_index);
         if (!stream) continue;
-        const completed = "vtt" in extracted;
-        const vttFileId = completed ? await storeVtt(client, extracted.vtt) : null;
+        const completed = "vttFileId" in extracted;
+        const vttFileId = completed ? (await activateFile(client, extracted.vttFileId)).id : null;
         const [caption] = await client
             .insert(MediaCaption)
             .values({

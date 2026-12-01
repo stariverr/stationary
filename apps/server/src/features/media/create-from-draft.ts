@@ -4,12 +4,12 @@ import { DraftFile, DraftFileStatus, File as DbFile, Media, PostSource, SyncStat
 import { db, type Transaction } from "@/global/db";
 import { consumeDraftFile } from "@/features/import/draft-file";
 import { draftFileIds, validateDraftMediaGroups, type MediaDraft } from "@/lib/validation/media-composition";
-import { convertToVtt, insertUploadedCaption, storeVtt } from "./captions";
+import { convertToVtt, insertUploadedCaption, uploadVtt } from "./captions";
 import { CoverService } from "./cover";
 import { markMediaMetaChanged } from "./meta-changes";
 import { compositionError } from "@/lib/validation/media-composition";
-import { insertUploadedOriginal, kindOfProbe } from "./originals";
-import { probeOriginal, ProbeRejectedError, type OriginalProbe } from "./probe";
+import { insertUploadedOriginal, kindOfProbe, uploadProbeFiles, type UploadedProbe } from "./originals";
+import { probeOriginal, ProbeRejectedError } from "./probe";
 import { replaceMediaTagsTx } from "./tags";
 import { Priority } from "@/infra/queue/policy";
 
@@ -21,17 +21,22 @@ export class DraftContentError extends Error {
     }
 }
 
-/** A draft whose originals are probed and captions converted, ready to be written in a transaction. */
+/**
+ * A draft whose originals are probed and captions converted, with every file it makes uploaded, ready to be written
+ * in a transaction.
+ */
 export interface PreparedDraft {
     mediaId: string;
     draft: MediaDraft;
-    originals: { draftFileId: string; probe: OriginalProbe }[];
-    captions: { draftFileId: string; vtt: Uint8Array; declared: MediaDraft["captions"][number] }[];
+    originals: { draftFileId: string; probe: UploadedProbe }[];
+    captions: { draftFileId: string; vttFileId: string; declared: MediaDraft["captions"][number] }[];
 }
 
 /**
  * Checks and probes the drafts of one request, outside any transaction: each draft file must be an unused draft of
- * the library, originals are probed and must fit the composition rules, captions are converted to WebVTT.
+ * the library, originals are probed and must fit the composition rules, captions are converted to WebVTT. The files
+ * this makes (WebVTT, embedded captions and lyrics) are uploaded here; a request that fails later leaves them to
+ * orphan cleanup.
  */
 export async function prepareDrafts(libraryId: string, drafts: MediaDraft[]): Promise<PreparedDraft[]> {
     const ids = drafts.flatMap(draftFileIds);
@@ -67,14 +72,18 @@ export async function prepareDrafts(libraryId: string, drafts: MediaDraft[]): Pr
                     originals.map(({ probe }) => kindOfProbe(probe)),
                 );
                 if (composition) throw new DraftContentError(composition);
-                const captions = await Promise.all(
-                    draft.captions.map(async (declared) => ({
-                        draftFileId: declared.draft_file_id,
-                        declared,
-                        vtt: await convertToVtt(fileOf(declared.draft_file_id).probed),
-                    })),
-                );
-                return { mediaId: uuidv7(), draft, originals, captions };
+                const vtts = await Promise.all(draft.captions.map((declared) => convertToVtt(fileOf(declared.draft_file_id).probed)));
+                const [uploadedOriginals, captions] = await Promise.all([
+                    Promise.all(originals.map(async ({ draftFileId, probe }) => ({ draftFileId, probe: await uploadProbeFiles(probe) }))),
+                    Promise.all(
+                        draft.captions.map(async (declared, index) => ({
+                            draftFileId: declared.draft_file_id,
+                            declared,
+                            vttFileId: await uploadVtt(vtts[index]!),
+                        })),
+                    ),
+                ]);
+                return { mediaId: uuidv7(), draft, originals: uploadedOriginals, captions };
             } catch (error) {
                 if (error instanceof DraftContentError || error instanceof ProbeRejectedError) {
                     throw new DraftContentError(`${name}: ${error.message}`);
@@ -126,8 +135,7 @@ export async function createMediaFromDraft({ tx, libraryId, prepared, sortOrder,
     if (draft.cover) await CoverService.setFile(tx, media, await consumeDraftFile(tx, draft.cover, libraryId), Priority.CHANGE);
     for (const caption of prepared.captions) {
         const sourceFileId = await consumeDraftFile(tx, caption.draftFileId, libraryId);
-        const vttFileId = await storeVtt(tx, caption.vtt);
-        await insertUploadedCaption(tx, mediaId, { sourceFileId, vttFileId }, caption.declared);
+        await insertUploadedCaption(tx, mediaId, { sourceFileId, vttFileId: caption.vttFileId }, caption.declared);
     }
 
     if (draft.tag_ids.length > 0) await replaceMediaTagsTx(tx, mediaId, libraryId, draft.tag_ids);

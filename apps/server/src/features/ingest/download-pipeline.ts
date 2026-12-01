@@ -1,11 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
-import { db, type Transaction } from "@/global/db";
+import { db } from "@/global/db";
 import { env } from "@/global/env";
-import { convertToVtt, makeDefaultCaption, storeVtt } from "@/features/media/captions";
+import { convertToVtt, makeDefaultCaption, uploadVtt } from "@/features/media/captions";
 import { lockPosts, refreshMediaSyncStatus } from "@/features/media/composition";
-import { completeOriginal, kindOfProbe } from "@/features/media/originals";
+import { completeOriginal, kindOfProbe, uploadProbeFiles } from "@/features/media/originals";
 import { probeOriginal } from "@/features/media/probe";
 import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
 import { mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources, retryableKinds } from "@/features/media/source-rows";
@@ -124,6 +124,7 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
     const probe = await probeOriginal(file);
     const probed = kindOfProbe(probe);
     if (probed !== original.declared_kind) throw new KindMismatchError(original.declared_kind!, probed);
+    const uploaded = await uploadProbeFiles(probe);
 
     await db.transaction(async (tx) => {
         await lockPosts(tx, { mediaIds: [media.id] });
@@ -134,7 +135,7 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
-        await completeOriginal(tx, media, original.id, file.id, probe, ctx.priority);
+        await completeOriginal(tx, media, original.id, file.id, uploaded, ctx.priority);
         await refreshMediaSyncStatus(tx, [media.id]);
         await ctx.fence(tx);
     });
@@ -143,7 +144,7 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
 /** Downloads one caption and converts it to WebVTT, keeping the downloaded file as its source. */
 async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: CaptionRow): Promise<void> {
     const file = await fetchSource(ctx, caption);
-    const vtt = await convertToVtt(file);
+    const vttFileId = await uploadVtt(await convertToVtt(file));
 
     await db.transaction(async (tx) => {
         await lockPosts(tx, { mediaIds: [media.id] });
@@ -154,7 +155,7 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
-        const vttFileId = await storeVtt(tx, vtt);
+        await activateFile(tx, vttFileId);
         await tx
             .update(MediaCaption)
             .set({

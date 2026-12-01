@@ -10,8 +10,14 @@ import { env } from "@/global/env";
 import type { EmbeddedLyrics } from "./probe";
 import { activateFile, softDeleteFiles, uploadNewFile } from "./storage";
 
-/** Stores an LRC file of a media and activates it in `client`. */
-async function storeLrc(client: DbClient, lrc: string): Promise<string> {
+/** Lyrics read from a tag whose LRC file is uploaded. */
+export type UploadedEmbeddedLyrics = Omit<EmbeddedLyrics, "text"> & { lrcFileId: string };
+
+/**
+ * Uploads an LRC file, outside any transaction, and returns its file, left UPLOADED: the transaction that references
+ * it activates it, and orphan cleanup reclaims it when none does.
+ */
+async function uploadLrc(lrc: string): Promise<string> {
     const bytes = new TextEncoder().encode(lrc);
     // The charset matters: clients that decode by Content-Type would read UTF-8 as Latin-1 without it.
     const uploaded = await uploadNewFile({
@@ -22,19 +28,23 @@ async function storeLrc(client: DbClient, lrc: string): Promise<string> {
         extension: "lrc",
         size: bytes.byteLength,
     });
-    await activateFile(client, uploaded.id);
     return uploaded.id;
 }
 
+/** Uploads the lyrics read from an original's tags, each as an LRC file of plain lines (see `uploadLrc`). */
+export async function uploadEmbeddedLyrics(lyrics: EmbeddedLyrics[]): Promise<UploadedEmbeddedLyrics[]> {
+    return Promise.all(lyrics.map(async ({ text, ...item }) => ({ ...item, lrcFileId: await uploadLrc(`${text}\n`) })));
+}
+
 /**
- * Records the lyrics read from an original's tags as EMBEDDED lyrics (6.2), each stored as an LRC file of plain lines.
- * The first becomes the default when the media has no default lyrics yet.
+ * Records the lyrics read from an original's tags as EMBEDDED lyrics (6.2), activating their uploaded LRC files. The
+ * first becomes the default when the media has no default lyrics yet.
  */
 export async function insertEmbeddedLyrics(
     client: DbClient,
     media: { id: string; post_id: string | null },
     originalId: string,
-    lyrics: EmbeddedLyrics[],
+    lyrics: UploadedEmbeddedLyrics[],
 ): Promise<void> {
     if (lyrics.length === 0) return;
     const [existingDefault] = await client
@@ -44,7 +54,7 @@ export async function insertEmbeddedLyrics(
         .limit(1);
     for (const [index, item] of lyrics.entries()) {
         const id = uuidv7();
-        const lrcFileId = await storeLrc(client, `${item.text}\n`);
+        const lrcFileId = (await activateFile(client, item.lrcFileId)).id;
         await client.insert(MediaLyrics).values({
             id,
             media_id: media.id,

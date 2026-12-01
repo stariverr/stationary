@@ -22,8 +22,8 @@ import type { DbClient } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { NO_SOURCE_ERROR } from "./source-rows";
 import { Aspect } from "@/infra/queue/pipelines";
-import { insertEmbeddedCaptions } from "./captions";
-import { deleteEmbeddedLyrics, insertEmbeddedLyrics } from "./lyrics";
+import { insertEmbeddedCaptions, uploadEmbeddedCaptions, type UploadedEmbeddedCaption } from "./captions";
+import { deleteEmbeddedLyrics, insertEmbeddedLyrics, uploadEmbeddedLyrics, type UploadedEmbeddedLyrics } from "./lyrics";
 import { displaySize, isImageFile, isPdfFile, type AvProbe, type OriginalProbe } from "./probe";
 import { softDeleteFiles } from "./storage";
 
@@ -42,7 +42,25 @@ export interface OriginalState {
     streams: AvStreamRow[];
 }
 
-export function kindOfProbe(probe: OriginalProbe): OriginalKind {
+/** A probe whose extracted captions and lyrics are uploaded, ready to be recorded in a transaction. */
+export type UploadedProbe =
+    | Exclude<OriginalProbe, { kind: "AV" }>
+    | {
+          kind: "AV";
+          av: Omit<AvProbe, "captions" | "lyrics"> & { captions: UploadedEmbeddedCaption[]; lyrics: UploadedEmbeddedLyrics[] };
+      };
+
+/**
+ * Uploads the captions and lyrics a probe extracted, outside any transaction. Their files stay UPLOADED until the
+ * transaction that records the original activates them; orphan cleanup reclaims them when it never does.
+ */
+export async function uploadProbeFiles(probe: OriginalProbe): Promise<UploadedProbe> {
+    if (probe.kind !== "AV") return probe;
+    const [captions, lyrics] = await Promise.all([uploadEmbeddedCaptions(probe.av.captions), uploadEmbeddedLyrics(probe.av.lyrics)]);
+    return { kind: "AV", av: { ...probe.av, captions, lyrics } };
+}
+
+export function kindOfProbe(probe: OriginalProbe | UploadedProbe): OriginalKind {
     if (probe.kind !== "AV") return probe.kind;
     return probe.av.streams.some((stream) => stream.type === AvStreamType.VIDEO) ? "VIDEO" : "AUDIO";
 }
@@ -148,7 +166,7 @@ async function storeProbe(
     client: DbClient,
     media: { id: string; type: MediaType },
     original: { id: string; file_id: string },
-    probe: OriginalProbe,
+    probe: UploadedProbe,
     declared: Declarations,
 ): Promise<AvStreamRow[]> {
     if (probe.kind === "IMAGE" && (media.type === MediaType.IMAGE || media.type === MediaType.LIVE_PHOTO)) {
@@ -167,7 +185,12 @@ async function storeProbe(
 }
 
 /** Inserts the `av_file` and `av_stream` rows of a probed file; declarations apply to its audio streams. */
-export async function insertAvRows(client: DbClient, fileId: string, av: AvProbe, declared: Declarations = {}): Promise<AvStreamRow[]> {
+export async function insertAvRows(
+    client: DbClient,
+    fileId: string,
+    av: Omit<AvProbe, "captions" | "lyrics">,
+    declared: Declarations = {},
+): Promise<AvStreamRow[]> {
     const [avFile] = await client
         .insert(AvFile)
         .values({
@@ -244,7 +267,7 @@ export async function completeOriginal(
     media: { id: string; type: MediaType },
     originalId: string,
     fileId: string,
-    probe: OriginalProbe,
+    probe: UploadedProbe,
     priority: number,
 ): Promise<void> {
     const [original] = await client
@@ -271,7 +294,7 @@ export async function insertUploadedOriginal(
     client: DbClient,
     media: { id: string; type: MediaType },
     fileId: string,
-    probe: OriginalProbe,
+    probe: UploadedProbe,
     priority: number,
     declared: Declarations = {},
 ): Promise<string> {
