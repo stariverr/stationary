@@ -1,4 +1,4 @@
-let handlingUnauthorized = false;
+import { signOutAndReset } from "@/composables/account";
 
 export default defineNuxtPlugin((nuxtApp) => {
     const config = useRuntimeConfig();
@@ -17,16 +17,8 @@ export default defineNuxtPlugin((nuxtApp) => {
             }
         },
         async onResponseError({ response }) {
-            if (response.status !== 401 || import.meta.server || handlingUnauthorized) return;
-
-            handlingUnauthorized = true;
-            try {
-                await nuxtApp.$auth.signOut().catch(() => {});
-                await nuxtApp.runWithContext(() => navigateTo("/login"));
-                nuxtApp.$queryClient.clear();
-            } finally {
-                handlingUnauthorized = false;
-            }
+            if (response.status !== 401 || import.meta.server) return;
+            await signOutAndReset(nuxtApp);
         },
     });
 
