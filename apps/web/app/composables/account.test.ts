@@ -25,6 +25,7 @@ const loadAccount = (): Promise<Account> => import(`./account.ts?copy=${++copies
 
 const createNuxtApp = (signOut: () => Promise<unknown> = async () => ({ data: { success: true } })) => {
     const session = ref<Session>({ data: null, isPending: true });
+    let atomValue: Session = session.value;
     const nuxtApp = {
         $auth: {
             signOut: async () => {
@@ -32,10 +33,21 @@ const createNuxtApp = (signOut: () => Promise<unknown> = async () => ({ data: { 
                 return signOut();
             },
             useSession: () => session,
+            $store: {
+                atoms: {
+                    session: {
+                        get: () => atomValue,
+                        set: (next: Session) => {
+                            atomValue = next;
+                            session.value = next;
+                        },
+                    },
+                },
+            },
         },
         runWithContext: <T>(fn: () => T) => fn(),
     } as unknown as Parameters<Account["signOutAndReset"]>[0];
-    return { nuxtApp, session };
+    return { nuxtApp, session, getAtom: () => atomValue };
 };
 
 const signedIn = (id: string, email = `${id}@example.test`): Session => ({ data: { user: { id, email } }, isPending: false });
@@ -138,15 +150,28 @@ describe("keepTabOnAccount", () => {
 
     test("leaves once when this tab's own sign-out also empties the session", async () => {
         const { keepTabOnAccount, signOutAndReset } = await loadAccount();
-        const { nuxtApp, session } = createNuxtApp();
+        const { nuxtApp, session, getAtom } = createNuxtApp();
         keepTabOnAccount(nuxtApp);
         session.value = signedIn("a");
         await settle();
 
         await signOutAndReset(nuxtApp);
+        expect(getAtom().data).toBeNull();
         session.value = signedOut;
         await settle();
 
         expect(steps).toEqual(["sign out", ...leftFor("/login")]);
+    });
+
+    test("tracks hydrated initial user when session starts populated", async () => {
+        const { keepTabOnAccount } = await loadAccount();
+        const { nuxtApp, session } = createNuxtApp();
+        session.value = signedIn("a");
+        keepTabOnAccount(nuxtApp);
+
+        session.value = signedOut;
+        await settle();
+
+        expect(steps).toEqual(leftFor("/login"));
     });
 });

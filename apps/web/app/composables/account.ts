@@ -39,6 +39,11 @@ const signOut = async (nuxtApp: NuxtApp) => {
     } catch (cause) {
         console.error("Sign-out failed:", cause);
     } finally {
+        const sessionAtom = nuxtApp.$auth.$store?.atoms?.session;
+        const current = sessionAtom?.get();
+        if (sessionAtom && current?.data !== null) {
+            sessionAtom.set({ ...current, data: null, error: null, isPending: false, isRefetching: false });
+        }
         await leaveAccount(nuxtApp, "/login");
     }
 };
@@ -57,7 +62,7 @@ export const useSignOut = () => {
  */
 export const keepTabOnAccount = (nuxtApp: NuxtApp) => {
     const session = nuxtApp.$auth.useSession();
-    let shownUserId: string | null = null;
+    let shownUserId: string | null = session.value.data?.user.id ?? null;
     // Until a user shows up here, this tab has no account to leave. Once one has, a missing session is a sign-out:
     // better-auth only reports a session as pending while it has none.
     watch(
