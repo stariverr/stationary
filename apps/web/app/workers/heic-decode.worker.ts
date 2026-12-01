@@ -35,12 +35,11 @@ interface LibheifModule {
     HEAPU8?: Uint8Array;
 }
 
-export interface HeicDecodeRequest {
-    id: number;
-    url: string;
-}
+export type HeicDecodeRequest = { type: "decode"; id: number; url: string } | { type: "cancel"; id: number };
 
 export type HeicDecodeResponse = { id: number; blob: Blob } | { id: number; error: string };
+
+const inFlightControllers = new Map<number, AbortController>();
 
 const mod = libheif as LibheifModule;
 
@@ -115,10 +114,11 @@ const detectColorSpace = (handle: unknown): PredefinedColorSpace => {
     return "srgb";
 };
 
-const decode = async (url: string): Promise<Blob> => {
-    const res = await fetch(url);
+const decode = async (url: string, signal: AbortSignal): Promise<Blob> => {
+    const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(`Failed to fetch HEIC image (${res.status} ${res.statusText})`);
     const buffer = await res.arrayBuffer();
+    signal.throwIfAborted();
 
     const decoder = new mod.HeifDecoder();
     let images: HeifImage[];
@@ -154,6 +154,7 @@ const decode = async (url: string): Promise<Blob> => {
     }
 
     try {
+        signal.throwIfAborted();
         const width = primary.get_width();
         const height = primary.get_height();
         const canvas = new OffscreenCanvas(width, height);
@@ -165,6 +166,7 @@ const decode = async (url: string): Promise<Blob> => {
         const displayData = await new Promise<ImageData>((resolve, reject) => {
             primary.display(imageData, (data) => (data ? resolve(data) : reject(new Error("Failed to extract HEIC image data"))));
         });
+        signal.throwIfAborted();
         ctx.putImageData(displayData, 0, 0);
         return await canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
     } finally {
@@ -175,12 +177,23 @@ const decode = async (url: string): Promise<Blob> => {
 };
 
 self.addEventListener("message", async (event: MessageEvent<HeicDecodeRequest>) => {
+    if (event.data.type === "cancel") {
+        inFlightControllers.get(event.data.id)?.abort();
+        inFlightControllers.delete(event.data.id);
+        return;
+    }
+
     const { id, url } = event.data;
+    const controller = new AbortController();
+    inFlightControllers.set(id, controller);
+
     let response: HeicDecodeResponse;
     try {
-        response = { id, blob: await decode(url) };
+        response = { id, blob: await decode(url, controller.signal) };
     } catch (error) {
         response = { id, error: error instanceof Error ? error.message : String(error) };
+    } finally {
+        inFlightControllers.delete(id);
     }
     self.postMessage(response);
 });

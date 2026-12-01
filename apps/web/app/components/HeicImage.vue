@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref, watch, useAttrs } from "vue";
-import { isHeic, supportsHeicNatively, decodeHeicToBlobUrl } from "@/utils/heic-decoder";
+import { onBeforeUnmount, onMounted, ref, watch, useAttrs } from "vue";
+import { isHeic, supportsHeicNatively, decodeHeicToBlobUrl, releaseHeicBlobUrl } from "@/utils/heic-decoder";
 
 const props = defineProps<{
     src: string;
@@ -36,20 +36,51 @@ const isLoading = ref(false);
 const error = ref<string | null>(null);
 const nativeFailed = ref(false);
 
+let activeController: AbortController | null = null;
+let acquiredSrc: string | null = null;
+
+const abortActiveDecode = () => {
+    if (!activeController) return;
+    activeController.abort();
+    activeController = null;
+};
+
+const releaseAcquired = () => {
+    if (!acquiredSrc) return;
+    releaseHeicBlobUrl(acquiredSrc);
+    acquiredSrc = null;
+};
+
 const performDecode = async (url: string) => {
+    abortActiveDecode();
+    const controller = new AbortController();
+    activeController = controller;
+
     isLoading.value = true;
     error.value = null;
 
     try {
-        const blobUrl = await decodeHeicToBlobUrl(url);
-        // A newer source may have arrived while this one decoded.
-        if (url === props.src) displaySrc.value = blobUrl;
+        const blobUrl = await decodeHeicToBlobUrl(url, controller.signal);
+        // A newer source may have arrived or the component may have unmounted right as the decode resolved.
+        if (controller.signal.aborted || url !== props.src) {
+            releaseHeicBlobUrl(url);
+            return;
+        }
+        const previousSrc = acquiredSrc;
+        acquiredSrc = url;
+        displaySrc.value = blobUrl;
+        if (previousSrc) {
+            releaseHeicBlobUrl(previousSrc);
+        }
     } catch (err: unknown) {
-        if (url !== props.src) return;
+        if (controller.signal.aborted || url !== props.src) return;
         console.error("HEIC WASM decode error:", err);
         error.value = err instanceof Error ? err.message : "Decode failed";
         emit("error", err);
     } finally {
+        if (activeController === controller) {
+            activeController = null;
+        }
         if (url === props.src) isLoading.value = false;
     }
 };
@@ -63,7 +94,9 @@ const show = (src: string, mimeType: string | undefined) => {
         performDecode(src);
     } else {
         // Safari decodes HEIC natively; other formats need no decoding
+        abortActiveDecode();
         displaySrc.value = src;
+        releaseAcquired();
         isLoading.value = false;
     }
 };
@@ -71,6 +104,10 @@ const show = (src: string, mimeType: string | undefined) => {
 watch([() => props.src, () => props.mimeType], ([src, mimeType]) => show(src, mimeType));
 onMounted(() => {
     if (isHeic(props.src, props.mimeType)) show(props.src, props.mimeType);
+});
+onBeforeUnmount(() => {
+    abortActiveDecode();
+    releaseAcquired();
 });
 
 const handleImgLoad = (event: Event) => {
