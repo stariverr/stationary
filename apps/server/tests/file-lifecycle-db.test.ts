@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as dns from "node:dns/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import importRouter from "@/api/import";
 import {
@@ -127,6 +128,8 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
                 })) as unknown as typeof fetch,
         );
         const writeSpy = spyOn(s3, "write").mockResolvedValue(undefined);
+        // The avatar download goes through the outbound URL guard; answer its DNS lookup with a public address.
+        const lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
         try {
             const ctx: ReconcileContext = {
                 subjectId: author!.id,
@@ -163,6 +166,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         } finally {
             fetchSpy.mockRestore();
             writeSpy.mockRestore();
+            lookupSpy.mockRestore();
         }
     });
 
@@ -187,6 +191,8 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
             return new Response(new Uint8Array([4, 5, 6]), { status: 200, headers: { "Content-Type": "image/jpeg" } });
         }) as unknown as typeof fetch);
         const writeSpy = spyOn(s3, "write").mockResolvedValue(undefined);
+        // The avatar download goes through the outbound URL guard; answer its DNS lookup with a public address.
+        const lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
         try {
             await avatarPipeline.reconcile({
                 subjectId: author!.id,
@@ -206,6 +212,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         } finally {
             fetchSpy.mockRestore();
             writeSpy.mockRestore();
+            lookupSpy.mockRestore();
         }
     });
 
