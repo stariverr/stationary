@@ -90,6 +90,8 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             url: postData.url,
             tags: postData.tags,
             author_name: postData.author.name,
+            author_external_id: postData.author.external_id || "",
+            author_id: authorId,
             media_count: mediaItems.length,
             update_time: Temporal.Now.instant(),
             // Importing a post from the recycle bin restores it; its media are restored as the import reaches them.

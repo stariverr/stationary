@@ -39,8 +39,8 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("sweepOrphanTags", () => {
         const onMedia = await createTag("on-media");
         const canonical = await createTag("canonical");
         const alias = await createTag("alias", { status: TagStatus.ACTIVE, canonical_tag_id: canonical });
-        await db.insert(PostTag).values({ post_id: crypto.randomUUID(), tag_id: onPost });
-        await db.insert(MediaTag).values({ media_id: crypto.randomUUID(), tag_id: onMedia });
+        await db.insert(PostTag).values({ post_id: crypto.randomUUID(), tag_id: onPost, source: TagSource.USER });
+        await db.insert(MediaTag).values({ media_id: crypto.randomUUID(), tag_id: onMedia, source: TagSource.USER });
 
         expect(await sweepOrphanTags()).toEqual({ sweptCount: 1 });
 

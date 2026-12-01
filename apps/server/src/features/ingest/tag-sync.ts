@@ -1,4 +1,4 @@
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, notInArray } from "drizzle-orm";
 import { db, type DbClient } from "@/global/db";
 import { Tag, PostTag, MediaTag, TagStatus, TagSource } from "@/db/schema";
 import { sanitizeTags } from "@/lib/utils/tag_sanitizer";
@@ -23,11 +23,7 @@ export async function syncEntityTags(
 ) {
     const sanitized = sanitizeTags(rawTags);
     if (sanitized.length === 0) {
-        if (entityType === "post") {
-            await client.delete(PostTag).where(eq(PostTag.post_id, entityId));
-        } else {
-            await client.delete(MediaTag).where(eq(MediaTag.media_id, entityId));
-        }
+        await relinkEntityTags(entityType, entityId, [], source, client);
         return;
     }
 
@@ -92,47 +88,31 @@ export async function syncEntityTags(
         }
     }
 
+    await relinkEntityTags(entityType, entityId, targetTagIds, source, client);
+}
+
+/**
+ * Makes the entity's links of `source` exactly `tagIds`. Links someone else made stay: a tag already linked by the user
+ * is not linked again, and the user's links are not removed when the source drops them.
+ */
+async function relinkEntityTags(entityType: "post" | "media", entityId: string, tagIds: string[], source: TagSource, client: DbClient) {
     if (entityType === "post") {
-        const existingLinks = await client.select({ tag_id: PostTag.tag_id }).from(PostTag).where(eq(PostTag.post_id, entityId));
-        const existingTagIds = existingLinks.map((l) => l.tag_id);
-
-        const toAdd = targetTagIds.filter((id: string) => !existingTagIds.includes(id));
-        const toDelete = existingTagIds.filter((id: string) => !targetTagIds.includes(id));
-
-        if (toAdd.length > 0) {
+        const stale = and(eq(PostTag.post_id, entityId), eq(PostTag.source, source));
+        await client.delete(PostTag).where(tagIds.length > 0 ? and(stale, notInArray(PostTag.tag_id, tagIds)) : stale);
+        if (tagIds.length > 0) {
             await client
                 .insert(PostTag)
-                .values(
-                    toAdd.map((tagId) => ({
-                        post_id: entityId,
-                        tag_id: tagId,
-                    })),
-                )
+                .values(tagIds.map((tagId) => ({ post_id: entityId, tag_id: tagId, source })))
                 .onConflictDoNothing();
-        }
-        if (toDelete.length > 0) {
-            await client.delete(PostTag).where(and(eq(PostTag.post_id, entityId), inArray(PostTag.tag_id, toDelete)));
         }
     } else {
-        const existingLinks = await client.select({ tag_id: MediaTag.tag_id }).from(MediaTag).where(eq(MediaTag.media_id, entityId));
-        const existingTagIds = existingLinks.map((l) => l.tag_id);
-
-        const toAdd = targetTagIds.filter((id: string) => !existingTagIds.includes(id));
-        const toDelete = existingTagIds.filter((id: string) => !targetTagIds.includes(id));
-
-        if (toAdd.length > 0) {
+        const stale = and(eq(MediaTag.media_id, entityId), eq(MediaTag.source, source));
+        await client.delete(MediaTag).where(tagIds.length > 0 ? and(stale, notInArray(MediaTag.tag_id, tagIds)) : stale);
+        if (tagIds.length > 0) {
             await client
                 .insert(MediaTag)
-                .values(
-                    toAdd.map((tagId) => ({
-                        media_id: entityId,
-                        tag_id: tagId,
-                    })),
-                )
+                .values(tagIds.map((tagId) => ({ media_id: entityId, tag_id: tagId, source })))
                 .onConflictDoNothing();
-        }
-        if (toDelete.length > 0) {
-            await client.delete(MediaTag).where(and(eq(MediaTag.media_id, entityId), inArray(MediaTag.tag_id, toDelete)));
         }
     }
 }

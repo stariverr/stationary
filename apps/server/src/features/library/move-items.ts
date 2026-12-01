@@ -198,6 +198,7 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                 ? await tx
                       .select({
                           post_id: PostTag.post_id,
+                          link_source: PostTag.source,
                           tag_name: Tag.name,
                           tag_normalized: Tag.normalized_name,
                           tag_color: Tag.color,
@@ -221,6 +222,7 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                 ? await tx
                       .select({
                           media_id: MediaTag.media_id,
+                          link_source: MediaTag.source,
                           tag_name: Tag.name,
                           tag_normalized: Tag.normalized_name,
                           tag_color: Tag.color,
@@ -326,9 +328,9 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
             const newPostTags = postTags
                 .map((tag) => {
                     const targetId = targetTagMap.get(tag.tag_normalized);
-                    return targetId ? { post_id: tag.post_id, tag_id: targetId } : null;
+                    return targetId ? { post_id: tag.post_id, tag_id: targetId, source: tag.link_source } : null;
                 })
-                .filter((tag): tag is { post_id: string; tag_id: string } => !!tag);
+                .filter((tag) => !!tag);
             if (newPostTags.length > 0) {
                 await tx.insert(PostTag).values(newPostTags);
             }
@@ -339,9 +341,9 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
             const newMediaTags = mediaTags
                 .map((tag) => {
                     const targetId = targetTagMap.get(tag.tag_normalized);
-                    return targetId ? { media_id: tag.media_id, tag_id: targetId } : null;
+                    return targetId ? { media_id: tag.media_id, tag_id: targetId, source: tag.link_source } : null;
                 })
-                .filter((tag): tag is { media_id: string; tag_id: string } => !!tag);
+                .filter((tag) => !!tag);
             if (newMediaTags.length > 0) {
                 await tx.insert(MediaTag).values(newMediaTags);
             }

@@ -1,8 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { Media, MediaTag, Tag, DeleteStatus } from "@/db/schema";
+import { Media, MediaTag, Tag, DeleteStatus, TagSource } from "@/db/schema";
 import { db, type Transaction } from "@/global/db";
 import { markMediaMetaChanged } from "./meta-changes";
 
+/** Kept links keep their source; new ones are the user's. */
 export async function replaceMediaTagsTx(tx: Transaction, mediaId: string, libraryId: string, tagIds: string[]) {
     const [media] = await tx
         .select({ id: Media.id, library_id: Media.library_id, delete_status: Media.delete_status })
@@ -33,7 +34,7 @@ export async function replaceMediaTagsTx(tx: Transaction, mediaId: string, libra
         await tx.delete(MediaTag).where(and(eq(MediaTag.media_id, mediaId), inArray(MediaTag.tag_id, toDelete)));
     }
     if (toInsert.length > 0) {
-        await tx.insert(MediaTag).values(toInsert.map((tagId) => ({ media_id: mediaId, tag_id: tagId })));
+        await tx.insert(MediaTag).values(toInsert.map((tagId) => ({ media_id: mediaId, tag_id: tagId, source: TagSource.USER })));
     }
     if (toDelete.length > 0 || toInsert.length > 0) await markMediaMetaChanged(tx, [mediaId]);
 }

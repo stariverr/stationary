@@ -1,6 +1,6 @@
 import { and, count, eq, isNull, inArray } from "drizzle-orm";
 import { db, Transaction } from "@/global/db";
-import { DeleteStatus, Media, Post, POST_EDITABLE_FIELDS, PostTag, Tag } from "@/db/schema";
+import { DeleteStatus, Media, Post, POST_EDITABLE_FIELDS, PostTag, Tag, TagSource } from "@/db/schema";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markMediaMetaChanged, markPostMetaChanged } from "@/features/media/meta-changes";
 import { renumberPostMedia } from "@/features/media/sort-order";
@@ -9,7 +9,7 @@ import { changedFields, withValues } from "@/features/media/ownership";
 /**
  * Transactional helper to replace post tags.
  * Computes a diff of existing vs new tags to minimize database operations,
- * deleting only removed associations and inserting only new ones.
+ * deleting only removed associations and inserting only new ones. Kept links keep their source; new ones are the user's.
  *
  * @param tx - The active database transaction
  * @param postId - ID of the target post
@@ -56,6 +56,7 @@ export async function replacePostTagsTx(tx: Transaction, postId: string, library
             toInsert.map((tagId) => ({
                 post_id: postId,
                 tag_id: tagId,
+                source: TagSource.USER,
             })),
         );
     }

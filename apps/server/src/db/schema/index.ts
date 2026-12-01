@@ -420,6 +420,8 @@ export const PostTag = pgTable(
             .$defaultFn(() => uuidv7.generate()),
         post_id: uuid("post_id").notNull(),
         tag_id: uuid("tag_id").notNull(),
+        /** Who linked the tag: a re-import replaces only the links it made itself (`SCRAPER`). */
+        source: TagSourceEnum("source").notNull(),
         create_time: temporal("create_time")
             .default(sql`now()`)
             .notNull(),
@@ -436,6 +438,8 @@ export const MediaTag = pgTable(
             .$defaultFn(() => uuidv7.generate()),
         media_id: uuid("media_id").notNull(),
         tag_id: uuid("tag_id").notNull(),
+        /** Who linked the tag: a re-import replaces only the links it made itself (`SCRAPER`). */
+        source: TagSourceEnum("source").notNull(),
         create_time: temporal("create_time")
             .default(sql`now()`)
             .notNull(),
