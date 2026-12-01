@@ -181,6 +181,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
 
     test("re-importing a post brings back a media the user deleted", async () => {
         const { postId, media } = await importPost("media-revived", ["media-revived-1"]);
+        expect((await call("POST", `/api/media/trash/${media[0]!.id}`)).status).toBe(200);
         expect((await call("POST", `/api/media/delete/${media[0]!.id}`)).status).toBe(200);
 
         const { postId: again, media: after } = await importPost("media-revived", ["media-revived-1"]);

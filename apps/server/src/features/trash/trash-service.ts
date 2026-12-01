@@ -279,7 +279,8 @@ export class TrashService {
     }
 
     /**
-     * Batch restores posts and media from recycle bin.
+     * Batch restores posts and media from recycle bin. Only media in the trash on their own count; those of a post in
+     * the trash come back with it.
      */
     static async batchRestore(params: {
         library: typeof Library.$inferSelect;
@@ -322,6 +323,7 @@ export class TrashService {
                         eq(Media.library_id, libraryId),
                         eq(Media.delete_status, DeleteStatus.ACTIVE),
                         isNotNull(Media.recycle_time),
+                        isNull(Media.post_id),
                     ),
                 );
 
@@ -376,6 +378,7 @@ export class TrashService {
                         eq(Media.library_id, libraryId),
                         eq(Media.delete_status, DeleteStatus.ACTIVE),
                         isNotNull(Media.recycle_time),
+                        isNull(Media.post_id),
                     ),
                 );
 
@@ -406,7 +409,14 @@ export class TrashService {
         const trashedMedia = await db
             .select({ id: Media.id })
             .from(Media)
-            .where(and(eq(Media.library_id, libraryId), eq(Media.delete_status, DeleteStatus.ACTIVE), isNotNull(Media.recycle_time)));
+            .where(
+                and(
+                    eq(Media.library_id, libraryId),
+                    eq(Media.delete_status, DeleteStatus.ACTIVE),
+                    isNotNull(Media.recycle_time),
+                    isNull(Media.post_id),
+                ),
+            );
 
         let deletedMedia = 0;
         if (trashedMedia.length > 0) {

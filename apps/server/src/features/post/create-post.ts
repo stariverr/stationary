@@ -6,6 +6,7 @@ import { db } from "@/global/db";
 import { replacePostTagsTx } from "./post-service";
 import { DraftFileUnavailableError } from "@/features/import/draft-file";
 import { refreshPostSyncStatus } from "@/features/media/composition";
+import { markMediaMetaChanged } from "@/features/media/meta-changes";
 import { createMediaFromDraft, DraftContentError, prepareDrafts, type PreparedDraft } from "@/features/media/create-from-draft";
 import type { CreatePostInput } from "./schema";
 
@@ -81,6 +82,7 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
             }
 
             let sortOrder = 0;
+            const boundIds: string[] = [];
 
             for (const item of input.media_items ?? []) {
                 if (item.kind === "existing") {
@@ -108,6 +110,7 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
                             `Media item ${item.media_id} is invalid or already bound to another post`,
                         );
                     }
+                    boundIds.push(item.media_id);
                     continue;
                 }
 
@@ -121,6 +124,9 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
                 });
             }
 
+            // The post's title, description and tags now describe these media too; media made from drafts report
+            // themselves.
+            await markMediaMetaChanged(tx, boundIds);
             await refreshPostSyncStatus(tx, [postId], now);
         });
     } catch (error) {

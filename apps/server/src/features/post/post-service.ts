@@ -1,7 +1,7 @@
 import { and, count, eq, isNull, inArray } from "drizzle-orm";
 import { db, Transaction } from "@/global/db";
 import { DeleteStatus, Media, Post, POST_EDITABLE_FIELDS, PostTag, Tag } from "@/db/schema";
-import { refreshPostSyncStatus } from "@/features/media/composition";
+import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markMediaMetaChanged, markPostMetaChanged } from "@/features/media/meta-changes";
 import { renumberPostMedia } from "@/features/media/sort-order";
 import { changedFields, withValues } from "@/features/media/ownership";
@@ -144,6 +144,7 @@ export const PostService = {
      */
     async bindMedia(postId: string, libraryId: string, mediaIds: string[]) {
         return db.transaction(async (tx) => {
+            await lockPosts(tx, { postIds: [postId] });
             const [post] = await tx
                 .select({ id: Post.id })
                 .from(Post)
@@ -155,7 +156,6 @@ export const PostService = {
                         isNull(Post.recycle_time),
                     ),
                 )
-                .for("update")
                 .limit(1);
             if (!post) return { error: "Post not found or does not belong to the library" };
 
@@ -166,6 +166,8 @@ export const PostService = {
             // 1. Active
             // 2. Not in the recycle bin
             // 3. Belonging to the same library
+            // The rows are locked, after the post, so a concurrent bind to another post cannot take them between
+            // this check and the update below: it waits, then sees them bound here.
             const targetMedias = await tx
                 .select({
                     id: Media.id,
@@ -182,7 +184,8 @@ export const PostService = {
                         inArray(Media.id, uniqueMediaIds),
                         isNull(Media.recycle_time),
                     ),
-                );
+                )
+                .for("update");
 
             // Validate that all requested media items were found
             if (targetMedias.length !== uniqueMediaIds.length) {
@@ -264,12 +267,11 @@ export const PostService = {
      */
     async reorderMedia(postId: string, mediaIds: string[]) {
         return db.transaction(async (tx) => {
-            // Pessimistic lock on the parent post to prevent concurrent reordering race conditions
+            await lockPosts(tx, { postIds: [postId] });
             const [post] = await tx
                 .select({ id: Post.id })
                 .from(Post)
-                .where(and(eq(Post.id, postId), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)))
-                .for("update");
+                .where(and(eq(Post.id, postId), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)));
 
             if (!post) {
                 return { error: "Post not found or is in recycle bin" };
@@ -314,12 +316,11 @@ export const PostService = {
      */
     async unbindMedia(postId: string, mediaId: string) {
         return db.transaction(async (tx) => {
-            // Pessimistic lock on the parent post to prevent concurrent reordering race conditions
+            await lockPosts(tx, { postIds: [postId] });
             const [post] = await tx
                 .select({ id: Post.id })
                 .from(Post)
-                .where(and(eq(Post.id, postId), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)))
-                .for("update");
+                .where(and(eq(Post.id, postId), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)));
 
             if (!post) {
                 return { error: "Post not found or is in recycle bin" };

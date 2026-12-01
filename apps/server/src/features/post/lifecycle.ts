@@ -1,15 +1,17 @@
-import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, isNotNull } from "drizzle-orm";
 import { releaseMediaAssets } from "@/features/media/release";
 import { db } from "@/global/db";
-import { DeleteStatus, File, Media, MediaTag, Post, PostTag } from "@/db/schema";
+import { DeleteStatus, Media, MediaTag, Post, PostTag } from "@/db/schema";
 import { deleteMediaAiData } from "@/features/ai/cleanup";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markRestored } from "@/features/media/restored";
+import { renumberPostMedia } from "@/features/media/sort-order";
 
 export async function trashPost(postId: string) {
     const recycleTime = Temporal.Now.instant();
 
     return db.transaction(async (tx) => {
+        await lockPosts(tx, { postIds: [postId] });
         const [post] = await tx
             .select({
                 id: Post.id,
@@ -94,6 +96,19 @@ export async function batchRestorePost(postIds: string[]): Promise<{
                 tx,
                 restoredMedias.map((media) => media.id),
             );
+
+            // The post's media and their count are derived again from the rows it comes back with, which also
+            // repairs a post whose media were changed while it was in the trash.
+            const activeMedias = await tx
+                .select({ id: Media.id, post_id: Media.post_id })
+                .from(Media)
+                .where(and(inArray(Media.post_id, validPostIds), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)))
+                .orderBy(asc(Media.sort_order), asc(Media.id));
+            for (const postId of validPostIds) {
+                const ids = activeMedias.filter((media) => media.post_id === postId).map((media) => media.id);
+                await renumberPostMedia(tx, postId, ids);
+                await tx.update(Post).set({ media_count: ids.length }).where(eq(Post.id, postId));
+            }
             // The status was left alone while the post was in the trash.
             await refreshPostSyncStatus(tx, validPostIds, now);
 
@@ -137,6 +152,7 @@ export async function batchDeletePost(postIds: string[]): Promise<{
         const deleteTime = Temporal.Now.instant();
 
         const result = await db.transaction(async (tx) => {
+            await lockPosts(tx, { postIds: chunk });
             const validPosts = await tx
                 .select({ id: Post.id })
                 .from(Post)

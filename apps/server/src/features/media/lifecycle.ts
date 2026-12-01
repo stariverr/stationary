@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { releaseMediaAssets } from "@/features/media/release";
 import { db } from "@/global/db";
-import { DeleteStatus, File, Media, MediaTag, Post } from "@/db/schema";
+import { DeleteStatus, Media, MediaTag, Post } from "@/db/schema";
 import { deleteMediaAiData } from "@/features/ai/cleanup";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markRestored } from "@/features/media/restored";
@@ -76,10 +76,18 @@ export async function batchRestoreMedia(mediaIds: string[]): Promise<{ mediaUpda
         const now = Temporal.Now.instant();
 
         const updated = await db.transaction(async (tx) => {
+            // Media of a post in the trash come back with their post, never on their own.
             const restored = await tx
                 .update(Media)
                 .set({ recycle_time: null, update_time: now })
-                .where(and(inArray(Media.id, chunk), eq(Media.delete_status, DeleteStatus.ACTIVE), isNotNull(Media.recycle_time)))
+                .where(
+                    and(
+                        inArray(Media.id, chunk),
+                        eq(Media.delete_status, DeleteStatus.ACTIVE),
+                        isNotNull(Media.recycle_time),
+                        isNull(Media.post_id),
+                    ),
+                )
                 .returning({ id: Media.id });
             await markRestored(
                 tx,
@@ -113,49 +121,23 @@ export async function batchDeleteMedia(mediaIds: string[]): Promise<{ mediaUpdat
         const deleteTime = Temporal.Now.instant();
 
         const result = await db.transaction(async (tx) => {
-            const postIds = await lockPosts(tx, { mediaIds: chunk });
-            const activeMedia = await tx
-                .select({ id: Media.id, post_id: Media.post_id })
-                .from(Media)
-                .where(and(inArray(Media.id, chunk), eq(Media.delete_status, DeleteStatus.ACTIVE)));
-
-            if (activeMedia.length === 0) {
+            // Only media on their own: those of a post go with the post (batchDeletePost). The guard is in the
+            // update itself, so a media bound to a post meanwhile is left alone.
+            const deleted = await tx
+                .update(Media)
+                .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
+                .where(and(inArray(Media.id, chunk), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.post_id)))
+                .returning({ id: Media.id });
+            const deletedIds = deleted.map((m) => m.id);
+            if (deletedIds.length === 0) {
                 return { mediaUpdated: 0, fileUpdated: 0 };
             }
 
-            const validMediaIds = activeMedia.map((m) => m.id);
+            await tx.delete(MediaTag).where(inArray(MediaTag.media_id, deletedIds));
+            await deleteMediaAiData(tx, deletedIds);
+            const fileUpdated = await releaseMediaAssets(tx, deletedIds);
 
-            await tx.delete(MediaTag).where(inArray(MediaTag.media_id, validMediaIds));
-
-            const updatedMedia = await tx
-                .update(Media)
-                .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
-                .where(inArray(Media.id, validMediaIds))
-                .returning({ id: Media.id });
-
-            await deleteMediaAiData(tx, validMediaIds);
-            const fileUpdated = await releaseMediaAssets(tx, validMediaIds);
-
-            for (const postId of postIds) {
-                // Every active row of the post holds a place in media_post_sort_unique, recycled ones included.
-                const remaining = await tx
-                    .select({ id: Media.id, recycle_time: Media.recycle_time })
-                    .from(Media)
-                    .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)))
-                    .orderBy(Media.sort_order);
-                await renumberPostMedia(
-                    tx,
-                    postId,
-                    remaining.map((row) => row.id),
-                );
-                await tx
-                    .update(Post)
-                    .set({ media_count: remaining.filter((row) => row.recycle_time === null).length, update_time: deleteTime })
-                    .where(eq(Post.id, postId));
-            }
-            await refreshPostSyncStatus(tx, postIds, deleteTime);
-
-            return { mediaUpdated: updatedMedia.length, fileUpdated };
+            return { mediaUpdated: deletedIds.length, fileUpdated };
         });
 
         totalMediaUpdated += result.mediaUpdated;

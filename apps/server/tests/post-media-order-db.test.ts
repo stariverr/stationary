@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { DeleteStatus, JobQueue, Library, Media, MediaOriginal, MediaType, Post, PostSource } from "@/db/schema";
 import { saveIngestMetadata } from "@/features/ingest/persistence";
 import { PostItemSchema } from "@/features/ingest/schema";
-import { batchDeleteMedia, trashMedia } from "@/features/media/lifecycle";
+import { trashMedia } from "@/features/media/lifecycle";
 import { PostService } from "@/features/post/post-service";
 import { db } from "@/global/db";
 
@@ -102,16 +102,6 @@ describe("post media order", () => {
 
         expect(await trashMedia(b)).toEqual({ mediaUpdated: 1 });
         expect(await orderOf(postId)).toEqual([a, c]);
-    });
-
-    databaseTest("deleting media keeps the remaining orders contiguous", async () => {
-        const { postId, ids } = await postWith(5);
-        const [a, b, c, d, e] = ids as [string, string, string, string, string];
-
-        expect(await batchDeleteMedia([a, c])).toMatchObject({ mediaUpdated: 2 });
-        expect(await orderOf(postId)).toEqual([b, d, e]);
-        const [post] = await db.select({ media_count: Post.media_count }).from(Post).where(eq(Post.id, postId));
-        expect(post!.media_count).toBe(3);
     });
 
     databaseTest("a re-import reorders the media it already has", async () => {
