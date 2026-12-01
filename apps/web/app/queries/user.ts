@@ -1,17 +1,20 @@
 import { useQuery } from "@tanstack/vue-query";
-import { useApiClient } from "@/composables/useApi";
-import type { ApiResponse } from "@/types/api";
+import * as v from "valibot";
+import { apiResponseSchema, ensureData, useApiClient } from "@/composables/useApi";
 import { userKeys } from "./keys";
 
-export interface BusinessUser {
-    id: string;
-    auth_id: string;
-    name: string;
-    image: string | null;
-    email: string | null;
-    create_time?: string;
-    update_time?: string;
-}
+export const BusinessUserSchema = v.object({
+    id: v.string(),
+    auth_id: v.string(),
+    name: v.string(),
+    image: v.nullable(v.string()),
+    email: v.nullable(v.string()),
+    create_time: v.optional(v.string()),
+    update_time: v.optional(v.string()),
+});
+export type BusinessUser = v.InferOutput<typeof BusinessUserSchema>;
+
+const UserProfileResponseSchema = apiResponseSchema(BusinessUserSchema);
 
 /** The signed-in user's business profile (name, avatar, email). */
 export function useUserProfileQuery() {
@@ -19,9 +22,8 @@ export function useUserProfileQuery() {
     return useQuery({
         queryKey: userKeys.profile(),
         queryFn: async () => {
-            const res = await api<ApiResponse<BusinessUser>>("/user");
-            if (!res?.data) throw new Error(res?.message || "Failed to load the user profile");
-            return res.data;
+            const res = await api("/user", { schema: UserProfileResponseSchema });
+            return ensureData(res, "Failed to load the user profile");
         },
         staleTime: 5 * 60 * 1000,
     });

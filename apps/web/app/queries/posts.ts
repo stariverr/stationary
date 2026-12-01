@@ -1,31 +1,59 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { apiErrorStatus, useApiClient } from "@/composables/useApi";
+import { keepPreviousData, partialMatchKey, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import * as v from "valibot";
+import { apiErrorStatus, apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
 import { usePostFilters } from "@/composables/usePostFilters";
-import type { ApiResponse } from "@/types/api";
-import type { ApiPostDetail, ApiPostListItem, MediaDetail, MediaType, Platform, Post, PostMedia, PostMediaPage } from "@/types/post";
+import {
+    Platform,
+    PlatformSchema,
+    PostDetailResponseBodySchema,
+    PostListItemSchema,
+    PostMediaPageSchema,
+    type ApiPostDetail,
+    type ApiPostListItem,
+    type MediaDetail,
+    type MediaType,
+    type Post,
+    type PostMedia,
+    type PostMediaPage,
+} from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
 import { useActiveLibrary } from "./libraries";
 import { postKeys } from "./keys";
 
-export interface PostAuthor {
-    id: string;
-    nickname: string;
-    platform: Platform;
-    avatar_url: string | null;
-}
+export const PostAuthorSchema = v.object({
+    id: v.string(),
+    nickname: v.string(),
+    platform: PlatformSchema,
+    avatar_url: v.nullable(v.string()),
+});
+export type PostAuthor = v.InferOutput<typeof PostAuthorSchema>;
+
+const PostListResponseSchema = apiResponseSchema(
+    v.object({
+        list: v.array(PostListItemSchema),
+        total: v.optional(v.number()),
+    }),
+);
+const PostDetailResponseSchema = apiResponseSchema(PostDetailResponseBodySchema);
+const PostMediaPageResponseSchema = apiResponseSchema(PostMediaPageSchema);
+const PostAuthorsResponseSchema = apiResponseSchema(v.array(PostAuthorSchema));
+const RetrySyncResponseSchema = apiResponseSchema(v.object({ retriedCount: v.number() }));
+
+const parsePlatform = (source?: string | null): Platform => v.parse(v.fallback(PlatformSchema, Platform.UNKNOWN), source);
 
 const toPost = (apiPost: ApiPostListItem): Post => ({
     ...apiPost,
     id: apiPost.id,
+    eid: apiPost.eid || "",
     title: apiPost.title || "Untitled",
     author: apiPost.author_name || "Unknown",
     tags: apiPost.tags || undefined,
     create_time: apiPost.create_time || undefined,
     published_time: apiPost.published_time || undefined,
-    platform: (apiPost.source || "UNKNOWN") as Platform,
-    type: apiPost.type as "TEXT" | "MULTI_MEDIA",
-    url: apiPost.url,
+    platform: parsePlatform(apiPost.source),
+    type: apiPost.type,
+    url: apiPost.url ?? null,
     sync_status: apiPost.sync_status || "PENDING",
     media: apiPost.media.map((m) => ({
         ...m,
@@ -37,24 +65,30 @@ const toPost = (apiPost: ApiPostListItem): Post => ({
     })),
 });
 
-const toPostFromDetail = (detail: ApiPostDetail): Post =>
-    ({
-        ...detail,
-        id: detail.id || "",
-        library_id: detail.library_id || "",
-        eid: detail.eid || "",
-        source: detail.source || "UNKNOWN",
-        title: detail.title || "Untitled",
-        description: detail.description || "",
-        platform: (detail.source || "UNKNOWN") as Platform,
-        author: detail.author_name || "Unknown",
-        width: 1080,
-        height: 1920,
-        type: detail.type as "TEXT" | "MULTI_MEDIA",
-        originalUrl: detail.url || "",
-        sync_status: detail.sync_status || "PENDING",
-        error_kind: detail.error_kind,
-    }) as Post;
+const toPostFromDetail = (detail: ApiPostDetail): Post => ({
+    id: detail.id || "",
+    library_id: detail.library_id || "",
+    eid: detail.eid || "",
+    title: detail.title || "Untitled",
+    description: detail.description || "",
+    source: detail.source || "UNKNOWN",
+    tags: detail.tags ?? undefined,
+    author_name: detail.author_name ?? null,
+    author_avatar_url: detail.author_avatar_url ?? null,
+    author_external_id: detail.author_external_id ?? null,
+    create_time: detail.create_time,
+    published_time: detail.published_time ?? null,
+    media_count: detail.media_count,
+    url: detail.url || "",
+    sync_status: detail.sync_status || "PENDING",
+    error_kind: detail.error_kind,
+    platform: parsePlatform(detail.source),
+    width: 1080,
+    height: 1920,
+    author: detail.author_name || "Unknown",
+    type: detail.type,
+    originalUrl: detail.url || "",
+});
 
 const selectPostPage = (page: { list: ApiPostListItem[]; total: number }) => ({ ...page, list: page.list.map(toPost) });
 
@@ -83,9 +117,9 @@ export function usePostListQuery(options: { enabled?: MaybeRefOrGetter<boolean> 
         enabled: computed(() => !!activeLibraryId.value && toValue(options.enabled ?? true)),
         placeholderData: keepPreviousData,
         queryFn: async () => {
-            const res = await api<ApiResponse<{ list: ApiPostListItem[]; total?: number }>>("/post/list", { query: params.value });
-            if (!res?.data) throw new Error(res?.message || "Failed to load posts");
-            return { list: res.data.list, total: res.data.total || 0 };
+            const res = await api("/post/list", { query: params.value, schema: PostListResponseSchema });
+            const data = ensureData(res, "Failed to load posts");
+            return { list: data.list, total: data.total || 0 };
         },
         select: selectPostPage,
     });
@@ -106,13 +140,13 @@ export function usePostDetailQuery(postId: MaybeRefOrGetter<string | null>) {
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
         retry: (failureCount, error) => {
+            if (v.isValiError(error)) return false;
             const status = apiErrorStatus(error);
             return status !== 404 && status !== 400 && failureCount < 3;
         },
         queryFn: async () => {
-            const res = await api<ApiResponse<ApiPostDetail>>(`/post/detail/${toValue(postId)}`);
-            if (!res?.data) throw new Error(res?.message || "Failed to load the post");
-            return res.data;
+            const res = await api(`/post/detail/${toValue(postId)}`, { schema: PostDetailResponseSchema });
+            return ensureData(res, "Failed to load the post");
         },
         select: toPostFromDetail,
     });
@@ -177,14 +211,16 @@ export function usePostMediaQuery(postId: MaybeRefOrGetter<string | null>, previ
         queryKey: computed(() => postKeys.mediaPage(toValue(postId), params.value)),
         enabled: computed(() => !!toValue(postId)),
         queryFn: async () => {
-            const res = await api<ApiResponse<PostMediaPage>>(`/post/${toValue(postId)}/media`, { query: params.value });
-            if (!res?.data) throw new Error(res?.message || "Failed to load the post's media");
-            return res.data;
+            const res = await api(`/post/${toValue(postId)}/media`, {
+                query: params.value,
+                schema: PostMediaPageResponseSchema,
+            });
+            return ensureData(res, "Failed to load the post's media");
         },
         placeholderData: (previousData, previousQuery) => {
             const id = toValue(postId);
             if (!id) return undefined;
-            if (previousData && previousQuery?.queryKey[2] === id) return previousData;
+            if (previousData && previousQuery && partialMatchKey(previousQuery.queryKey, postKeys.media(id))) return previousData;
             const media = previewMedia();
             const unfiltered = !keyword.value && !type.value;
             return page.value === 1 && unfiltered && media?.length ? seedMediaPage(id, media) : undefined;
@@ -213,9 +249,8 @@ export function usePostAuthors() {
     const authorSearchKeyword = ref("");
 
     const fetchAuthors = async (query: object) => {
-        const res = await api<ApiResponse<PostAuthor[]>>("/post/authors", { query });
-        if (!res?.data) throw new Error(res?.message || "Failed to load authors");
-        return res.data;
+        const res = await api("/post/authors", { query, schema: PostAuthorsResponseSchema });
+        return ensureData(res, "Failed to load authors");
     };
 
     const searchParams = computed(() => ({
@@ -250,19 +285,18 @@ export function usePostAuthors() {
     };
 }
 
-const ensureSuccess = <T>(res: ApiResponse<T> | undefined, message: string) => {
-    if (!res?.success) throw new Error(res?.message || message);
-    return res;
-};
-
-/** Retries the sources of the posts' media that failed for a network or server error; `retriedCount` is how many media had one. */
+/** Retries the sources of the posts' media that failed for a network or server error; `retriedCount` is how many had one. */
 export function useRetryPostSync() {
     const api = useApiClient();
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (postIds: string[]) =>
             ensureSuccess(
-                await api<ApiResponse<{ retriedCount: number }>>("/task/retry-sync", { method: "POST", body: { post_ids: postIds } }),
+                await api("/task/retry-sync", {
+                    method: "POST",
+                    body: { post_ids: postIds },
+                    schema: RetrySyncResponseSchema,
+                }),
                 "Failed to retry the sync",
             ),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.lists() }),
@@ -275,7 +309,11 @@ export function useQueuePostAi() {
     return useMutation({
         mutationFn: async (postIds: string[]) =>
             ensureSuccess(
-                await api<ApiResponse<unknown>>("/ai/media/process", { method: "POST", body: { post_ids: postIds } }),
+                await api("/ai/media/process", {
+                    method: "POST",
+                    body: { post_ids: postIds },
+                    schema: ApiSuccessResponseSchema,
+                }),
                 "Failed to queue AI enrichment",
             ),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.lists() }),
@@ -297,7 +335,11 @@ export function useUpdatePostInfo() {
             url?: string | null;
         }) =>
             ensureSuccess(
-                await api<ApiResponse<unknown>>(`/post/update-info/${id}`, { method: "POST", body: fields }),
+                await api(`/post/update-info/${id}`, {
+                    method: "POST",
+                    body: fields,
+                    schema: ApiSuccessResponseSchema,
+                }),
                 "Failed to update the post",
             ),
         onSuccess: (_res, { id }) =>
@@ -318,7 +360,11 @@ export function useReplacePostTags() {
     return useMutation({
         mutationFn: async ({ id, tags }: { id: string; tags: string[] }) =>
             ensureSuccess(
-                await api<ApiResponse<unknown>>(`/post/${id}/tags/replace`, { method: "POST", body: { tags } }),
+                await api(`/post/${id}/tags/replace`, {
+                    method: "POST",
+                    body: { tags },
+                    schema: ApiSuccessResponseSchema,
+                }),
                 "Failed to replace the tags",
             ),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.lists() }),

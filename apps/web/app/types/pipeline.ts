@@ -1,50 +1,58 @@
-export type PipelineName = "download" | "avatar" | "preview" | "ai.describe" | "ai.index" | "ai.text" | "ai.image";
+import * as v from "valibot";
+import { MediaTypeSchema } from "./post";
+
+export const PipelineNameSchema = v.picklist(["download", "avatar", "preview", "ai.describe", "ai.index", "ai.text", "ai.image"]);
+export type PipelineName = v.InferOutput<typeof PipelineNameSchema>;
 
 /** One pipeline in one library, as returned by GET /jobs/pipelines. */
-export interface PipelineStatus {
-    pipeline: PipelineName;
+export const PipelineStatusSchema = v.object({
+    pipeline: PipelineNameSchema,
     /** Subjects waiting or running. */
-    queued: number;
-    running: number;
+    queued: v.number(),
+    running: v.number(),
     /** Subjects waiting to retry after a failed attempt. */
-    retrying: number;
+    retrying: v.number(),
     /** Subjects whose failure was recorded and still applies. */
-    failed: number;
+    failed: v.number(),
     /** A library scan is under way, so `queued` may still grow. */
-    scanning: boolean;
+    scanning: v.boolean(),
     /** How long the oldest queued row has been waiting. */
-    oldest_seconds: number;
+    oldest_seconds: v.number(),
     /** How long the provider of this pipeline stays out of reach; 0 when it can be called. */
-    blocked_seconds: number;
-}
+    blocked_seconds: v.number(),
+});
+export type PipelineStatus = v.InferOutput<typeof PipelineStatusSchema>;
 
 /** GET /jobs/pipelines for one library. */
-export interface LibraryPipelines {
+export const LibraryPipelinesSchema = v.object({
     /** The library's background work is on hold: nothing new starts until it is resumed. */
-    paused: boolean;
-    pipelines: PipelineStatus[];
-}
+    paused: v.boolean(),
+    pipelines: v.array(PipelineStatusSchema),
+});
+export type LibraryPipelines = v.InferOutput<typeof LibraryPipelinesSchema>;
 
-export interface PipelineFailure {
-    subject_id: string;
-    label: string | null;
-    error: string;
-    time: string | null;
+export const PipelineFailureSchema = v.object({
+    subject_id: v.string(),
+    label: v.nullable(v.string()),
+    error: v.string(),
+    time: v.nullable(v.string()),
     /** A media subject's type and 1-based place in its post, to name one without a title. */
-    media: { type: MediaType; position: number } | null;
+    media: v.nullable(v.object({ type: MediaTypeSchema, position: v.number() })),
     /** The post of a media subject. */
-    post: { id: string; url: string | null; title: string | null } | null;
-}
+    post: v.nullable(v.object({ id: v.string(), url: v.nullable(v.string()), title: v.nullable(v.string()) })),
+});
+export type PipelineFailure = v.InferOutput<typeof PipelineFailureSchema>;
 
 /** Failures of one kind, as GET /jobs/pipelines/:library_id/:pipeline/failures groups them, the largest first. */
-export interface PipelineFailureGroup {
+export const PipelineFailureGroupSchema = v.object({
     /** A SourceErrorKind for `download`; null for a pipeline that does not classify its failures. */
-    kind: string | null;
-    count: number;
+    kind: v.nullable(v.string()),
+    count: v.number(),
     /** Whether retrying the whole group may get past its failures. */
-    retryable: boolean;
+    retryable: v.boolean(),
     /** Whether retrying chosen ones may: a user can know that a source the platform dropped is back. */
-    item_retryable: boolean;
+    item_retryable: v.boolean(),
     /** The most recent ones. */
-    items: PipelineFailure[];
-}
+    items: v.array(PipelineFailureSchema),
+});
+export type PipelineFailureGroup = v.InferOutput<typeof PipelineFailureGroupSchema>;

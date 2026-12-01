@@ -1,21 +1,28 @@
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { useApiClient } from "@/composables/useApi";
-import type { ApiResponse } from "@/types/api";
+import * as v from "valibot";
+import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
 import { useActiveLibrary } from "./libraries";
 import { mediaKeys, postKeys, tagKeys } from "./keys";
 
-export interface TagItem {
-    id: string;
-    name: string;
-    normalized_name: string;
-    aliases: string[];
-    color: string | null;
-    status: "ACTIVE" | "CANDIDATE" | "IGNORED";
-    source: "SCRAPER" | "AI" | "USER" | "IMPORT";
-    post_count: number;
-    media_count: number;
-}
+export const TagStatusSchema = v.picklist(["ACTIVE", "CANDIDATE", "IGNORED"]);
+export const TagSourceSchema = v.picklist(["SCRAPER", "AI", "USER", "IMPORT"]);
+
+export const TagItemSchema = v.object({
+    id: v.string(),
+    name: v.string(),
+    normalized_name: v.string(),
+    aliases: v.array(v.string()),
+    color: v.nullable(v.string()),
+    status: TagStatusSchema,
+    source: TagSourceSchema,
+    post_count: v.optional(v.number(), 0),
+    media_count: v.optional(v.number(), 0),
+});
+export type TagItem = v.InferOutput<typeof TagItemSchema>;
+
+const TagListResponseSchema = apiResponseSchema(v.array(TagItemSchema));
+const TagItemResponseSchema = apiResponseSchema(TagItemSchema);
 
 /** Tags of the active library, also split by status. */
 export function useTagsQuery() {
@@ -26,9 +33,11 @@ export function useTagsQuery() {
         queryKey: computed(() => tagKeys.list(activeLibraryId.value)),
         enabled: computed(() => !!activeLibraryId.value),
         queryFn: async () => {
-            const res = await api<ApiResponse<TagItem[]>>("/tag/list", { query: { library_id: activeLibraryId.value } });
-            if (!res?.data) throw new Error(res?.message || "Failed to load tags");
-            return res.data;
+            const res = await api("/tag/list", {
+                query: { library_id: activeLibraryId.value },
+                schema: TagListResponseSchema,
+            });
+            return ensureData(res, "Failed to load tags");
         },
     });
 
@@ -55,7 +64,7 @@ export function useCreateTag() {
     return useMutation({
         mutationFn: async (payload: { name: string; color?: string; aliases?: string[] }) => {
             if (!activeLibraryId.value) throw new Error("No active library selected");
-            const res = await api<ApiResponse<TagItem>>("/tag/create", {
+            const res = await api("/tag/create", {
                 method: "POST",
                 body: {
                     library_id: activeLibraryId.value,
@@ -63,9 +72,9 @@ export function useCreateTag() {
                     color: payload.color || undefined,
                     aliases: payload.aliases || undefined,
                 },
+                schema: TagItemResponseSchema,
             });
-            if (!res?.data) throw new Error(res?.message || "Failed to create tag");
-            return res.data;
+            return ensureData(res, "Failed to create tag");
         },
         onSuccess: invalidate,
     });
@@ -83,9 +92,12 @@ export function useUpdateTag() {
             status?: TagItem["status"];
             aliases?: string[];
         }) => {
-            const res = await api<ApiResponse<TagItem>>("/tag/update", { method: "POST", body: payload });
-            if (!res?.data) throw new Error(res?.message || "Failed to update tag");
-            return res.data;
+            const res = await api("/tag/update", {
+                method: "POST",
+                body: payload,
+                schema: TagItemResponseSchema,
+            });
+            return ensureData(res, "Failed to update tag");
         },
         onSuccess: invalidate,
     });
@@ -96,8 +108,11 @@ export function useDeleteTag() {
     const invalidate = useInvalidateTagged();
     return useMutation({
         mutationFn: async (tagId: string) => {
-            const res = await api<ApiResponse<unknown>>(`/tag/delete/${tagId}`, { method: "POST" });
-            if (!res?.success) throw new Error(res?.message || "Failed to delete tag");
+            const res = await api(`/tag/delete/${tagId}`, {
+                method: "POST",
+                schema: ApiSuccessResponseSchema,
+            });
+            ensureSuccess(res, "Failed to delete tag");
         },
         onSuccess: invalidate,
     });
@@ -110,7 +125,7 @@ export function useMergeTags() {
     return useMutation({
         mutationFn: async (payload: { sourceTagId: string; targetTagId: string; retainAsAlias: boolean }) => {
             if (!activeLibraryId.value) throw new Error("No active library selected");
-            const res = await api<ApiResponse<unknown>>("/tag/merge", {
+            const res = await api("/tag/merge", {
                 method: "POST",
                 body: {
                     library_id: activeLibraryId.value,
@@ -118,8 +133,9 @@ export function useMergeTags() {
                     target_tag_id: payload.targetTagId,
                     retain_as_alias: payload.retainAsAlias,
                 },
+                schema: ApiSuccessResponseSchema,
             });
-            if (!res?.success) throw new Error(res?.message || "Failed to merge tags");
+            ensureSuccess(res, "Failed to merge tags");
         },
         onSuccess: invalidate,
     });

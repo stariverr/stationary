@@ -1,21 +1,36 @@
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { useApiClient } from "@/composables/useApi";
-import { useImportStore, type UploadQueueItem } from "@/stores/import";
-import type { ApiResponse } from "@/types/api";
+import * as v from "valibot";
+import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
+import { useImportStore } from "@/stores/import";
 import type { MediaDraftPayload } from "@/utils/draft-media-rules";
 import { useActiveLibrary } from "./libraries";
 import { draftKeys, mediaKeys } from "./keys";
 
-export interface DraftFileItem {
-    id: string;
-    file_id: string;
-    name: string;
-    size: number;
-    mime_type: string;
-    url: string;
-    create_time: string;
-}
+export const DraftFileItemSchema = v.object({
+    id: v.string(),
+    file_id: v.string(),
+    name: v.string(),
+    size: v.optional(v.fallback(v.number(), 0), 0),
+    mime_type: v.string(),
+    url: v.string(),
+    create_time: v.string(),
+});
+export type DraftFileItem = v.InferOutput<typeof DraftFileItemSchema>;
+
+const DraftFilesResponseSchema = apiResponseSchema(v.array(DraftFileItemSchema));
+const CommitMediaResponseSchema = apiResponseSchema(v.object({ media_ids: v.array(v.string()) }));
+const PresignDraftResponseSchema = apiResponseSchema(
+    v.object({
+        url: v.string(),
+        file_id: v.string(),
+        path: v.string(),
+        bucket: v.string(),
+        mime_type: v.string(),
+        upload_token: v.string(),
+    }),
+);
+const ConfirmDraftResponseSchema = apiResponseSchema(DraftFileItemSchema);
 
 /** Files uploaded to the active library's draft box and not made into media yet. */
 export function useDraftFilesQuery() {
@@ -25,9 +40,11 @@ export function useDraftFilesQuery() {
         queryKey: computed(() => draftKeys.files(activeLibraryId.value)),
         enabled: computed(() => !!activeLibraryId.value),
         queryFn: async () => {
-            const res = await api<ApiResponse<DraftFileItem[]>>("/import/draft/files", { query: { library_id: activeLibraryId.value } });
-            if (!res?.data) throw new Error(res?.message || "Failed to load draft files");
-            return res.data;
+            const res = await api("/import/draft/files", {
+                query: { library_id: activeLibraryId.value },
+                schema: DraftFilesResponseSchema,
+            });
+            return ensureData(res, "Failed to load draft files");
         },
     });
     return { ...query, draftFiles: computed(() => query.data.value ?? []) };
@@ -38,8 +55,11 @@ export function useDeleteDraftFile() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (draftFileId: string) => {
-            const res = await api<ApiResponse<unknown>>(`/import/draft/files/${draftFileId}/delete`, { method: "POST" });
-            if (!res?.success) throw new Error(res?.message || "Failed to delete draft file");
+            const res = await api(`/import/draft/files/${draftFileId}/delete`, {
+                method: "POST",
+                schema: ApiSuccessResponseSchema,
+            });
+            ensureSuccess(res, "Failed to delete draft file");
         },
         onSuccess: () => queryClient.invalidateQueries({ queryKey: draftKeys.all }),
     });
@@ -51,12 +71,12 @@ export function useCommitMedia() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ libraryId, mediaDrafts }: { libraryId: string; mediaDrafts: MediaDraftPayload[] }) => {
-            const res = await api<ApiResponse<{ media_ids: string[] }>>("/import/draft/commit-media", {
+            const res = await api("/import/draft/commit-media", {
                 method: "POST",
                 body: { library_id: libraryId, media_drafts: mediaDrafts },
+                schema: CommitMediaResponseSchema,
             });
-            if (!res?.data) throw new Error(res?.message || "Failed to commit media");
-            return res.data;
+            return ensureData(res, "Failed to commit media");
         },
         onSuccess: () => Promise.all([draftKeys.all, mediaKeys.all].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
     });
@@ -116,21 +136,27 @@ export function useUploadDraftFile() {
     const importStore = useImportStore();
 
     return async (libraryId: string, file: File): Promise<DraftFileItem> => {
-        importStore.uploadQueue.push({ id: crypto.randomUUID(), name: file.name, size: file.size, progress: 0, status: "pending" });
+        const index =
+            importStore.uploadQueue.push({
+                id: crypto.randomUUID(),
+                name: file.name,
+                size: file.size,
+                progress: 0,
+                status: "pending",
+            }) - 1;
         // The reactive entry, so progress updates show in the tray.
-        const queueItem = importStore.uploadQueue[importStore.uploadQueue.length - 1] as UploadQueueItem;
+        const queueItem = importStore.uploadQueue[index];
+        if (!queueItem) throw new Error("Failed to enqueue upload item");
         importStore.isTrayOpen = true;
 
         try {
             queueItem.status = "uploading";
-            const presignRes = await api<
-                ApiResponse<{ url: string; file_id: string; path: string; bucket: string; mime_type: string; upload_token: string }>
-            >("/import/draft/presign", {
+            const presignRes = await api("/import/draft/presign", {
                 method: "POST",
                 body: { library_id: libraryId, fileName: file.name },
+                schema: PresignDraftResponseSchema,
             });
-            if (!presignRes?.data) throw new Error("Failed to get presigned URL");
-            const { url, file_id, path, bucket, mime_type, upload_token } = presignRes.data;
+            const { url, file_id, path, bucket, mime_type, upload_token } = ensureData(presignRes, "Failed to get presigned URL");
 
             const metadata = await readMediaMetadata(file);
 
@@ -152,7 +178,7 @@ export function useUploadDraftFile() {
                 xhr.send(file);
             });
 
-            const confirmRes = await api<ApiResponse<DraftFileItem>>("/import/draft/confirm", {
+            const confirmRes = await api("/import/draft/confirm", {
                 method: "POST",
                 body: {
                     library_id: libraryId,
@@ -165,13 +191,13 @@ export function useUploadDraftFile() {
                     ...metadata,
                     upload_token,
                 },
+                schema: ConfirmDraftResponseSchema,
             });
-            if (!confirmRes?.data) throw new Error("Failed to confirm upload");
+            const draftFile = ensureData(confirmRes, "Failed to confirm upload");
 
             queueItem.status = "success";
             queueItem.progress = 100;
 
-            const draftFile = confirmRes.data;
             queryClient.setQueryData<DraftFileItem[]>(draftKeys.files(libraryId), (files) =>
                 files ? [draftFile, ...files.filter((item) => item.id !== draftFile.id)] : files,
             );

@@ -1,3 +1,5 @@
+import type { PipelineName } from "@/types/pipeline";
+
 /**
  * Query keys of all server data, one factory per resource. Every key starts with the resource name,
  * then the kind of query (`list`, `detail`, ...), then its parameters, so invalidating a prefix
@@ -49,4 +51,7 @@ export const pipelineKeys = {
     all: ["pipelines"] as const,
     status: (libraryId: string | null) => [...pipelineKeys.all, "status", libraryId] as const,
     failures: (libraryId: string | null) => [...pipelineKeys.all, "failures", libraryId] as const,
+    pipelineFailures: (libraryId: string | null, pipeline: PipelineName | null) => [...pipelineKeys.failures(libraryId), pipeline] as const,
+    pipelineFailuresForCount: (libraryId: string | null, pipeline: PipelineName | null, failedCount: number) =>
+        [...pipelineKeys.pipelineFailures(libraryId, pipeline), failedCount] as const,
 };

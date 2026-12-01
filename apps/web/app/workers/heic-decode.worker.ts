@@ -22,8 +22,6 @@ interface HeifDecoder {
 
 interface LibheifModule {
     HeifDecoder: new () => HeifDecoder;
-    heif_image_handle_is_primary_image?: (handle: unknown) => number;
-    _heif_image_handle_is_primary_image?: (handle: unknown) => number;
     heif_context_free?: (ctx: unknown) => void;
     heif_image_handle_get_color_profile_type?: (handle: unknown) => number;
     heif_image_handle_get_raw_color_profile_size?: (handle: unknown) => number;
@@ -34,7 +32,6 @@ interface LibheifModule {
     _free?: (ptr: number) => void;
     HEAP32?: Int32Array;
     HEAPU32?: Uint32Array;
-    HEAPU16?: Uint16Array;
     HEAPU8?: Uint8Array;
 }
 
@@ -46,8 +43,6 @@ export interface HeicDecodeRequest {
 export type HeicDecodeResponse = { id: number; blob: Blob } | { id: number; error: string };
 
 const mod = libheif as LibheifModule;
-// Workaround for a libheif-js bug: HeifImage.prototype.is_primary calls an undeclared global.
-(globalThis as any).heif_image_handle_is_primary_image = mod.heif_image_handle_is_primary_image || mod._heif_image_handle_is_primary_image;
 
 /** Whether the image carries a Display P3 / DCI-P3 colour profile (ICC or NCLX). */
 const detectColorSpace = (handle: unknown): PredefinedColorSpace => {
@@ -62,8 +57,7 @@ const detectColorSpace = (handle: unknown): PredefinedColorSpace => {
             mod._malloc &&
             mod._free &&
             mod.HEAP32 &&
-            mod.HEAPU32 &&
-            mod.HEAPU16
+            mod.HEAPU32
         ) {
             const errPtr = mod._malloc(12);
             const nclxPtrPtr = mod._malloc(4);
@@ -73,8 +67,8 @@ const detectColorSpace = (handle: unknown): PredefinedColorSpace => {
                     const nclxPtr = mod.HEAPU32[nclxPtrPtr >> 2];
                     if (nclxPtr) {
                         try {
-                            // struct heif_color_profile_nclx: uint8 version, 1 byte padding, uint16 color_primaries
-                            const primaries = mod.HEAPU16[(nclxPtr + 2) >> 1];
+                            // struct heif_color_profile_nclx: uint8_t version, 3 bytes padding, enum heif_color_primaries (4 bytes)
+                            const primaries = mod.HEAPU32[(nclxPtr + 4) >> 2];
                             // 11 = DCI-P3, 12 = Display P3
                             if (primaries === 11 || primaries === 12) return "display-p3";
                         } finally {
@@ -132,9 +126,12 @@ const decode = async (url: string): Promise<Blob> => {
         images = decoder.decode(buffer);
     } finally {
         try {
-            const context = decoder.decoder as { delete?: () => void } | undefined;
-            if (typeof context?.delete === "function") context.delete();
-            else if (context) mod.heif_context_free?.(context);
+            const context = decoder.decoder;
+            if (typeof context === "object" && context !== null && "delete" in context && typeof context.delete === "function") {
+                context.delete();
+            } else if (context) {
+                mod.heif_context_free?.(context);
+            }
         } catch {}
         decoder.free?.();
     }

@@ -1,16 +1,32 @@
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { useApiClient } from "@/composables/useApi";
+import * as v from "valibot";
+import { apiResponseSchema, ensureData, useApiClient } from "@/composables/useApi";
 import { useLibraryStore } from "@/stores/library";
-import type { ApiResponse } from "@/types/api";
 import { libraryKeys, mediaKeys, postKeys, tagKeys, trashKeys } from "./keys";
 
-export interface LibraryItem {
-    id: string;
-    name: string;
-    description: string;
-    is_public: boolean;
-}
+export const LibraryItemSchema = v.object({
+    id: v.string(),
+    name: v.string(),
+    description: v.string(),
+    is_public: v.boolean(),
+});
+export type LibraryItem = v.InferOutput<typeof LibraryItemSchema>;
+
+const LibraryListResponseSchema = apiResponseSchema(
+    v.object({
+        list: v.array(LibraryItemSchema),
+        total: v.optional(v.number()),
+    }),
+);
+const LibraryCreateResponseSchema = apiResponseSchema(LibraryItemSchema);
+const MoveItemsResponseSchema = apiResponseSchema(
+    v.object({
+        posts: v.number(),
+        media: v.number(),
+        post_media: v.number(),
+    }),
+);
 
 export interface MoveItemsPayload {
     postIds: string[];
@@ -25,9 +41,8 @@ export function useLibrariesQuery() {
         // Libraries change only through this app, which invalidates them, so the server-rendered list stays fresh.
         staleTime: 5 * 60 * 1000,
         queryFn: async () => {
-            const res = await api<ApiResponse<{ list: LibraryItem[]; total?: number }>>("/library/list");
-            if (!res?.data) throw new Error(res?.message || "Failed to load libraries");
-            return res.data.list;
+            const res = await api("/library/list", { schema: LibraryListResponseSchema });
+            return ensureData(res, "Failed to load libraries").list;
         },
     });
 }
@@ -54,12 +69,12 @@ export function useCreateLibrary() {
     const store = useLibraryStore();
     return useMutation({
         mutationFn: async (payload: { name: string; description: string; aiLanguage: string }) => {
-            const res = await api<ApiResponse<LibraryItem>>("/library/create", {
+            const res = await api("/library/create", {
                 method: "POST",
                 body: { name: payload.name, description: payload.description, ai_language: payload.aiLanguage },
+                schema: LibraryCreateResponseSchema,
             });
-            if (!res?.data) throw new Error(res?.message || "Failed to create library");
-            return res.data;
+            return ensureData(res, "Failed to create library");
         },
         onSuccess: async (library) => {
             await queryClient.invalidateQueries({ queryKey: libraryKeys.all });
@@ -73,16 +88,16 @@ export function useMoveItems() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (payload: MoveItemsPayload) => {
-            const res = await api<ApiResponse<{ posts: number; media: number; post_media: number }>>("/library/move-items", {
+            const res = await api("/library/move-items", {
                 method: "POST",
                 body: {
                     post_ids: payload.postIds,
                     media_ids: payload.mediaIds,
                     target_library_id: payload.targetLibraryId,
                 },
+                schema: MoveItemsResponseSchema,
             });
-            if (!res?.data) throw new Error(res?.message || "Failed to move items");
-            return res.data;
+            return ensureData(res, "Failed to move items");
         },
         onSuccess: () => {
             for (const queryKey of [postKeys.all, mediaKeys.all, tagKeys.all, trashKeys.all]) {

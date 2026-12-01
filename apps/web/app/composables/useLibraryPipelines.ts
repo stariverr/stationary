@@ -1,11 +1,21 @@
 import type { Ref } from "vue";
-import { useQuery, useQueryClient } from "@tanstack/vue-query";
+import { partialMatchKey, useQuery, useQueryClient } from "@tanstack/vue-query";
+import * as v from "valibot";
 import { pipelineKeys } from "@/queries/keys";
-import type { ApiResponse } from "@/types/api";
-import type { LibraryPipelines, PipelineFailureGroup, PipelineName } from "@/types/pipeline";
-import { useApiClient } from "./useApi";
+import {
+    LibraryPipelinesSchema,
+    PipelineFailureGroupSchema,
+    type LibraryPipelines,
+    type PipelineFailureGroup,
+    type PipelineName,
+} from "@/types/pipeline";
+import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApi, useApiClient } from "./useApi";
 
 const STATUS_POLL_MS = 5000;
+
+const LibraryPipelinesResponseSchema = apiResponseSchema(LibraryPipelinesSchema);
+const PipelineFailureGroupsResponseSchema = apiResponseSchema(v.object({ groups: v.array(PipelineFailureGroupSchema) }));
+const RetryFailedResponseSchema = apiResponseSchema(v.object({ retried: v.number() }));
 
 /**
  * Pipeline status of a library, polled every `refetchInterval` while the tab is visible. The jobs page and the
@@ -23,9 +33,11 @@ export function usePipelineStatusQuery<T = LibraryPipelines>(
         retry: options.retry,
         select: options.select,
         queryFn: async () => {
-            const res = await api<ApiResponse<LibraryPipelines>>("/jobs/pipelines", { query: { library_id: libraryId.value } });
-            if (!res?.data) throw new Error(res?.message);
-            return res.data;
+            const res = await api("/jobs/pipelines", {
+                query: { library_id: libraryId.value },
+                schema: LibraryPipelinesResponseSchema,
+            });
+            return ensureData(res, "Failed to load pipeline status");
         },
     });
 }
@@ -47,7 +59,12 @@ export function useLibraryPipelines(libraryId: Ref<string | null>) {
     };
 
     const setPaused = async (paused: boolean) => {
-        await useApi(`/jobs/pipelines/${libraryId.value}/paused`, { method: "PUT", body: { paused } });
+        const res = await useApi(`/jobs/pipelines/${libraryId.value}/paused`, {
+            method: "PUT",
+            body: { paused },
+            schema: ApiSuccessResponseSchema,
+        });
+        ensureSuccess(res, "Failed to update library pause state");
         await refresh();
     };
 
@@ -56,12 +73,14 @@ export function useLibraryPipelines(libraryId: Ref<string | null>) {
         const body: Record<string, unknown> = {};
         if (options?.subjectIds?.length) body.subject_ids = options.subjectIds;
         if (options?.kind !== undefined) body.kind = options.kind;
-        const res = await useApi<ApiResponse<{ retried: number }>>(`/jobs/pipelines/${libraryId.value}/${pipeline}/retry-failed`, {
+        const res = await useApi(`/jobs/pipelines/${libraryId.value}/${pipeline}/retry-failed`, {
             method: "POST",
             body,
+            schema: RetryFailedResponseSchema,
         });
+        const data = ensureData(res, "Failed to retry pipeline failures");
         await refresh();
-        return res?.data?.retried ?? 0;
+        return data.retried;
     };
 
     return { query, setPaused, retryFailed };
@@ -73,16 +92,19 @@ export const PIPELINE_FAILURE_PAGE_SIZE = 50;
 export function usePipelineFailures(libraryId: Ref<string | null>, pipeline: Ref<PipelineName | null>, failedCount: Ref<number>) {
     const api = useApiClient();
     return useQuery({
-        queryKey: computed(() => [...pipelineKeys.failures(libraryId.value), pipeline.value, failedCount.value]),
+        queryKey: computed(() => pipelineKeys.pipelineFailuresForCount(libraryId.value, pipeline.value, failedCount.value)),
         enabled: computed(() => libraryId.value !== null && pipeline.value !== null && failedCount.value > 0),
         // Keeps the list in place while a changed count reloads it, but not across pipelines.
-        placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[3] === pipeline.value ? previous : undefined),
+        placeholderData: (previous, previousQuery) =>
+            previousQuery && partialMatchKey(previousQuery.queryKey, pipelineKeys.pipelineFailures(libraryId.value, pipeline.value))
+                ? previous
+                : undefined,
         queryFn: async () => {
-            const res = await api<ApiResponse<{ groups: PipelineFailureGroup[] }>>(
-                `/jobs/pipelines/${libraryId.value}/${pipeline.value}/failures`,
-                { query: { limit: PIPELINE_FAILURE_PAGE_SIZE } },
-            );
-            return res?.data?.groups ?? [];
+            const res = await api(`/jobs/pipelines/${libraryId.value}/${pipeline.value}/failures`, {
+                query: { limit: PIPELINE_FAILURE_PAGE_SIZE },
+                schema: PipelineFailureGroupsResponseSchema,
+            });
+            return ensureData(res, "Failed to load pipeline failures").groups;
         },
     });
 }
@@ -95,12 +117,13 @@ export async function fetchPipelineFailureGroupPage(
     offset: number,
     limit = PIPELINE_FAILURE_PAGE_SIZE,
 ): Promise<PipelineFailureGroup | null> {
-    const res = await useApi<ApiResponse<{ groups: PipelineFailureGroup[] }>>(`/jobs/pipelines/${libraryId}/${pipeline}/failures`, {
+    const res = await useApi(`/jobs/pipelines/${libraryId}/${pipeline}/failures`, {
         query: {
             limit,
             offset,
             kind: kind ?? "",
         },
+        schema: PipelineFailureGroupsResponseSchema,
     });
-    return res?.data?.groups[0] ?? null;
+    return ensureData(res, "Failed to load pipeline failures").groups[0] ?? null;
 }

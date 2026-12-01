@@ -1,47 +1,59 @@
 import { computed } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { useApiClient } from "@/composables/useApi";
+import * as v from "valibot";
+import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
 import { useTrashFilters } from "@/composables/useTrashFilters";
-import type { ApiResponse } from "@/types/api";
-import type { MediaPreviews } from "@/types/post";
+import { MediaPreviewsSchema } from "@/types/post";
 import { useActiveLibrary } from "./libraries";
 import { mediaKeys, postKeys, tagKeys, trashKeys } from "./keys";
 
-export interface TrashPostItem {
-    item_type: "post";
-    id: string;
-    library_id: string;
-    eid: string;
-    title: string;
-    description: string;
-    source: string;
-    author_name: string;
-    author_avatar_url: string | null;
-    create_time: string | null;
-    published_time: string | null;
-    recycle_time: string | null;
-    media_count: number;
-    previews: MediaPreviews;
-    tags: string[];
-}
+export const TrashPostItemSchema = v.object({
+    item_type: v.literal("post"),
+    id: v.string(),
+    library_id: v.string(),
+    eid: v.string(),
+    title: v.string(),
+    description: v.string(),
+    source: v.string(),
+    author_name: v.string(),
+    author_avatar_url: v.nullable(v.string()),
+    create_time: v.nullable(v.string()),
+    published_time: v.nullable(v.string()),
+    recycle_time: v.nullable(v.string()),
+    media_count: v.number(),
+    previews: MediaPreviewsSchema,
+    tags: v.array(v.string()),
+});
+export type TrashPostItem = v.InferOutput<typeof TrashPostItemSchema>;
 
-export interface TrashMediaItem {
-    item_type: "media";
-    id: string;
-    library_id: string;
-    eid: string;
-    title: string | null;
-    description: string | null;
-    source: string;
-    type: string;
-    create_time: string | null;
-    published_time: string | null;
-    recycle_time: string | null;
-    previews: MediaPreviews;
-    url: string | null;
-}
+export const TrashMediaItemSchema = v.object({
+    item_type: v.literal("media"),
+    id: v.string(),
+    library_id: v.string(),
+    eid: v.string(),
+    title: v.nullable(v.string()),
+    description: v.nullable(v.string()),
+    source: v.string(),
+    type: v.string(),
+    create_time: v.nullable(v.string()),
+    published_time: v.nullable(v.string()),
+    recycle_time: v.nullable(v.string()),
+    previews: MediaPreviewsSchema,
+    url: v.nullable(v.string()),
+});
+export type TrashMediaItem = v.InferOutput<typeof TrashMediaItemSchema>;
 
-export type TrashItem = TrashPostItem | TrashMediaItem;
+export const TrashItemSchema = v.variant("item_type", [TrashPostItemSchema, TrashMediaItemSchema]);
+export type TrashItem = v.InferOutput<typeof TrashItemSchema>;
+
+const TrashListResponseSchema = apiResponseSchema(
+    v.object({
+        list: v.array(TrashItemSchema),
+        total: v.number(),
+        page: v.number(),
+        count: v.number(),
+    }),
+);
 
 /** The page of the active library's trash that the URL's tab, search and pagination select. */
 export function useTrashListQuery() {
@@ -62,11 +74,9 @@ export function useTrashListQuery() {
         enabled: computed(() => !!activeLibraryId.value),
         placeholderData: keepPreviousData,
         queryFn: async () => {
-            const res = await api<ApiResponse<{ list: TrashItem[]; total: number; page: number; count: number }>>("/trash/list", {
-                query: params.value,
-            });
-            if (!res?.data) throw new Error(res?.message || "Failed to load the trash");
-            return { list: res.data.list, total: res.data.total || 0 };
+            const res = await api("/trash/list", { query: params.value, schema: TrashListResponseSchema });
+            const data = ensureData(res, "Failed to load the trash");
+            return { list: data.list, total: data.total || 0 };
         },
     });
 
@@ -96,10 +106,6 @@ function useInvalidateTrash() {
     return () => queryClient.invalidateQueries({ queryKey: trashKeys.all });
 }
 
-const ensureSuccess = (res: ApiResponse<unknown> | undefined, message: string) => {
-    if (!res?.success) throw new Error(res?.message || message);
-};
-
 /** Restores one item through its own endpoint, or several through the trash's batch endpoint. */
 export function useRestoreTrashItems() {
     const api = useApiClient();
@@ -109,17 +115,22 @@ export function useRestoreTrashItems() {
         mutationFn: async (items: TrashItem[]) => {
             const [only] = items;
             if (items.length === 1 && only) {
-                const res = await api<ApiResponse<unknown>>(`/${only.item_type}/restore/${only.id}`, { method: "POST" });
-                return ensureSuccess(res, "Failed to restore");
+                const res = await api(`/${only.item_type}/restore/${only.id}`, {
+                    method: "POST",
+                    schema: ApiSuccessResponseSchema,
+                });
+                ensureSuccess(res, "Failed to restore");
+                return;
             }
             const { post_ids, media_ids } = splitIds(items);
-            const res = await api<ApiResponse<unknown>>("/trash/restore", {
+            const res = await api("/trash/restore", {
                 method: "POST",
                 body: {
                     library_id: activeLibraryId.value,
                     post_ids: post_ids.length > 0 ? post_ids : undefined,
                     media_ids: media_ids.length > 0 ? media_ids : undefined,
                 },
+                schema: ApiSuccessResponseSchema,
             });
             ensureSuccess(res, "Failed to restore");
         },
@@ -136,17 +147,22 @@ export function useDeleteTrashItems() {
         mutationFn: async (items: TrashItem[]) => {
             const [only] = items;
             if (items.length === 1 && only) {
-                const res = await api<ApiResponse<unknown>>(`/${only.item_type}/delete/${only.id}`, { method: "POST" });
-                return ensureSuccess(res, "Failed to delete");
+                const res = await api(`/${only.item_type}/delete/${only.id}`, {
+                    method: "POST",
+                    schema: ApiSuccessResponseSchema,
+                });
+                ensureSuccess(res, "Failed to delete");
+                return;
             }
             const { post_ids, media_ids } = splitIds(items);
-            const res = await api<ApiResponse<unknown>>("/trash/delete", {
+            const res = await api("/trash/delete", {
                 method: "POST",
                 body: {
                     library_id: activeLibraryId.value,
                     post_ids: post_ids.length > 0 ? post_ids : undefined,
                     media_ids: media_ids.length > 0 ? media_ids : undefined,
                 },
+                schema: ApiSuccessResponseSchema,
             });
             ensureSuccess(res, "Failed to delete");
         },
@@ -160,7 +176,11 @@ export function useEmptyTrash() {
     const invalidate = useInvalidateTrash();
     return useMutation({
         mutationFn: async () => {
-            const res = await api<ApiResponse<unknown>>("/trash/empty", { method: "POST", body: { library_id: activeLibraryId.value } });
+            const res = await api("/trash/empty", {
+                method: "POST",
+                body: { library_id: activeLibraryId.value },
+                schema: ApiSuccessResponseSchema,
+            });
             ensureSuccess(res, "Failed to empty the trash");
         },
         onSuccess: invalidate,

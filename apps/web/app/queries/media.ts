@@ -1,13 +1,42 @@
 import { computed } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import * as v from "valibot";
-import { useApiClient } from "@/composables/useApi";
+import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
-import type { ApiResponse } from "@/types/api";
 import { MediaPreviewsSchema, SourceErrorKindSchema, type MediaPreviews, type SourceErrorKind } from "@/types/post";
 import { previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
 import { useActiveLibrary } from "./libraries";
 import { mediaKeys, postKeys } from "./keys";
+
+export const MatchedDetailsSchema = v.object({
+    keyword: v.optional(v.nullable(v.record(v.string(), v.unknown()))),
+    text_semantic: v.optional(
+        v.nullable(
+            v.object({
+                distance: v.optional(v.nullable(v.number())),
+                caption: v.optional(v.nullable(v.string())),
+            }),
+        ),
+    ),
+    visual_semantic: v.optional(
+        v.nullable(
+            v.object({
+                distance: v.optional(v.nullable(v.number())),
+                scene: v.optional(v.nullable(v.string())),
+                styles: v.optional(v.nullable(v.array(v.string()))),
+            }),
+        ),
+    ),
+    /** Reranker relevance score; higher is more relevant. */
+    rerank: v.optional(
+        v.nullable(
+            v.object({
+                score: v.number(),
+            }),
+        ),
+    ),
+});
+export type MatchedDetails = v.InferOutput<typeof MatchedDetailsSchema>;
 
 export const MediaListResponseBodySchema = v.object({
     id: v.string(),
@@ -16,9 +45,9 @@ export const MediaListResponseBodySchema = v.object({
     source: v.string(),
     title: v.nullable(v.string()),
     type: v.string(),
-    create_time: v.string(),
-    published_time: v.nullable(v.string()),
-    post_media_count: v.nullable(v.number()),
+    create_time: v.optional(v.string()),
+    published_time: v.nullish(v.string()),
+    post_media_count: v.optional(v.nullable(v.number())),
     media_count: v.number(),
     url: v.nullable(v.string()),
     mime_type: v.optional(v.nullable(v.string())),
@@ -28,32 +57,51 @@ export const MediaListResponseBodySchema = v.object({
     error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
     ai_status: v.optional(v.nullable(v.string())),
     ai_error: v.optional(v.nullable(v.string())),
-    matched_details: v.optional(v.nullable(v.unknown())),
+    matched_details: v.optional(v.nullable(MatchedDetailsSchema)),
     score: v.optional(v.nullable(v.number())),
 });
 
 export type MediaListItem = v.InferOutput<typeof MediaListResponseBodySchema>;
 
 /** An AI channel that did not take part in a search, as reported by `/search`. */
-export interface SearchDegradation {
-    channel: "ai" | "text_semantic" | "visual_semantic" | "rerank";
-    reason: string;
-}
+export const SearchDegradationSchema = v.object({
+    channel: v.picklist(["ai", "text_semantic", "visual_semantic", "rerank"]),
+    reason: v.string(),
+});
+export type SearchDegradation = v.InferOutput<typeof SearchDegradationSchema>;
 
-export interface MatchedDetails {
-    keyword?: Record<string, unknown> | null;
-    text_semantic?: {
-        distance?: number | null;
-        caption?: string | null;
-    } | null;
-    visual_semantic?: {
-        distance?: number | null;
-        scene?: string | null;
-        styles?: string[] | null;
-    } | null;
-    /** Reranker relevance score; higher is more relevant. */
-    rerank?: { score: number } | null;
-}
+const SearchItemSchema = v.object({
+    id: v.string(),
+    title: v.nullable(v.string()),
+    type: v.optional(v.string()),
+    create_time: v.optional(v.nullable(v.string())),
+    published_time: v.optional(v.nullable(v.string())),
+    media_url: v.optional(v.nullable(v.string())),
+    url: v.optional(v.nullable(v.string())),
+    previews: MediaPreviewsSchema,
+    sync_status: v.optional(v.nullable(v.string())),
+    ai_status: v.optional(v.nullable(v.string())),
+    ai_error: v.optional(v.nullable(v.string())),
+    matched_details: v.optional(v.nullable(MatchedDetailsSchema)),
+    score: v.optional(v.nullable(v.number())),
+});
+
+const SearchResponseSchema = apiResponseSchema(
+    v.object({
+        list: v.array(SearchItemSchema),
+        total: v.number(),
+        degraded: v.optional(v.array(SearchDegradationSchema)),
+    }),
+);
+
+const MediaListResponseSchema = apiResponseSchema(
+    v.object({
+        list: v.array(MediaListResponseBodySchema),
+        total: v.optional(v.number()),
+    }),
+);
+
+const RetryMediaSyncResponseSchema = apiResponseSchema(v.object({ retriedCount: v.number() }));
 
 export interface MappedMediaItem {
     id: string;
@@ -81,22 +129,6 @@ export interface MappedMediaItem {
     tags?: string[];
 }
 
-interface ApiSearchItem {
-    id: string;
-    title: string | null;
-    type?: string;
-    create_time?: string;
-    published_time?: string | null;
-    media_url?: string | null;
-    url?: string | null;
-    previews: MediaPreviews;
-    sync_status?: string | null;
-    ai_status?: string | null;
-    ai_error?: string | null;
-    matched_details?: unknown;
-    score?: number | null;
-}
-
 interface MediaListPage {
     list: MediaListItem[];
     total: number;
@@ -106,6 +138,9 @@ interface MediaListPage {
 
 const toMappedMedia = (item: MediaListItem): MappedMediaItem => ({
     ...item,
+    create_time: item.create_time || "",
+    published_time: item.published_time ?? null,
+    post_media_count: item.post_media_count ?? null,
     mime_type: item.mime_type || null,
     thumbnail: previewThumbnailUrl(item.previews),
     poster: previewPosterUrl(item.previews),
@@ -114,7 +149,7 @@ const toMappedMedia = (item: MediaListItem): MappedMediaItem => ({
     error_kind: item.error_kind ?? null,
     ai_status: item.ai_status || "PENDING",
     ai_error: item.ai_error || null,
-    matched_details: (item.matched_details as MatchedDetails) || undefined,
+    matched_details: item.matched_details ?? undefined,
 });
 
 const selectMediaPage = (page: MediaListPage) => ({ ...page, list: page.list.map(toMappedMedia) });
@@ -150,24 +185,25 @@ export function useMediaListQuery() {
         enabled: computed(() => !!activeLibraryId.value),
         placeholderData: keepPreviousData,
         queryFn: async (): Promise<MediaListPage> => {
-            const { ai, ...filters } = params.value;
-            if (filters.keyword.trim() && ai && !filters.ai_coverage && !filters.sync_status) {
-                const res = await api<ApiResponse<{ list: ApiSearchItem[]; total: number; degraded: SearchDegradation[] }>>("/search", {
+            const { ai, ...listFilters } = params.value;
+            if (listFilters.keyword.trim() && ai && !listFilters.ai_coverage && !listFilters.sync_status) {
+                const res = await api("/search", {
                     query: {
-                        page: filters.page,
-                        count: filters.count,
-                        keyword: filters.keyword,
-                        source: filters.source,
-                        library_id: filters.library_id,
+                        page: listFilters.page,
+                        count: listFilters.count,
+                        keyword: listFilters.keyword,
+                        source: listFilters.source,
+                        library_id: listFilters.library_id,
                     },
+                    schema: SearchResponseSchema,
                 });
-                if (!res?.data) throw new Error(res?.message || "Failed to search media");
+                const data = ensureData(res, "Failed to search media");
                 return {
-                    list: res.data.list.map((item) => ({
+                    list: data.list.map((item) => ({
                         id: item.id,
                         eid: "",
                         post_id: null,
-                        source: filters.source || "UNKNOWN",
+                        source: listFilters.source || "UNKNOWN",
                         title: item.title,
                         type: item.type || "IMAGE",
                         create_time: item.create_time || "",
@@ -184,13 +220,13 @@ export function useMediaListQuery() {
                         matched_details: item.matched_details,
                         score: item.score || null,
                     })),
-                    total: res.data.total || 0,
-                    degraded: res.data.degraded ?? [],
+                    total: data.total || 0,
+                    degraded: data.degraded ?? [],
                 };
             }
-            const res = await api<ApiResponse<{ list: MediaListItem[]; total?: number }>>("/media/list", { query: filters });
-            if (!res?.data) throw new Error(res?.message || "Failed to load media");
-            return { list: res.data.list, total: res.data.total || 0, degraded: [] };
+            const res = await api("/media/list", { query: listFilters, schema: MediaListResponseSchema });
+            const data = ensureData(res, "Failed to load media");
+            return { list: data.list, total: data.total || 0, degraded: [] };
         },
         select: selectMediaPage,
     });
@@ -203,11 +239,6 @@ export function useMediaListQuery() {
     };
 }
 
-const ensureSuccess = <T>(res: ApiResponse<T> | undefined, message: string) => {
-    if (!res?.success) throw new Error(res?.message || message);
-    return res;
-};
-
 /** Retries the sources of the media that failed for a network or server error; `retriedCount` is how many had one. */
 export function useRetryMediaSync() {
     const api = useApiClient();
@@ -215,7 +246,11 @@ export function useRetryMediaSync() {
     return useMutation({
         mutationFn: async (mediaIds: string[]) =>
             ensureSuccess(
-                await api<ApiResponse<{ retriedCount: number }>>("/task/retry-sync", { method: "POST", body: { media_ids: mediaIds } }),
+                await api("/task/retry-sync", {
+                    method: "POST",
+                    body: { media_ids: mediaIds },
+                    schema: RetryMediaSyncResponseSchema,
+                }),
                 "Failed to retry the sync",
             ),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: mediaKeys.lists() }),
@@ -228,7 +263,11 @@ export function useQueueMediaAi() {
     return useMutation({
         mutationFn: async (mediaIds: string[]) =>
             ensureSuccess(
-                await api<ApiResponse<unknown>>("/ai/media/process", { method: "POST", body: { media_ids: mediaIds } }),
+                await api("/ai/media/process", {
+                    method: "POST",
+                    body: { media_ids: mediaIds },
+                    schema: ApiSuccessResponseSchema,
+                }),
                 "Failed to queue AI enrichment",
             ),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: mediaKeys.lists() }),
@@ -242,7 +281,11 @@ export function useUpdateMediaInfo() {
     return useMutation({
         mutationFn: async ({ id, ...fields }: { id: string; title?: string; description?: string; published_time?: string | null }) =>
             ensureSuccess(
-                await api<ApiResponse<unknown>>(`/media/update-info/${id}`, { method: "POST", body: fields }),
+                await api(`/media/update-info/${id}`, {
+                    method: "POST",
+                    body: fields,
+                    schema: ApiSuccessResponseSchema,
+                }),
                 "Failed to update media info",
             ),
         onSuccess: () =>
@@ -260,7 +303,11 @@ export function useReplaceMediaTags() {
     return useMutation({
         mutationFn: async ({ id, tags }: { id: string; tags: string[] }) =>
             ensureSuccess(
-                await api<ApiResponse<unknown>>(`/media/${id}/tags/replace`, { method: "POST", body: { tags } }),
+                await api(`/media/${id}/tags/replace`, {
+                    method: "POST",
+                    body: { tags },
+                    schema: ApiSuccessResponseSchema,
+                }),
                 "Failed to replace the tags",
             ),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.all }),

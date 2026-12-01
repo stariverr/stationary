@@ -9,7 +9,7 @@ describe("library item movement UI", () => {
         expect(queries).toContain("post_ids: payload.postIds");
         expect(queries).toContain("media_ids: payload.mediaIds");
         expect(queries).toContain("target_library_id: payload.targetLibraryId");
-        expect(queries).toContain('res?.message || "Failed to move items"');
+        expect(queries).toContain('ensureData(res, "Failed to move items")');
     });
 
     test("uses the bottom batch bar instead of a move dialog", async () => {

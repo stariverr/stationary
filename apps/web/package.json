@@ -27,7 +27,7 @@
         "better-auth": "^1.7.17",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
-        "libheif-js": "^1.23.5",
+        "libheif-js": "1.23.5",
         "nuxt": "npm:nuxt-nightly@5x",
         "pinia": "^4.1.0",
         "reka-ui": "^2.11.0",
