@@ -41,9 +41,10 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                 ? await tx
                       .select({ id: Post.id, author_id: Post.author_id, library_id: Post.library_id, source: Post.source, eid: Post.eid })
                       .from(Post)
-                      .where(and(inArray(Post.id, input.post_ids), eq(Post.delete_status, DeleteStatus.ACTIVE)))
+                      .where(and(inArray(Post.id, input.post_ids), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)))
                 : [];
 
+        // Items in the trash stay in their library: they are restored or deleted there.
         if (selectedPosts.length !== input.post_ids.length) {
             throw new LibraryMoveError("INVALID_PARAMETER", "One or more posts were not found or not active");
         }
@@ -72,7 +73,9 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                 ? await tx
                       .select({ id: Media.id, post_id: Media.post_id, library_id: Media.library_id })
                       .from(Media)
-                      .where(and(inArray(Media.id, input.media_ids), eq(Media.delete_status, DeleteStatus.ACTIVE)))
+                      .where(
+                          and(inArray(Media.id, input.media_ids), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)),
+                      )
                 : [];
 
         if (selectedMedia.length !== input.media_ids.length) {
@@ -114,44 +117,80 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                 : [];
 
         const authorMap = new Map<string, string>();
-        const newAuthorIds: string[] = [];
 
         if (sourceAuthors.length > 0) {
+            // (library, platform, eid) is unique whatever the status, so the target's deleted authors count too: one
+            // with the same identity is brought back rather than inserted beside it.
+            const identity = (author: { platform: string; eid: string }) => `${author.platform}\u0000${author.eid}`;
             const targetAuthors = await tx
-                .select()
+                .select({ id: Author.id, platform: Author.platform, eid: Author.eid, delete_status: Author.delete_status })
                 .from(Author)
-                .where(and(eq(Author.library_id, input.target_library_id), eq(Author.delete_status, DeleteStatus.ACTIVE)));
-
-            for (const sourceAuthor of sourceAuthors) {
-                const matched = targetAuthors.find(
-                    (targetAuthor) => targetAuthor.platform === sourceAuthor.platform && targetAuthor.eid === sourceAuthor.eid,
+                .where(
+                    and(
+                        eq(Author.library_id, input.target_library_id),
+                        or(...sourceAuthors.map((author) => and(eq(Author.platform, author.platform), eq(Author.eid, author.eid)))),
+                    ),
                 );
-                if (matched) {
-                    authorMap.set(sourceAuthor.id, matched.id);
+            const targetByIdentity = new Map(targetAuthors.map((author) => [identity(author), author]));
+
+            // What the target author takes from the source. Its avatar is copied by the avatar pipeline so each author
+            // owns its own file; an avatar that was never downloaded is fetched from its URL instead.
+            const copied = (source: (typeof sourceAuthors)[number]) => ({
+                short_eid: source.short_eid,
+                nickname: source.nickname,
+                signature: source.signature,
+                avatar_file_id: null,
+                avatar_thumb_file_id: null,
+                avatar_source_file_id: source.avatar_file_id,
+                avatar_source_url: source.avatar_file_id ? null : source.avatar_source_url,
+                avatar_origin: null,
+                avatar_error: null,
+                avatar_error_origin: null,
+            });
+
+            const changedAuthorIds: string[] = [];
+            const inserts = new Map<string, typeof Author.$inferInsert>();
+            for (const source of sourceAuthors) {
+                const key = identity(source);
+                const target = targetByIdentity.get(key);
+                if (!target) {
+                    if (!inserts.has(key)) {
+                        inserts.set(key, {
+                            library_id: input.target_library_id,
+                            eid: source.eid,
+                            platform: source.platform,
+                            ...copied(source),
+                        });
+                    }
                     continue;
                 }
+                authorMap.set(source.id, target.id);
+                if (target.delete_status === DeleteStatus.ACTIVE) continue;
 
-                const newAuthorId = crypto.randomUUID();
-                await tx.insert(Author).values({
-                    id: newAuthorId,
-                    library_id: input.target_library_id,
-                    eid: sourceAuthor.eid,
-                    short_eid: sourceAuthor.short_eid,
-                    nickname: sourceAuthor.nickname,
-                    signature: sourceAuthor.signature,
-                    platform: sourceAuthor.platform,
-                    avatar_file_id: null,
-                    avatar_thumb_file_id: null,
-                    // The avatar pipeline copies the source author's file so each author owns its own; an avatar
-                    // that was never downloaded is fetched from its URL instead.
-                    avatar_source_file_id: sourceAuthor.avatar_file_id,
-                    avatar_source_url: sourceAuthor.avatar_file_id ? null : sourceAuthor.avatar_source_url,
-                    delete_status: DeleteStatus.ACTIVE,
-                });
-                authorMap.set(sourceAuthor.id, newAuthorId);
-                newAuthorIds.push(newAuthorId);
+                // Deleting the author released its avatar files, so it starts again from the source's avatar.
+                const now = Temporal.Now.instant();
+                await tx
+                    .update(Author)
+                    .set({ ...copied(source), delete_status: DeleteStatus.ACTIVE, delete_time: null, update_time: now })
+                    .where(eq(Author.id, target.id));
+                // Another source author with this identity (from another library) now finds it active.
+                target.delete_status = DeleteStatus.ACTIVE;
+                changedAuthorIds.push(target.id);
             }
-            await markChanged(tx, Aspect.AUTHOR_AVATAR_SOURCE, newAuthorIds, Priority.CHANGE);
+
+            if (inserts.size > 0) {
+                const inserted = await tx
+                    .insert(Author)
+                    .values([...inserts.values()])
+                    .returning({ id: Author.id, platform: Author.platform, eid: Author.eid });
+                const insertedByIdentity = new Map(inserted.map((author) => [identity(author), author.id]));
+                for (const source of sourceAuthors) {
+                    const id = insertedByIdentity.get(identity(source));
+                    if (id) authorMap.set(source.id, id);
+                }
+                changedAuthorIds.push(...inserted.map((author) => author.id));
+            }
+            await markChanged(tx, Aspect.AUTHOR_AVATAR_SOURCE, changedAuthorIds, Priority.CHANGE);
         }
 
         const postTags =
@@ -171,8 +210,9 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                       .where(inArray(PostTag.post_id, input.post_ids))
                 : [];
 
-        const postMediaRows =
-            input.post_ids.length > 0 ? await tx.select({ id: Media.id }).from(Media).where(inArray(Media.post_id, input.post_ids)) : [];
+        // A post takes its live media; deleted ones are history and stay where they were.
+        const livePostMedia = and(inArray(Media.post_id, input.post_ids), eq(Media.delete_status, DeleteStatus.ACTIVE));
+        const postMediaRows = input.post_ids.length > 0 ? await tx.select({ id: Media.id }).from(Media).where(livePostMedia) : [];
         const postMediaIds = postMediaRows.map((media) => media.id);
         const allMovedMediaIds = uniqueIds([...input.media_ids, ...postMediaIds]);
 
@@ -265,7 +305,7 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
             const updatedPostMedia = await tx
                 .update(Media)
                 .set({ library_id: input.target_library_id })
-                .where(inArray(Media.post_id, input.post_ids))
+                .where(livePostMedia)
                 .returning({ id: Media.id });
             postMedia = updatedPostMedia.length;
             movedMediaIds.push(...updatedPostMedia.map((row) => row.id));
