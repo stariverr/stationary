@@ -465,8 +465,12 @@ const getColumns = () => {
 const handleKeydown = (e: KeyboardEvent) => {
     // A menu, list or tab strip that handled the arrow key owns it.
     if (e.defaultPrevented) return;
-    const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+    const target = e.target;
+    // The post detail and other dialogs own their keys: while focus is inside one, and while a modal one covers the
+    // grid (focus can fall to the page body). This holds whichever window listener runs first.
+    if (target instanceof Element && target.closest('[role="dialog"]')) return;
+    if (document.querySelector('[aria-modal="true"]')) return;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
 
     if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
 

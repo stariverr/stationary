@@ -312,7 +312,8 @@ const showPageEdge = (targetPage: number, edge: "first" | "last") => {
     if (media) selectMedia(media.id);
 };
 
-watch(postMediaList, (newList) => {
+/** Keeps the active media within the loaded page, landing on the edge that navigation asked for. */
+const syncActiveMedia = (newList: typeof postMediaList.value) => {
     const edge = landOnEdge.value;
     if (edge && newList.length > 0 && !mediaQuery.isPlaceholderData.value) {
         landOnEdge.value = null;
@@ -335,7 +336,8 @@ watch(postMediaList, (newList) => {
     } else {
         currentIndex.value = activeIndex;
     }
-});
+};
+watch(postMediaList, syncActiveMedia);
 
 const selectMedia = (mediaId: string) => {
     const index = postMediaList.value.findIndex((media) => media.id === mediaId);
@@ -466,8 +468,8 @@ const handleKeydown = (event: KeyboardEvent) => {
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
         return;
     }
-    // Focus sits on a button inside the panel most of the time: Escape still closes, arrows stay with the button.
-    if (target instanceof HTMLButtonElement && event.key !== "Escape") return;
+    // Focus often sits on a button in the panel (the first one when it opens from the grid). Plain buttons have no
+    // use for the arrows; controls that do, such as the tab strip, handle them first and prevent the default.
 
     if (event.key === "Escape") {
         if (isMediaOnly.value) leaveMediaOnly();
@@ -476,7 +478,11 @@ const handleKeydown = (event: KeyboardEvent) => {
         previousMedia();
     } else if (event.key === "ArrowRight") {
         nextMedia();
+    } else {
+        return;
     }
+    // Handled here, so other window listeners leave the key alone.
+    event.preventDefault();
 };
 
 onMounted(() => {
@@ -484,6 +490,9 @@ onMounted(() => {
     // the server rendered, trapping starts here, and focus moves in once.
     isMounted.value = true;
     if (panelRef.value && !panelRef.value.contains(document.activeElement)) panelRef.value.focus();
+    // Such a panel also got its media with the page, so the watcher never saw them arrive. Picking the active one
+    // here, after hydration, keeps the first client render equal to the server's.
+    syncActiveMedia(postMediaList.value);
     handleResize();
     window.addEventListener("resize", handleResize);
     window.addEventListener("keydown", handleKeydown);
