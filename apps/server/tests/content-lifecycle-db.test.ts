@@ -168,6 +168,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
 
     test("re-importing a permanently deleted post creates it anew", async () => {
         const { postId } = await importPost("deleted-revived", ["deleted-revived-1"]);
+        expect((await call("POST", `/api/post/trash/${postId}`)).status).toBe(200);
         expect((await call("POST", `/api/post/delete/${postId}`)).status).toBe(200);
 
         const { postId: again, media } = await importPost("deleted-revived", ["deleted-revived-1"]);

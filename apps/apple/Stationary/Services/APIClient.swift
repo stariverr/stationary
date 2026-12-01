@@ -230,8 +230,8 @@ public final class APIClient: Sendable {
         return try await Post(url: url, bodyData: jsonData)
     }
     
-    public func deletePost(id: String) async throws {
-        let url = baseURL.appendingPathComponent("post").appendingPathComponent("delete").appendingPathComponent(id)
+    public func trashPost(id: String) async throws {
+        let url = baseURL.appendingPathComponent("post").appendingPathComponent("trash").appendingPathComponent(id)
         let _: APIResponse<String> = try await Post(url: url, bodyData: nil)
     }
     

@@ -85,7 +85,7 @@ public final class PostDetailViewModel {
     
     public func trashPost() async -> Bool {
         do {
-            try await APIClient.shared.deletePost(id: postId)
+            try await APIClient.shared.trashPost(id: postId)
             self.isDeleted = true
             return true
         } catch {

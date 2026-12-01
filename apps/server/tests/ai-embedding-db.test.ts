@@ -30,7 +30,7 @@ import { processLibraryAi } from "@/features/ai/actions";
 import { clearModelBindings, getLibraryBindings, getRolesUsingModel, saveLibraryBindings } from "@/features/ai/bindings";
 import { EMBEDDING_ROLE_FOR } from "@/features/ai/embedding-spaces";
 import { getLibraryAiStatus } from "@/features/ai/status";
-import { batchDeleteMedia } from "@/features/media/lifecycle";
+import { batchDeleteMedia, trashMedia } from "@/features/media/lifecycle";
 import { createRedisRateLimitStore } from "@/features/ai/rate-limit";
 import { HybridSearchService } from "@/features/ai/search";
 import { AiService } from "@/features/ai/service";
@@ -549,6 +549,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         expect((await getLibraryAiStatus(libraryId)).spaces.find((space) => space.spaceId === spaceId)?.ready).toBe(2);
         await db.update(Media).set({ recycle_time: null }).where(eq(Media.id, mediaIds.car));
 
+        await trashMedia(mediaIds.cat);
         await batchDeleteMedia([mediaIds.cat]);
         const leftovers = await db.select({ id: AssetEmbedding.id }).from(AssetEmbedding).where(eq(AssetEmbedding.entity_id, mediaIds.cat));
         expect(leftovers).toHaveLength(0);

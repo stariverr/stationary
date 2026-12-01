@@ -30,4 +30,6 @@ export const enum Code {
     // Business Logic Error
     /** Library Not Empty: cannot be deleted */
     LIBRARY_NOT_EMPTY = 2001,
+    /** Not In Trash: only items in the recycle bin can be deleted for good */
+    NOT_IN_TRASH = 2002,
 }

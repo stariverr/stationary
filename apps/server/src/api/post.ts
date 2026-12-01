@@ -554,6 +554,9 @@ router.post("/delete/:id", requireAuth, async (c) => {
 
     const access = await checkPostAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
+    if (access.post!.recycle_time === null) {
+        return c.json(error(Code.NOT_IN_TRASH, "Move the post to the trash before deleting it"), 409);
+    }
 
     const result = await deletePost(id);
     if (result.postUpdated === 0) {

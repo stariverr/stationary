@@ -121,12 +121,19 @@ export async function batchDeleteMedia(mediaIds: string[]): Promise<{ mediaUpdat
         const deleteTime = Temporal.Now.instant();
 
         const result = await db.transaction(async (tx) => {
-            // Only media on their own: those of a post go with the post (batchDeletePost). The guard is in the
-            // update itself, so a media bound to a post meanwhile is left alone.
+            // Only media in the trash on their own: those of a post go with the post (batchDeletePost). The guard is
+            // in the update itself, so a media restored or bound to a post meanwhile is left alone.
             const deleted = await tx
                 .update(Media)
                 .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
-                .where(and(inArray(Media.id, chunk), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.post_id)))
+                .where(
+                    and(
+                        inArray(Media.id, chunk),
+                        eq(Media.delete_status, DeleteStatus.ACTIVE),
+                        isNotNull(Media.recycle_time),
+                        isNull(Media.post_id),
+                    ),
+                )
                 .returning({ id: Media.id });
             const deletedIds = deleted.map((m) => m.id);
             if (deletedIds.length === 0) {

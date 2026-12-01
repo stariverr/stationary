@@ -153,10 +153,11 @@ export async function batchDeletePost(postIds: string[]): Promise<{
 
         const result = await db.transaction(async (tx) => {
             await lockPosts(tx, { postIds: chunk });
+            // Only posts in the trash are deleted for good.
             const validPosts = await tx
                 .select({ id: Post.id })
                 .from(Post)
-                .where(and(inArray(Post.id, chunk), eq(Post.delete_status, DeleteStatus.ACTIVE)));
+                .where(and(inArray(Post.id, chunk), eq(Post.delete_status, DeleteStatus.ACTIVE), isNotNull(Post.recycle_time)));
 
             if (validPosts.length === 0) {
                 return { postUpdated: 0, mediaUpdated: 0, fileUpdated: 0 };

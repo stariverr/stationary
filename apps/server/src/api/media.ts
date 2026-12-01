@@ -309,6 +309,11 @@ router.post("/delete/:id", requireAuth, async (c) => {
 
     const access = await checkMediaOwnership(c, id, true);
     if (access.errorResponse) return access.errorResponse;
+    // A media of a post is in the trash only with its post, and goes with it.
+    const media = access.media!;
+    if (media.recycle_time === null || media.post_id !== null) {
+        return c.json(error(Code.NOT_IN_TRASH, "Move the media to the trash before deleting it"), 409);
+    }
 
     const result = await deleteMedia(id);
     if (result.mediaUpdated === 0) {
