@@ -5,7 +5,8 @@ import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { relocate } from "@/infra/queue/store";
-import { LibraryMoveError } from "./errors";
+import { lockActiveLibraryForWrite } from "./access";
+import { LibraryMoveError, LibraryNotFoundError } from "./errors";
 import type { LibraryMoveItemsInput } from "./schema";
 
 export type LibraryMoveAuth = {
@@ -36,6 +37,15 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
     }
 
     const moved = await db.transaction(async (tx) => {
+        try {
+            await lockActiveLibraryForWrite(tx, input.target_library_id);
+        } catch (error) {
+            if (error instanceof LibraryNotFoundError) {
+                throw new LibraryMoveError("NOT_FOUND", "Target library not found");
+            }
+            throw error;
+        }
+
         const selectedPosts =
             input.post_ids.length > 0
                 ? await tx

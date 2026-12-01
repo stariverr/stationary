@@ -2,6 +2,7 @@ import { type Transaction } from "@/global/db";
 import { Post, Media, Author, DeleteStatus, SyncStatus, TagSource } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { avatarOrigin } from "@/features/author/avatar-pipeline";
+import { lockActiveLibraryForWrite } from "@/features/library/access";
 import { refreshMediaSyncStatus, refreshPostSyncStatus } from "@/features/media/composition";
 import { releaseMediaAssets } from "@/features/media/release";
 import { renumberPostMedia } from "@/features/media/sort-order";
@@ -15,6 +16,8 @@ import type { PostItemData, MediaItemData } from "./schema";
 import { loadTagLookup, syncEntityTags } from "./tag-sync";
 
 export async function saveIngestMetadata(postData: PostItemData, targetLibraryId: string, tx: Transaction) {
+    await lockActiveLibraryForWrite(tx, targetLibraryId);
+
     const postExternalId = normalizeExternalId(postData.external_id, "post.external_id");
     const mediaItems = postData.media.map((media, index) => ({
         ...media,

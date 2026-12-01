@@ -1,11 +1,30 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { DeleteStatus, Library, Media, Post } from "@/db/schema";
-import { db } from "@/global/db";
+import { db, type Transaction } from "@/global/db";
+import { LibraryNotFoundError } from "./errors";
 
 export type LibraryAuth = {
     ownerId: string;
     scopedLibraryId?: string | null;
 };
+
+/**
+ * Locks an active library row with `FOR SHARE` inside a write transaction so concurrent
+ * `deleteLibrary` (`FOR UPDATE`) either waits for the write or commits first and causes this
+ * lookup to fail. Lock order: always lock `Library` before `Post` or `Media`.
+ */
+export async function lockActiveLibraryForWrite(tx: Transaction, libraryId: string) {
+    const [library] = await tx
+        .select({ id: Library.id })
+        .from(Library)
+        .where(and(eq(Library.id, libraryId), eq(Library.delete_status, DeleteStatus.ACTIVE)))
+        .for("share")
+        .limit(1);
+    if (!library) {
+        throw new LibraryNotFoundError();
+    }
+    return library;
+}
 
 /** Keeps the libraries the caller owns and its API token may reach, so a foreign library reads exactly like a missing one. */
 export function reachableLibraryFilter(auth: LibraryAuth) {

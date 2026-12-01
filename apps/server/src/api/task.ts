@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { validate } from "@/lib/validation/validator";
 
 import { IngestPipeline } from "@/features/ingest/pipeline";
+import { LibraryNotFoundError } from "@/features/library/errors";
 import { Code } from "@/lib/code";
 import { error, success } from "@/lib/response";
 import { AuthEnv, ownedLibrary, requireAuth } from "@/lib/auth/middleware";
@@ -38,8 +39,15 @@ taskApp.post("/create", requireAuth, validate("json", CreateTaskSchema), async (
         return c.json(error(Code.NOT_FOUND, "Library not found"), 404);
     }
 
-    for (const postData of payload.posts) {
-        await IngestPipeline.processPostIngest({ postData, targetLibraryId: payload.library_id });
+    try {
+        for (const postData of payload.posts) {
+            await IngestPipeline.processPostIngest({ postData, targetLibraryId: payload.library_id });
+        }
+    } catch (cause) {
+        if (cause instanceof LibraryNotFoundError) {
+            return c.json(error(Code.NOT_FOUND, cause.message), 404);
+        }
+        throw cause;
     }
 
     return c.json(

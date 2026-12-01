@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { DraftFile, DraftFileStatus, File as DbFile, Media, PostSource, SyncStatus } from "@/db/schema";
 import { db, type Transaction } from "@/global/db";
 import { consumeDraftFile } from "@/features/import/draft-file";
+import { lockActiveLibraryForWrite } from "@/features/library/access";
 import { draftFileIds, validateDraftMediaGroups, type MediaDraft } from "@/lib/validation/media-composition";
 import { convertToVtt, insertUploadedCaption, uploadVtt } from "./captions";
 import { CoverService } from "./cover";
@@ -105,6 +106,7 @@ export type CreateMediaFromDraftOptions = {
 
 /** Writes a prepared draft as a new, complete media: its originals, cover, captions and tags. */
 export async function createMediaFromDraft({ tx, libraryId, prepared, sortOrder, now, postId }: CreateMediaFromDraftOptions) {
+    await lockActiveLibraryForWrite(tx, libraryId);
     const { mediaId, draft } = prepared;
     const media = { id: mediaId, type: draft.type, post_id: postId ?? null };
 

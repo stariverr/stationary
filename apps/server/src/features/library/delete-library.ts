@@ -1,8 +1,13 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import {
+    AssetAiMetadata,
     AssetEmbedding,
+    AssetSearchDocument,
     Author,
     DeleteStatus,
+    DraftFile,
+    DraftFileStatus,
+    ExternalApiToken,
     Library,
     LibraryEmbeddingSpace,
     LibraryGroupAccess,
@@ -48,6 +53,7 @@ export async function deleteLibrary(libraryId: string, auth: LibraryDeleteAuth) 
                 .select({ id: Library.id, cover_file_id: Library.cover_file_id })
                 .from(Library)
                 .where(and(eq(Library.id, libraryId), eq(Library.owner_id, auth.ownerId), eq(Library.delete_status, DeleteStatus.ACTIVE)))
+                .for("update")
                 .limit(1);
 
             if (!library || (auth.scopedLibraryId && auth.scopedLibraryId !== libraryId)) {
@@ -100,6 +106,20 @@ export async function deleteLibrary(libraryId: string, auth: LibraryDeleteAuth) 
             // Stops queued embedding work and frees the library's vectors.
             await tx.delete(LibraryEmbeddingSpace).where(eq(LibraryEmbeddingSpace.library_id, libraryId));
             await tx.delete(AssetEmbedding).where(eq(AssetEmbedding.library_id, libraryId));
+            await tx.delete(AssetSearchDocument).where(eq(AssetSearchDocument.library_id, libraryId));
+            await tx.delete(AssetAiMetadata).where(eq(AssetAiMetadata.library_id, libraryId));
+
+            const deletedDrafts = await tx
+                .delete(DraftFile)
+                .where(eq(DraftFile.library_id, libraryId))
+                .returning({ file_id: DraftFile.file_id, status: DraftFile.status });
+            // Consumed drafts transferred ownership of their File to a media (which may have moved libraries).
+            await softDeleteFiles(
+                tx,
+                deletedDrafts.filter((draft) => draft.status === DraftFileStatus.DRAFT).map((draft) => draft.file_id),
+                deleteTime,
+            );
+            await tx.delete(ExternalApiToken).where(eq(ExternalApiToken.library_id, libraryId));
 
             return {
                 libraryUpdated: 1,

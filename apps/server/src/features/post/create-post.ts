@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { DeleteStatus, DraftFile, DraftFileStatus, File as DbFile, Media, Post, PostSource, SyncStatus } from "@/db/schema";
-import { findOwnedLibrary, type LibraryAuth } from "@/features/library/access";
+import { findOwnedLibrary, lockActiveLibraryForWrite, type LibraryAuth } from "@/features/library/access";
+import { LibraryNotFoundError } from "@/features/library/errors";
 import { db } from "@/global/db";
 import { replacePostTagsTx } from "./post-service";
 import { DraftFileUnavailableError } from "@/features/import/draft-file";
@@ -60,6 +61,7 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
 
     try {
         await db.transaction(async (tx) => {
+            await lockActiveLibraryForWrite(tx, input.library_id);
             const now = Temporal.Now.instant();
             const totalMediaCount = input.media_items?.length ?? 0;
 
@@ -130,6 +132,9 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
             await refreshPostSyncStatus(tx, [postId], now);
         });
     } catch (error) {
+        if (error instanceof LibraryNotFoundError) {
+            throw new CreatePostError("NOT_FOUND", error.message);
+        }
         if (error instanceof DraftFileUnavailableError) {
             throw new CreatePostError("CONFLICT", error.message);
         }

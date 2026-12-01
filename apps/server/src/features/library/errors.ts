@@ -21,3 +21,10 @@ export class LibraryDeleteError extends Error {
         this.name = "LibraryDeleteError";
     }
 }
+
+export class LibraryNotFoundError extends Error {
+    constructor(message = "Library not found") {
+        super(message);
+        this.name = "LibraryNotFoundError";
+    }
+}
