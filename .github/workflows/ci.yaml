@@ -41,6 +41,32 @@ jobs:
             - name: Lint
               run: bunx oxlint
 
+            - name: Format
+              run: bunx oxfmt --check
+
+    web:
+        name: Web Build & Tests
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.ref }}
+
+            - name: Setup Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: "1.4.5"
+
+            - name: Install Dependencies
+              run: bun install --frozen-lockfile --filter @stationary/web
+
+            - name: Build
+              run: bun run --cwd apps/web build
+
+            - name: Tests
+              run: bun run --cwd apps/web test
+
     test:
         name: Server Tests
         runs-on: ubuntu-latest

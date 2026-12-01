@@ -6,6 +6,7 @@
         "build": "bunx nuxt build",
         "dev": "bunx nuxt dev",
         "typecheck": "nuxi typecheck",
+        "test": "bun test",
         "generate": "bunx nuxt generate",
         "preview": "bunx nuxt preview",
         "postinstall": "bunx nuxi prepare"
