@@ -30,8 +30,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import { usePostDetailQuery, usePostListQuery, usePostMediaQuery } from "@/queries/posts";
 import { postKeys } from "@/queries/keys";
-import { usePostStore } from "@/stores/posts";
-import { storeToRefs } from "pinia";
+import { usePostRoute } from "@/composables/usePostFilters";
 import { SWIPE_GAP_PX } from "@/composables/useSwipeNavigation";
 import { apiErrorMessage, apiErrorStatus, useApi } from "@/composables/useApi";
 import type { ApiResponse } from "@/types/api";
@@ -48,9 +47,7 @@ import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaEditorDialog from "./MediaEditorDialog.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
 
-const postStore = usePostStore();
-const { selectedPostId } = storeToRefs(postStore);
-const { closePost } = postStore;
+const { selectedPostId, closePost } = usePostRoute();
 const { t } = useI18n();
 const queryClient = useQueryClient();
 

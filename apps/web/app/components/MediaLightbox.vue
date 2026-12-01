@@ -20,7 +20,7 @@ import {
     Image as ImageIcon,
     Video as VideoIcon,
 } from "@lucide/vue";
-import { useMediaStore } from "@/stores/media";
+import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import {
     useMediaListQuery,
     useReplaceMediaTags,
@@ -33,14 +33,13 @@ import { type ApiPostDetail, type MediaDetail, type MediaPlayback, type MediaPre
 import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { toast } from "vue-sonner";
 import { apiErrorMessage } from "@/composables/useApi";
-import { storeToRefs } from "pinia";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
 import { useApi } from "@/composables/useApi";
 import type { MediaAiView } from "@/types/ai";
 
-const store = useMediaStore();
-const { selectedMediaId, displayMode } = storeToRefs(store);
+const { displayMode, keyword } = useMediaFilters();
+const { selectedMediaId, selectMedia } = useMediaViewState();
 const { medias, refetch: refetchMedia } = useMediaListQuery();
 const { mutateAsync: updateMediaInfo } = useUpdateMediaInfo();
 const { mutateAsync: replaceMediaTags } = useReplaceMediaTags();
@@ -71,11 +70,11 @@ const handleRegeneratePreviews = async (mediaId: string) => {
 const isVisible = computed(() => !!selectedMediaId.value);
 
 const closeLightbox = () => {
-    store.selectMedia(null);
+    selectMedia(null);
 };
 
 const searchFor = (term: string) => {
-    store.keyword = term;
+    keyword.value = term;
     closeLightbox();
 };
 
@@ -234,7 +233,7 @@ const scrollPrev = () => {
         // Flat mode navigation across the entire grid
         if (currentIndex.value > 0) {
             const prevMedia = postSiblings.value[currentIndex.value - 1];
-            if (prevMedia) store.selectMedia(prevMedia.id);
+            if (prevMedia) selectMedia(prevMedia.id);
         }
     }
 };
@@ -246,7 +245,7 @@ const scrollNext = () => {
         // Flat mode navigation across the entire grid
         if (currentIndex.value < postSiblings.value.length - 1) {
             const nextMedia = postSiblings.value[currentIndex.value + 1];
-            if (nextMedia) store.selectMedia(nextMedia.id);
+            if (nextMedia) selectMedia(nextMedia.id);
         }
     }
 };

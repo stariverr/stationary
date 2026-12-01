@@ -2,7 +2,7 @@ import { computed } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import * as v from "valibot";
 import { useApiClient } from "@/composables/useApi";
-import { useMediaStore } from "@/stores/media";
+import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import type { ApiResponse } from "@/types/api";
 import { MediaPreviewsSchema, SourceErrorKindSchema, type MediaPreviews, type SourceErrorKind } from "@/types/post";
 import { previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
@@ -120,28 +120,29 @@ const toMappedMedia = (item: MediaListItem): MappedMediaItem => ({
 const selectMediaPage = (page: MediaListPage) => ({ ...page, list: page.list.map(toMappedMedia) });
 
 /**
- * The page of the active library's media that the media store's filters select. A keyword with AI search on
+ * The page of the active library's media that the URL's filters select. A keyword with AI search on
  * goes to `/search`; `/search` takes neither the AI coverage nor the sync status filter, so a keyword with one
  * of them falls back to the list's title match.
  */
 export function useMediaListQuery() {
     const api = useApiClient();
-    const store = useMediaStore();
+    const filters = useMediaFilters();
+    const { useAiSearch } = useMediaViewState();
     const { activeLibraryId } = useActiveLibrary();
 
     const params = computed(() => ({
         library_id: activeLibraryId.value,
-        page: store.page,
-        count: store.count,
-        keyword: store.searchKeyword,
-        source: store.source,
-        sort_by: store.sortBy,
-        sort_order: store.sortOrder,
-        type: store.mediaType,
-        sync_status: store.syncStatus,
-        display_mode: store.displayMode,
-        ai_coverage: store.aiCoverage,
-        ai: store.useAiSearch,
+        page: filters.page.value,
+        count: filters.count.value,
+        keyword: filters.keyword.value,
+        source: filters.source.value,
+        sort_by: filters.sortBy.value,
+        sort_order: filters.sortOrder.value,
+        type: filters.mediaType.value,
+        sync_status: filters.syncStatus.value,
+        display_mode: filters.displayMode.value,
+        ai_coverage: filters.aiCoverage.value,
+        ai: useAiSearch.value,
     }));
 
     const query = useQuery({

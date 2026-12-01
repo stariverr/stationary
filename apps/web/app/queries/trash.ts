@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useApiClient } from "@/composables/useApi";
-import { useTrashStore } from "@/stores/trash";
+import { useTrashFilters } from "@/composables/useTrashFilters";
 import type { ApiResponse } from "@/types/api";
 import type { MediaPreviews } from "@/types/post";
 import { useActiveLibrary } from "./libraries";
@@ -43,18 +43,18 @@ export interface TrashMediaItem {
 
 export type TrashItem = TrashPostItem | TrashMediaItem;
 
-/** The page of the active library's trash that the trash store's tab, search and pagination select. */
+/** The page of the active library's trash that the URL's tab, search and pagination select. */
 export function useTrashListQuery() {
     const api = useApiClient();
-    const store = useTrashStore();
+    const filters = useTrashFilters();
     const { activeLibraryId } = useActiveLibrary();
 
     const params = computed(() => ({
         library_id: activeLibraryId.value,
-        type: store.activeTab,
-        keyword: store.searchKeyword || undefined,
-        page: store.page,
-        count: store.count,
+        type: filters.activeTab.value,
+        keyword: filters.keyword.value || undefined,
+        page: filters.page.value,
+        count: filters.count.value,
     }));
 
     const query = useQuery({

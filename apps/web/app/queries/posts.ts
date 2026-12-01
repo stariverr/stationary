@@ -1,7 +1,7 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { apiErrorStatus, useApiClient } from "@/composables/useApi";
-import { usePostStore } from "@/stores/posts";
+import { usePostFilters } from "@/composables/usePostFilters";
 import type { ApiResponse } from "@/types/api";
 import type { ApiPostDetail, ApiPostListItem, MediaDetail, MediaType, Platform, Post, PostMedia, PostMediaPage } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
@@ -58,24 +58,24 @@ const toPostFromDetail = (detail: ApiPostDetail): Post =>
 
 const selectPostPage = (page: { list: ApiPostListItem[]; total: number }) => ({ ...page, list: page.list.map(toPost) });
 
-/** The page of the active library's posts that the post store's filters select. */
+/** The page of the active library's posts that the URL's filters select. */
 export function usePostListQuery(options: { enabled?: MaybeRefOrGetter<boolean> } = {}) {
     const api = useApiClient();
-    const store = usePostStore();
+    const filters = usePostFilters();
     const { activeLibraryId } = useActiveLibrary();
 
     const params = computed(() => ({
         library_id: activeLibraryId.value,
-        page: store.page,
-        count: store.count,
-        keyword: store.searchKeyword,
-        source: store.source,
-        sort_by: store.sortBy,
-        sort_order: store.sortOrder,
-        author_ids: store.authorIds.join(","),
-        tag_ids: store.tagIds.join(","),
-        media_type: store.mediaType,
-        sync_status: store.syncStatus,
+        page: filters.page.value,
+        count: filters.count.value,
+        keyword: filters.keyword.value,
+        source: filters.source.value,
+        sort_by: filters.sortBy.value,
+        sort_order: filters.sortOrder.value,
+        author_ids: filters.authorIds.value.join(","),
+        tag_ids: filters.tagIds.value.join(","),
+        media_type: filters.mediaType.value,
+        sync_status: filters.syncStatus.value,
     }));
 
     const query = useQuery({
@@ -208,8 +208,9 @@ export function usePostMediaQuery(postId: MaybeRefOrGetter<string | null>, previ
  */
 export function usePostAuthors() {
     const api = useApiClient();
-    const store = usePostStore();
+    const filters = usePostFilters();
     const { activeLibraryId } = useActiveLibrary();
+    const authorSearchKeyword = ref("");
 
     const fetchAuthors = async (query: object) => {
         const res = await api<ApiResponse<PostAuthor[]>>("/post/authors", { query });
@@ -219,8 +220,8 @@ export function usePostAuthors() {
 
     const searchParams = computed(() => ({
         library_id: activeLibraryId.value,
-        keyword: store.authorSearchKeyword || undefined,
-        platform: store.source || undefined,
+        keyword: authorSearchKeyword.value || undefined,
+        platform: filters.source.value || undefined,
     }));
     const searchQuery = useQuery({
         queryKey: computed(() => postKeys.authors(searchParams.value)),
@@ -228,15 +229,16 @@ export function usePostAuthors() {
         queryFn: () => fetchAuthors(searchParams.value),
     });
 
-    const selectedParams = computed(() => ({ library_id: activeLibraryId.value, author_ids: store.authorIds.join(",") }));
+    const selectedParams = computed(() => ({ library_id: activeLibraryId.value, author_ids: filters.authorIds.value.join(",") }));
     const selectedAuthorsQuery = useQuery({
         queryKey: computed(() => postKeys.authors(selectedParams.value)),
-        enabled: computed(() => !!activeLibraryId.value && store.authorIds.length > 0),
+        enabled: computed(() => !!activeLibraryId.value && filters.authorIds.value.length > 0),
         placeholderData: keepPreviousData,
         queryFn: () => fetchAuthors(selectedParams.value),
     });
 
     return {
+        authorSearchKeyword,
         selectedAuthorsQuery,
         authors: computed(() => searchQuery.data.value ?? []),
         authorById: computed(

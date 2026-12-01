@@ -13,23 +13,38 @@ import {
     Upload,
     TriangleAlert,
 } from "@lucide/vue";
-import { useDebounceFn } from "@vueuse/core";
+import * as v from "valibot";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
+import { MediaTypeSchema, Platform, SyncStatusSchema } from "@/types/post";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
+import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
-import { useMediaStore } from "@/stores/media";
 import { useMediaListQuery, type MappedMediaItem } from "@/queries/media";
 import MediaEditorDialog from "@/components/MediaEditorDialog.vue";
 import { useActiveLibrary } from "@/queries/libraries";
-import { storeToRefs } from "pinia";
+import { useLibraryStore } from "@/stores/library";
 
-const store = useMediaStore();
-const { keyword, source, displayMode, page, count, selectedMediaId, useAiSearch, sortBy, sortOrder, mediaType, syncStatus, aiCoverage } =
-    storeToRefs(store);
-const { selectMedia, clearAiCoverage } = store;
+const {
+    keyword,
+    source,
+    displayMode,
+    page,
+    count,
+    sortBy,
+    sortOrder,
+    mediaType,
+    syncStatus,
+    aiCoverage,
+    clearAiCoverage,
+    setSort,
+    reset: resetFilters,
+} = useMediaFilters();
+const { selectedMediaId, selectMedia, useAiSearch } = useMediaViewState();
+const { input: keywordInput, clear: clearSearch } = useDebouncedSearch(keyword, 500);
 const mediaListQuery = useMediaListQuery();
 const {
     medias,
@@ -40,6 +55,14 @@ const {
     refetch: refetchMedia,
 } = mediaListQuery;
 useServerPrefetch(mediaListQuery);
+
+const libraryStore = useLibraryStore();
+watch(
+    () => libraryStore.selectedLibraryId,
+    () => {
+        if (page.value !== 1) page.value = 1;
+    },
+);
 
 /** The media whose sync failure is being fixed in the editor, opened from its card. */
 const editingMediaId = ref<string | null>(null);
@@ -70,7 +93,6 @@ const totalPages = computed(() => Math.max(1, Math.ceil((total.value || 0) / (co
 const pageSize = computed({
     get: () => count.value,
     set: (val) => {
-        page.value = 1;
         count.value = val;
     },
 });
@@ -83,13 +105,15 @@ const pageSizeValue = computed({
 const mediaTypeValue = computed({
     get: () => mediaType.value ?? "ALL",
     set: (val: string) => {
-        mediaType.value = val === "ALL" ? undefined : val;
+        const parsed = v.safeParse(MediaTypeSchema, val);
+        mediaType.value = parsed.success ? parsed.output : undefined;
     },
 });
 const syncStatusValue = computed({
     get: () => syncStatus.value ?? "ALL",
     set: (val: string) => {
-        syncStatus.value = val === "ALL" ? undefined : val;
+        const parsed = v.safeParse(SyncStatusSchema, val);
+        syncStatus.value = parsed.success ? parsed.output : undefined;
     },
 });
 const selectedMediaIds = ref<Set<string>>(new Set());
@@ -114,17 +138,13 @@ const sortValue = computed({
     },
     set: (val: string) => {
         if (val === "published_desc") {
-            sortBy.value = "published_time";
-            sortOrder.value = "desc";
+            setSort("published_time", "desc");
         } else if (val === "published_asc") {
-            sortBy.value = "published_time";
-            sortOrder.value = "asc";
+            setSort("published_time", "asc");
         } else if (val === "created_asc") {
-            sortBy.value = "create_time";
-            sortOrder.value = "asc";
+            setSort("create_time", "asc");
         } else {
-            sortBy.value = "create_time";
-            sortOrder.value = "desc";
+            setSort("create_time", "desc");
         }
     },
 });
@@ -138,15 +158,6 @@ const hasActiveFilters = computed(() => {
         (sortOrder.value && sortOrder.value !== "desc"),
     );
 });
-
-const resetFilters = () => {
-    keyword.value = "";
-    source.value = undefined;
-    mediaType.value = undefined;
-    syncStatus.value = undefined;
-    sortBy.value = "create_time";
-    sortOrder.value = "desc";
-};
 
 watch(
     () => [
@@ -164,19 +175,15 @@ watch(
     },
 );
 
-const clearSearch = () => {
-    keyword.value = "";
-};
-
-const platforms = [
+const platforms: Array<{ label: string; value: Platform | undefined }> = [
     { label: "All", value: undefined },
-    { label: "Douyin", value: "DOUYIN" },
-    { label: "XHS", value: "XHS" },
-    { label: "Bilibili", value: "BILIBILI" },
-    { label: "X", value: "X" },
-    { label: "TikTok", value: "TIKTOK" },
-    { label: "Instagram", value: "INSTAGRAM" },
-    { label: "Youtube", value: "YOUTUBE" },
+    { label: "Douyin", value: Platform.DOUYIN },
+    { label: "XHS", value: Platform.XHS },
+    { label: "Bilibili", value: Platform.BILIBILI },
+    { label: "X", value: Platform.X },
+    { label: "TikTok", value: Platform.TIKTOK },
+    { label: "Instagram", value: Platform.INSTAGRAM },
+    { label: "Youtube", value: Platform.YOUTUBE },
 ];
 
 const scrollContainer = ref<HTMLElement | null>(null);
@@ -317,16 +324,16 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                     class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-foreground transition-colors"
                 />
                 <input
-                    v-model="keyword"
+                    v-model="keywordInput"
                     type="text"
                     :aria-label="$t('common.search_media', 'Search media')"
                     :placeholder="$t('common.search', 'Search...')"
                     class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 hover:bg-background focus:bg-background transition-[color,background-color,border-color,box-shadow] placeholder:text-muted-foreground"
-                    :class="keyword ? 'pr-18' : 'pr-10'"
+                    :class="keywordInput ? 'pr-18' : 'pr-10'"
                 />
                 <div class="absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                     <Button
-                        v-if="keyword"
+                        v-if="keywordInput"
                         type="button"
                         variant="ghost"
                         size="icon-sm"

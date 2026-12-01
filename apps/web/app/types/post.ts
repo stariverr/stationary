@@ -28,6 +28,8 @@ export enum FileCategory {
     PDF = "PDF",
 }
 
+export const PlatformSchema = v.enum(Platform);
+export const MediaTypeSchema = v.enum(MediaType);
 export const SyncStatusSchema = v.picklist(["PENDING", "IN_PROGRESS", "COMPLETED", "FAILED"]);
 export type SyncStatus = v.InferOutput<typeof SyncStatusSchema>;
 

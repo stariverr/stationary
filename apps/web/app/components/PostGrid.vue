@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Post } from "@/types/post";
+import * as v from "valibot";
+import { MediaTypeSchema, Platform, SyncStatusSchema, type Post } from "@/types/post";
 import {
     Check,
     CheckSquare,
@@ -19,41 +20,71 @@ import {
     Grid2x2,
     Square,
 } from "@lucide/vue";
-import { useDebounceFn, onClickOutside, useElementSize, useWindowSize } from "@vueuse/core";
+import { refDebounced, onClickOutside, useElementSize, useWindowSize } from "@vueuse/core";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
+import { usePostFilters, usePostRoute } from "@/composables/usePostFilters";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
 import { useActiveLibrary } from "@/queries/libraries";
 import { useTagsQuery } from "@/queries/tags";
 import { usePostAuthors, usePostListQuery } from "@/queries/posts";
-import { usePostStore } from "@/stores/posts";
-import { storeToRefs } from "pinia";
+import { useLibraryStore } from "@/stores/library";
+import { PostSortBySchema, SortOrderSchema } from "@/utils/filter-schemas";
 
 const { t } = useI18n();
-const postStore = usePostStore();
-const { selectedPostId, keyword, source, page, count, sortBy, sortOrder, authorIds, tagIds, mediaType, syncStatus, authorSearchKeyword } =
-    storeToRefs(postStore);
-const { selectPost } = postStore;
+const {
+    keyword,
+    source,
+    page,
+    count,
+    sortBy,
+    sortOrder,
+    authorIds,
+    tagIds,
+    mediaType,
+    syncStatus,
+    setSort,
+    patch: patchFilters,
+    reset: resetFilters,
+} = usePostFilters();
+const { selectedPostId, selectPost } = usePostRoute();
+const { input: keywordInput, clear: clearSearch } = useDebouncedSearch(keyword, 500);
 const postListQuery = usePostListQuery();
 const { posts, total, isLoading, isLoadingError, refetch: refetchPosts } = postListQuery;
-const { authors, authorById, selectedAuthorsQuery } = usePostAuthors();
+const { authors, authorById, selectedAuthorsQuery, authorSearchKeyword } = usePostAuthors();
 const tagsQuery = useTagsQuery();
 const { tags, activeTags } = tagsQuery;
 // The filter chips name the selected authors and tags.
 useServerPrefetch(postListQuery, selectedAuthorsQuery, tagsQuery);
 
-// A platform filter keeps only the selected authors from that platform.
-watch(source, (newSource) => {
-    if (newSource) {
-        authorIds.value = authorIds.value.filter((id) => {
-            const author = authorById.value.get(id);
-            return !author || author.platform === newSource;
-        });
+const libraryStore = useLibraryStore();
+watch(
+    () => libraryStore.selectedLibraryId,
+    () => {
+        if (page.value !== 1) page.value = 1;
+    },
+);
+
+const selectSource = (newSource: Platform | undefined) => {
+    if (!newSource) {
+        source.value = undefined;
+        return;
     }
-});
+    // A platform filter keeps only the selected authors from that platform.
+    const filteredAuthors = authorIds.value.filter((id) => {
+        const author = authorById.value.get(id);
+        return !author || author.platform === newSource;
+    });
+    if (filteredAuthors.length !== authorIds.value.length) {
+        patchFilters({ source: newSource, authorIds: filteredAuthors });
+    } else {
+        source.value = newSource;
+    }
+};
 const { isCreatePostOpen, postItemAspectRatio, postItemColumns, postItemTargetWidth, postLayoutMode } = useAppLayout();
 const { activeLibraryId } = useActiveLibrary();
 
@@ -71,7 +102,6 @@ const totalPages = computed(() => Math.max(1, Math.ceil((total.value || 0) / (co
 const pageSize = computed({
     get: () => count.value,
     set: (val) => {
-        page.value = 1;
         count.value = val;
     },
 });
@@ -84,13 +114,15 @@ const pageSizeValue = computed({
 const mediaTypeValue = computed({
     get: () => mediaType.value ?? "ALL",
     set: (val: string) => {
-        mediaType.value = val === "ALL" ? undefined : val;
+        const parsed = v.safeParse(MediaTypeSchema, val);
+        mediaType.value = parsed.success ? parsed.output : undefined;
     },
 });
 const syncStatusValue = computed({
     get: () => syncStatus.value ?? "ALL",
     set: (val: string) => {
-        syncStatus.value = val === "ALL" ? undefined : val;
+        const parsed = v.safeParse(SyncStatusSchema, val);
+        syncStatus.value = parsed.success ? parsed.output : undefined;
     },
 });
 const selectedPostIds = ref<Set<string>>(new Set());
@@ -108,23 +140,19 @@ const sortValue = computed({
     get: () => `${sortBy.value}_${sortOrder.value}`,
     set: (val) => {
         const parts = val.split("_");
-        const order = parts.pop() || "desc";
-        const by = parts.join("_");
-        sortBy.value = by;
-        sortOrder.value = order;
+        const parsedOrder = v.safeParse(SortOrderSchema, parts.pop());
+        const parsedBy = v.safeParse(PostSortBySchema, parts.join("_"));
+        setSort(parsedBy.success ? parsedBy.output : "import_time", parsedOrder.success ? parsedOrder.output : "desc");
     },
 });
 
 const showAuthorDropdown = ref(false);
 const authorDropdownRef = ref<HTMLElement | null>(null);
 const localAuthorSearch = ref("");
+const debouncedAuthorSearch = refDebounced(localAuthorSearch, 300);
 
-const debounceSearchAuthor = useDebounceFn((val: string) => {
-    authorSearchKeyword.value = val;
-}, 300);
-
-watch(localAuthorSearch, (newVal) => {
-    debounceSearchAuthor(newVal);
+watch(debouncedAuthorSearch, (newVal) => {
+    authorSearchKeyword.value = newVal;
 });
 
 onClickOutside(authorDropdownRef, () => {
@@ -217,17 +245,6 @@ const hasActiveFilters = computed(() => {
     return !!source.value || authorIds.value.length > 0 || tagIds.value.length > 0 || !!mediaType.value || !!syncStatus.value;
 });
 
-const resetFilters = () => {
-    keyword.value = "";
-    source.value = undefined;
-    authorIds.value = [];
-    tagIds.value = [];
-    mediaType.value = undefined;
-    syncStatus.value = undefined;
-    sortBy.value = "published_time";
-    sortOrder.value = "desc";
-};
-
 watch(
     () => [
         keyword.value,
@@ -245,19 +262,15 @@ watch(
     },
 );
 
-const clearSearch = () => {
-    keyword.value = "";
-};
-
-const platforms = [
+const platforms: Array<{ label: string; value: Platform | undefined }> = [
     { label: "All", value: undefined },
-    { label: "Douyin", value: "DOUYIN" },
-    { label: "XHS", value: "XHS" },
-    { label: "Bilibili", value: "BILIBILI" },
-    { label: "X", value: "X" },
-    { label: "TikTok", value: "TIKTOK" },
-    { label: "Instagram", value: "INSTAGRAM" },
-    { label: "Youtube", value: "YOUTUBE" },
+    { label: "Douyin", value: Platform.DOUYIN },
+    { label: "XHS", value: Platform.XHS },
+    { label: "Bilibili", value: Platform.BILIBILI },
+    { label: "X", value: Platform.X },
+    { label: "TikTok", value: Platform.TIKTOK },
+    { label: "Instagram", value: Platform.INSTAGRAM },
+    { label: "Youtube", value: Platform.YOUTUBE },
 ];
 
 const scrollContainer = ref<HTMLElement | null>(null);
@@ -531,14 +544,14 @@ onUnmounted(() => {
                     class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-foreground transition-colors"
                 />
                 <input
-                    v-model="keyword"
+                    v-model="keywordInput"
                     type="text"
                     :aria-label="$t('common.search_posts', 'Search posts')"
                     :placeholder="$t('common.search', 'Search...')"
                     class="w-full h-9 rounded-full bg-muted/45 border text-foreground text-base md:text-sm font-medium focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/50 block pl-9 pr-9 hover:bg-background focus:bg-background transition-[color,background-color,border-color,box-shadow] placeholder:text-muted-foreground"
                 />
                 <Button
-                    v-if="keyword"
+                    v-if="keywordInput"
                     type="button"
                     variant="ghost"
                     size="icon-sm"
@@ -738,7 +751,7 @@ onUnmounted(() => {
                         <button
                             v-for="p in platforms"
                             :key="String(p.value)"
-                            @click="source = p.value"
+                            @click="selectSource(p.value)"
                             class="px-4 py-1.5 rounded-full border text-xs font-semibold transition-[color,background-color,border-color,transform] cursor-pointer whitespace-nowrap active:scale-[0.96]"
                             :class="
                                 source === p.value

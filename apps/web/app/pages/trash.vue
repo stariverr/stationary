@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
-import { useTrashStore, type TrashType } from "@/stores/trash";
+import { ref, computed, watch } from "vue";
+import * as v from "valibot";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
+import { useTrashFilters } from "@/composables/useTrashFilters";
+import { useLibraryStore } from "@/stores/library";
+import { TrashTypeSchema, type TrashType } from "@/utils/filter-schemas";
 import { useDeleteTrashItems, useEmptyTrash, useRestoreTrashItems, useTrashListQuery, type TrashItem } from "@/queries/trash";
 import { useActiveLibrary } from "@/queries/libraries";
 import {
@@ -48,7 +52,41 @@ import { getMediaTypeLabel } from "@/utils/media";
 
 const { t, te } = useI18n();
 useHead({ title: () => t("trash.title") });
-const trashStore = useTrashStore();
+const { activeTab, keyword, page, count } = useTrashFilters();
+const { input: keywordInput, clear: clearKeyword } = useDebouncedSearch(keyword, 400);
+const libraryStore = useLibraryStore();
+
+const selectedItemIds = ref<Set<string>>(new Set());
+const selectedItemsCount = computed(() => selectedItemIds.value.size);
+const toggleSelectItem = (id: string) => {
+    const next = new Set(selectedItemIds.value);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    selectedItemIds.value = next;
+};
+const deselectAll = () => {
+    selectedItemIds.value = new Set();
+};
+
+watch(activeTab, () => {
+    deselectAll();
+});
+
+watch(
+    () => libraryStore.selectedLibraryId,
+    () => {
+        deselectAll();
+        if (page.value !== 1) page.value = 1;
+    },
+);
+
+const setActiveTab = (value: string | number) => {
+    const parsed = v.safeParse(TrashTypeSchema, value);
+    if (parsed.success) {
+        activeTab.value = parsed.output;
+    }
+};
+
 const trashQuery = useTrashListQuery();
 const { items, total, isLoading, isLoadingError, refetch: refetchTrash } = trashQuery;
 useServerPrefetch(trashQuery);
@@ -56,12 +94,12 @@ const { mutateAsync: restoreItems } = useRestoreTrashItems();
 const { mutateAsync: deleteItems } = useDeleteTrashItems();
 const { mutateAsync: emptyTrash } = useEmptyTrash();
 
-const selectedItems = computed(() => items.value.filter((item) => trashStore.selectedItemIds.has(item.id)));
-const areAllVisibleSelected = computed(
-    () => items.value.length > 0 && items.value.every((item) => trashStore.selectedItemIds.has(item.id)),
-);
+const selectedItems = computed(() => items.value.filter((item) => selectedItemIds.value.has(item.id)));
+const areAllVisibleSelected = computed(() => items.value.length > 0 && items.value.every((item) => selectedItemIds.value.has(item.id)));
 const selectAllVisible = () => {
-    for (const item of items.value) trashStore.selectedItemIds.add(item.id);
+    const next = new Set(selectedItemIds.value);
+    for (const item of items.value) next.add(item.id);
+    selectedItemIds.value = next;
 };
 
 const formatTrashItemType = (item: TrashItem): string => {
@@ -136,7 +174,7 @@ const subtitleText = computed(() => {
     return libName;
 });
 
-const totalPages = computed(() => Math.ceil((total.value || 0) / (trashStore.count || 20)));
+const totalPages = computed(() => Math.ceil((total.value || 0) / (count.value || 20)));
 
 const getItemCover = (item: TrashItem): string | null => previewThumbnailUrl(item.previews);
 
@@ -145,7 +183,9 @@ const handleSingleRestore = async (item: TrashItem) => {
     isActionLoading.value = true;
     try {
         await restoreItems([item]);
-        trashStore.selectedItemIds.delete(item.id);
+        const next = new Set(selectedItemIds.value);
+        next.delete(item.id);
+        selectedItemIds.value = next;
         toast.success(t("trash.toasts.restore_success"));
     } catch {
         toast.error(t("trash.toasts.restore_failed"));
@@ -165,7 +205,9 @@ const confirmSingleDelete = async () => {
     try {
         const deletedId = singleDeleteItem.value.id;
         await deleteItems([singleDeleteItem.value]);
-        trashStore.selectedItemIds.delete(deletedId);
+        const next = new Set(selectedItemIds.value);
+        next.delete(deletedId);
+        selectedItemIds.value = next;
         toast.success(t("trash.toasts.delete_success"));
         if (previewItem.value?.id === deletedId) {
             isPreviewOpen.value = false;
@@ -182,11 +224,11 @@ const confirmSingleDelete = async () => {
 
 // Batch Actions
 const handleBatchRestore = async () => {
-    if (trashStore.selectedItemsCount === 0) return;
+    if (selectedItemsCount.value === 0) return;
     isActionLoading.value = true;
     try {
         await restoreItems(selectedItems.value);
-        trashStore.deselectAll();
+        deselectAll();
         toast.success(t("trash.toasts.restore_success"));
     } catch {
         toast.error(t("trash.toasts.restore_failed"));
@@ -196,11 +238,11 @@ const handleBatchRestore = async () => {
 };
 
 const confirmBatchDelete = async () => {
-    if (trashStore.selectedItemsCount === 0) return;
+    if (selectedItemsCount.value === 0) return;
     isActionLoading.value = true;
     try {
         await deleteItems(selectedItems.value);
-        trashStore.deselectAll();
+        deselectAll();
         toast.success(t("trash.toasts.delete_success"));
         isBatchDeleteOpen.value = false;
     } catch {
@@ -215,7 +257,7 @@ const confirmEmptyTrash = async () => {
     isActionLoading.value = true;
     try {
         await emptyTrash();
-        trashStore.deselectAll();
+        deselectAll();
         toast.success(t("trash.toasts.empty_success"));
         isEmptyTrashOpen.value = false;
     } catch {
@@ -233,20 +275,20 @@ const confirmEmptyTrash = async () => {
             <div class="relative min-w-24 flex-1 sm:max-w-64">
                 <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
-                    v-model="trashStore.keyword"
+                    v-model="keywordInput"
                     type="text"
                     :aria-label="$t('trash.search_placeholder')"
                     :placeholder="$t('trash.search_placeholder')"
                     class="pl-8 pr-9 h-9 w-full bg-muted/50 hover:bg-accent/50 focus:bg-background text-base md:text-xs rounded-lg border focus:ring-1 focus:ring-ring transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground text-foreground"
                 />
                 <Button
-                    v-if="trashStore.keyword"
+                    v-if="keywordInput"
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     class="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                     :aria-label="$t('common.clear_search')"
-                    @click="trashStore.keyword = ''"
+                    @click="clearKeyword"
                 >
                     <X class="size-3.5" />
                 </Button>
@@ -264,16 +306,12 @@ const confirmEmptyTrash = async () => {
             <div
                 class="px-4 md:px-6 py-2.5 sm:py-0 border-b bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:h-12 shrink-0 select-none"
             >
-                <Tabs
-                    :model-value="trashStore.activeTab"
-                    class="h-10 min-w-0 sm:h-full"
-                    @update:model-value="trashStore.activeTab = $event as typeof trashStore.activeTab"
-                >
+                <Tabs :model-value="activeTab" class="h-10 min-w-0 sm:h-full" @update:model-value="setActiveTab($event)">
                     <TabsList variant="line" class="w-full">
                         <TabsTrigger v-for="tab in tabs" :key="tab.key" :value="tab.key">
                             <span>{{ $t(tab.label) }}</span>
                             <span
-                                v-if="trashStore.activeTab === tab.key && total !== undefined"
+                                v-if="activeTab === tab.key && total !== undefined"
                                 class="rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground tabular-nums"
                             >
                                 {{ total }}
@@ -288,7 +326,7 @@ const confirmEmptyTrash = async () => {
                     <div
                         v-if="items.length > 0"
                         class="flex items-center gap-2 select-none cursor-pointer group"
-                        @click="areAllVisibleSelected ? trashStore.deselectAll() : selectAllVisible()"
+                        @click="areAllVisibleSelected ? deselectAll() : selectAllVisible()"
                     >
                         <Checkbox
                             :model-value="areAllVisibleSelected"
@@ -300,10 +338,10 @@ const confirmEmptyTrash = async () => {
                         </span>
                     </div>
 
-                    <div v-if="trashStore.selectedItemsCount > 0" class="h-3.5 w-px bg-border" />
+                    <div v-if="selectedItemsCount > 0" class="h-3.5 w-px bg-border" />
 
                     <!-- Batch Action Button -->
-                    <div v-if="trashStore.selectedItemsCount > 0" class="flex items-center gap-1.5">
+                    <div v-if="selectedItemsCount > 0" class="flex items-center gap-1.5">
                         <Button
                             @click="handleBatchRestore"
                             variant="outline"
@@ -311,7 +349,7 @@ const confirmEmptyTrash = async () => {
                             class="h-8 gap-1.5 px-2.5 border-border bg-muted/50 hover:bg-accent text-foreground font-bold text-xs cursor-pointer shadow-xs rounded-lg"
                         >
                             <RotateCcw class="w-3.5 h-3.5 text-muted-foreground" />
-                            <span>{{ $t("trash.actions.batch_restore") }} ({{ trashStore.selectedItemsCount }})</span>
+                            <span>{{ $t("trash.actions.batch_restore") }} ({{ selectedItemsCount }})</span>
                         </Button>
                         <Button
                             @click="isBatchDeleteOpen = true"
@@ -405,24 +443,24 @@ const confirmEmptyTrash = async () => {
                         <ContextMenuTrigger as-child>
                             <div
                                 class="group relative bg-card rounded-xl p-2.5 border shadow-xs hover:shadow-sm hover:border-foreground/20 transition-[background-color,border-color,box-shadow] duration-200 flex flex-col justify-between cursor-pointer"
-                                :class="trashStore.selectedItemIds.has(item.id) ? 'ring-2 ring-primary border-transparent bg-muted/20' : ''"
+                                :class="selectedItemIds.has(item.id) ? 'ring-2 ring-primary border-transparent bg-muted/20' : ''"
                                 @click="openPreview(item)"
                             >
                                 <!-- Checkbox Overlay -->
                                 <div
                                     class="absolute top-4 left-4 z-20 transition-opacity"
                                     :class="
-                                        trashStore.selectedItemIds.has(item.id)
+                                        selectedItemIds.has(item.id)
                                             ? 'opacity-100'
                                             : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                                     "
                                     @click.stop
                                 >
                                     <Checkbox
-                                        :model-value="trashStore.selectedItemIds.has(item.id)"
+                                        :model-value="selectedItemIds.has(item.id)"
                                         :aria-label="$t('common.select_item', { name: getItemTitle(item) })"
                                         class="size-4.5 border-white/90 bg-white/95 shadow-sm data-[state=checked]:bg-primary data-[state=checked]:border-primary rounded-sm"
-                                        @update:model-value="trashStore.toggleSelectItem(item.id)"
+                                        @update:model-value="toggleSelectItem(item.id)"
                                     />
                                 </div>
 
@@ -579,7 +617,7 @@ const confirmEmptyTrash = async () => {
                                         :model-value="areAllVisibleSelected"
                                         :aria-label="$t('trash.actions.select_all')"
                                         class="size-4 rounded-sm"
-                                        @update:model-value="areAllVisibleSelected ? trashStore.deselectAll() : selectAllVisible()"
+                                        @update:model-value="areAllVisibleSelected ? deselectAll() : selectAllVisible()"
                                     />
                                 </th>
                                 <th class="w-16 px-3 py-2.5">{{ $t("trash.table.preview") }}</th>
@@ -595,15 +633,15 @@ const confirmEmptyTrash = async () => {
                                 v-for="item in items"
                                 :key="item.id"
                                 class="hover:bg-accent/70 transition-colors group cursor-pointer"
-                                :class="trashStore.selectedItemIds.has(item.id) ? 'bg-accent' : ''"
+                                :class="selectedItemIds.has(item.id) ? 'bg-accent' : ''"
                                 @click="openPreview(item)"
                             >
                                 <td class="px-4 py-2.5 text-center" @click.stop>
                                     <Checkbox
-                                        :model-value="trashStore.selectedItemIds.has(item.id)"
+                                        :model-value="selectedItemIds.has(item.id)"
                                         :aria-label="$t('common.select_item', { name: getItemTitle(item) })"
                                         class="size-4 rounded-sm"
-                                        @update:model-value="trashStore.toggleSelectItem(item.id)"
+                                        @update:model-value="toggleSelectItem(item.id)"
                                     />
                                 </td>
                                 <td class="px-3 py-2">
@@ -717,12 +755,12 @@ const confirmEmptyTrash = async () => {
                 </div>
 
                 <PaginationRoot
-                    :page="trashStore.page"
-                    :items-per-page="trashStore.count"
+                    :page="page"
+                    :items-per-page="count"
                     :total="total"
                     :sibling-count="1"
                     show-edges
-                    @update:page="trashStore.page = $event"
+                    @update:page="page = $event"
                 >
                     <PaginationList v-slot="{ items: paginationItems }" class="flex items-center gap-1">
                         <PaginationPrev
@@ -736,7 +774,7 @@ const confirmEmptyTrash = async () => {
                                 :value="pageItem.value"
                                 class="h-7.5 min-w-7.5 px-2 rounded-lg flex items-center justify-center text-xs font-bold font-mono tabular-nums cursor-pointer transition-colors"
                                 :class="
-                                    pageItem.value === trashStore.page
+                                    pageItem.value === page
                                         ? 'bg-primary text-primary-foreground shadow-xs'
                                         : 'text-muted-foreground hover:bg-accent'
                                 "
@@ -805,7 +843,7 @@ const confirmEmptyTrash = async () => {
                         <AlertTriangle class="w-4 h-4 text-destructive" aria-hidden="true" />
                     </div>
                     <AlertDialogTitle class="text-base font-semibold text-foreground">
-                        {{ $t("trash.dialogs.delete_batch_title", { count: trashStore.selectedItemsCount }) }}
+                        {{ $t("trash.dialogs.delete_batch_title", { count: selectedItemsCount }) }}
                     </AlertDialogTitle>
                     <AlertDialogDescription class="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {{ $t("trash.dialogs.delete_batch_desc") }}
