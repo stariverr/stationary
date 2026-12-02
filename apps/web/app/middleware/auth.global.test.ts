@@ -7,34 +7,63 @@ let getSessionResult: any = { data: { user: { id: "user-1" } }, error: null };
 let cachedSessionData: any = null;
 let hydrating = false;
 let serverRendered = true;
+let hasNuxtContext = true;
 const stateStore = new Map<string, { value: unknown }>();
+
+const requireNuxtContext = () => {
+    if (!hasNuxtContext) {
+        throw new Error("NUXT_E1001: A composable that requires access to the Nuxt instance was called outside of a Nuxt context");
+    }
+};
 
 Object.assign(globalThis, {
     defineNuxtRouteMiddleware: (fn: MiddlewareFn) => fn,
-    useNuxtApp: () => ({
-        isHydrating: hydrating,
-        payload: { serverRendered },
-        $auth: {
-            getSession: async () => {
-                getSessionCalls++;
-                if (getSessionResult instanceof Error) throw getSessionResult;
-                return getSessionResult;
+    useNuxtApp: () => {
+        requireNuxtContext();
+        return {
+            isHydrating: hydrating,
+            payload: { serverRendered },
+            runWithContext: <T>(fn: () => T): T => {
+                const prev = hasNuxtContext;
+                hasNuxtContext = true;
+                try {
+                    return fn();
+                } finally {
+                    hasNuxtContext = prev;
+                }
             },
-            $store: {
-                atoms: {
-                    session: {
-                        get: () => ({ data: cachedSessionData }),
+            $auth: {
+                getSession: async () => {
+                    getSessionCalls++;
+                    await Promise.resolve();
+                    // Simulate unctx dropping async context after await inside a standalone helper function.
+                    hasNuxtContext = false;
+                    if (getSessionResult instanceof Error) throw getSessionResult;
+                    return getSessionResult;
+                },
+                $store: {
+                    atoms: {
+                        session: {
+                            get: () => ({ data: cachedSessionData }),
+                        },
                     },
                 },
             },
-        },
-    }),
-    useRequestHeaders: () => ({ cookie: "session=abc" }),
+        };
+    },
+    useRequestHeaders: () => {
+        requireNuxtContext();
+        return { cookie: "session=abc" };
+    },
     useState: (key: string, init: () => unknown) => {
+        requireNuxtContext();
         if (!stateStore.has(key)) stateStore.set(key, { value: init() });
         return stateStore.get(key)!;
     },
-    navigateTo: (target: unknown) => ({ redirectedTo: target }),
+    navigateTo: (target: unknown) => {
+        requireNuxtContext();
+        return { redirectedTo: target };
+    },
     createError: (err: unknown) => Object.assign(new Error("nuxt error"), err),
 });
 
@@ -53,6 +82,7 @@ beforeEach(() => {
     cachedSessionData = null;
     hydrating = false;
     serverRendered = true;
+    hasNuxtContext = true;
     stateStore.clear();
 });
 
@@ -142,5 +172,15 @@ describe("auth.global middleware", () => {
             status: 503,
             fatal: true,
         });
+    });
+
+    test("redirects authenticated user away from auth-only route on server after await", async () => {
+        const res = await runAuthMiddleware(route("/login", { redirect: "/posts" }), route("/", {}, []), {
+            isClient: false,
+            isServer: true,
+        });
+
+        expect(res as unknown).toEqual({ redirectedTo: "/posts" });
+        expect(stateStore.get("auth:ssr-session")?.value).toEqual({ user: { id: "user-1" } });
     });
 });

@@ -53,7 +53,9 @@ export const runAuthMiddleware = async (
         }
     }
 
+    // Grab Nuxt-context composables before the async session check, since unctx drops context after await in a helper.
     const headers = env.isServer ? (useRequestHeaders(["cookie"]) as HeadersInit) : undefined;
+    const ssrSession = env.isServer ? useState<AuthSession | null>("auth:ssr-session", () => null) : null;
     const result = await $auth.getSession({ fetchOptions: { headers } }).catch((cause: unknown) => {
         console.error("Session check failed:", cause);
         return null;
@@ -67,8 +69,8 @@ export const runAuthMiddleware = async (
         throw createError({ status: 503, statusText: "Service Unavailable", fatal: true });
     }
 
-    if (env.isServer) {
-        useState<AuthSession | null>("auth:ssr-session", () => null).value = result.data ?? null;
+    if (ssrSession) {
+        ssrSession.value = result.data ?? null;
     }
 
     const isAuthed = !!result.data?.user;
@@ -77,11 +79,11 @@ export const runAuthMiddleware = async (
         if (publicRoutes.includes(to.path)) {
             return;
         }
-        return navigateTo(loginRoute(to.fullPath));
+        return nuxtApp.runWithContext(() => navigateTo(loginRoute(to.fullPath)));
     }
 
     if (authOnlyRoutes.includes(to.path)) {
-        return navigateTo(authRedirectTarget(to.query.redirect));
+        return nuxtApp.runWithContext(() => navigateTo(authRedirectTarget(to.query.redirect)));
     }
 };
 
