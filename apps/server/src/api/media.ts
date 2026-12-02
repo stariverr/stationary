@@ -60,6 +60,10 @@ import { Priority } from "@/infra/queue/policy";
 
 const router = new Hono<AuthEnv>();
 
+const MediaIdParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid("Invalid media ID format")),
+});
+
 export const MediaListRequestBodySchema = v.object({
     page: v.optional(
         v.pipe(
@@ -177,7 +181,7 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
             duration: Media.duration,
         })
         .from(Media)
-        .leftJoin(Post, eq(Media.post_id, Post.id))
+        .leftJoin(Post, and(eq(Media.post_id, Post.id), eq(Post.delete_status, DeleteStatus.ACTIVE)))
         .where(visibleMediaFilter)
         .orderBy(orderClause)
         .limit(pageSize)
@@ -232,7 +236,7 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
     const totalResult = await db
         .select({ total: count() })
         .from(Media)
-        .leftJoin(Post, eq(Media.post_id, Post.id))
+        .leftJoin(Post, and(eq(Media.post_id, Post.id), eq(Post.delete_status, DeleteStatus.ACTIVE)))
         .where(visibleMediaFilter);
 
     return c.json(
@@ -243,8 +247,8 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
     );
 });
 
-router.get("/detail/:id", requireAuth, async (c) => {
-    const id = c.req.param("id")!;
+router.get("/detail/:id", requireAuth, validate("param", MediaIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
     const access = await checkMediaAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
     const media = access.media!;
@@ -267,11 +271,8 @@ router.get("/detail/:id", requireAuth, async (c) => {
     return c.json(success(Code.SUCCESS, response));
 });
 
-router.post("/trash/:id", requireAuth, async (c) => {
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "media id is required"), 400);
-    }
+router.post("/trash/:id", requireAuth, validate("param", MediaIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
 
     const access = await checkMediaAccess(c, id);
     if (access.errorResponse) return access.errorResponse;
@@ -284,11 +285,8 @@ router.post("/trash/:id", requireAuth, async (c) => {
     return c.json(success(Code.SUCCESS, result));
 });
 
-router.post("/restore/:id", requireAuth, async (c) => {
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "media id is required"), 400);
-    }
+router.post("/restore/:id", requireAuth, validate("param", MediaIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
 
     const access = await checkMediaOwnership(c, id, true);
     if (access.errorResponse) return access.errorResponse;
@@ -301,11 +299,8 @@ router.post("/restore/:id", requireAuth, async (c) => {
     return c.json(success(Code.SUCCESS, result));
 });
 
-router.post("/delete/:id", requireAuth, async (c) => {
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "media id is required"), 400);
-    }
+router.post("/delete/:id", requireAuth, validate("param", MediaIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
 
     const access = await checkMediaOwnership(c, id, true);
     if (access.errorResponse) return access.errorResponse;
@@ -321,9 +316,6 @@ router.post("/delete/:id", requireAuth, async (c) => {
     }
 
     return c.json(success(Code.SUCCESS, result));
-});
-const MediaIdParamSchema = v.object({
-    id: v.pipe(v.string(), v.uuid("Invalid media ID format")),
 });
 
 /** Renders the media's previews again from scratch. */
@@ -581,7 +573,11 @@ router.get("/:id/packaged/:streamId/:name", validate("param", PackagedParamSchem
     });
 });
 
-async function verifyMediaStreamAccess(c: Context, mediaId: string, renditionId?: string): Promise<{ ok: boolean; errorResponse: any }> {
+async function verifyMediaStreamAccess(
+    c: Context,
+    mediaId: string,
+    renditionId?: string,
+): Promise<{ ok: true; errorResponse: null } | { ok: false; errorResponse: Response }> {
     const expires = c.req.query("expires");
     const sig = c.req.query("sig");
 
@@ -610,7 +606,7 @@ async function checkMediaAccess(
     c: Context,
     mediaId: string,
     allowRecycled = false,
-): Promise<{ media: typeof Media.$inferSelect; errorResponse: null } | { media: null; errorResponse: any }> {
+): Promise<{ media: typeof Media.$inferSelect; errorResponse: null } | { media: null; errorResponse: Response }> {
     return checkMediaOwnership(c, mediaId, allowRecycled);
 }
 
@@ -618,7 +614,7 @@ async function checkMediaOwnership(
     c: Context,
     mediaId: string,
     allowRecycled: boolean,
-): Promise<{ media: typeof Media.$inferSelect; errorResponse: null } | { media: null; errorResponse: any }> {
+): Promise<{ media: typeof Media.$inferSelect; errorResponse: null } | { media: null; errorResponse: Response }> {
     const user = c.get("user");
     if (!user) {
         return {
@@ -653,8 +649,8 @@ const MediaUpdateInfoSchema = v.pipe(
     v.check((data) => Object.keys(data).length > 0, "At least one field must be provided for update"),
 );
 
-router.post("/update-info/:id", requireAuth, validate("json", MediaUpdateInfoSchema), async (c) => {
-    const id = c.req.param("id")!;
+router.post("/update-info/:id", requireAuth, validate("param", MediaIdParamSchema), validate("json", MediaUpdateInfoSchema), async (c) => {
+    const { id } = c.req.valid("param");
     const body = c.req.valid("json");
 
     const access = await checkMediaAccess(c, id);
@@ -668,17 +664,23 @@ const MediaReplaceTagsSchema = v.object({
     tags: v.array(v.string()),
 });
 
-router.post("/:id/tags/replace", requireAuth, validate("json", MediaReplaceTagsSchema), async (c) => {
-    const id = c.req.param("id")!;
-    const { tags } = c.req.valid("json");
+router.post(
+    "/:id/tags/replace",
+    requireAuth,
+    validate("param", MediaIdParamSchema),
+    validate("json", MediaReplaceTagsSchema),
+    async (c) => {
+        const { id } = c.req.valid("param");
+        const { tags } = c.req.valid("json");
 
-    const access = await checkMediaAccess(c, id);
-    if (access.errorResponse) return access.errorResponse;
-    const media = access.media!;
+        const access = await checkMediaAccess(c, id);
+        if (access.errorResponse) return access.errorResponse;
+        const media = access.media!;
 
-    const resolvedTagIds = await replaceMediaTags(id, media.library_id, tags);
-    return c.json(success(Code.SUCCESS, { tag_ids: resolvedTagIds }));
-});
+        const resolvedTagIds = await replaceMediaTags(id, media.library_id, tags);
+        return c.json(success(Code.SUCCESS, { tag_ids: resolvedTagIds }));
+    },
+);
 
 const DOWNLOAD_URL_TTL_SECONDS = 300;
 

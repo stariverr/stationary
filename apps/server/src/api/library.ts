@@ -152,18 +152,12 @@ router.post("/delete/:id", requireAuth, validate("param", LibraryIdParamSchema),
         });
         return c.json(success(Code.SUCCESS, result));
     } catch (cause) {
-        if (cause instanceof LibraryDeleteError) {
-            if (cause.kind === "NOT_FOUND") {
-                return c.json(error(Code.NOT_FOUND, cause.message), 404);
-            }
-            if (cause.kind === "NOT_EMPTY") {
-                return c.json(error(Code.LIBRARY_NOT_EMPTY, "Please empty posts and media in this library before deleting it."), 400);
-            }
-            return c.json(error(Code.INTERNAL_SERVER_ERROR, cause.message), 500);
-        }
+        if (!(cause instanceof LibraryDeleteError)) throw cause;
 
-        const message = cause instanceof Error ? cause.message : String(cause);
-        return c.json(error(Code.INTERNAL_SERVER_ERROR, message), 500);
+        if (cause.kind === "NOT_FOUND") {
+            return c.json(error(Code.NOT_FOUND, cause.message), 404);
+        }
+        return c.json(error(Code.LIBRARY_NOT_EMPTY, "Please empty posts and media in this library before deleting it."), 400);
     }
 });
 
@@ -178,15 +172,12 @@ router.post("/move-items", requireAuth, validate("json", LibraryMoveItemsBodySch
         });
         return c.json(success(Code.SUCCESS, result));
     } catch (cause) {
-        if (cause instanceof LibraryMoveError) {
-            if (cause.kind === "NOT_FOUND") {
-                return c.json(error(Code.NOT_FOUND, cause.message), 404);
-            }
-            return c.json(error(Code.INVALID_PARAMETER, cause.message), 400);
-        }
+        if (!(cause instanceof LibraryMoveError)) throw cause;
 
-        const message = cause instanceof Error ? cause.message : String(cause);
-        return c.json(error(Code.INTERNAL_SERVER_ERROR, message), 500);
+        if (cause.kind === "NOT_FOUND") {
+            return c.json(error(Code.NOT_FOUND, cause.message), 404);
+        }
+        return c.json(error(Code.INVALID_PARAMETER, cause.message), 400);
     }
 });
 

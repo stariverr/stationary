@@ -10,7 +10,7 @@ export class LibraryMoveError extends Error {
     }
 }
 
-export type LibraryDeleteErrorKind = "NOT_FOUND" | "NOT_EMPTY" | "INTERNAL";
+export type LibraryDeleteErrorKind = "NOT_FOUND" | "NOT_EMPTY";
 
 export class LibraryDeleteError extends Error {
     constructor(

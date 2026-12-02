@@ -9,7 +9,7 @@ import { requestRedescribe } from "@/features/ai/describe-pipeline";
 import { getLibraryAiStatus } from "@/features/ai/status";
 import { getLibraryAiProgress } from "@/features/ai/coverage";
 import { AiService, resetProviderLimits } from "@/features/ai/service";
-import { classifyAiError, getSafeAiErrorMessage, QueueAiError } from "@/features/ai/errors";
+import { AiConfigurationError, classifyAiError, getSafeAiErrorMessage, QueueAiError } from "@/features/ai/errors";
 import { QueueAiSchema, UpdateLibraryAiBindingsSchema } from "@/features/ai/schema";
 import {
     AiModelCategorySchema,
@@ -530,7 +530,10 @@ aiRouter.post(
                     }
                 }
             } catch (err) {
-                return c.json(error(Code.INVALID_PARAMETER, err instanceof Error ? err.message : `${role} model is invalid`), 400);
+                if (err instanceof AiConfigurationError) {
+                    return c.json(error(Code.INVALID_PARAMETER, err.message), 400);
+                }
+                throw err;
             }
         }
 

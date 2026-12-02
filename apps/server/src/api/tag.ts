@@ -1,4 +1,5 @@
 import { Context, Hono } from "hono";
+import * as v from "valibot";
 import { validate } from "@/lib/validation/validator";
 import { error, success } from "@/lib/response";
 import { Code } from "@/lib/code";
@@ -8,6 +9,10 @@ import { TagError } from "@/features/tag/errors";
 import { createTag, deleteTag, listTags, mergeTags, updateTag } from "@/features/tag/tag-service";
 
 const router = new Hono<AuthEnv>();
+
+const TagIdParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid("Invalid tag ID format")),
+});
 
 function getTagAuth(c: Context<AuthEnv>) {
     const user = c.get("user");
@@ -20,18 +25,15 @@ function getTagAuth(c: Context<AuthEnv>) {
 }
 
 function handleTagError(c: Context<AuthEnv>, cause: unknown): Response {
-    if (cause instanceof TagError) {
-        if (cause.kind === "NOT_FOUND") {
-            return c.json(error(Code.NOT_FOUND, cause.message), 404);
-        }
-        if (cause.kind === "CONFLICT") {
-            return c.json(error(Code.ALREADY_EXISTS, cause.message), 400);
-        }
-        return c.json(error(Code.INVALID_PARAMETER, cause.message), 400);
-    }
+    if (!(cause instanceof TagError)) throw cause;
 
-    const message = cause instanceof Error ? cause.message : String(cause);
-    return c.json(error(Code.INTERNAL_SERVER_ERROR, message), 500);
+    if (cause.kind === "NOT_FOUND") {
+        return c.json(error(Code.NOT_FOUND, cause.message), 404);
+    }
+    if (cause.kind === "CONFLICT") {
+        return c.json(error(Code.ALREADY_EXISTS, cause.message), 400);
+    }
+    return c.json(error(Code.INVALID_PARAMETER, cause.message), 400);
 }
 
 router.get("/list", requireAuth, validate("query", TagListQuerySchema), async (c) => {
@@ -70,14 +72,11 @@ router.post("/update", requireAuth, validate("json", TagUpdateBodySchema), async
     }
 });
 
-router.post("/delete/:id", requireAuth, async (c) => {
+router.post("/delete/:id", requireAuth, validate("param", TagIdParamSchema), async (c) => {
     const auth = getTagAuth(c);
     if (!auth) return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
 
-    const tagId = c.req.param("id");
-    if (!tagId) {
-        return c.json(error(Code.INVALID_PARAMETER, "Tag ID is required"), 400);
-    }
+    const { id: tagId } = c.req.valid("param");
 
     try {
         const result = await deleteTag(tagId, auth);

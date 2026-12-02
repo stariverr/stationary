@@ -48,21 +48,16 @@ router.get("/", validate("query", SearchQuerySchema), async (c) => {
         return c.json(error(Code.NOT_FOUND, "Library not found"), 404);
     }
 
-    try {
-        const results = await HybridSearchService.search({
-            keyword: queryParams.keyword,
-            library_id: queryParams.library_id,
-            source: queryParams.source,
-            media_type: queryParams.media_type,
-            page: queryParams.page,
-            count: queryParams.count,
-        });
+    const results = await HybridSearchService.search({
+        keyword: queryParams.keyword,
+        library_id: queryParams.library_id,
+        source: queryParams.source,
+        media_type: queryParams.media_type,
+        page: queryParams.page,
+        count: queryParams.count,
+    });
 
-        return c.json(success(Code.SUCCESS, results));
-    } catch (err: any) {
-        console.error(`[API SEARCH ERROR]`, err);
-        return c.json(error(Code.INTERNAL_SERVER_ERROR, err.message || "An unexpected error occurred during search."), 500);
-    }
+    return c.json(success(Code.SUCCESS, results));
 });
 
 export default router;

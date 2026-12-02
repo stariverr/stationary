@@ -22,7 +22,7 @@ import {
 import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, lte, exists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { containsPattern } from "@/lib/utils/like";
-import { PostService } from "@/features/post/post-service";
+import { PostService, PostServiceError } from "@/features/post/post-service";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { assertPostAccess, PostAccessError } from "@/features/post/access";
 import { buildCdnUrl } from "@/lib/utils/cdn";
@@ -171,7 +171,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
             author_avatar_path: DbFile.path,
         })
         .from(Post)
-        .leftJoin(Author, eq(Post.author_id, Author.id))
+        .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
         .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(and(activePostFilter, ...where))
         .orderBy(orderByExpr)
@@ -349,8 +349,13 @@ router.get("/authors", requireAuth, validate("query", PostAuthorsQuerySchema), a
     return c.json(success(Code.SUCCESS, result));
 });
 
-const PostDetailRequestPathParamSchema = v.object({
-    id: v.pipe(v.string(), v.uuid()),
+const PostIdParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid("Invalid post ID format")),
+});
+
+const PostMediaRemoveParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid("Invalid post ID format")),
+    mediaId: v.pipe(v.string(), v.uuid("Invalid media ID format")),
 });
 
 export const PostDetailResponseBodySchema = v.object({
@@ -374,7 +379,7 @@ export const PostDetailResponseBodySchema = v.object({
     error_kind: v.nullable(v.enum(SourceErrorKind)),
 });
 
-router.get("/detail/:id", requireAuth, validate("param", PostDetailRequestPathParamSchema), async (c) => {
+router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
     const id = c.req.valid("param").id;
     const access = await checkPostAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
@@ -387,7 +392,7 @@ router.get("/detail/:id", requireAuth, validate("param", PostDetailRequestPathPa
             author_avatar_path: authorAvatarFile.path,
         })
         .from(Post)
-        .leftJoin(Author, eq(Post.author_id, Author.id))
+        .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
         .leftJoin(authorAvatarFile, and(eq(Author.avatar_file_id, authorAvatarFile.id), eq(authorAvatarFile.status, FileStatus.ACTIVE)))
         .where(eq(Post.id, id))
         .limit(1);
@@ -447,76 +452,63 @@ const PostMediaListQuerySchema = v.object({
     type: v.optional(v.picklist([MediaType.IMAGE, MediaType.VIDEO, MediaType.LIVE_PHOTO, MediaType.AUDIO, MediaType.PDF])),
 });
 
-const PostMediaListParamSchema = v.object({
-    id: v.pipe(v.string(), v.uuid()),
+// Detail route for media under a post
+router.get("/:id/media", requireAuth, validate("param", PostIdParamSchema), validate("query", PostMediaListQuerySchema), async (c) => {
+    const postId = c.req.valid("param").id;
+    const { page, limit, keyword, type } = c.req.valid("query");
+
+    const access = await checkPostAccess(c, postId, true);
+    if (access.errorResponse) return access.errorResponse;
+    const post = access.post!;
+
+    const conditions: SQL[] = [eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)];
+
+    if (post.recycle_time !== null) {
+        conditions.push(or(isNull(Media.recycle_time), eq(Media.recycle_time, post.recycle_time))!);
+    } else {
+        conditions.push(isNull(Media.recycle_time));
+    }
+
+    if (type) {
+        conditions.push(eq(Media.type, type));
+    }
+    if (keyword) {
+        conditions.push(ilike(Media.title, containsPattern(keyword)));
+    }
+
+    const totalResult = await db
+        .select({ count: count() })
+        .from(Media)
+        .where(and(...conditions));
+    const total = totalResult[0].count;
+
+    const offset = (page - 1) * limit;
+
+    const finalRows = await db
+        .select()
+        .from(Media)
+        .where(and(...conditions))
+        .orderBy(asc(Media.sort_order), asc(Media.id))
+        .limit(limit)
+        .offset(offset);
+
+    const totalPages = Math.ceil(total / limit);
+
+    const mediaList = await MediaService.getDetails(finalRows, offset);
+
+    return c.json(
+        success(Code.SUCCESS, {
+            list: mediaList,
+            page,
+            limit,
+            total,
+            total_pages: totalPages,
+        }),
+    );
 });
 
-// Detail route for media under a post
-router.get(
-    "/:id/media",
-    requireAuth,
-    validate("param", PostMediaListParamSchema),
-    validate("query", PostMediaListQuerySchema),
-    async (c) => {
-        const postId = c.req.valid("param").id;
-        const { page, limit, keyword, type } = c.req.valid("query");
-
-        const access = await checkPostAccess(c, postId, true);
-        if (access.errorResponse) return access.errorResponse;
-        const post = access.post!;
-
-        const conditions: SQL[] = [eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)];
-
-        if (post.recycle_time !== null) {
-            conditions.push(or(isNull(Media.recycle_time), eq(Media.recycle_time, post.recycle_time))!);
-        } else {
-            conditions.push(isNull(Media.recycle_time));
-        }
-
-        if (type) {
-            conditions.push(eq(Media.type, type));
-        }
-        if (keyword) {
-            conditions.push(ilike(Media.title, containsPattern(keyword)));
-        }
-
-        const totalResult = await db
-            .select({ count: count() })
-            .from(Media)
-            .where(and(...conditions));
-        const total = totalResult[0].count;
-
-        const offset = (page - 1) * limit;
-
-        const finalRows = await db
-            .select()
-            .from(Media)
-            .where(and(...conditions))
-            .orderBy(asc(Media.sort_order), asc(Media.id))
-            .limit(limit)
-            .offset(offset);
-
-        const totalPages = Math.ceil(total / limit);
-
-        const mediaList = await MediaService.getDetails(finalRows, offset);
-
-        return c.json(
-            success(Code.SUCCESS, {
-                list: mediaList,
-                page,
-                limit,
-                total,
-                total_pages: totalPages,
-            }),
-        );
-    },
-);
-
-router.post("/trash/:id", requireAuth, async (c) => {
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "post id is required"), 400);
-    }
+router.post("/trash/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
 
     const access = await checkPostAccess(c, id);
     if (access.errorResponse) return access.errorResponse;
@@ -529,11 +521,8 @@ router.post("/trash/:id", requireAuth, async (c) => {
     return c.json(success(Code.SUCCESS, result));
 });
 
-router.post("/restore/:id", requireAuth, async (c) => {
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "post id is required"), 400);
-    }
+router.post("/restore/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
 
     const access = await checkPostAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
@@ -546,11 +535,8 @@ router.post("/restore/:id", requireAuth, async (c) => {
     return c.json(success(Code.SUCCESS, result));
 });
 
-router.post("/delete/:id", requireAuth, async (c) => {
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "post id is required"), 400);
-    }
+router.post("/delete/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
 
     const access = await checkPostAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
@@ -570,7 +556,7 @@ async function checkPostAccess(
     c: Context<AuthEnv>,
     postId: string,
     allowRecycled = false,
-): Promise<{ post: typeof Post.$inferSelect; errorResponse: null } | { post: null; errorResponse: any }> {
+): Promise<{ post: typeof Post.$inferSelect; errorResponse: null } | { post: null; errorResponse: Response }> {
     const user = c.get("user");
     if (!user) {
         return {
@@ -606,88 +592,107 @@ const PostUpdateInfoSchema = v.pipe(
     v.check((data) => Object.keys(data).length > 0, "At least one field must be provided for update"),
 );
 
-router.post("/update-info/:id", requireAuth, validate("json", PostUpdateInfoSchema), async (c) => {
-    const id = c.req.param("id")!;
+function handlePostServiceError(c: Context<AuthEnv>, cause: unknown): Response {
+    if (!(cause instanceof PostServiceError)) throw cause;
+
+    if (cause.kind === "NOT_FOUND") {
+        return c.json(error(Code.NOT_FOUND, cause.message), 404);
+    }
+    return c.json(error(Code.INVALID_PARAMETER, cause.message), 400);
+}
+
+router.post("/update-info/:id", requireAuth, validate("param", PostIdParamSchema), validate("json", PostUpdateInfoSchema), async (c) => {
+    const { id } = c.req.valid("param");
     const body = c.req.valid("json");
 
     const access = await checkPostAccess(c, id);
     if (access.errorResponse) return access.errorResponse;
 
-    const updated = await PostService.updateInfo(id, body);
-    return c.json(success(Code.SUCCESS, updated));
+    try {
+        const updated = await PostService.updateInfo(id, body);
+        return c.json(success(Code.SUCCESS, updated));
+    } catch (cause) {
+        return handlePostServiceError(c, cause);
+    }
 });
 
 const PostReplaceTagsSchema = v.object({
     tag_ids: v.array(v.pipe(v.string(), v.uuid())),
 });
 
-router.post("/:id/tags/replace", requireAuth, validate("json", PostReplaceTagsSchema), async (c) => {
-    const id = c.req.param("id")!;
+router.post("/:id/tags/replace", requireAuth, validate("param", PostIdParamSchema), validate("json", PostReplaceTagsSchema), async (c) => {
+    const { id } = c.req.valid("param");
     const { tag_ids } = c.req.valid("json");
 
     const access = await checkPostAccess(c, id);
     if (!access.post || access.errorResponse) return access.errorResponse;
     const post = access.post;
 
-    const resolvedTagIds = await PostService.replaceTags(id, post.library_id, tag_ids);
-    return c.json(success(Code.SUCCESS, { tag_ids: resolvedTagIds }));
+    try {
+        const resolvedTagIds = await PostService.replaceTags(id, post.library_id, tag_ids);
+        return c.json(success(Code.SUCCESS, { tag_ids: resolvedTagIds }));
+    } catch (cause) {
+        return handlePostServiceError(c, cause);
+    }
 });
 
 const PostAttachMediaSchema = v.object({
     media_ids: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1, "media_ids must contain at least one ID")),
 });
 
-router.post("/:id/bind_media", requireAuth, validate("json", PostAttachMediaSchema), async (c) => {
-    const id = c.req.param("id")!;
+router.post("/:id/bind_media", requireAuth, validate("param", PostIdParamSchema), validate("json", PostAttachMediaSchema), async (c) => {
+    const { id } = c.req.valid("param");
     const { media_ids } = c.req.valid("json");
 
     const access = await checkPostAccess(c, id);
     if (access.errorResponse) return access.errorResponse;
     const post = access.post!;
 
-    const result = await PostService.bindMedia(id, post.library_id, media_ids);
-
-    if ("error" in result) {
-        return c.json(error(Code.INVALID_PARAMETER, result.error || "Attach failed"), 400);
+    try {
+        const result = await PostService.bindMedia(id, post.library_id, media_ids);
+        return c.json(success(Code.SUCCESS, result));
+    } catch (cause) {
+        return handlePostServiceError(c, cause);
     }
-
-    return c.json(success(Code.SUCCESS, result));
 });
 
 const PostReorderMediaSchema = v.object({
     media_ids: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1, "media_ids must contain at least one ID")),
 });
 
-router.post("/:id/media/reorder", requireAuth, validate("json", PostReorderMediaSchema), async (c) => {
-    const id = c.req.param("id")!;
-    const { media_ids } = c.req.valid("json");
+router.post(
+    "/:id/media/reorder",
+    requireAuth,
+    validate("param", PostIdParamSchema),
+    validate("json", PostReorderMediaSchema),
+    async (c) => {
+        const { id } = c.req.valid("param");
+        const { media_ids } = c.req.valid("json");
+
+        const access = await checkPostAccess(c, id);
+        if (access.errorResponse) return access.errorResponse;
+
+        try {
+            const result = await PostService.reorderMedia(id, media_ids);
+            return c.json(success(Code.SUCCESS, result));
+        } catch (cause) {
+            return handlePostServiceError(c, cause);
+        }
+    },
+);
+
+router.post("/:id/media/:mediaId/remove", requireAuth, validate("param", PostMediaRemoveParamSchema), async (c) => {
+    const { id, mediaId } = c.req.valid("param");
 
     const access = await checkPostAccess(c, id);
     if (access.errorResponse) return access.errorResponse;
 
-    const result = await PostService.reorderMedia(id, media_ids);
-
-    if ("error" in result) {
-        return c.json(error(Code.INVALID_PARAMETER, result.error || "Reorder failed"), 400);
+    try {
+        const result = await PostService.unbindMedia(id, mediaId);
+        return c.json(success(Code.SUCCESS, result));
+    } catch (cause) {
+        return handlePostServiceError(c, cause);
     }
-
-    return c.json(success(Code.SUCCESS, result));
-});
-
-router.post("/:id/media/:mediaId/remove", requireAuth, async (c) => {
-    const id = c.req.param("id")!;
-    const mediaId = c.req.param("mediaId")!;
-
-    const access = await checkPostAccess(c, id);
-    if (access.errorResponse) return access.errorResponse;
-
-    const result = await PostService.unbindMedia(id, mediaId);
-
-    if ("error" in result) {
-        return c.json(error(Code.INVALID_PARAMETER, result.error || "Remove failed"), 400);
-    }
-
-    return c.json(success(Code.SUCCESS, result));
 });
 
 router.post("/create", requireAuth, validate("json", CreatePostSchema), async (c) => {

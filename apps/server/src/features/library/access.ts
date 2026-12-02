@@ -44,7 +44,7 @@ export async function findOwnedLibrary(libraryId: string, auth: LibraryAuth) {
     return library ?? null;
 }
 
-/** Whether every id names a post or media item in a library the caller can reach. */
+/** Whether every id names an active post or media item in a library the caller can reach. */
 export async function canReachItems(postIds: string[], mediaIds: string[], auth: LibraryAuth) {
     const uniquePostIds = Array.from(new Set(postIds));
     const uniqueMediaIds = Array.from(new Set(mediaIds));
@@ -55,14 +55,14 @@ export async function canReachItems(postIds: string[], mediaIds: string[], auth:
                   .select({ id: Post.id })
                   .from(Post)
                   .innerJoin(Library, eq(Library.id, Post.library_id))
-                  .where(and(inArray(Post.id, uniquePostIds), reachableLibraryFilter(auth)))
+                  .where(and(inArray(Post.id, uniquePostIds), eq(Post.delete_status, DeleteStatus.ACTIVE), reachableLibraryFilter(auth)))
             : [],
         uniqueMediaIds.length > 0
             ? db
                   .select({ id: Media.id })
                   .from(Media)
                   .innerJoin(Library, eq(Library.id, Media.library_id))
-                  .where(and(inArray(Media.id, uniqueMediaIds), reachableLibraryFilter(auth)))
+                  .where(and(inArray(Media.id, uniqueMediaIds), eq(Media.delete_status, DeleteStatus.ACTIVE), reachableLibraryFilter(auth)))
             : [],
     ]);
 

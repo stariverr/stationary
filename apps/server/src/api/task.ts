@@ -76,9 +76,7 @@ taskApp.post("/retry-sync", requireAuth, validate("json", RetrySyncSchema), asyn
         if (cause instanceof RetrySyncError) {
             return c.json(error(Code.NOT_FOUND, cause.message), 404);
         }
-
-        const message = cause instanceof Error ? cause.message : String(cause);
-        return c.json(error(Code.INTERNAL_SERVER_ERROR, message), 500);
+        throw cause;
     }
 });
 

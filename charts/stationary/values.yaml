@@ -13,7 +13,6 @@ config:
     NUXT_PUBLIC_API_BASE_URL: /api
     NUXT_PUBLIC_CDN_BASE_URL: /api
     S3_REGION: auto
-    STORAGE_IS_PUBLIC: "false"
     # Private, loopback, link-local, CGNAT, and cloud metadata CIDRs are blocked by default when fetching
     # user-provided URLs (media imports and AI provider endpoints; S3, PostgreSQL, and Redis are unaffected).
     # List comma-separated CIDRs to allow specific internal endpoints (e.g. "10.42.0.0/16,192.168.1.0/24").

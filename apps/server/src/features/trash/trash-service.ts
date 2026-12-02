@@ -125,7 +125,7 @@ export class TrashService {
                     author_avatar_path: DbFile.path,
                 })
                 .from(Post)
-                .leftJoin(Author, eq(Post.author_id, Author.id))
+                .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
                 .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
                 .where(and(...postConditions))
                 .orderBy(orderExpr)
@@ -236,7 +236,7 @@ export class TrashService {
                           author_avatar_path: DbFile.path,
                       })
                       .from(Post)
-                      .leftJoin(Author, eq(Post.author_id, Author.id))
+                      .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
                       .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
                       .where(inArray(Post.id, postIds))
                 : Promise.resolve([]),

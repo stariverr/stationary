@@ -13,36 +13,39 @@ const optionalNonEmpty = v.pipe(
     v.transform((value) => value || undefined),
 );
 
+function integerEnv(name: string, defaultValue: string, min: number, max?: number) {
+    const base = v.pipe(
+        v.string(),
+        v.trim(),
+        v.nonEmpty(`${name} must be an integer`),
+        v.transform(Number),
+        v.integer(`${name} must be an integer`),
+        v.minValue(min, `${name} must be at least ${min}`),
+    );
+    if (max === undefined) {
+        return v.optional(base, defaultValue);
+    }
+    return v.optional(v.pipe(base, v.maxValue(max, `${name} must be at most ${max}`)), defaultValue);
+}
+
 const envSchema = v.object({
     SERVER_ENV: v.optional(v.picklist(["development", "production", "test"]), "development"),
     /** Controls whether the HTTP server process also runs the background queue worker (`all`) or HTTP only (`api`). */
     SERVER_ROLE: v.optional(v.picklist(["all", "api"]), "all"),
     /** Port the HTTP server listens on */
-    PORT: v.pipe(
-        v.optional(v.string(), "9400"),
-        v.transform((v) => parseInt(v, 10)),
-    ),
+    PORT: integerEnv("PORT", "9400", 1, 65535),
 
     /** PostgreSQL URL */
     DB_URL: v.string(),
 
     /** DB Connection Pool Max Connections */
-    DB_POOL_MAX: v.pipe(
-        v.optional(v.string(), "10"),
-        v.transform((v) => parseInt(v, 10)),
-    ),
+    DB_POOL_MAX: integerEnv("DB_POOL_MAX", "10", 1),
 
     /** DB Connection Pool Idle Timeout (ms) */
-    DB_IDLE_TIMEOUT_MS: v.pipe(
-        v.optional(v.string(), "15000"),
-        v.transform((v) => parseInt(v, 10)),
-    ),
+    DB_IDLE_TIMEOUT_MS: integerEnv("DB_IDLE_TIMEOUT_MS", "15000", 0),
 
     /** Longest a single statement may run (ms); 0 leaves it to the server, for a one-off script that needs longer. */
-    DB_STATEMENT_TIMEOUT_MS: v.pipe(
-        v.optional(v.string(), "120000"),
-        v.transform((v) => parseInt(v, 10)),
-    ),
+    DB_STATEMENT_TIMEOUT_MS: integerEnv("DB_STATEMENT_TIMEOUT_MS", "120000", 0),
 
     /** Redis URL */
     REDIS_URL: v.optional(v.string(), "redis://localhost:6379"),
@@ -91,11 +94,6 @@ const envSchema = v.object({
         ),
     ),
 
-    /** TikHub API Base URL */
-    TIKHUB_API_BASE_URL: v.optional(v.string()),
-    /** TikHub API Key */
-    TIKHUB_API_KEY: v.optional(v.string()),
-
     S3_ENDPOINT: v.string(),
     S3_ACCESS_KEY_ID: v.string(),
     S3_SECRET_ACCESS_KEY: v.string(),
@@ -103,15 +101,6 @@ const envSchema = v.object({
     S3_BUCKET: v.pipe(v.string(), v.nonEmpty("S3_BUCKET is required")),
 
     CDN_BASE_URL: v.string(),
-    STORAGE_IS_PUBLIC: v.pipe(
-        v.optional(v.string(), "false"),
-        v.transform((v) => v === "true"),
-    ),
-
-    POST_UPDATE_THRESHOLD_HOURS: v.pipe(
-        v.optional(v.string(), "24"),
-        v.transform((v) => parseInt(v, 10)),
-    ),
 
     /**
      * Comma-separated IPv4/IPv6 CIDR blocks allowed in addition to public destinations when the server
@@ -134,8 +123,21 @@ const envSchema = v.object({
     ),
 });
 
-export const env = v.parse(envSchema, process.env);
-
-if (env.SERVER_ENV === "production" && env.TURNSTILE_ENABLED && !env.TURNSTILE_SECRET_KEY) {
-    throw new Error("TURNSTILE_SECRET_KEY is required in production; set TURNSTILE_ENABLED=false to run without the captcha");
+export function parseEnv(source: Record<string, string | undefined> = process.env) {
+    const parsed = v.safeParse(envSchema, source);
+    if (!parsed.success) {
+        const details = parsed.issues
+            .map((issue) => {
+                const key = issue.path?.map((segment) => String(segment.key)).join(".") || "env";
+                return `${key}: ${issue.message}`;
+            })
+            .join("; ");
+        throw new Error(`Invalid environment configuration: ${details}`);
+    }
+    if (parsed.output.SERVER_ENV === "production" && parsed.output.TURNSTILE_ENABLED && !parsed.output.TURNSTILE_SECRET_KEY) {
+        throw new Error("TURNSTILE_SECRET_KEY is required in production; set TURNSTILE_ENABLED=false to run without the captcha");
+    }
+    return parsed.output;
 }
+
+export const env = parseEnv();

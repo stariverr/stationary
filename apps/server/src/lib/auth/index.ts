@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin, type HookEndpointContext } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, emailOTP, captcha } from "better-auth/plugins";
 import { createAuthMiddleware, getIP } from "better-auth/api";
@@ -33,12 +33,12 @@ export function isSocialProviderConfigured(provider: string): boolean {
 
 export const configuredSocialProviders = Object.keys(socialProviders);
 
-const emailRateLimitPlugin = () => ({
+const emailRateLimitPlugin = (): BetterAuthPlugin => ({
     id: "email-rate-limit",
     hooks: {
         before: [
             {
-                matcher(context: any) {
+                matcher(context: HookEndpointContext) {
                     return context.path === "/email-otp/send-verification-otp" || context.path === "/email-otp/request-password-reset";
                 },
                 handler: createAuthMiddleware(async (ctx) => {
@@ -53,7 +53,7 @@ const emailRateLimitPlugin = () => ({
     },
 });
 
-export const auth: ReturnType<typeof betterAuth<any>> = betterAuth({
+export const auth: ReturnType<typeof betterAuth<BetterAuthOptions>> = betterAuth<BetterAuthOptions>({
     secret: env.AUTH_SECRET,
     database: drizzleAdapter(db, {
         provider: "pg",

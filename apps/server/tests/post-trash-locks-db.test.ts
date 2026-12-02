@@ -5,7 +5,7 @@ import { DeleteStatus, JobQueue, Library, Media, MediaType, Post } from "@/db/sc
 import { deleteMedia, restoreMedia } from "@/features/media/lifecycle";
 import { createPost } from "@/features/post/create-post";
 import { restorePost, trashPost } from "@/features/post/lifecycle";
-import { PostService } from "@/features/post/post-service";
+import { PostService, PostServiceError } from "@/features/post/post-service";
 import { TrashService } from "@/features/trash/trash-service";
 import { db } from "@/global/db";
 
@@ -147,12 +147,14 @@ describe("binding media", () => {
         const second = await postWith(0);
         const mediaId = await independentMedia();
 
-        const results = await Promise.all([
+        const results = await Promise.allSettled([
             PostService.bindMedia(first.postId, libraryId, [mediaId]),
             PostService.bindMedia(second.postId, libraryId, [mediaId]),
         ]);
-        expect(results.filter((result) => "success" in result)).toHaveLength(1);
-        expect(results.filter((result) => "error" in result)).toHaveLength(1);
+        expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+        const rejected = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
+        expect(rejected).toHaveLength(1);
+        expect(rejected[0]!.reason).toBeInstanceOf(PostServiceError);
 
         const [media] = await db.select({ post_id: Media.post_id }).from(Media).where(eq(Media.id, mediaId));
         const winner = media!.post_id === first.postId ? first.postId : second.postId;

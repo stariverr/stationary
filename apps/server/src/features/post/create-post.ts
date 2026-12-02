@@ -4,7 +4,7 @@ import { DeleteStatus, DraftFile, DraftFileStatus, File as DbFile, Media, Post, 
 import { findOwnedLibrary, lockActiveLibraryForWrite, type LibraryAuth } from "@/features/library/access";
 import { LibraryNotFoundError } from "@/features/library/errors";
 import { db } from "@/global/db";
-import { replacePostTagsTx } from "./post-service";
+import { PostServiceError, replacePostTagsTx } from "./post-service";
 import { DraftFileUnavailableError } from "@/features/import/draft-file";
 import { refreshPostSyncStatus } from "@/features/media/composition";
 import { markMediaMetaChanged } from "@/features/media/meta-changes";
@@ -134,6 +134,9 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
     } catch (error) {
         if (error instanceof LibraryNotFoundError) {
             throw new CreatePostError("NOT_FOUND", error.message);
+        }
+        if (error instanceof PostServiceError) {
+            throw new CreatePostError(error.kind, error.message);
         }
         if (error instanceof DraftFileUnavailableError) {
             throw new CreatePostError("CONFLICT", error.message);

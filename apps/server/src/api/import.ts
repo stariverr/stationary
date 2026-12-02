@@ -1,4 +1,5 @@
 import { Context, Hono } from "hono";
+import * as v from "valibot";
 import { validate } from "@/lib/validation/validator";
 import { success, error } from "@/lib/response";
 import { Code } from "@/lib/code";
@@ -9,6 +10,14 @@ import { commitMedia } from "@/features/import/commit-media";
 import { ImportError } from "@/features/import/errors";
 
 const router = new Hono<AuthEnv>();
+
+const DraftFileIdParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid("Invalid draft file ID format")),
+});
+
+const DraftFilesQuerySchema = v.object({
+    library_id: v.pipe(v.string(), v.uuid("Invalid library ID format")),
+});
 
 function getImportAuth(c: Context<AuthEnv>) {
     const user = c.get("user");
@@ -56,14 +65,11 @@ router.post("/draft/confirm", requireAuth, validate("json", ConfirmDraftSchema),
     }
 });
 
-router.get("/draft/files", requireAuth, async (c) => {
+router.get("/draft/files", requireAuth, validate("query", DraftFilesQuerySchema), async (c) => {
     const auth = getImportAuth(c);
     if (!auth) return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
 
-    const libraryId = c.req.query("library_id");
-    if (!libraryId) {
-        return c.json(error(Code.INVALID_PARAMETER, "library_id is required"), 400);
-    }
+    const { library_id: libraryId } = c.req.valid("query");
 
     try {
         const result = await listDraftFiles(libraryId, auth);
@@ -73,14 +79,11 @@ router.get("/draft/files", requireAuth, async (c) => {
     }
 });
 
-router.post("/draft/files/:id/delete", requireAuth, async (c) => {
+router.post("/draft/files/:id/delete", requireAuth, validate("param", DraftFileIdParamSchema), async (c) => {
     const auth = getImportAuth(c);
     if (!auth) return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
 
-    const draftFileId = c.req.param("id");
-    if (!draftFileId) {
-        return c.json(error(Code.INVALID_PARAMETER, "ID is required"), 400);
-    }
+    const { id: draftFileId } = c.req.valid("param");
 
     try {
         const result = await deleteDraftFile(draftFileId, auth);

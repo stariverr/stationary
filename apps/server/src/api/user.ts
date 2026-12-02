@@ -89,16 +89,17 @@ router.get("/tokens", async (c) => {
     return c.json(success(Code.SUCCESS, list));
 });
 
+const TokenIdParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid("Invalid token ID format")),
+});
+
 // Revoke an API token
-router.delete("/tokens/:id", async (c) => {
+router.delete("/tokens/:id", validate("param", TokenIdParamSchema), async (c) => {
     const user = c.get("user");
     if (!user) {
         return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
     }
-    const id = c.req.param("id");
-    if (!id) {
-        return c.json(error(Code.INVALID_PARAMETER, "Token ID is required"), 400);
-    }
+    const { id } = c.req.valid("param");
 
     const revoked = await ApiTokenService.revokeToken(id, user.id);
     if (!revoked) {

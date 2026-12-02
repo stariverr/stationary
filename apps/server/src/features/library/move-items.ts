@@ -5,21 +5,16 @@ import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { relocate } from "@/infra/queue/store";
-import { lockActiveLibraryForWrite } from "./access";
+import { lockActiveLibraryForWrite, type LibraryAuth } from "./access";
 import { LibraryMoveError, LibraryNotFoundError } from "./errors";
 import type { LibraryMoveItemsInput } from "./schema";
-
-export type LibraryMoveAuth = {
-    ownerId: string;
-    scopedLibraryId?: string | null;
-};
 
 export const uniqueIds = (ids: string[]) => Array.from(new Set(ids));
 
 export const getAttachedMediaIds = (media: Pick<typeof Media.$inferSelect, "id" | "post_id">[]) =>
     media.filter((item) => item.post_id !== null).map((item) => item.id);
 
-export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: LibraryMoveAuth) {
+export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: LibraryAuth) {
     const [targetLibrary] = await db
         .select({ id: Library.id })
         .from(Library)

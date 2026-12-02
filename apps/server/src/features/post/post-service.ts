@@ -6,6 +6,18 @@ import { markMediaMetaChanged, markPostMetaChanged } from "@/features/media/meta
 import { renumberPostMedia } from "@/features/media/sort-order";
 import { changedFields, withValues } from "@/features/media/ownership";
 
+export type PostServiceErrorKind = "NOT_FOUND" | "INVALID_PARAMETER";
+
+export class PostServiceError extends Error {
+    constructor(
+        public readonly kind: PostServiceErrorKind,
+        message: string,
+    ) {
+        super(message);
+        this.name = "PostServiceError";
+    }
+}
+
 /**
  * Transactional helper to replace post tags.
  * Computes a diff of existing vs new tags to minimize database operations,
@@ -23,7 +35,7 @@ export async function replacePostTagsTx(tx: Transaction, postId: string, library
         .where(eq(Post.id, postId))
         .limit(1);
     if (!post || post.delete_status !== DeleteStatus.ACTIVE || post.library_id !== libraryId) {
-        throw new Error("Post does not belong to the supplied active library");
+        throw new PostServiceError("INVALID_PARAMETER", "Post does not belong to the supplied active library");
     }
 
     const newIds = new Set(tagIds);
@@ -33,7 +45,7 @@ export async function replacePostTagsTx(tx: Transaction, postId: string, library
             .from(Tag)
             .where(and(eq(Tag.library_id, libraryId), inArray(Tag.id, [...newIds])));
         if (validTags.length !== newIds.size) {
-            throw new Error("One or more tags do not belong to the post library");
+            throw new PostServiceError("INVALID_PARAMETER", "One or more tags do not belong to the post library");
         }
     }
 
@@ -94,7 +106,9 @@ export const PostService = {
         return db.transaction(async (tx) => {
             const active = and(eq(Post.id, id), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time));
             const [current] = await tx.select().from(Post).where(active).for("update");
-            if (!current) return undefined;
+            if (!current) {
+                throw new PostServiceError("NOT_FOUND", "Post not found or is in recycle bin");
+            }
             // What the edit changes is the user's from now on: imports leave it (docs/failure_handling.zh-Hans.md, 8.2).
             const edited = changedFields(current, fields, POST_EDITABLE_FIELDS);
             const [updated] = await tx
@@ -158,7 +172,7 @@ export const PostService = {
                     ),
                 )
                 .limit(1);
-            if (!post) return { error: "Post not found or does not belong to the library" };
+            if (!post) throw new PostServiceError("NOT_FOUND", "Post not found or does not belong to the library");
 
             // Deduplicate input media IDs to avoid redundant processing
             const uniqueMediaIds = Array.from(new Set(mediaIds));
@@ -190,13 +204,16 @@ export const PostService = {
 
             // Validate that all requested media items were found
             if (targetMedias.length !== uniqueMediaIds.length) {
-                return { error: "Some media items do not exist or are in the recycle bin" };
+                throw new PostServiceError("INVALID_PARAMETER", "Some media items do not exist or are in the recycle bin");
             }
 
             // Ensure access control rules and single-association rules are respected
             for (const media of targetMedias) {
                 if (media.post_id !== null && media.post_id !== postId) {
-                    return { error: `Media item ${media.id} is not isolated media, please unattach it from other post` };
+                    throw new PostServiceError(
+                        "INVALID_PARAMETER",
+                        `Media item ${media.id} is not isolated media, please unattach it from other post`,
+                    );
                 }
             }
 
@@ -275,7 +292,7 @@ export const PostService = {
                 .where(and(eq(Post.id, postId), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)));
 
             if (!post) {
-                return { error: "Post not found or is in recycle bin" };
+                throw new PostServiceError("NOT_FOUND", "Post not found or is in recycle bin");
             }
 
             const uniqueMediaIds = Array.from(new Set(mediaIds));
@@ -290,13 +307,13 @@ export const PostService = {
 
             // Verify that the count matches
             if (uniqueMediaIds.length !== currentActiveMedias.length) {
-                return { error: "Provided media list length does not match active post media list length" };
+                throw new PostServiceError("INVALID_PARAMETER", "Provided media list length does not match active post media list length");
             }
 
             // Verify that all provided media IDs belong to this post
             for (const mediaId of uniqueMediaIds) {
                 if (!activeIdsSet.has(mediaId)) {
-                    return { error: `Media item ${mediaId} is not active or does not belong to this post` };
+                    throw new PostServiceError("INVALID_PARAMETER", `Media item ${mediaId} is not active or does not belong to this post`);
                 }
             }
 
@@ -324,7 +341,7 @@ export const PostService = {
                 .where(and(eq(Post.id, postId), eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time)));
 
             if (!post) {
-                return { error: "Post not found or is in recycle bin" };
+                throw new PostServiceError("NOT_FOUND", "Post not found or is in recycle bin");
             }
 
             // Fetch target media item details
@@ -342,11 +359,11 @@ export const PostService = {
 
             const media = mediaRows[0];
             if (!media || media.delete_status !== DeleteStatus.ACTIVE || media.recycle_time !== null) {
-                return { error: "Media item not found or is in recycle bin" };
+                throw new PostServiceError("INVALID_PARAMETER", "Media item not found or is in recycle bin");
             }
 
             if (media.post_id !== postId) {
-                return { error: "Media item is not associated with this post" };
+                throw new PostServiceError("INVALID_PARAMETER", "Media item is not associated with this post");
             }
 
             // Reset post association and sort order
