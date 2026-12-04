@@ -172,6 +172,7 @@ Detailed specifications and architectural guides are available in the [`docs/`](
 - 📐 **[System Design & Database Specification](./docs/system_design.md)** - Data models, relational schemas, deletion policies, and the background job queue.
 - ⚙️ **[Background Job Queue](./docs/job_queue.zh-Hans.md)** (Chinese) - Design, tradeoffs, what is not built yet, and how to add a pipeline.
 - 🔌 **[Metadata Sync & API Contracts](./docs/external_api.contract.md)** - Integration client schemas, `external_id` deduplication rules, and sync payloads.
+- 🧩 **[Content Model](./docs/content_model.zh-Hans.md)** (Chinese) - References between posts, X threads and Zhihu Q&A, partial imports, ratings and comments, collections, system and source tags, members and visitors, private items, and signed file access.
 - 🔄 **[Metadata Ingestion Pipeline](./docs/save_metadata_flow.md)** - Execution flow of `saveMetadata`, change detection, and S3 soft-delete lifecycle.
 - 🔍 **[Multi-Space Hybrid Search Spec](./docs/ai_hybrid_search.md)** - Vector space segregation, pgvector HNSW indexing, and RRF rank fusion.
 - ⚖️ **[Architectural Trade-offs](./docs/trade-offs.md)** - Design rationale behind the media model and original-first playback.

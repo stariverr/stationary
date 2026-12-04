@@ -59,7 +59,7 @@ Sharing alone is not enough for teams because it cannot answer:
 
 ## 5. Library Visibility (planned, deferred)
 
-> ⏸️ **Deferred** (decided 2026-11-25): the direction is set, nothing is built yet; to be reworked later.
+> ⏸️ **Deferred** (decided 2026-11-25): the direction is set, nothing is built yet, and there is no plan to build it soon; it may never be built.
 
 A library will be able to choose who can see it, at one of three levels:
 
@@ -69,8 +69,11 @@ A library will be able to choose who can see it, at one of three levels:
 
 Every library is at the third level today: only the owner and the people granted access can reach it.
 
+Visibility only decides whether a visitor can enter a library, the first of two checks. Which items stay hidden from visitors (`is_private`) is defined in [content_model.zh-Hans.md](./content_model.zh-Hans.md) §6 (Chinese). The owner and the users and groups in the access tables are the library's **members** and see everything, whatever the visibility.
+
 What stays fixed until then:
 
 - The web app keeps SSR and does not become a static SPA: public library pages must be indexable by search engines, and shared links must render previews.
 - The four access tables stay as they are; the third level uses them directly.
 - Visibility only decides who can **see** a library; editing, deleting and other actions still follow the roles in the access tables.
+- Visibility is a three-value enum. The `library.is_public` column is unused today and goes away then.

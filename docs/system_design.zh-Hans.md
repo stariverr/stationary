@@ -50,6 +50,7 @@ erDiagram
 - **Author (作者)**：跨平台唯一（通过 `library_id` + `platform` + `eid` 联合唯一）。保存多平台博主的昵称、签名、平台及头像文件引用（`avatar_file_id`）。
 - **Post (帖子/文章)**：属于某一个 `Library`（媒体库）。是内容的逻辑载体，记录源站的 `eid`、标题、描述、标签及原始发布时间 (`published_time`)。
 - **Media**：属于某个 `Post`，或作为独立媒体（`post_id` 为 null）。包含稳定外部身份 `eid`、排序、标题、描述、媒体类型（IMAGE、VIDEO、LIVE_PHOTO、AUDIO、PDF）和发布时间。还保存从原件探测出的显示尺寸和时长。Media 不保存文件 URL，文件通过 2.2 节的资产表获取。
+- **Post 之间的关系**：引用、回复、借用媒体、知乎问答，以及只在其他 Post 里显示的 context Post，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md)。
 
 ### 2.2 资产与物理存储层（File 与媒体资产表）
 

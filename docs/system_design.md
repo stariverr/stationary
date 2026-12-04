@@ -50,6 +50,7 @@ erDiagram
 - **Author**: Platform-wide unique profile (using the compound index of `library_id` + `platform` + `eid`). Stores nickname, signature, platform, and a reference to their avatar file (`avatar_file_id`).
 - **Post**: Belongs to a specific `Library`. Functions as the container for posts synced from social sites, keeping records of platform `eid`, titles, description, tags, and original publishing date (`published_time`).
 - **Media**: Belongs to a specific `Post` or floats as an independent asset (`post_id` is null). Stores stable external identity `eid`, title, description, ordering (`sort_order`), type (IMAGE, VIDEO, LIVE_PHOTO, AUDIO, PDF), and publication time. It also keeps the displayed size and duration probed from its originals. Media stores no file URLs; its files are reached through the asset tables in 2.2.
+- **Relations between posts**: quotes, replies, borrowed media, Zhihu questions and answers, and context posts shown only inside other posts are specified in [content_model.zh-Hans.md](./content_model.zh-Hans.md) (Chinese).
 
 ### 2.2 Asset & Storage Layer (`File` and the media asset tables)
 
