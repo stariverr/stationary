@@ -18,6 +18,7 @@ import {
     TagStatus,
     SourceErrorKind,
     SyncStatus,
+    EntityType,
 } from "@/db/schema";
 import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, lte, exists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -33,6 +34,15 @@ import { loadPreviewImages, NO_PREVIEWS, type PreviewImages } from "@/features/m
 import { CreatePostSchema } from "@/features/post/schema";
 import { CreatePostError, createPost } from "@/features/post/create-post";
 import { loadPostErrorKinds } from "@/features/media/source-rows";
+import {
+    clearRating,
+    loadRatings,
+    minRatingFilter,
+    MinRatingQuerySchema,
+    RatingTargetNotFoundError,
+    RatingValueSchema,
+    setRating,
+} from "@/features/rating/rating-service";
 
 const router = new Hono<AuthEnv>();
 const activePostFilter = and(eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time));
@@ -69,6 +79,8 @@ export const PostListRequestBodySchema = v.object({
     media_type: v.optional(v.enum(MediaType)),
     tag_ids: v.optional(v.string()),
     sync_status: v.optional(v.enum(SyncStatus)),
+    /** Only posts the caller rated at least this many stars. */
+    min_rating: MinRatingQuerySchema,
 });
 
 // Post List - Cover-only media hydration (no primary content track queries)
@@ -96,6 +108,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
         tag_ids: tagIdsStr,
         library_id,
         sync_status,
+        min_rating,
     } = query;
     const sortBy = sort_by ?? "published_time";
     const sortOrder = sort_order ?? "desc";
@@ -114,6 +127,9 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
     }
     if (sync_status) {
         where.push(eq(Post.sync_status, sync_status));
+    }
+    if (min_rating) {
+        where.push(minRatingFilter(user.id, EntityType.POST, Post.id, min_rating));
     }
     if (authorIdsStr) {
         const authorIds = authorIdsStr.split(",").filter((id) => id.trim().length > 0);
@@ -179,7 +195,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
         .offset(offset);
 
     const postIds = rawPosts.map((p) => p.id);
-    const errorKinds = await loadPostErrorKinds(db, postIds);
+    const [errorKinds, ratings] = await Promise.all([loadPostErrorKinds(db, postIds), loadRatings(user.id, EntityType.POST, postIds)]);
 
     type MediaItem = Pick<typeof Media.$inferSelect, "id" | "post_id" | "type" | "sort_order"> & {
         previews: PreviewImages;
@@ -263,6 +279,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
             published_time: toIsoTimestamp(post.published_time),
             sync_status: post.sync_status,
             error_kind: errorKinds.get(post.id) ?? null,
+            rating: ratings.get(post.id) ?? null,
             media: postMedia,
         };
     });
@@ -377,6 +394,8 @@ export const PostDetailResponseBodySchema = v.object({
     sync_status: v.optional(v.string()),
     /** The kind that sums up the errors of its media (docs/failure_handling.zh-Hans.md, 9.2). */
     error_kind: v.nullable(v.enum(SourceErrorKind)),
+    /** The caller's own rating, 1–5, or null when unrated. */
+    rating: v.nullable(RatingValueSchema),
 });
 
 router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
@@ -384,6 +403,7 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
     const access = await checkPostAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
     const postData = access.post!;
+    const user = c.get("user")!;
 
     const authorAvatarFile = alias(DbFile, "author_avatar_file");
     const avatarRows = await db
@@ -406,7 +426,7 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
         .where(and(eq(PostTag.post_id, id), eq(Tag.status, TagStatus.ACTIVE)))
         .orderBy(asc(PostTag.id));
     const postTags = postTagsList.map((pt) => pt.name);
-    const errorKind = (await loadPostErrorKinds(db, [id])).get(id) ?? null;
+    const [errorKinds, ratings] = await Promise.all([loadPostErrorKinds(db, [id]), loadRatings(user.id, EntityType.POST, [id])]);
 
     const result: v.InferOutput<typeof PostDetailResponseBodySchema> = {
         id: postData.id,
@@ -424,7 +444,8 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
         media_count: postData.media_count,
         type: (postData.media_count ?? 0) > 0 ? "MULTI_MEDIA" : "TEXT",
         sync_status: postData.sync_status,
-        error_kind: errorKind,
+        error_kind: errorKinds.get(id) ?? null,
+        rating: ratings.get(id) ?? null,
         url: postData.url,
     };
 
@@ -494,7 +515,12 @@ router.get("/:id/media", requireAuth, validate("param", PostIdParamSchema), vali
 
     const totalPages = Math.ceil(total / limit);
 
-    const mediaList = await MediaService.getDetails(finalRows, offset);
+    const mediaIds = finalRows.map((media) => media.id);
+    const [details, ratings] = await Promise.all([
+        MediaService.getDetails(finalRows, offset),
+        loadRatings(c.get("user")!.id, EntityType.MEDIA, mediaIds),
+    ]);
+    const mediaList = details.map((media) => ({ ...media, rating: ratings.get(media.id) ?? null }));
 
     return c.json(
         success(Code.SUCCESS, {
@@ -550,6 +576,34 @@ router.post("/delete/:id", requireAuth, validate("param", PostIdParamSchema), as
     }
 
     return c.json(success(Code.SUCCESS, result));
+});
+
+const SetRatingSchema = v.object({ value: RatingValueSchema });
+
+router.post("/:id/rating", requireAuth, validate("param", PostIdParamSchema), validate("json", SetRatingSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const { value } = c.req.valid("json");
+
+    const access = await checkPostAccess(c, id);
+    if (access.errorResponse) return access.errorResponse;
+
+    try {
+        const rating = await setRating(c.get("user")!.id, EntityType.POST, id, value);
+        return c.json(success(Code.SUCCESS, { rating }));
+    } catch (cause) {
+        if (!(cause instanceof RatingTargetNotFoundError)) throw cause;
+        return c.json(error(Code.NOT_FOUND, cause.message), 404);
+    }
+});
+
+router.post("/:id/rating/delete", requireAuth, validate("param", PostIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
+
+    const access = await checkPostAccess(c, id);
+    if (access.errorResponse) return access.errorResponse;
+
+    await clearRating(c.get("user")!.id, EntityType.POST, id);
+    return c.json(success(Code.SUCCESS, { rating: null }));
 });
 
 async function checkPostAccess(

@@ -25,6 +25,7 @@ import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, Pag
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
+import RatingFilterSelect from "@/components/rating/RatingFilterSelect.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePostFilters, usePostRoute } from "@/composables/usePostFilters";
@@ -47,6 +48,7 @@ const {
     tagIds,
     mediaType,
     syncStatus,
+    minRating,
     setSort,
     patch: patchFilters,
     reset: resetFilters,
@@ -242,7 +244,14 @@ const getTagColor = (id: string) => {
 };
 
 const hasActiveFilters = computed(() => {
-    return !!source.value || authorIds.value.length > 0 || tagIds.value.length > 0 || !!mediaType.value || !!syncStatus.value;
+    return (
+        !!source.value ||
+        authorIds.value.length > 0 ||
+        tagIds.value.length > 0 ||
+        !!mediaType.value ||
+        !!syncStatus.value ||
+        !!minRating.value
+    );
 });
 
 watch(
@@ -255,6 +264,7 @@ watch(
         [...tagIds.value],
         mediaType.value,
         syncStatus.value,
+        minRating.value,
         activeLibraryId.value,
     ],
     () => {
@@ -1106,6 +1116,8 @@ onUnmounted(() => {
                                 </SelectContent>
                             </Select>
                         </div>
+
+                        <RatingFilterSelect id="post-rating-select" v-model="minRating" />
 
                         <!-- Items per Page Dropdown -->
                         <div class="flex items-center gap-2">

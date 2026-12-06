@@ -5,6 +5,9 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import type { ApiPostDetail, Post } from "@/types/post";
 import { usePostDetailQuery, useReplacePostTags, useUpdatePostInfo } from "@/queries/posts";
+import { useSetRating } from "@/queries/ratings";
+import RatingControl from "@/components/rating/RatingControl.vue";
+import { Button } from "@/components/ui/button";
 import { postKeys } from "@/queries/keys";
 import { apiErrorMessage } from "@/composables/useApi";
 
@@ -15,7 +18,10 @@ const queryClient = useQueryClient();
 const { isLoading: isLoadingDetail } = usePostDetailQuery(() => props.post.id);
 const { mutateAsync: replacePostTags } = useReplacePostTags();
 const { mutateAsync: updatePostInfo } = useUpdatePostInfo();
+const { mutate: setRating } = useSetRating();
 const { t } = useI18n();
+
+const rate = (value: number | null) => setRating({ type: "post", id: props.post.id, value });
 
 const isEditing = ref(false);
 const isSaving = ref(false);
@@ -141,16 +147,18 @@ watch(
                         />
                     </div>
                 </div>
-                <button
+                <Button
                     v-if="!isEditing"
                     type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                     :title="$t('common.edit')"
                     :aria-label="$t('common.edit')"
                     @click="startEditing"
                 >
-                    <Edit3 class="h-4 w-4" />
-                </button>
+                    <Edit3 />
+                </Button>
             </div>
 
             <div v-if="isLoadingDetail" class="space-y-2 py-1" aria-busy="true">
@@ -174,23 +182,13 @@ watch(
             </div>
 
             <div v-if="isEditing" class="flex justify-end gap-2 pt-1">
-                <button
-                    type="button"
-                    class="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent transition disabled:opacity-50 cursor-pointer"
-                    :disabled="isSaving"
-                    @click="cancelEditing"
-                >
+                <Button type="button" variant="outline" size="sm" :disabled="isSaving" class="cursor-pointer" @click="cancelEditing">
                     {{ $t("common.cancel") }}
-                </button>
-                <button
-                    type="button"
-                    class="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition disabled:opacity-50 cursor-pointer"
-                    :disabled="isSaving"
-                    @click="saveEditing"
-                >
-                    <Loader2 v-if="isSaving" class="h-3.5 w-3.5 animate-spin" />
+                </Button>
+                <Button type="button" variant="default" size="sm" :disabled="isSaving" class="cursor-pointer" @click="saveEditing">
+                    <Loader2 v-if="isSaving" class="size-3.5 animate-spin" />
                     {{ $t("common.save") }}
-                </button>
+                </Button>
             </div>
         </section>
 
@@ -199,6 +197,19 @@ watch(
                 {{ $t("post_detail.properties") }}
             </h2>
             <dl class="divide-y divide-border border-y border-border">
+                <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-1 text-xs">
+                    <dt class="text-muted-foreground font-medium">
+                        {{ $t("rating.label") }}
+                    </dt>
+                    <dd>
+                        <RatingControl
+                            :model-value="post.rating ?? null"
+                            :label="$t('rating.rate_post')"
+                            class="-ml-3 md:-ml-2"
+                            @update:model-value="rate"
+                        />
+                    </dd>
+                </div>
                 <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
                     <dt class="text-muted-foreground font-medium">
                         {{ $t("common.author") }}

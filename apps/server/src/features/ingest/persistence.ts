@@ -1,11 +1,12 @@
 import { type Transaction } from "@/global/db";
-import { Post, Media, Author, DeleteStatus, SyncStatus, TagSource } from "@/db/schema";
+import { Post, Media, Author, DeleteStatus, EntityType, SyncStatus, TagSource } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { avatarOrigin } from "@/features/author/avatar-pipeline";
 import { lockActiveLibraryForWrite } from "@/features/library/access";
 import { refreshMediaSyncStatus, refreshPostSyncStatus } from "@/features/media/composition";
 import { releaseMediaAssets } from "@/features/media/release";
 import { renumberPostMedia } from "@/features/media/sort-order";
+import { deleteRatings } from "@/features/rating/rating-service";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
@@ -152,6 +153,7 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             })
             .where(and(inArray(Media.id, deletedMediaIds), eq(Media.delete_status, DeleteStatus.ACTIVE)));
 
+        await deleteRatings(tx, EntityType.MEDIA, deletedMediaIds);
         await releaseMediaAssets(tx, deletedMediaIds);
     }
 

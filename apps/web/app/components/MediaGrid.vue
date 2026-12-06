@@ -18,6 +18,7 @@ import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, Pag
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
+import RatingFilterSelect from "@/components/rating/RatingFilterSelect.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { MediaTypeSchema, Platform, SyncStatusSchema } from "@/types/post";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
@@ -38,6 +39,7 @@ const {
     sortOrder,
     mediaType,
     syncStatus,
+    minRating,
     aiCoverage,
     clearAiCoverage,
     setSort,
@@ -154,6 +156,7 @@ const hasActiveFilters = computed(() => {
         source.value ||
         mediaType.value ||
         syncStatus.value ||
+        minRating.value ||
         (sortBy.value && sortBy.value !== "create_time") ||
         (sortOrder.value && sortOrder.value !== "desc"),
     );
@@ -169,6 +172,7 @@ watch(
         sortOrder.value,
         mediaType.value,
         syncStatus.value,
+        minRating.value,
     ],
     () => {
         exitSelectionMode();
@@ -531,6 +535,8 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                 </SelectContent>
                             </Select>
                         </div>
+
+                        <RatingFilterSelect id="media-rating-select" v-model="minRating" />
 
                         <!-- Items per Page Dropdown -->
                         <div class="flex items-center gap-2">

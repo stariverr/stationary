@@ -102,20 +102,19 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
 - **States**: every view that loads data renders a loading, an empty and an error state. A sync failure of a source, media or post renders `SourceErrorNote` (see `docs/failure_handling.zh-Hans.md`).
 - **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`. Its inspector has one focus, the media it shows. Its tabs are details, comments and files; the comments tab exists only for media in a post. The "Part of Post" card only navigates to the post; the post's own actions are not shown there.
 - **Interactions** are a 1–5 rating, on posts and on media, and comments, on posts only (see `docs/content_model.zh-Hans.md` §5).
-  - A comment may point at one media item of its post. It shows that item's thumbnail while the item is still in the post, and clicking the thumbnail opens the item in the lightbox.
-  - A media item's comments tab lists its post's comments that point at it, with a link to all of the post's comments. A comment written there points at that item.
-  - The stage belongs to the media on it, and the inspector to its focus. A single panel never holds the interactions of both the post and a media item.
-  - The rating sits in a compact action row.
-  - The number keys `1`–`5` rate the item in focus, and `0` clears its rating.
-  - Cards show a rating badge only once it is set. A card never shows a five-star control.
+    - A comment may point at one media item of its post. It shows that item's thumbnail while the item is still in the post, and clicking the thumbnail opens the item in the lightbox.
+    - A media item's comments tab lists its post's comments that point at it, with a link to all of the post's comments. A comment written there points at that item.
+    - The stage shows the media and carries no interactions. The inspector holds them for its focus, and a single panel never holds the interactions of both the post and a media item.
+    - The rating is the first row of the item's properties list, labeled "Rating", in the post inspector, the media inspector and the lightbox alike. The stars never sit on the media.
+    - The number keys `1`–`5` rate the item in focus, and `0` clears its rating.
+    - Cards show a rating badge only once it is set. A card never shows a five-star control.
 - **Post detail** has two layouts. The post's content decides which one it uses:
-  - **Stage layout** is for posts whose media is the content. The dark media stage sits on the left and the inspector on the right.
-    - The inspector shows one focus at a time: the post, or the media on the stage. A switch at its top picks the focus.
-    - While the media is in focus, the inspector follows the stage as the user moves between items. It shows the same panel as the media lightbox.
-    - The post focus has three tabs: details, comments and media. Each comments tab shows its count: the post's counts all its comments, a media item's counts those that point at it.
-    - The focus's action row sits under the switch.
-    - The stage's top bar is shared by every media type on desktop and mobile. It carries the rating of the media on the stage. The bottom toolbar exists only for zoomable media, so it carries no interactions.
-    - The thumbnail strip marks rated media with a small badge.
-  - **Reading layout** is for posts whose text is the content: text-only posts, X threads, and Zhihu answers and articles. The post reads in a centered column (`max-w-3xl mx-auto`), with the inspector docked to the right.
-    - The post's action row and its comments follow the body.
-    - Media opens in the lightbox, and all media interactions live there.
+    - **Stage layout** is for posts whose media is the content. The dark media stage sits on the left and the inspector on the right.
+        - The inspector shows one focus at a time, and one row of tabs. The post is its home page, with the tabs details, comments and media.
+        - The media on the stage is a page under the post. The stage's info button and a "Current media" row in the post's details open it; its header names the media and its position in the post, and its back button or Escape returns to the post. The page has the same tabs as the media lightbox and follows the stage as the user moves between items.
+        - Each comments tab shows its count: the post's counts all its comments, a media item's counts those that point at it.
+        - The stage's top bar is shared by every media type on desktop and mobile, and its bottom toolbar exists only for zoomable media. Neither carries interactions; the top bar's info button only opens the media's page.
+        - The thumbnail strip marks rated media with a small badge.
+    - **Reading layout** is for posts whose text is the content: text-only posts, X threads, and Zhihu answers and articles. The post reads in a centered column (`max-w-3xl mx-auto`), with the inspector docked to the right.
+        - The post's comments follow the body. Its rating sits in the inspector's properties.
+        - Media opens in the lightbox, and all media interactions live there.

@@ -57,6 +57,15 @@ import { assertMediaAccess, MediaAccessError } from "@/features/media/access";
 import { replaceMediaTags } from "@/features/media/tags";
 import { updateMediaInfo } from "@/features/media/update-info";
 import { Priority } from "@/infra/queue/policy";
+import {
+    clearRating,
+    loadRatings,
+    minRatingFilter,
+    MinRatingQuerySchema,
+    RatingTargetNotFoundError,
+    RatingValueSchema,
+    setRating,
+} from "@/features/rating/rating-service";
 
 const router = new Hono<AuthEnv>();
 
@@ -97,6 +106,8 @@ export const MediaListRequestBodySchema = v.object({
     /** Only items AI search does not cover yet, or cannot cover (see features/ai/coverage.ts). */
     ai_coverage: v.optional(v.picklist(["incomplete", "unprocessable"])),
     sync_status: v.optional(v.enum(SyncStatus)),
+    /** Only media the caller rated at least this many stars. */
+    min_rating: MinRatingQuerySchema,
 });
 
 // Media List - Cover-only media hydration (zero content track queries)
@@ -113,7 +124,8 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
         pageSize = 100;
     }
     const offset = (page - 1) * pageSize;
-    const { keyword, source, sort_by, sort_order, type, display_mode, library_id, has_no_post, ai_coverage, sync_status } = query;
+    const { keyword, source, sort_by, sort_order, type, display_mode, library_id, has_no_post, ai_coverage, sync_status, min_rating } =
+        query;
 
     if (!(await ownedLibrary(c, user.id, library_id))) {
         return c.json(error(Code.NOT_FOUND, "Library not found"), 404);
@@ -140,6 +152,9 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
                 ? or(and(isNull(Media.post_id), eq(Media.sync_status, sync_status)), eq(Post.sync_status, sync_status))!
                 : eq(Media.sync_status, sync_status),
         );
+    }
+    if (min_rating) {
+        where.push(minRatingFilter(user.id, EntityType.MEDIA, Media.id, min_rating));
     }
     if (ai_coverage) {
         const targets = getCoverageTargets(await AiService.forLibrary(library_id));
@@ -188,10 +203,11 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
         .offset(offset);
 
     const mediaIds = rawMedia.map((m) => m.id);
-    const [previewsByMediaId, mainUrls, errorKinds] = await Promise.all([
+    const [previewsByMediaId, mainUrls, errorKinds, ratings] = await Promise.all([
         loadPreviewImages(mediaIds),
         MediaService.getMainUrls(rawMedia),
         loadMainErrorKinds(db, mediaIds),
+        loadRatings(user.id, EntityType.MEDIA, mediaIds),
     ]);
 
     const aiRows =
@@ -222,6 +238,7 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
             published_time: toIsoTimestamp(m.published_time) ?? undefined,
             sync_status: m.sync_status,
             error_kind: errorKinds.get(m.id) ?? null,
+            rating: ratings.get(m.id) ?? null,
             ai_status: aiStatus.status,
             ai_error: aiStatus.error,
             url: mainUrls.get(m.id) ?? null,
@@ -261,14 +278,47 @@ router.get("/detail/:id", requireAuth, validate("param", MediaIdParamSchema), as
         .orderBy(asc(MediaTag.id));
     const mediaTags = mediaTagsList.map((mt) => mt.name);
 
-    const [mediaDetail, ai] = await Promise.all([MediaService.getDetail(media), getMediaAiView(media.id)]);
+    const [mediaDetail, ai, ratings] = await Promise.all([
+        MediaService.getDetail(media),
+        getMediaAiView(media.id),
+        loadRatings(c.get("user")!.id, EntityType.MEDIA, [media.id]),
+    ]);
 
     const response = {
         ...mediaDetail,
+        rating: ratings.get(media.id) ?? null,
         ai,
         tags: mediaTags,
     };
     return c.json(success(Code.SUCCESS, response));
+});
+
+const SetRatingSchema = v.object({ value: RatingValueSchema });
+
+router.post("/:id/rating", requireAuth, validate("param", MediaIdParamSchema), validate("json", SetRatingSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const { value } = c.req.valid("json");
+
+    const access = await checkMediaAccess(c, id);
+    if (access.errorResponse) return access.errorResponse;
+
+    try {
+        const rating = await setRating(c.get("user")!.id, EntityType.MEDIA, id, value);
+        return c.json(success(Code.SUCCESS, { rating }));
+    } catch (cause) {
+        if (!(cause instanceof RatingTargetNotFoundError)) throw cause;
+        return c.json(error(Code.NOT_FOUND, cause.message), 404);
+    }
+});
+
+router.post("/:id/rating/delete", requireAuth, validate("param", MediaIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
+
+    const access = await checkMediaAccess(c, id);
+    if (access.errorResponse) return access.errorResponse;
+
+    await clearRating(c.get("user")!.id, EntityType.MEDIA, id);
+    return c.json(success(Code.SUCCESS, { rating: null }));
 });
 
 router.post("/trash/:id", requireAuth, validate("param", MediaIdParamSchema), async (c) => {

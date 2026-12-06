@@ -1341,3 +1341,30 @@ export const QueuePatrol = pgTable(
     },
     (table) => [check("queue_patrol_single_row", sql`${table.id}`)],
 );
+
+/**
+ * A user's own 1–5 rating of a post or media item (docs/content_model.zh-Hans.md, 5.4). Each user sees and changes
+ * only their own; nothing is averaged. Deleting the post or media for good deletes its ratings, the trash keeps them.
+ * - [Hard Delete]
+ */
+export const Rating = pgTable(
+    "rating",
+    {
+        user_id: uuid("user_id").notNull(),
+        target_type: EntityTypeEnum("target_type").notNull(),
+        target_id: uuid("target_id").notNull(),
+        value: smallint("value").notNull(),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [
+        primaryKey({ columns: [table.user_id, table.target_type, table.target_id] }),
+        check("rating_value_range", sql`${table.value} BETWEEN 1 AND 5`),
+        // Deleting a post or media clears every user's rating of it.
+        index("rating_target_idx").on(table.target_type, table.target_id),
+    ],
+);

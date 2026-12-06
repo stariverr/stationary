@@ -8,6 +8,15 @@ export const SortOrderSchema = v.picklist(["asc", "desc"]);
 export const MediaDisplayModeSchema = v.picklist(["flat", "stacked"]);
 export const AiCoverageFilterSchema = v.picklist(["incomplete", "unprocessable"]);
 export const TrashTypeSchema = v.picklist(["all", "post", "media"]);
+/** The lowest rating a list shows; 1 keeps every rated item. */
+export const MinRatingSchema = v.pipe(
+    v.unknown(),
+    v.transform((val) => Number(val)),
+    v.number(),
+    v.integer(),
+    v.minValue(1),
+    v.maxValue(5),
+);
 
 export type PostSortBy = v.InferOutput<typeof PostSortBySchema>;
 export type MediaSortBy = v.InferOutput<typeof MediaSortBySchema>;
@@ -128,6 +137,7 @@ export const PostListQuerySchema = v.object({
     tag_ids: queryIdList,
     media_type: queryOptional(MediaTypeSchema),
     sync_status: queryOptional(SyncStatusSchema),
+    min_rating: queryOptional(MinRatingSchema),
 });
 
 export type PostListQuery = v.InferOutput<typeof PostListQuerySchema>;
@@ -143,6 +153,7 @@ export const MediaListQuerySchema = v.object({
     page: queryPage,
     count: queryCount,
     ai_coverage: queryOptional(AiCoverageFilterSchema),
+    min_rating: queryOptional(MinRatingSchema),
 });
 
 export type MediaListQuery = v.InferOutput<typeof MediaListQuerySchema>;

@@ -43,6 +43,9 @@ erDiagram
     Media ||--o{ MediaLyrics : "has"
     MediaOriginal ||--o| AvFile : "described by"
     AvFile ||--o{ AvStream : "contains"
+    User ||--o{ Rating : "rates"
+    Post ||--o{ Rating : "rated by"
+    Media ||--o{ Rating : "rated by"
 ```
 
 ### 2.1 Content Layer
@@ -51,6 +54,7 @@ erDiagram
 - **Post**: Belongs to a specific `Library`. Functions as the container for posts synced from social sites, keeping records of platform `eid`, titles, description, tags, and original publishing date (`published_time`).
 - **Media**: Belongs to a specific `Post` or floats as an independent asset (`post_id` is null). Stores stable external identity `eid`, title, description, ordering (`sort_order`), type (IMAGE, VIDEO, LIVE_PHOTO, AUDIO, PDF), and publication time. It also keeps the displayed size and duration probed from its originals. Media stores no file URLs; its files are reached through the asset tables in 2.2.
 - **Relations between posts**: quotes, replies, borrowed media, Zhihu questions and answers, and context posts shown only inside other posts are specified in [content_model.zh-Hans.md](./content_model.zh-Hans.md) (Chinese).
+- **Rating**: A user's own 1–5 stars on a post or media item, keyed by `(user_id, target_type, target_id)`. Each user sees only their own; see [content_model.zh-Hans.md](./content_model.zh-Hans.md) section 5.4 (Chinese).
 
 ### 2.2 Asset & Storage Layer (`File` and the media asset tables)
 
@@ -83,7 +87,7 @@ When database foreign keys are disabled, the application layer must enforce refe
 - **Move to the recycle bin** (`trash`): sets `recycle_time` on the post and its media. Tags, asset rows, files and AI data stay, so a `restore` only clears `recycle_time`.
 - **Delete** (`delete` of one item, deleting from the recycle bin, or emptying it):
     - Sets `delete_status = DELETED` and `delete_time`, on the post's media too.
-    - In the same transaction it removes tag links, AI data and the media's asset rows (2.2), and marks the `File` rows they own `DELETED`.
+    - In the same transaction it removes tag links, ratings, AI data and the media's asset rows (2.2), and marks the `File` rows they own `DELETED`.
     - An item does not have to be in the recycle bin first.
     - `Post` and `Media` rows are never removed; they stay as history.
 - **File cleanup** (`startDailyCleanup`):

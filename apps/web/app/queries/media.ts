@@ -3,7 +3,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import * as v from "valibot";
 import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
-import { MediaPreviewsSchema, SourceErrorKindSchema, type MediaPreviews, type SourceErrorKind } from "@/types/post";
+import {
+    MediaPreviewsSchema,
+    RatingSchema,
+    SourceErrorKindSchema,
+    type MediaPreviews,
+    type Rating,
+    type SourceErrorKind,
+} from "@/types/post";
 import { previewPosterUrl, previewSrcset, previewThumbnailUrl } from "@/utils/media";
 import { useActiveLibrary } from "./libraries";
 import { mediaKeys, postKeys } from "./keys";
@@ -59,6 +66,8 @@ export const MediaListResponseBodySchema = v.object({
     ai_error: v.optional(v.nullable(v.string())),
     matched_details: v.optional(v.nullable(MatchedDetailsSchema)),
     score: v.optional(v.nullable(v.number())),
+    /** The caller's rating; search results do not carry it. */
+    rating: v.optional(RatingSchema),
 });
 
 export type MediaListItem = v.InferOutput<typeof MediaListResponseBodySchema>;
@@ -127,6 +136,7 @@ export interface MappedMediaItem {
     matched_details?: MatchedDetails;
     score?: number | null;
     tags?: string[];
+    rating: Rating;
 }
 
 interface MediaListPage {
@@ -150,13 +160,14 @@ const toMappedMedia = (item: MediaListItem): MappedMediaItem => ({
     ai_status: item.ai_status || "PENDING",
     ai_error: item.ai_error || null,
     matched_details: item.matched_details ?? undefined,
+    rating: item.rating ?? null,
 });
 
 const selectMediaPage = (page: MediaListPage) => ({ ...page, list: page.list.map(toMappedMedia) });
 
 /**
  * The page of the active library's media that the URL's filters select. A keyword with AI search on
- * goes to `/search`; `/search` takes neither the AI coverage nor the sync status filter, so a keyword with one
+ * goes to `/search`; `/search` takes none of the AI coverage, sync status and rating filters, so a keyword with one
  * of them falls back to the list's title match.
  */
 export function useMediaListQuery() {
@@ -177,6 +188,7 @@ export function useMediaListQuery() {
         sync_status: filters.syncStatus.value,
         display_mode: filters.displayMode.value,
         ai_coverage: filters.aiCoverage.value,
+        min_rating: filters.minRating.value,
         ai: useAiSearch.value,
     }));
 
@@ -186,7 +198,7 @@ export function useMediaListQuery() {
         placeholderData: keepPreviousData,
         queryFn: async (): Promise<MediaListPage> => {
             const { ai, ...listFilters } = params.value;
-            if (listFilters.keyword.trim() && ai && !listFilters.ai_coverage && !listFilters.sync_status) {
+            if (listFilters.keyword.trim() && ai && !listFilters.ai_coverage && !listFilters.sync_status && !listFilters.min_rating) {
                 const res = await api("/search", {
                     query: {
                         page: listFilters.page,

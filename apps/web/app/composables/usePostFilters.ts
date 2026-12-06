@@ -68,6 +68,11 @@ export function usePostFilters(context?: { route: { query: LocationQuery }; rout
         set: (value) => update({ sync_status: value, page: undefined }),
     });
 
+    const minRating = computed<number | undefined>({
+        get: () => parsed.value.min_rating,
+        set: (value) => update({ min_rating: value ? String(value) : undefined, page: undefined }),
+    });
+
     const setSort = (by: PostSortBy, order: SortOrder) =>
         update({
             sort_by: by === "import_time" ? undefined : by,
@@ -93,6 +98,7 @@ export function usePostFilters(context?: { route: { query: LocationQuery }; rout
             tag_ids: undefined,
             media_type: undefined,
             sync_status: undefined,
+            min_rating: undefined,
         });
 
     return {
@@ -106,6 +112,7 @@ export function usePostFilters(context?: { route: { query: LocationQuery }; rout
         tagIds,
         mediaType,
         syncStatus,
+        minRating,
         setSort,
         patch,
         reset,

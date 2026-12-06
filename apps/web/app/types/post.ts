@@ -37,6 +37,11 @@ export type SyncStatus = v.InferOutput<typeof SyncStatusSchema>;
 export const SourceErrorKindSchema = v.picklist(["NETWORK", "SOURCE_UNAVAILABLE", "KIND_MISMATCH", "UNREADABLE", "INTERNAL"]);
 export type SourceErrorKind = v.InferOutput<typeof SourceErrorKindSchema>;
 
+/** The caller's own rating of a post or media item, 1–5 stars, or null when unrated (docs/content_model.zh-Hans.md, 5.4). */
+export const RatingSchema = v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)));
+export type Rating = v.InferOutput<typeof RatingSchema>;
+export const RATING_VALUES = [1, 2, 3, 4, 5] as const;
+
 export const PlaybackVideoSchema = v.object({
     id: v.string(),
     codec: v.string(),
@@ -183,6 +188,7 @@ export const MediaDetailSchema = v.object({
     originals: v.array(MediaOriginalSchema),
     captions: v.array(MediaCaptionSchema),
     position: v.number(),
+    rating: RatingSchema,
 });
 export type MediaDetail = v.InferOutput<typeof MediaDetailSchema>;
 
@@ -224,6 +230,7 @@ export const PostListItemSchema = v.object({
     sync_status: v.optional(v.nullable(v.string())),
     /** The kind that sums up the errors of its media. */
     error_kind: v.nullable(SourceErrorKindSchema),
+    rating: RatingSchema,
 });
 export type ApiPostListItem = v.InferOutput<typeof PostListItemSchema>;
 
@@ -245,6 +252,7 @@ export const PostDetailResponseBodySchema = v.object({
     type: v.picklist(["TEXT", "MULTI_MEDIA"]),
     sync_status: v.optional(v.nullable(v.string())),
     error_kind: v.nullable(SourceErrorKindSchema),
+    rating: RatingSchema,
 });
 export type ApiPostDetail = v.InferOutput<typeof PostDetailResponseBodySchema>;
 
@@ -288,6 +296,7 @@ export const PostSchema = v.object({
     sync_status: v.optional(v.nullable(v.string())),
     /** The kind that sums up the errors of its media. */
     error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
+    rating: v.optional(RatingSchema),
 
     // Mapped fields for UI / Legacy compatibility
     platform: v.enum(Platform),

@@ -6,6 +6,7 @@ import { mediaKeys, trashKeys } from "@/queries/keys";
 import { Play, Layers, Loader2, FileImage, Trash, Clock, AlertCircle, Sparkles, RotateCcw } from "@lucide/vue";
 import LocalTime from "@/components/LocalTime.vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
+import RatingBadge from "@/components/rating/RatingBadge.vue";
 import { canRetry } from "@/utils/source-errors";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -162,6 +163,7 @@ const handleQueueAi = async () => {
                         <Layers class="w-3 h-3" />
                         {{ media.media_count }}
                     </div>
+                    <RatingBadge :rating="media.rating" class="absolute bottom-2 right-2 z-10" />
 
                     <!-- Image Card -->
                     <img

@@ -1,11 +1,12 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { releaseMediaAssets } from "@/features/media/release";
 import { db } from "@/global/db";
-import { DeleteStatus, Media, MediaTag, Post } from "@/db/schema";
+import { DeleteStatus, EntityType, Media, MediaTag, Post } from "@/db/schema";
 import { deleteMediaAiData } from "@/features/ai/cleanup";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markRestored } from "@/features/media/restored";
 import { renumberPostMedia } from "@/features/media/sort-order";
+import { deleteRatings } from "@/features/rating/rating-service";
 
 export async function trashMedia(mediaId: string) {
     const recycleTime = Temporal.Now.instant();
@@ -141,6 +142,7 @@ export async function batchDeleteMedia(mediaIds: string[]): Promise<{ mediaUpdat
             }
 
             await tx.delete(MediaTag).where(inArray(MediaTag.media_id, deletedIds));
+            await deleteRatings(tx, EntityType.MEDIA, deletedIds);
             await deleteMediaAiData(tx, deletedIds);
             const fileUpdated = await releaseMediaAssets(tx, deletedIds);
 

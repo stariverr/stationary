@@ -1,71 +1,25 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from "vue";
-import {
-    X,
-    ChevronLeft,
-    ChevronRight,
-    Info,
-    Layers,
-    Link as LinkIcon,
-    FileImage,
-    Loader2,
-    Sparkles,
-    Tag,
-    Trash2,
-    Plus,
-    Upload,
-    Play,
-    Music,
-    FileText,
-    Image as ImageIcon,
-    Video as VideoIcon,
-} from "@lucide/vue";
+import { X, ChevronLeft, ChevronRight, Info, FileImage, Loader2 } from "@lucide/vue";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
-import {
-    useMediaListQuery,
-    useReplaceMediaTags,
-    useUpdateMediaInfo,
-    type MediaListItem,
-    type MappedMediaItem,
-    type MatchedDetails,
-} from "@/queries/media";
-import { type ApiPostDetail, type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
+import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
+import { useMediaDetailQuery, useSetRating } from "@/queries/ratings";
+import { type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
-import { toast } from "vue-sonner";
-import { apiErrorMessage } from "@/composables/useApi";
+import { ratingForKey } from "@/utils/rating-keys";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
 import { useApi } from "@/composables/useApi";
-import type { MediaAiView } from "@/types/ai";
+import MediaInspector from "@/components/MediaInspector.vue";
 
 const { displayMode, keyword } = useMediaFilters();
 const { selectedMediaId, selectMedia } = useMediaViewState();
 const { medias, refetch: refetchMedia } = useMediaListQuery();
-const { mutateAsync: updateMediaInfo } = useUpdateMediaInfo();
-const { mutateAsync: replaceMediaTags } = useReplaceMediaTags();
 const selectedMedia = computed(() => medias.value.find((media) => media.id === selectedMediaId.value) ?? null);
 
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
-const regeneratingPreviewsMediaId = ref<string | null>(null);
 const isSidebarOpen = ref(true);
-
-const handleRegeneratePreviews = async (mediaId: string) => {
-    if (!mediaId) return;
-    regeneratingPreviewsMediaId.value = mediaId;
-    try {
-        const response = await useApi<{ success: boolean; message?: string }>(`/media/${mediaId}/regenerate-previews`, {
-            method: "POST",
-        });
-        if (!response?.success) throw new Error(response?.message || "Failed to request preview generation");
-        toast.success(t("media.previews.queued"));
-    } catch (err: unknown) {
-        console.error("Failed to regenerate previews:", err);
-        toast.error(t("media.previews.failed"));
-    } finally {
-        regeneratingPreviewsMediaId.value = null;
-    }
-};
 
 const isVisible = computed(() => !!selectedMediaId.value);
 
@@ -111,8 +65,6 @@ interface SwiperInstanceType {
 
 // Sibling media within a post (for Stacked mode)
 const postSiblings = ref<MappedSiblingMedia[]>([]);
-const postDetail = ref<ApiPostDetail | null>(null);
-const isLoadingPost = ref(false);
 
 const currentIndex = ref(0);
 const swiperInstance = ref<SwiperInstanceType | null>(null);
@@ -148,7 +100,6 @@ const mapLibraryMedia = (m: MappedMediaItem): MappedSiblingMedia => ({
 watch(selectedMediaId, async (newId) => {
     if (!newId) {
         postSiblings.value = [];
-        postDetail.value = null;
         return;
     }
 
@@ -178,13 +129,7 @@ watch(selectedMediaId, async (newId) => {
             if (swiperInstance.value) swiperInstance.value.slideTo(0, 0);
         });
 
-        isLoadingPost.value = true;
         try {
-            const detailResponse = await useApi<{ success: boolean; data: ApiPostDetail }>(`/post/detail/${selectedMedia.value.post_id}`);
-            if (detailResponse && detailResponse.success && detailResponse.data) {
-                postDetail.value = detailResponse.data;
-            }
-
             const mediaResponse = await useApi<{
                 success: boolean;
                 data: {
@@ -212,8 +157,6 @@ watch(selectedMediaId, async (newId) => {
         } catch (e) {
             const sibling = selectedMedia.value ? mapLibraryMedia(selectedMedia.value) : null;
             postSiblings.value = sibling ? [sibling] : [];
-        } finally {
-            isLoadingPost.value = false;
         }
     } else {
         // Flat mode or independent media
@@ -262,6 +205,11 @@ const handleKeydown = (e: KeyboardEvent) => {
     if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
     if (e.key === "ArrowLeft") scrollPrev();
     if (e.key === "ArrowRight") scrollNext();
+    const rating = ratingForKey(e);
+    if (rating !== undefined && currentMediaId.value) {
+        setRating({ type: "media", id: currentMediaId.value, value: rating });
+        e.preventDefault();
+    }
 };
 
 const sidebarWidth = ref(380);
@@ -305,146 +253,21 @@ const currentMediaItem = computed(() => {
     return postSiblings.value[currentIndex.value] || selectedMedia.value;
 });
 
-const currentPublishedTime = computed(() => {
-    return currentMediaItem.value?.published_time || currentMediaItem.value?.create_time;
+const currentMediaId = computed(() => {
+    const item = currentMediaItem.value;
+    return !item || ("isPlaceholder" in item && item.isPlaceholder) ? null : item.id;
+});
+// The inspector reads the same cached detail.
+const { data: currentDetail } = useMediaDetailQuery(currentMediaId);
+const { mutate: setRating } = useSetRating();
+const inspectorTab = ref<"details" | "files">("details");
+
+watch(currentMediaId, () => {
+    inspectorTab.value = "details";
 });
 
-const isVideo = computed(() => currentMediaItem.value?.type?.toLowerCase() === "video");
-
-const formatDate = (dateStr: string) => {
-    if (!dateStr) return "Unknown";
-    try {
-        return Temporal.Instant.from(dateStr).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-        });
-    } catch {
-        return dateStr;
-    }
-};
-
-const isEditingMedia = ref(false);
-const isSavingMedia = ref(false);
-const editMediaTitle = ref("");
-const editMediaPublishedTime = ref("");
-
-const toLocalDatetimeString = (displayTime: string | null | undefined) => {
-    if (!displayTime) return "";
-    try {
-        const inst = Temporal.Instant.from(displayTime);
-        const zdt = inst.toZonedDateTimeISO(Temporal.Now.timeZoneId());
-        const y = String(zdt.year).padStart(4, "0");
-        const m = String(zdt.month).padStart(2, "0");
-        const d = String(zdt.day).padStart(2, "0");
-        const hh = String(zdt.hour).padStart(2, "0");
-        const mm = String(zdt.minute).padStart(2, "0");
-        return `${y}-${m}-${d}T${hh}:${mm}`;
-    } catch {
-        return "";
-    }
-};
-
-const fromLocalDatetimeString = (localStr: string) => {
-    if (!localStr) return null;
-    try {
-        const pdt = Temporal.PlainDateTime.from(localStr);
-        const zdt = pdt.toZonedDateTime(Temporal.Now.timeZoneId());
-        return zdt.toInstant().toString();
-    } catch {
-        return null;
-    }
-};
-
-const startEditingMedia = () => {
-    editMediaTitle.value = currentMediaItem.value?.title || "";
-    editMediaPublishedTime.value = toLocalDatetimeString(currentPublishedTime.value);
-    isEditingMedia.value = true;
-};
-
-const cancelEditingMedia = () => {
-    isEditingMedia.value = false;
-};
-
-const saveEditingMedia = async () => {
-    if (!currentMediaItem.value) return;
-    isSavingMedia.value = true;
-    try {
-        const publishedTimeInstant = fromLocalDatetimeString(editMediaPublishedTime.value);
-
-        await updateMediaInfo({
-            id: currentMediaItem.value.id,
-            title: editMediaTitle.value.trim(),
-            published_time: publishedTimeInstant,
-        });
-
-        toast.success("Media updated successfully!");
-        isEditingMedia.value = false;
-
-        // If in stacked mode and siblings exist, we should refresh postDetail
-        if (displayMode.value === "stacked" && selectedMedia.value?.post_id) {
-            const detailRes = await useApi<{ success: boolean; data: ApiPostDetail }>(`/post/detail/${selectedMedia.value.post_id}`);
-            if (detailRes && detailRes.success && detailRes.data) {
-                postDetail.value = detailRes.data;
-            }
-
-            const mediaResponse = await useApi<{
-                success: boolean;
-                data: {
-                    list: MediaDetail[];
-                };
-            }>(`/post/${selectedMedia.value.post_id}/media`, {
-                query: {
-                    limit: 100,
-                },
-            });
-
-            if (mediaResponse && mediaResponse.success && mediaResponse.data) {
-                const mapped = mediaResponse.data.list.map(toPostSibling);
-                postSiblings.value = mapped;
-            }
-        }
-    } catch (err) {
-        console.error("Save media error:", err);
-        toast.error(t("media.editor.edit_failed"), { description: apiErrorMessage(err, t("common.load_error.hint")) });
-    } finally {
-        isSavingMedia.value = false;
-    }
-};
-
-watch(currentIndex, () => {
-    isEditingMedia.value = false;
-});
-
-watch(selectedMediaId, () => {
-    isEditingMedia.value = false;
-});
-
-const mediaDetails = ref<(MediaDetail & { tags: string[]; ai: MediaAiView | null }) | null>(null);
-const isLoadingMediaDetails = ref(false);
-
-const fetchMediaDetails = async (mediaId: string) => {
-    if (!mediaId) return;
-    isLoadingMediaDetails.value = true;
-    try {
-        const response = await useApi<{ success: boolean; data: any }>(`/media/detail/${mediaId}`);
-        if (response && response.success && response.data) {
-            mediaDetails.value = response.data;
-        }
-    } catch (e) {
-        console.error("Failed to fetch media details:", e);
-    } finally {
-        isLoadingMediaDetails.value = false;
-    }
-};
-
-const activeTab = ref<"details" | "files">("details");
-
-/** An edit changes what the media plays and its previews: reload its detail and the list around it. */
-const handleMediaEdited = (mediaId: string) => {
-    void fetchMediaDetails(mediaId);
+/** An edit changes what the media plays and its previews: reload the list around it. */
+const handleMediaEdited = () => {
     refetchMedia();
 };
 
@@ -456,75 +279,7 @@ const handleMediaTrashed = () => {
 
 /** Post siblings carry their playback; a library item takes it from its detail once that has loaded. */
 const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
-    media.playback ?? (mediaDetails.value?.id === media.id ? mediaDetails.value.playback : null);
-watch(
-    () => currentMediaItem.value?.id,
-    (newId) => {
-        mediaDetails.value = null;
-        activeTab.value = "details";
-        if (newId) {
-            fetchMediaDetails(newId);
-        }
-    },
-    { immediate: true },
-);
-
-const handleRemoveTag = async (tagToRemove: string) => {
-    if (!currentMediaItem.value) return;
-    const currentTags = mediaDetails.value?.tags || [];
-    const newTags = currentTags.filter((t: string) => t !== tagToRemove);
-
-    // Optimistically update local state
-    if (mediaDetails.value) {
-        mediaDetails.value.tags = newTags;
-    }
-    if (currentMediaItem.value) {
-        currentMediaItem.value.tags = newTags;
-    }
-
-    try {
-        await replaceMediaTags({ id: currentMediaItem.value.id, tags: newTags });
-    } catch (err) {
-        console.error("Failed to remove tag:", err);
-        toast.error("Failed to remove tag");
-        // Revert local state
-        if (mediaDetails.value) {
-            mediaDetails.value.tags = currentTags;
-        }
-        if (currentMediaItem.value) {
-            currentMediaItem.value.tags = currentTags;
-        }
-    }
-};
-
-const handleAddTag = async (tagToAdd: string) => {
-    if (!currentMediaItem.value) return;
-    const currentTags = mediaDetails.value?.tags || [];
-    if (currentTags.includes(tagToAdd)) return;
-    const newTags = [...currentTags, tagToAdd];
-
-    // Optimistically update local state
-    if (mediaDetails.value) {
-        mediaDetails.value.tags = newTags;
-    }
-    if (currentMediaItem.value) {
-        currentMediaItem.value.tags = newTags;
-    }
-
-    try {
-        await replaceMediaTags({ id: currentMediaItem.value.id, tags: newTags });
-    } catch (err) {
-        console.error("Failed to add tag:", err);
-        toast.error("Failed to add tag");
-        // Revert local state
-        if (mediaDetails.value) {
-            mediaDetails.value.tags = currentTags;
-        }
-        if (currentMediaItem.value) {
-            currentMediaItem.value.tags = currentTags;
-        }
-    }
-};
+    media.playback ?? (currentDetail.value?.id === media.id ? currentDetail.value.playback : null);
 </script>
 
 <template>
@@ -705,317 +460,18 @@ const handleAddTag = async (tagToAdd: string) => {
                                 <Info class="w-4 h-4 text-info" />
                                 {{ $t("common.details", "Asset Details") }}
                             </h3>
-                            <button
-                                v-if="!isEditingMedia && activeTab === 'details'"
-                                @click="startEditingMedia"
-                                class="px-2.5 py-1 text-xs font-semibold text-info bg-info/12 hover:bg-info/20 border border-info/30 rounded-md transition-colors cursor-pointer"
-                            >
-                                {{ $t("common.edit") }}
-                            </button>
                         </div>
 
-                        <!-- Tab Bar -->
-                        <div class="flex border-b bg-card px-5 gap-6 h-12 items-center text-xs shrink-0 select-none">
-                            <button
-                                @click="activeTab = 'details'"
-                                class="font-medium transition-colors relative h-full flex items-center cursor-pointer"
-                                :class="
-                                    activeTab === 'details'
-                                        ? 'text-foreground border-b-2 border-primary'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                "
-                            >
-                                {{ $t("common.details", "Details") }}
-                            </button>
-                            <button
-                                @click="activeTab = 'files'"
-                                class="font-medium transition-colors relative h-full flex items-center cursor-pointer"
-                                :class="
-                                    activeTab === 'files'
-                                        ? 'text-foreground border-b-2 border-primary'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                "
-                            >
-                                {{ $t("media.editor.tab") }}
-                            </button>
-                        </div>
-
-                        <div v-if="activeTab === 'details'" key="tab-details" class="p-5 space-y-6 flex-1 overflow-y-auto custom-scrollbar">
-                            <!-- Basic Info -->
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Title</label>
-                                    <input
-                                        v-if="isEditingMedia"
-                                        type="text"
-                                        v-model="editMediaTitle"
-                                        class="w-full px-3 py-1.5 text-base md:text-sm border border-input rounded-md focus:border-ring focus:ring-1 focus:ring-ring outline-none bg-muted/50 text-foreground"
-                                        placeholder="Enter title"
-                                    />
-                                    <div v-else class="text-sm font-semibold text-foreground break-words leading-relaxed">
-                                        {{ currentMediaItem?.title || "Untitled Asset" }}
-                                    </div>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Type</label>
-                                        <div
-                                            class="flex items-center gap-1.5 text-xs font-medium text-foreground bg-muted border w-fit px-2.5 py-0.5 rounded-md"
-                                        >
-                                            <FileImage class="w-3.5 h-3.5 text-muted-foreground" />
-                                            <span class="capitalize">{{ formatMediaType(currentMediaItem?.type) }}</span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Source</label>
-                                        <div class="text-xs font-semibold text-foreground">
-                                            {{ currentMediaItem?.source || "Local" }}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="text-xs text-muted-foreground font-medium mb-1.5 block">Published Time</label>
-                                    <input
-                                        v-if="isEditingMedia"
-                                        type="datetime-local"
-                                        v-model="editMediaPublishedTime"
-                                        class="w-full px-2.5 py-1.5 text-base md:text-sm border border-input rounded-md focus:border-ring focus:ring-1 focus:ring-ring outline-none bg-muted/50 text-foreground"
-                                    />
-                                    <div v-else class="text-xs font-semibold text-foreground/90">
-                                        {{ formatDate(currentPublishedTime || "") }}
-                                    </div>
-                                </div>
-
-                                <!-- Save / Cancel Buttons -->
-                                <div v-if="isEditingMedia" class="flex items-center gap-2 justify-end pt-2">
-                                    <button
-                                        @click="cancelEditingMedia"
-                                        class="px-3 py-1 text-xs font-semibold text-foreground bg-card hover:bg-accent border rounded transition-colors cursor-pointer"
-                                        :disabled="isSavingMedia"
-                                    >
-                                        {{ $t("common.cancel") }}
-                                    </button>
-                                    <button
-                                        @click="saveEditingMedia"
-                                        class="px-3 py-1 text-xs font-semibold text-primary-foreground bg-primary hover:bg-primary/90 rounded shadow-sm transition-colors cursor-pointer flex items-center gap-1"
-                                        :disabled="isSavingMedia"
-                                    >
-                                        <Loader2 v-if="isSavingMedia" class="w-3 animate-spin" />
-                                        {{ $t("common.save") }}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <hr class="border-border" />
-
-                            <!-- Tags -->
-                            <div class="space-y-3">
-                                <label class="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                                    <Tag class="w-3.5 h-3.5 text-muted-foreground" /> {{ $t("common.tags", "Tags") }}
-                                </label>
-                                <div v-if="isLoadingMediaDetails" class="text-xs text-muted-foreground flex items-center gap-1.5 py-1">
-                                    <Loader2 class="w-3.5 h-3.5 animate-spin text-info" />
-                                    <span>Loading tags...</span>
-                                </div>
-                                <TagEditor v-else :tags="mediaDetails?.tags || []" @add-tag="handleAddTag" @remove-tag="handleRemoveTag" />
-                            </div>
-
-                            <hr class="border-border" />
-
-                            <template v-if="mediaDetails?.ai">
-                                <MediaAiPanel :ai="mediaDetails.ai" @search="searchFor" />
-                                <hr class="border-border" />
-                            </template>
-
-                            <!-- Match Details -->
-                            <div v-if="currentMediaItem?.matched_details" class="space-y-4 bg-card/60 p-4 rounded-xl border">
-                                <h4 class="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-                                    <Sparkles class="w-3.5 h-3.5 text-warning fill-warning/20" />
-                                    {{ $t("search.matched_reason") }}
-                                </h4>
-
-                                <!-- Keyword Dimension -->
-                                <div v-if="currentMediaItem.matched_details.keyword" class="space-y-1">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-info"></span>
-                                        <span class="text-xs font-semibold text-foreground">{{ $t("search.keyword_search") }}</span>
-                                    </div>
-                                    <p class="text-xs text-muted-foreground pl-3 leading-relaxed">
-                                        {{ $t("search.keyword_search_tooltip") }}
-                                    </p>
-                                </div>
-
-                                <!-- Reranker -->
-                                <div v-if="currentMediaItem.matched_details.rerank" class="flex items-center justify-between gap-1.5">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
-                                        <span class="text-xs font-semibold text-foreground">{{ $t("search.rerank") }}</span>
-                                    </div>
-                                    <span
-                                        class="text-xs font-mono bg-success/12 text-success px-1.5 py-0.5 rounded border border-success/30"
-                                    >
-                                        {{ currentMediaItem.matched_details.rerank.score.toFixed(4) }}
-                                    </span>
-                                </div>
-
-                                <!-- Text Embedding Dimension -->
-                                <div v-if="currentMediaItem.matched_details.text_semantic" class="space-y-1">
-                                    <div class="flex items-center justify-between gap-1.5">
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="w-1.5 h-1.5 rounded-full tone-purple-500 bg-tone"></span>
-                                            <span class="text-xs font-semibold text-foreground">{{ $t("search.text_embedding") }}</span>
-                                        </div>
-                                        <span
-                                            class="text-xs font-mono tone-purple-500 bg-tone/12 px-1.5 py-0.5 rounded border border-tone/27"
-                                        >
-                                            d={{ currentMediaItem.matched_details.text_semantic.distance?.toFixed(4) }}
-                                        </span>
-                                    </div>
-                                    <p
-                                        v-if="currentMediaItem.matched_details.text_semantic.caption"
-                                        class="text-xs text-foreground/90 pl-3 italic tone-purple-500 border-l-2 border-tone/40 my-1 py-0.5 leading-relaxed"
-                                    >
-                                        "{{ currentMediaItem.matched_details.text_semantic.caption }}"
-                                    </p>
-                                </div>
-
-                                <!-- Image Embedding Dimension -->
-                                <div v-if="currentMediaItem.matched_details.visual_semantic" class="space-y-1">
-                                    <div class="flex items-center justify-between gap-1.5">
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
-                                            <span class="text-xs font-semibold text-foreground">{{ $t("search.image_embedding") }}</span>
-                                        </div>
-                                        <span
-                                            class="text-xs font-mono bg-warning/12 text-warning px-1.5 py-0.5 rounded border border-warning/30"
-                                        >
-                                            d={{ currentMediaItem.matched_details.visual_semantic.distance?.toFixed(4) }}
-                                        </span>
-                                    </div>
-                                    <div
-                                        v-if="
-                                            currentMediaItem.matched_details.visual_semantic.scene ||
-                                            currentMediaItem.matched_details.visual_semantic.styles?.length
-                                        "
-                                        class="text-xs text-foreground/90 pl-3 space-y-1 leading-relaxed"
-                                    >
-                                        <div v-if="currentMediaItem.matched_details.visual_semantic.scene">
-                                            <span class="text-muted-foreground">{{ $t("search.scene") }}:</span>
-                                            {{ currentMediaItem.matched_details.visual_semantic.scene }}
-                                        </div>
-                                        <div v-if="currentMediaItem.matched_details.visual_semantic.styles?.length">
-                                            <span class="text-muted-foreground">{{ $t("search.styles") }}:</span>
-                                            <div class="flex flex-wrap gap-1 mt-0.5">
-                                                <span
-                                                    v-for="style in currentMediaItem.matched_details.visual_semantic.styles"
-                                                    :key="style"
-                                                    class="bg-muted text-foreground px-1.5 py-0.5 rounded text-xs"
-                                                >
-                                                    {{ style }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <hr class="border-border" />
-
-                            <!-- Actions (Regenerate Previews) -->
-                            <div class="space-y-3">
-                                <label class="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                                    <Info class="w-3.5 h-3.5" />
-                                    {{ $t("media.actions.regenerate_previews") }}
-                                </label>
-                                <button
-                                    :disabled="!currentMediaItem || regeneratingPreviewsMediaId === currentMediaItem.id"
-                                    @click="currentMediaItem && handleRegeneratePreviews(currentMediaItem.id)"
-                                    class="w-full flex items-center justify-center gap-2 px-4 py-2 border rounded-xl text-sm font-semibold text-foreground bg-card hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer"
-                                >
-                                    <Loader2
-                                        v-if="currentMediaItem && regeneratingPreviewsMediaId === currentMediaItem.id"
-                                        class="w-4 h-4 animate-spin text-muted-foreground"
-                                    />
-                                    <FileImage v-else class="w-4 h-4 text-muted-foreground" />
-                                    <span>
-                                        {{
-                                            currentMediaItem && regeneratingPreviewsMediaId === currentMediaItem.id
-                                                ? $t("media.previews.requesting")
-                                                : $t("media.actions.regenerate_previews")
-                                        }}
-                                    </span>
-                                </button>
-                            </div>
-
-                            <hr class="border-border" />
-
-                            <!-- Provenance / Part of Post (The Wormhole) -->
-                            <div v-if="postDetail || isLoadingPost" class="space-y-3">
-                                <label class="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                                    <Layers class="w-3.5 h-3.5" /> Part of Post
-                                </label>
-
-                                <div v-if="isLoadingPost" class="border rounded-xl p-4 space-y-3 animate-pulse bg-card/50">
-                                    <div class="flex items-center gap-2">
-                                        <div class="w-6 h-6 rounded-full bg-muted"></div>
-                                        <div class="h-4 bg-muted rounded w-1/3"></div>
-                                    </div>
-                                    <div class="space-y-2">
-                                        <div class="h-3 bg-muted rounded w-full"></div>
-                                        <div class="h-3 bg-muted rounded w-5/6"></div>
-                                    </div>
-                                </div>
-                                <div
-                                    v-else-if="postDetail"
-                                    class="bg-card/60 hover:bg-card border rounded-xl p-4 transition-colors cursor-pointer shadow-sm group/post-card"
-                                    @click="navigateTo(`/posts/${postDetail.id}`)"
-                                >
-                                    <div class="flex items-center gap-2 mb-2">
-                                        <img
-                                            v-if="postDetail.author_avatar_url"
-                                            :src="postDetail.author_avatar_url"
-                                            alt="avatar"
-                                            class="w-6 h-6 rounded-full object-cover shrink-0"
-                                            loading="lazy"
-                                        />
-                                        <div
-                                            v-else
-                                            class="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-info shrink-0"
-                                        >
-                                            {{ postDetail.author_name?.charAt(0) || "A" }}
-                                        </div>
-                                        <span class="text-sm font-semibold text-foreground truncate">{{
-                                            postDetail.author_name || "Unknown Author"
-                                        }}</span>
-                                    </div>
-                                    <p class="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
-                                        {{ postDetail.description || postDetail.title || "View the original post context." }}
-                                    </p>
-                                    <div
-                                        class="mt-3 flex items-center text-info text-xs font-semibold gap-1.5 transition-colors group-hover/post-card:text-info/80"
-                                    >
-                                        View Full Post
-                                        <ChevronRight class="w-3.5 h-3.5 transition-transform group-hover/post-card:translate-x-0.5" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Files panel: originals, captions, audio tracks and cover -->
-                        <div
-                            v-if="activeTab === 'files'"
-                            key="tab-files"
-                            class="flex-1 overflow-y-auto min-h-0 p-5 custom-scrollbar bg-background"
-                        >
-                            <MediaEditor
-                                v-if="currentMediaItem"
-                                :media-id="currentMediaItem.id"
-                                @changed="handleMediaEdited(currentMediaItem.id)"
-                                @trashed="handleMediaTrashed"
-                            />
-                        </div>
+                        <MediaInspector
+                            v-if="currentMediaId"
+                            v-model:tab="inspectorTab"
+                            :media-id="currentMediaId"
+                            :matched-details="currentMediaItem?.matched_details"
+                            show-post
+                            @changed="handleMediaEdited"
+                            @trashed="handleMediaTrashed"
+                            @search="searchFor"
+                        />
                     </div>
                 </div>
             </Transition>

@@ -82,9 +82,8 @@ const toPostFromDetail = (detail: ApiPostDetail): Post => ({
     url: detail.url || "",
     sync_status: detail.sync_status || "PENDING",
     error_kind: detail.error_kind,
+    rating: detail.rating,
     platform: parsePlatform(detail.source),
-    width: 1080,
-    height: 1920,
     author: detail.author_name || "Unknown",
     type: detail.type,
     originalUrl: detail.url || "",
@@ -110,6 +109,7 @@ export function usePostListQuery(options: { enabled?: MaybeRefOrGetter<boolean> 
         tag_ids: filters.tagIds.value.join(","),
         media_type: filters.mediaType.value,
         sync_status: filters.syncStatus.value,
+        min_rating: filters.minRating.value,
     }));
 
     const query = useQuery({
@@ -175,6 +175,7 @@ const seedMediaPage = (postId: string, media: PostMedia[]): PostMediaPage => ({
         playback: null,
         originals: [],
         captions: [],
+        rating: null,
     })),
     page: 1,
     limit: POST_MEDIA_PAGE_SIZE,

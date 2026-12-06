@@ -11,6 +11,7 @@ import { useQueuePostAi, useRetryPostSync } from "@/queries/posts";
 import { postKeys, trashKeys } from "@/queries/keys";
 import { useAppLayout } from "@/composables/useAppLayout";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
+import RatingBadge from "@/components/rating/RatingBadge.vue";
 import { canRetry } from "@/utils/source-errors";
 
 const { post, isSelected, isChecked, showCheckbox } = defineProps<{
@@ -268,6 +269,7 @@ const getPlatformBadgeClass = (platform: string) => {
                             </div>
                         </div>
                     </div>
+                    <RatingBadge :rating="post.rating" class="absolute bottom-2 right-2 z-10" />
                 </div>
 
                 <div :class="postLayoutMode === 'list' ? 'flex-1 min-w-0 flex flex-col gap-1 justify-center' : 'flex flex-col px-1 gap-1'">

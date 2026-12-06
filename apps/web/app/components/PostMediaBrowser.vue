@@ -9,6 +9,7 @@ import {
     FileText,
     Film,
     FileStack,
+    Info,
     Link as LinkIcon,
     MoreVertical,
     Music,
@@ -42,6 +43,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     (event: "select-media", id: string): void;
+    (event: "inspect-media", id: string): void;
     (event: "prev-page"): void;
     (event: "next-page"): void;
     (event: "search-change", value: string): void;
@@ -116,7 +118,7 @@ const mediaListWithPreview = computed(() =>
                         v-model="searchValue"
                         type="search"
                         :placeholder="$t('post_detail.manage.search_placeholder')"
-                        class="w-full rounded-md border bg-background py-2 pl-8 pr-9 text-base md:text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/10"
+                        class="h-8 w-full rounded-md border bg-background py-0 pl-8 pr-9 text-base md:text-xs text-foreground outline-none transition placeholder:text-muted-foreground hover:border-foreground/20 focus:border-ring focus:ring-2 focus:ring-ring/20"
                     />
                     <Button
                         v-if="searchValue"
@@ -131,28 +133,32 @@ const mediaListWithPreview = computed(() =>
                         <X class="size-3.5" />
                     </Button>
                 </div>
-                <button
+                <Button
                     type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background text-foreground transition hover:bg-accent cursor-pointer"
+                    variant="outline"
+                    size="icon-sm"
+                    class="cursor-pointer"
                     :title="$t('post_detail.manage.upload_create')"
                     :aria-label="$t('post_detail.manage.upload_create')"
                     @click="emit('upload-media')"
                 >
-                    <Plus class="h-4 w-4" />
-                </button>
-                <button
+                    <Plus />
+                </Button>
+                <Button
                     type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background text-foreground transition hover:bg-accent cursor-pointer"
+                    variant="outline"
+                    size="icon-sm"
+                    class="cursor-pointer"
                     :title="$t('post_detail.manage.link_orphan')"
                     :aria-label="$t('post_detail.manage.link_orphan')"
                     @click="emit('link-orphan')"
                 >
-                    <LinkIcon class="h-3.5 w-3.5" />
-                </button>
+                    <LinkIcon />
+                </Button>
             </div>
 
             <div
-                class="flex items-center gap-1 overflow-x-auto rounded-md bg-muted p-1 scrollbar-none"
+                class="flex h-9 items-center gap-1 overflow-x-auto rounded-lg border border-border/60 bg-muted/80 p-1 scrollbar-none"
                 role="tablist"
                 :aria-label="$t('common.media_type')"
             >
@@ -162,11 +168,11 @@ const mediaListWithPreview = computed(() =>
                     type="button"
                     role="tab"
                     :aria-selected="selectedType === type.value"
-                    class="shrink-0 rounded px-2 py-1 text-xs font-medium transition cursor-pointer"
+                    class="h-full shrink-0 rounded-sm px-2.5 text-xs whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     :class="
                         selectedType === type.value
-                            ? 'bg-background text-foreground shadow-xs'
-                            : 'text-muted-foreground hover:text-foreground'
+                            ? 'border border-border/80 bg-card font-semibold text-foreground shadow-xs'
+                            : 'border border-transparent font-medium text-muted-foreground hover:text-foreground'
                     "
                     @click="selectType(type.value)"
                 >
@@ -194,12 +200,16 @@ const mediaListWithPreview = computed(() =>
                 <div
                     v-for="item in mediaListWithPreview"
                     :key="item.id"
-                    class="group relative flex w-full items-center gap-3 rounded-md border bg-background p-2.5 text-left transition hover:border-foreground/30"
-                    :class="activeMediaId === item.id ? 'border-primary bg-muted/50 ring-1 ring-foreground/10' : ''"
+                    class="group relative flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-[background-color,border-color,box-shadow] duration-150"
+                    :class="
+                        activeMediaId === item.id
+                            ? 'border-primary/40 bg-accent shadow-[inset_3px_0_0_var(--primary)]'
+                            : 'bg-card hover:border-foreground/20 hover:bg-accent/50'
+                    "
                 >
-                    <span v-if="activeMediaId === item.id" class="absolute left-0 top-1/2 h-8 w-0.5 -translate-y-1/2 bg-primary"></span>
-
-                    <span class="relative flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                    <span
+                        class="relative flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-muted outline-1 -outline-offset-1 outline-foreground/10"
+                    >
                         <img
                             v-if="item.previewUrl"
                             :src="item.previewUrl"
@@ -219,24 +229,27 @@ const mediaListWithPreview = computed(() =>
                             <span class="truncate text-xs font-medium text-foreground">{{
                                 item.title || fallbackTitle(item.position)
                             }}</span>
-                            <span class="shrink-0 font-mono text-xs text-muted-foreground">#{{ item.position + 1 }}</span>
+                            <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">#{{ item.position + 1 }}</span>
                         </span>
                         <span class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                            <span class="rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">{{
-                                mediaTypeLabel(item.type)
-                            }}</span>
+                            <span
+                                class="rounded-sm border border-border/60 bg-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+                                >{{ mediaTypeLabel(item.type) }}</span
+                            >
                         </span>
                     </span>
 
                     <!-- Covers the row to select it. The actions menu stays a sibling above it, since a button cannot hold another. -->
                     <button
                         type="button"
-                        class="absolute inset-0 rounded-md cursor-pointer"
+                        class="absolute inset-0 rounded-lg cursor-pointer"
                         :aria-label="item.title || fallbackTitle(item.position)"
                         @click="emit('select-media', item.id)"
                     ></button>
 
-                    <span class="relative shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                    <span
+                        class="relative shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100"
+                    >
                         <DropdownMenu>
                             <DropdownMenuTrigger as-child>
                                 <Button
@@ -268,6 +281,10 @@ const mediaListWithPreview = computed(() =>
                                     {{ $t("post_detail.manage.move_down") }}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
+                                <DropdownMenuItem class="cursor-pointer gap-2 py-2 text-xs" @click="emit('inspect-media', item.id)">
+                                    <Info class="h-4 w-4 text-muted-foreground" />
+                                    {{ $t("post_detail.inspect_media") }}
+                                </DropdownMenuItem>
                                 <DropdownMenuItem class="cursor-pointer gap-2 py-2 text-xs" @click="emit('edit-media', item.id)">
                                     <FileStack class="h-4 w-4 text-muted-foreground" />
                                     {{ $t("post_detail.manage.edit_media") }}

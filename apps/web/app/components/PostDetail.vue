@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import {
     AlertTriangle,
     ChevronLeft,
@@ -11,11 +11,12 @@ import {
     Film,
     Layers,
     Link as LinkIcon,
-    ListFilter,
     Loader2,
     Maximize2,
     Minimize2,
     Music,
+    Plus,
+    SlidersHorizontal,
     User,
     X,
     RotateCw,
@@ -25,7 +26,6 @@ import {
 import { FocusScope } from "reka-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import { usePostDetailQuery, usePostListQuery, usePostMediaQuery } from "@/queries/posts";
@@ -43,8 +43,11 @@ import {
     type TrashMediaResult,
     type UnbindMediaResult,
 } from "@/types/post";
+import { useSetRating } from "@/queries/ratings";
+import { ratingForKey } from "@/utils/rating-keys";
 import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
-import MediaEditorDialog from "./MediaEditorDialog.vue";
+import MediaInspector from "./MediaInspector.vue";
+import RatingBadge from "./rating/RatingBadge.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
 
 const { selectedPostId, closePost } = usePostRoute();
@@ -99,7 +102,10 @@ const refreshPostData = async (postId: string) => {
 
 const activeMediaId = ref<string | null>(null);
 const currentIndex = ref(0);
-const activeTab = ref<"details" | "management">("details");
+const isManagingMedia = ref(false);
+/** What the inspector shows: the post, or the media on the stage, which it then follows. */
+const focus = ref<"post" | "media">("post");
+const mediaInspectorTab = ref<"details" | "files">("details");
 const isMediaOnly = ref(false);
 const isMobile = ref(false);
 const isMounted = ref(false);
@@ -178,6 +184,18 @@ const postMediaListWithPreview = computed(() =>
     })),
 );
 
+const mediaCardRefs = new Map<string, HTMLElement>();
+const setMediaCardRef = (id: string, el: unknown) => {
+    if (el instanceof HTMLElement) mediaCardRefs.set(id, el);
+    else mediaCardRefs.delete(id);
+};
+watch(activeMediaId, (id) => {
+    if (!id) return;
+    nextTick(() => {
+        mediaCardRefs.get(id)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    });
+});
+
 const currentOriginal = computed(() => (currentMedia.value ? mainOriginal(currentMedia.value) : undefined));
 const isDownloading = ref(false);
 
@@ -204,8 +222,6 @@ const downloadCurrentMedia = async () => {
     }
 };
 
-const isEditingMedia = ref(false);
-const editingMediaId = ref<string | undefined>(undefined);
 const isOrphanPickerOpen = ref(false);
 const isCreateMediaOpen = ref(false);
 
@@ -265,23 +281,23 @@ watch(
     },
 );
 
-const openMediaEditor = (mediaId: string) => {
-    editingMediaId.value = mediaId;
-    isEditingMedia.value = true;
+const openMediaInspector = (mediaId?: string, tab: "details" | "files" = "details") => {
+    if (mediaId) selectMedia(mediaId);
+    if (!currentMedia.value && !mediaId) return;
+    mediaInspectorTab.value = tab;
+    focus.value = "media";
 };
 
-const handleDialogClose = async (open: boolean) => {
-    isEditingMedia.value = open;
-    const postId = selectedPost.value?.id;
-    if (!open && postId) {
-        await refreshPostData(postId);
-    }
+const handleAiSearch = (term: string) => {
+    void navigateTo({ path: "/", query: { keyword: term } });
 };
 
 const resetViewState = () => {
     currentIndex.value = 0;
     activeMediaId.value = null;
-    activeTab.value = "details";
+    isManagingMedia.value = false;
+    focus.value = "post";
+    mediaInspectorTab.value = "details";
     isMediaOnly.value = false;
 };
 
@@ -452,17 +468,47 @@ const closeDetail = () => {
     closePost();
 };
 
+const { mutate: setRating } = useSetRating();
+const ratePost = (value: number | null) => {
+    const postId = selectedPost.value?.id;
+    if (postId) setRating({ type: "post", id: postId, value });
+};
+const rateCurrentMedia = (value: number | null) => {
+    const mediaId = currentMedia.value?.id;
+    if (mediaId) setRating({ type: "media", id: mediaId, value });
+};
+
+/** A media trashed from its inspector leaves the post; the stage moves on to another item. */
+const handleInspectorTrashed = async (mediaId: string) => {
+    const postId = selectedPost.value?.id;
+    if (activeMediaId.value === mediaId) activeMediaId.value = null;
+    if (postId) await refreshPostData(postId);
+};
+
+// With no media the media focus has nothing to show.
+watch(
+    () => postMediaList.value.length,
+    (length) => {
+        if (length === 0) focus.value = "post";
+    },
+);
+
 const handleResize = () => {
     isMobile.value = window.innerWidth < 768;
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
     handleStageActivity();
-    if (event.defaultPrevented || isEditingMedia.value || isOrphanPickerOpen.value || isCreateMediaOpen.value) return;
+    if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value) return;
     const target = event.target;
     // Menus and dialogs opened from the panel are portaled outside it and handle their own keys.
     if (target instanceof Node && target !== document.body && !panelRef.value?.contains(target)) return;
-    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+    if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+    ) {
         return;
     }
     // Focus often sits on a button in the panel (the first one when it opens from the grid). Plain buttons have no
@@ -470,11 +516,21 @@ const handleKeydown = (event: KeyboardEvent) => {
 
     if (event.key === "Escape") {
         if (isMediaOnly.value) leaveMediaOnly();
+        else if (focus.value === "media") focus.value = "post";
+        else if (isManagingMedia.value) isManagingMedia.value = false;
         else closeDetail();
     } else if (event.key === "ArrowLeft") {
         previousMedia();
     } else if (event.key === "ArrowRight") {
         nextMedia();
+    } else if ((event.key === "i" || event.key === "I") && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (isMediaOnly.value || !currentMedia.value) return;
+        focus.value = focus.value === "media" ? "post" : "media";
+    } else if (ratingForKey(event) !== undefined) {
+        // The stage alone shows only its media, so that is what the keys rate there.
+        const rating = ratingForKey(event)!;
+        if (isMediaOnly.value || focus.value === "media") rateCurrentMedia(rating);
+        else ratePost(rating);
     } else {
         return;
     }
@@ -931,10 +987,55 @@ const confirmTrashMedia = async () => {
             <!-- Details inspector. It is the right rail in full-screen mode, or bottom panel on mobile. -->
             <section
                 v-if="!isMediaOnly"
-                class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-96 md:min-h-0 md:flex-none md:w-[480px] xl:w-[520px]"
+                class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-96 md:min-h-0 md:flex-none md:w-96 lg:w-[440px] xl:w-[480px]"
             >
-                <header class="hidden md:flex h-16 shrink-0 items-center justify-between border-b bg-background px-4 md:px-5">
-                    <div class="flex min-w-0 items-center gap-3">
+                <!-- Inspector Header: switches focus directly between Post and Stage Media without an extra bar -->
+                <header
+                    class="h-12 md:h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-4 md:px-5"
+                    :class="currentMedia ? 'flex' : 'hidden md:flex'"
+                >
+                    <div
+                        v-if="currentMedia"
+                        role="group"
+                        :aria-label="$t('post_detail.inspector_focus')"
+                        class="inline-flex h-9 w-full md:w-auto items-center rounded-lg border border-border/60 bg-muted/80 p-1 text-muted-foreground select-none"
+                    >
+                        <button
+                            type="button"
+                            :aria-pressed="focus === 'post'"
+                            class="inline-flex h-full flex-1 md:flex-initial items-center justify-center gap-1.5 rounded-sm px-3 text-xs whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            :class="
+                                focus === 'post'
+                                    ? 'border border-border/80 bg-card text-foreground shadow-xs font-semibold'
+                                    : 'border border-transparent font-medium text-muted-foreground hover:text-foreground'
+                            "
+                            @click="focus = 'post'"
+                        >
+                            {{ $t("post_detail.focus_post") }}
+                        </button>
+                        <button
+                            type="button"
+                            :aria-pressed="focus === 'media'"
+                            class="inline-flex h-full flex-1 md:flex-initial items-center justify-center gap-1.5 rounded-sm px-3 text-xs whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            :class="
+                                focus === 'media'
+                                    ? 'border border-border/80 bg-card text-foreground shadow-xs font-semibold'
+                                    : 'border border-transparent font-medium text-muted-foreground hover:text-foreground'
+                            "
+                            @click="openMediaInspector(currentMedia.id, mediaInspectorTab)"
+                        >
+                            <span>{{ $t("post_detail.focus_media") }}</span>
+                            <span
+                                v-if="mediaTotal > 1"
+                                class="rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums transition-colors"
+                                :class="focus === 'media' ? 'bg-muted text-foreground/80' : 'bg-background/70 text-muted-foreground'"
+                            >
+                                {{ currentPosition + 1 }}/{{ mediaTotal }}
+                            </span>
+                            <span v-if="currentMedia.error_kind" class="size-1.5 shrink-0 rounded-full bg-destructive" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <div v-else class="flex min-w-0 items-center gap-3">
                         <div
                             class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground"
                         >
@@ -955,68 +1056,101 @@ const confirmTrashMedia = async () => {
                             </p>
                         </div>
                     </div>
-                    <div class="flex items-center gap-1">
-                        <button
+
+                    <div class="hidden md:flex items-center gap-1 shrink-0">
+                        <Button
                             type="button"
-                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground hover:text-foreground cursor-pointer"
                             :title="$t('common.copy_link')"
                             :aria-label="$t('common.copy_link')"
                             @click="copyLink"
                         >
-                            <LinkIcon class="h-4 w-4" />
-                        </button>
-                        <button
+                            <LinkIcon />
+                        </Button>
+                        <Button
                             type="button"
-                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground hover:text-foreground cursor-pointer"
                             :title="$t('post_detail.media_fullscreen')"
                             :aria-label="$t('post_detail.media_fullscreen')"
                             @click="enterMediaOnly"
                         >
-                            <Maximize2 class="h-4 w-4" />
-                        </button>
-                        <button
+                            <Maximize2 />
+                        </Button>
+                        <Button
                             type="button"
-                            class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground hover:text-foreground cursor-pointer"
                             :title="$t('post_detail.close')"
                             :aria-label="$t('post_detail.close')"
                             @click="closeDetail"
                         >
-                            <X class="h-4 w-4" />
-                        </button>
+                            <X />
+                        </Button>
                     </div>
                 </header>
 
-                <Tabs
-                    :model-value="activeTab"
-                    class="flex min-h-0 flex-1 flex-col gap-0"
-                    @update:model-value="activeTab = $event as 'details' | 'management'"
-                >
-                    <div class="px-5 py-2.5 shrink-0 select-none border-b bg-background">
-                        <TabsList class="h-8 w-full border">
-                            <TabsTrigger value="details" class="cursor-pointer text-xs">
-                                {{ $t("common.post_info") }}
-                            </TabsTrigger>
-                            <TabsTrigger value="management" class="cursor-pointer text-xs">
-                                {{ $t("post_detail.show_media_browser") }}
-                            </TabsTrigger>
-                        </TabsList>
-                    </div>
+                <!-- The post page stays mounted under the media page, so switching keeps its scroll and management state. -->
+                <div v-show="focus === 'post' || !currentMedia" class="flex min-h-0 flex-1 flex-col">
+                    <!-- In-place media management view -->
+                    <template v-if="isManagingMedia">
+                        <div class="flex h-12 shrink-0 items-center justify-between gap-3 border-b bg-muted/30 px-4 md:px-5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-semibold text-foreground">{{ $t("post_detail.manage_media") }}</span>
+                                <span
+                                    v-if="mediaTotal > 0"
+                                    class="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-foreground/80"
+                                >
+                                    {{ mediaTotal }}
+                                </span>
+                            </div>
+                            <Button type="button" variant="default" size="sm" class="cursor-pointer" @click="isManagingMedia = false">
+                                {{ $t("common.done") }}
+                            </Button>
+                        </div>
 
-                    <!-- Tab 1: Embedded details flow -->
-                    <TabsContent
-                        value="details"
-                        force-mount
-                        class="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin md:px-6 space-y-6 bg-background text-foreground data-[state=inactive]:hidden"
+                        <div class="flex min-h-0 flex-1 flex-col bg-background p-4 text-foreground md:p-5">
+                            <PostMediaBrowser
+                                :list="postMediaList"
+                                :active-media-id="activeMediaId"
+                                :is-loading="isLoadingMediaList"
+                                :total="mediaTotal"
+                                :page="mediaPage"
+                                :total-pages="mediaTotalPages"
+                                @select-media="selectMedia"
+                                @inspect-media="(id) => openMediaInspector(id, 'details')"
+                                @prev-page="mediaPage--"
+                                @next-page="mediaPage++"
+                                @search-change="(value) => filterMedia({ keyword: value })"
+                                @type-change="(value) => filterMedia({ type: value })"
+                                @upload-media="isCreateMediaOpen = true"
+                                @link-orphan="isOrphanPickerOpen = true"
+                                @shift-media="handleShiftMedia"
+                                @unlink-media="requestUnlinkMedia"
+                                @trash-media="requestTrashMedia"
+                                @edit-media="(id) => openMediaInspector(id, 'files')"
+                            />
+                        </div>
+                    </template>
+
+                    <!-- Default single-scroll post details -->
+                    <div
+                        v-else
+                        class="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto bg-background px-4 py-5 text-foreground md:px-5"
                     >
                         <PostSyncProblems
                             v-if="selectedPost"
                             :post="selectedPost"
                             :media="postMediaList"
-                            @edit="openMediaEditor"
+                            @edit="(id) => openMediaInspector(id, 'files')"
                             @retried="refreshPostData(selectedPost.id)"
                         />
 
-                        <!-- Playlist Swiper (Linear / Apple style inspector row) -->
+                        <!-- Media switcher (toggles in-place into management mode) -->
                         <section v-if="postMediaList.length" class="space-y-3" aria-labelledby="post-media-heading">
                             <div class="flex items-center justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-2">
@@ -1028,32 +1162,32 @@ const confirmTrashMedia = async () => {
                                         {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
                                     </span>
                                 </div>
-                                <button
-                                    type="button"
-                                    class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold transition cursor-pointer text-foreground underline-offset-2 hover:underline"
-                                    @click="activeTab = 'management'"
-                                >
-                                    <ListFilter class="h-3.5 w-3.5" />
-                                    <span>{{ $t("post_detail.show_media_browser") }}</span>
-                                </button>
+                                <Button type="button" variant="outline" size="sm" class="cursor-pointer" @click="isManagingMedia = true">
+                                    <SlidersHorizontal class="size-3.5" />
+                                    <span>{{ $t("post_detail.manage_media") }}</span>
+                                </Button>
                             </div>
 
-                            <!-- Sleek Horizontal Swiper Cards -->
+                            <!-- Horizontal media cards -->
                             <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none select-none -mx-1 px-1">
                                 <button
                                     v-for="item in postMediaListWithPreview"
                                     :key="item.id"
+                                    :ref="(el) => setMediaCardRef(item.id, el)"
                                     type="button"
-                                    class="w-34 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-[background-color,border-color,box-shadow] duration-150 cursor-pointer relative group/media-card"
+                                    class="w-36 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-[background-color,border-color,box-shadow,transform] duration-150 cursor-pointer active:scale-[0.98] relative group/media-card"
                                     :class="[
                                         activeMediaId === item.id
-                                            ? 'border-primary bg-accent ring-1 ring-primary/20'
-                                            : 'border-border bg-card hover:bg-accent hover:border-foreground/20',
+                                            ? 'border-primary/70 bg-accent shadow-xs ring-1 ring-primary/20'
+                                            : 'border-border bg-card hover:bg-accent/70 hover:border-foreground/20',
                                     ]"
                                     @click="selectMedia(item.id)"
                                 >
                                     <!-- Card Thumbnail -->
-                                    <div class="w-full aspect-video bg-black rounded overflow-hidden relative border">
+                                    <div
+                                        class="w-full aspect-video bg-muted rounded overflow-hidden relative outline-1 -outline-offset-1 outline-foreground/10"
+                                    >
+                                        <RatingBadge :rating="item.rating" class="absolute bottom-1 right-1 z-10" />
                                         <img
                                             v-if="item.previewUrl"
                                             :src="item.previewUrl"
@@ -1069,16 +1203,13 @@ const confirmTrashMedia = async () => {
                                     </div>
 
                                     <!-- Card Metadata Text -->
-                                    <div class="min-w-0 space-y-0.5 pl-0.5">
-                                        <h5
-                                            class="text-xs font-semibold truncate leading-tight tracking-tight"
-                                            :class="[activeMediaId === item.id ? 'text-foreground' : 'text-foreground']"
-                                        >
+                                    <div class="min-w-0 space-y-1 pl-0.5">
+                                        <h5 class="text-xs font-semibold truncate leading-tight tracking-tight text-foreground">
                                             {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
                                         </h5>
-                                        <div class="flex items-center justify-between text-xs font-mono text-muted-foreground font-medium">
-                                            <span>#{{ item.position + 1 }}</span>
-                                            <span class="text-xs font-bold text-muted-foreground">
+                                        <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                            <span class="font-mono font-medium tabular-nums">#{{ item.position + 1 }}</span>
+                                            <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                                                 {{ formatMediaType(item.type) }}
                                             </span>
                                         </div>
@@ -1086,43 +1217,36 @@ const confirmTrashMedia = async () => {
                                 </button>
                             </div>
                         </section>
-                        <div v-else class="border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-                            {{ $t("post_detail.manage.no_media_attached") }}
+                        <div
+                            v-else-if="!isLoadingMediaList"
+                            class="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-5 text-center"
+                        >
+                            <p class="text-xs text-muted-foreground">{{ $t("post_detail.manage.no_media_attached") }}</p>
+                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                <Button type="button" variant="default" size="sm" class="cursor-pointer" @click="isCreateMediaOpen = true">
+                                    <Plus class="size-3.5" />
+                                    {{ $t("post_detail.manage.upload_create") }}
+                                </Button>
+                                <Button type="button" variant="outline" size="sm" class="cursor-pointer" @click="isOrphanPickerOpen = true">
+                                    <LinkIcon class="size-3.5" />
+                                    {{ $t("post_detail.manage.link_orphan") }}
+                                </Button>
+                            </div>
                         </div>
-
-                        <div v-if="postMediaList.length" class="h-[1px] bg-muted/50" />
 
                         <!-- Post Info Cards -->
                         <PostDetailInfo :post="selectedPost" />
-                    </TabsContent>
+                    </div>
+                </div>
 
-                    <!-- Tab 2: Advanced Media Browser Management -->
-                    <TabsContent
-                        value="management"
-                        force-mount
-                        class="flex-1 min-h-0 p-5 flex flex-col bg-background text-foreground data-[state=inactive]:hidden"
-                    >
-                        <PostMediaBrowser
-                            :list="postMediaList"
-                            :active-media-id="activeMediaId"
-                            :is-loading="isLoadingMediaList"
-                            :total="mediaTotal"
-                            :page="mediaPage"
-                            :total-pages="mediaTotalPages"
-                            @select-media="selectMedia"
-                            @prev-page="mediaPage--"
-                            @next-page="mediaPage++"
-                            @search-change="(value) => filterMedia({ keyword: value })"
-                            @type-change="(value) => filterMedia({ type: value })"
-                            @upload-media="isCreateMediaOpen = true"
-                            @link-orphan="isOrphanPickerOpen = true"
-                            @shift-media="handleShiftMedia"
-                            @unlink-media="requestUnlinkMedia"
-                            @trash-media="requestTrashMedia"
-                            @edit-media="openMediaEditor"
-                        />
-                    </TabsContent>
-                </Tabs>
+                <MediaInspector
+                    v-if="focus === 'media' && currentMedia"
+                    v-model:tab="mediaInspectorTab"
+                    :media-id="currentMedia.id"
+                    @changed="refreshPostData(selectedPost.id)"
+                    @trashed="handleInspectorTrashed(currentMedia.id)"
+                    @search="handleAiSearch"
+                />
             </section>
         </div>
     </FocusScope>
@@ -1159,13 +1283,6 @@ const confirmTrashMedia = async () => {
             </div>
         </div>
     </FocusScope>
-
-    <MediaEditorDialog
-        :open="isEditingMedia"
-        :media-list="postMediaList"
-        :initial-media-id="editingMediaId"
-        @update:open="handleDialogClose"
-    />
 
     <OrphanMediaPickerDialog
         :open="isOrphanPickerOpen"

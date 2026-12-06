@@ -35,6 +35,7 @@ export const mediaKeys = {
     all: ["media"] as const,
     lists: () => [...mediaKeys.all, "list"] as const,
     list: (params: object) => [...mediaKeys.lists(), params] as const,
+    detail: (id: string | null) => [...mediaKeys.all, "detail", id] as const,
 };
 
 export const trashKeys = {

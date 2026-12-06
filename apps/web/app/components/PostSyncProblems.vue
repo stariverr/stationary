@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { ExternalLink, Loader2, Pencil, RotateCcw, TriangleAlert } from "@lucide/vue";
 import { toast } from "vue-sonner";
+import { Button } from "@/components/ui/button";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import { useRetryPostSync } from "@/queries/posts";
 import type { MediaDetail, Post } from "@/types/post";
@@ -59,8 +60,8 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 <template>
     <section
         v-if="post.sync_status && post.sync_status !== 'COMPLETED'"
-        class="space-y-3 rounded-xl border p-3.5"
-        :class="isFailed ? 'border-destructive/21 bg-destructive/3' : 'border-border bg-muted/25 '"
+        class="space-y-3 rounded-lg border p-3.5"
+        :class="isFailed ? 'border-destructive/30 bg-destructive/10' : 'border-warning/30 bg-warning/10'"
         aria-labelledby="post-sync-heading"
     >
         <div class="flex flex-wrap items-start justify-between gap-2.5">
@@ -72,27 +73,32 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
                 <SourceErrorNote :status="post.sync_status" :kind="post.error_kind" />
             </div>
             <div class="flex shrink-0 items-center gap-1.5">
-                <a
+                <Button
                     v-if="needsReshare && post.originalUrl"
+                    as="a"
                     :href="post.originalUrl"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-xs font-medium text-foreground hover:bg-accent shadow-2xs transition-colors"
+                    variant="outline"
+                    size="sm"
+                    class="text-xs"
                 >
-                    <ExternalLink class="h-3 w-3" />
+                    <ExternalLink class="size-3.5" />
                     {{ $t("sync.open_platform") }}
-                </a>
-                <button
+                </Button>
+                <Button
                     v-if="canRetry(post.sync_status, post.error_kind)"
                     type="button"
-                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-xs font-medium text-foreground hover:bg-accent shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
+                    variant="outline"
+                    size="sm"
+                    class="cursor-pointer text-xs"
                     :disabled="isRetrying"
                     @click="retry"
                 >
-                    <Loader2 v-if="isRetrying" class="h-3 w-3 animate-spin" />
-                    <RotateCcw v-else class="h-3 w-3" />
+                    <Loader2 v-if="isRetrying" class="size-3.5 animate-spin" />
+                    <RotateCcw v-else class="size-3.5" />
                     {{ $t("sync.retry") }}
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -104,14 +110,10 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
                     </div>
                     <SourceErrorNote v-if="!skipSingleMediaNote(item)" :status="item.sync_status" :kind="item.error_kind" compact />
                 </div>
-                <button
-                    type="button"
-                    class="inline-flex shrink-0 items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-xs font-medium text-foreground hover:bg-accent shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
-                    @click="emit('edit', item.id)"
-                >
-                    <Pencil class="h-3 w-3" />
+                <Button type="button" variant="outline" size="sm" class="shrink-0 cursor-pointer text-xs" @click="emit('edit', item.id)">
+                    <Pencil class="size-3.5" />
                     {{ $t("sync.edit") }}
-                </button>
+                </Button>
             </li>
         </ul>
     </section>

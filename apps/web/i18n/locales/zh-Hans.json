@@ -10,6 +10,7 @@
         "author": "作者",
         "created": "创建时间",
         "dimensions": "尺寸",
+        "duration": "时长",
         "add_tag": "添加标签",
         "post_not_found": "未找到帖子",
         "platform": "平台",
@@ -107,7 +108,9 @@
         "navigation": "导航",
         "close_navigation": "关闭导航",
         "close": "关闭",
-        "back": "返回"
+        "back": "返回",
+        "done": "完成",
+        "details": "详情"
     },
     "grid": {
         "showing_items": "显示 {count} 项",
@@ -609,6 +612,14 @@
             "trash_media_desc": "确定要将此媒体移入回收站吗？移入后可在回收站中恢复或彻底删除。",
             "media_trashed": "媒体已移入回收站",
             "media_trash_failed": "无法移入回收站，请重试"
+        },
+        "inspector": {
+            "source": "来源",
+            "published_time": "发布时间",
+            "part_of_post": "所属帖子",
+            "view_post": "查看帖子",
+            "saved": "媒体已更新",
+            "tags_failed": "标签没有更新"
         }
     },
     "search": {
@@ -1097,7 +1108,19 @@
         },
         "loading": "正在加载帖子…",
         "not_found_desc": "该帖子可能已被删除，或链接有误。",
-        "back_to_posts": "返回帖子列表"
+        "back_to_posts": "返回帖子列表",
+        "inspector_focus": "检视对象",
+        "focus_post": "贴文",
+        "focus_media": "媒体",
+        "inspect_media": "详情",
+        "manage_media": "管理",
+        "inspector": {
+            "back_to_post": "返回帖子",
+            "media_of_post": "第 {n} / {total} 个媒体",
+            "media_tab": "媒体（{n}）",
+            "media_details": "媒体详情",
+            "current_media": "当前媒体"
+        }
     },
     "jobs": {
         "nav_title": "后台任务",
@@ -1321,6 +1344,21 @@
         "filter": {
             "label": "同步状态",
             "all": "全部"
+        }
+    },
+    "rating": {
+        "label": "评分",
+        "rate_post": "给这条帖子评分",
+        "rate_media": "给这个媒体评分",
+        "stars": "{n} 星",
+        "rated": "已评 {n} 星",
+        "clear": "清除评分",
+        "save_failed": "评分没有保存",
+        "filter": {
+            "label": "评分",
+            "any": "全部",
+            "at_least": "{n} 星及以上",
+            "five": "5 星"
         }
     }
 }

@@ -76,6 +76,11 @@ export function useMediaFilters(context?: { route: { query: LocationQuery }; rou
         set: (value) => update({ sync_status: value, page: undefined }),
     });
 
+    const minRating = computed<number | undefined>({
+        get: () => parsed.value.min_rating,
+        set: (value) => update({ min_rating: value ? String(value) : undefined, page: undefined }),
+    });
+
     const displayMode = computed<MediaDisplayMode>({
         get: () => parsed.value.display_mode,
         set: (value) => update({ display_mode: value === "flat" ? undefined : value, page: undefined }),
@@ -108,6 +113,7 @@ export function useMediaFilters(context?: { route: { query: LocationQuery }; rou
             source: undefined,
             type: undefined,
             sync_status: undefined,
+            min_rating: undefined,
             sort_by: undefined,
             sort_order: undefined,
             page: undefined,
@@ -120,6 +126,7 @@ export function useMediaFilters(context?: { route: { query: LocationQuery }; rou
         sortOrder,
         mediaType,
         syncStatus,
+        minRating,
         displayMode,
         page,
         count,

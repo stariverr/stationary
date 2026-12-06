@@ -43,6 +43,9 @@ erDiagram
     Media ||--o{ MediaLyrics : "has"
     MediaOriginal ||--o| AvFile : "described by"
     AvFile ||--o{ AvStream : "contains"
+    User ||--o{ Rating : "rates"
+    Post ||--o{ Rating : "rated by"
+    Media ||--o{ Rating : "rated by"
 ```
 
 ### 2.1 内容层关系
@@ -51,6 +54,7 @@ erDiagram
 - **Post (帖子/文章)**：属于某一个 `Library`（媒体库）。是内容的逻辑载体，记录源站的 `eid`、标题、描述、标签及原始发布时间 (`published_time`)。
 - **Media**：属于某个 `Post`，或作为独立媒体（`post_id` 为 null）。包含稳定外部身份 `eid`、排序、标题、描述、媒体类型（IMAGE、VIDEO、LIVE_PHOTO、AUDIO、PDF）和发布时间。还保存从原件探测出的显示尺寸和时长。Media 不保存文件 URL，文件通过 2.2 节的资产表获取。
 - **Post 之间的关系**：引用、回复、借用媒体、知乎问答，以及只在其他 Post 里显示的 context Post，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md)。
+- **Rating（评分）**：用户自己给 Post 或 Media 打的 1–5 星，主键是 `(user_id, target_type, target_id)`。每个人只看得到自己的评分，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) 5.4 节。
 
 ### 2.2 资产与物理存储层（File 与媒体资产表）
 
@@ -83,7 +87,7 @@ erDiagram
 - **移入回收站**（`trash`）：只写 `recycle_time`，帖子的媒体一并写上。标签、资产行、File、AI 数据都不动，所以恢复（`restore`）只需把 `recycle_time` 清空。
 - **删除**（`delete`，单个删除，或在回收站里删除、清空回收站）：
     - 把 `delete_status` 设为 `DELETED` 并写 `delete_time`，帖子的媒体一并删除。
-    - 同一事务里删除标签关联和 AI 数据，删除媒体的资产行（2.2 节），这些资产行拥有的 File 标记为 `DELETED`。
+    - 同一事务里删除标签关联、评分和 AI 数据，删除媒体的资产行（2.2 节），这些资产行拥有的 File 标记为 `DELETED`。
     - 删除不要求先进回收站。
     - `Post` 和 `Media` 行本身不做物理删除，留作历史记录。
 - **清理 File**（`startDailyCleanup`）：
