@@ -100,8 +100,10 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
 - **Icons**: `@lucide/vue` at `size-4`. Icon-only controls carry a translated `aria-label`; a control with visible text keeps that text as its accessible name.
 - **Strings**: user-facing text goes through `t()` / `$t()`. Add each new key to `en-US.json` and `zh-Hans.json` in `apps/web/i18n/locales/`, the two complete locales.
 - **States**: every view that loads data renders a loading, an empty and an error state. A sync failure of a source, media or post renders `SourceErrorNote` (see `docs/failure_handling.zh-Hans.md`).
-- **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`. Its inspector has one focus, the media it shows. Its tabs are details, comments and files. The "Part of Post" card only navigates to the post; the post's own actions are not shown there.
-- **Interactions** are a 1–5 rating and comments, on posts and on media (see `docs/content_model.zh-Hans.md` §5).
+- **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`. Its inspector has one focus, the media it shows. Its tabs are details, comments and files; the comments tab exists only for media in a post. The "Part of Post" card only navigates to the post; the post's own actions are not shown there.
+- **Interactions** are a 1–5 rating, on posts and on media, and comments, on posts only (see `docs/content_model.zh-Hans.md` §5).
+  - A comment may point at one media item of its post. It shows that item's thumbnail while the item is still in the post, and clicking the thumbnail opens the item in the lightbox.
+  - A media item's comments tab lists its post's comments that point at it, with a link to all of the post's comments. A comment written there points at that item.
   - The stage belongs to the media on it, and the inspector to its focus. A single panel never holds the interactions of both the post and a media item.
   - The rating sits in a compact action row.
   - The number keys `1`–`5` rate the item in focus, and `0` clears its rating.
@@ -110,7 +112,7 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
   - **Stage layout** is for posts whose media is the content. The dark media stage sits on the left and the inspector on the right.
     - The inspector shows one focus at a time: the post, or the media on the stage. A switch at its top picks the focus.
     - While the media is in focus, the inspector follows the stage as the user moves between items. It shows the same panel as the media lightbox.
-    - The post focus has three tabs: details, comments and media. Each comments tab shows its count.
+    - The post focus has three tabs: details, comments and media. Each comments tab shows its count: the post's counts all its comments, a media item's counts those that point at it.
     - The focus's action row sits under the switch.
     - The stage's top bar is shared by every media type on desktop and mobile. It carries the rating of the media on the stage. The bottom toolbar exists only for zoomable media, so it carries no interactions.
     - The thumbnail strip marks rated media with a small badge.
