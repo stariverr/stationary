@@ -191,7 +191,8 @@ async function extractTextCaptions(url: string, streams: StreamProbe[]): Promise
             : code !== 0
               ? stderr.trim().slice(0, 500) || `exit ${code}`
               : null;
-        return Promise.all(
+        // Awaited here so `finally` removes the directory only after every file is read.
+        return await Promise.all(
             indexes.map(async (index): Promise<EmbeddedCaption> => {
                 const file = Bun.file(join(dir, `${index}.vtt`));
                 if (failure || !(await file.exists())) return { stream_index: index, error: failure ?? "ffmpeg wrote no WebVTT" };
