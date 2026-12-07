@@ -1360,5 +1360,21 @@
             "at_least": "{n} 星及以上",
             "five": "5 星"
         }
+    },
+    "note": {
+        "label": "备注",
+        "placeholder": "写一条备注…",
+        "add": "添加备注",
+        "edit": "编辑备注",
+        "delete": "删除备注",
+        "delete_confirm_title": "删除这条备注？",
+        "delete_confirm_desc": "删除后无法恢复。",
+        "edited": "已编辑",
+        "edited_by": "最后由 {name} 编辑",
+        "deleted_user": "已注销的用户",
+        "empty": "还没有备注。",
+        "save_failed": "备注没有保存",
+        "delete_failed": "备注没有删除",
+        "char_count": "{count} / {max}"
     }
 }

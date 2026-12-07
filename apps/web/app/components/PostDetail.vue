@@ -47,6 +47,7 @@ import { usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { ratingForKey } from "@/utils/rating-keys";
 import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaInspector from "./MediaInspector.vue";
+import NotesPanel from "./note/NotesPanel.vue";
 import RatingBadge from "./rating/RatingBadge.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
 
@@ -1255,6 +1256,8 @@ const confirmTrashMedia = async () => {
 
                         <!-- Post Info Cards -->
                         <PostDetailInfo :post="selectedPost" />
+
+                        <NotesPanel :target="{ type: 'post', id: selectedPost.id }" class="border-t border-border pt-5" />
                     </div>
                 </div>
 

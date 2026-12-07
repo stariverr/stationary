@@ -6,6 +6,7 @@ import { deleteMediaAiData } from "@/features/ai/cleanup";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markRestored } from "@/features/media/restored";
 import { renumberPostMedia } from "@/features/media/sort-order";
+import { deleteNotes } from "@/features/note/note-service";
 import { deleteRatings } from "@/features/rating/rating-service";
 
 export async function trashPost(postId: string) {
@@ -179,6 +180,8 @@ export async function batchDeletePost(postIds: string[]): Promise<{
             }
             await deleteRatings(tx, EntityType.POST, validPostIds);
             await deleteRatings(tx, EntityType.MEDIA, mediaIds);
+            await deleteNotes(tx, EntityType.POST, validPostIds);
+            await deleteNotes(tx, EntityType.MEDIA, mediaIds);
 
             const updatedPosts = await tx
                 .update(Post)

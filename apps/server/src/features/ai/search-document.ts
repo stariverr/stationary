@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { AssetAiMetadata, DeleteStatus, EntityType, Media, MediaTag, Post, PostTag, Tag, TagStatus } from "@/db/schema";
+import { loadNoteBodies } from "@/features/note/note-service";
 import { db } from "@/global/db";
 import { computeSha256 } from "./utils";
 
@@ -29,8 +30,8 @@ export interface BuiltSearchDocument {
 }
 
 /**
- * The search documents the given media should have now: their own and their post's title, description and tags, the
- * aliases of those tags, and their stored AI description (of their current library only). Media that are deleted or in
+ * The search documents the given media should have now: their own and their post's title, description, notes and
+ * tags, the aliases of those tags, and their stored AI description (of their current library only). Media that are deleted or in
  * the recycle bin are left out.
  */
 export async function buildSearchDocuments(mediaIds: readonly string[]): Promise<Map<string, BuiltSearchDocument>> {
@@ -50,7 +51,7 @@ export async function buildSearchDocuments(mediaIds: readonly string[]): Promise
     const postIds = [...new Set(media.flatMap((row) => (row.post_id ? [row.post_id] : [])))];
 
     const tagColumns = { id: Tag.id, name: Tag.name, canonical_tag_id: Tag.canonical_tag_id };
-    const [posts, postTags, mediaTags, descriptions] = await Promise.all([
+    const [posts, postTags, mediaTags, descriptions, postNotes, mediaNotes] = await Promise.all([
         db
             .select({ id: Post.id, source: Post.source, title: Post.title, description: Post.description })
             .from(Post)
@@ -76,6 +77,8 @@ export async function buildSearchDocuments(mediaIds: readonly string[]): Promise
             })
             .from(AssetAiMetadata)
             .where(and(eq(AssetAiMetadata.entity_type, EntityType.MEDIA), inArray(AssetAiMetadata.entity_id, ids))),
+        loadNoteBodies(EntityType.POST, postIds),
+        loadNoteBodies(EntityType.MEDIA, ids),
     ]);
 
     // Both direct and canonical tag aliases affect search content.
@@ -118,6 +121,8 @@ export async function buildSearchDocuments(mediaIds: readonly string[]): Promise
                 row.description,
                 post?.title,
                 post?.description,
+                ...(post ? (postNotes.get(post.id) ?? []) : []),
+                ...(mediaNotes.get(row.id) ?? []),
                 ownPostTags
                     .map((tag) => tag.name)
                     .sort()

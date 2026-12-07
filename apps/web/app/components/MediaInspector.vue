@@ -11,6 +11,7 @@ import { useDelayedLoading } from "@/composables/useDelayedLoading";
 import { useMediaDetailQuery, useSetRating, type MediaDetailWithExtras } from "@/queries/ratings";
 import LocalTime from "@/components/LocalTime.vue";
 import RatingControl from "@/components/rating/RatingControl.vue";
+import NotesPanel from "@/components/note/NotesPanel.vue";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatMediaDuration } from "@/utils/media";
@@ -345,6 +346,8 @@ const handleFilesChanged = () => {
                         />
                     </div>
                 </div>
+
+                <NotesPanel :target="{ type: 'media', id: mediaId }" class="border-t border-border pt-5" />
 
                 <Transition
                     enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"

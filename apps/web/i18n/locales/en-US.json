@@ -1360,5 +1360,21 @@
             "at_least": "{n} star & up | {n} stars & up",
             "five": "5 stars"
         }
+    },
+    "note": {
+        "label": "Notes",
+        "placeholder": "Write a note…",
+        "add": "Add note",
+        "edit": "Edit note",
+        "delete": "Delete note",
+        "delete_confirm_title": "Delete this note?",
+        "delete_confirm_desc": "This can't be undone.",
+        "edited": "Edited",
+        "edited_by": "Last edited by {name}",
+        "deleted_user": "Deleted user",
+        "empty": "No notes yet.",
+        "save_failed": "The note wasn't saved",
+        "delete_failed": "The note wasn't deleted",
+        "char_count": "{count} / {max}"
     }
 }

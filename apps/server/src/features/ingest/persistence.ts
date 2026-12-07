@@ -6,6 +6,7 @@ import { lockActiveLibraryForWrite } from "@/features/library/access";
 import { refreshMediaSyncStatus, refreshPostSyncStatus } from "@/features/media/composition";
 import { releaseMediaAssets } from "@/features/media/release";
 import { renumberPostMedia } from "@/features/media/sort-order";
+import { deleteNotes } from "@/features/note/note-service";
 import { deleteRatings } from "@/features/rating/rating-service";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -154,6 +155,7 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             .where(and(inArray(Media.id, deletedMediaIds), eq(Media.delete_status, DeleteStatus.ACTIVE)));
 
         await deleteRatings(tx, EntityType.MEDIA, deletedMediaIds);
+        await deleteNotes(tx, EntityType.MEDIA, deletedMediaIds);
         await releaseMediaAssets(tx, deletedMediaIds);
     }
 

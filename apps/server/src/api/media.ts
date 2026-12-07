@@ -66,6 +66,8 @@ import {
     RatingValueSchema,
     setRating,
 } from "@/features/rating/rating-service";
+import { noteKeywordFilter } from "@/features/note/note-service";
+import { noteRoutes } from "./notes";
 
 const router = new Hono<AuthEnv>();
 
@@ -137,7 +139,13 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
         where.push(isNull(Media.post_id));
     }
     if (keyword) {
-        where.push(or(ilike(Media.title, containsPattern(keyword)), ilike(Media.description, containsPattern(keyword)))!);
+        where.push(
+            or(
+                ilike(Media.title, containsPattern(keyword)),
+                ilike(Media.description, containsPattern(keyword)),
+                noteKeywordFilter(EntityType.MEDIA, Media.id, keyword),
+            )!,
+        );
     }
     if (source) {
         where.push(eq(Media.source, source));
@@ -320,6 +328,11 @@ router.post("/:id/rating/delete", requireAuth, validate("param", MediaIdParamSch
     await clearRating(c.get("user")!.id, EntityType.MEDIA, id);
     return c.json(success(Code.SUCCESS, { rating: null }));
 });
+
+router.route(
+    "/:id/notes",
+    noteRoutes(EntityType.MEDIA, async (c, id) => (await checkMediaAccess(c, id)).errorResponse),
+);
 
 router.post("/trash/:id", requireAuth, validate("param", MediaIdParamSchema), async (c) => {
     const { id } = c.req.valid("param");

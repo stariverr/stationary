@@ -38,6 +38,12 @@ export const mediaKeys = {
     detail: (id: string | null) => [...mediaKeys.all, "detail", id] as const,
 };
 
+/** Notes of one post or media item (docs/content_model.zh-Hans.md, 5.5). */
+export const noteKeys = {
+    all: ["notes"] as const,
+    list: (type: "post" | "media", id: string | null) => [...noteKeys.all, type, id] as const,
+};
+
 export const trashKeys = {
     all: ["trash"] as const,
     list: (params: object) => [...trashKeys.all, "list", params] as const,

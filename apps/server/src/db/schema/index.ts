@@ -1368,3 +1368,34 @@ export const Rating = pgTable(
         index("rating_target_idx").on(table.target_type, table.target_id),
     ],
 );
+
+/**
+ * A note on a post or media item (docs/content_model.zh-Hans.md, 5.5): plain text written by members who can edit the
+ * library, visible to everyone who can see the item. An item has any number, oldest first. Imports never touch them;
+ * deleting the item for good deletes its notes, the trash keeps them. A deleted user's notes stay, with
+ * `created_by` / `updated_by` cleared.
+ * - [Hard Delete]
+ */
+export const Note = pgTable(
+    "note",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        target_type: EntityTypeEnum("target_type").notNull(),
+        target_id: uuid("target_id").notNull(),
+        body: text("body").notNull(),
+        /** User Who Created */
+        created_by: uuid("created_by"),
+        /** User Who Updated */
+        updated_by: uuid("updated_by"),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [index("note_target_idx").on(table.target_type, table.target_id, table.create_time)],
+);

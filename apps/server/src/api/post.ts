@@ -43,6 +43,8 @@ import {
     RatingValueSchema,
     setRating,
 } from "@/features/rating/rating-service";
+import { noteKeywordFilter } from "@/features/note/note-service";
+import { noteRoutes } from "./notes";
 
 const router = new Hono<AuthEnv>();
 const activePostFilter = and(eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time));
@@ -120,7 +122,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
     const where: SQL[] = [eq(Post.library_id, library_id)];
 
     if (keyword) {
-        where.push(ilike(Post.title, containsPattern(keyword)));
+        where.push(or(ilike(Post.title, containsPattern(keyword)), noteKeywordFilter(EntityType.POST, Post.id, keyword))!);
     }
     if (source) {
         where.push(eq(Post.source, source));
@@ -605,6 +607,11 @@ router.post("/:id/rating/delete", requireAuth, validate("param", PostIdParamSche
     await clearRating(c.get("user")!.id, EntityType.POST, id);
     return c.json(success(Code.SUCCESS, { rating: null }));
 });
+
+router.route(
+    "/:id/notes",
+    noteRoutes(EntityType.POST, async (c, id) => (await checkPostAccess(c, id)).errorResponse),
+);
 
 async function checkPostAccess(
     c: Context<AuthEnv>,
