@@ -35,6 +35,7 @@
         "sort_published_time_asc": "建立時間 (舊 -> 新)",
         "sort_import_time_desc": "匯入時間 (新 -> 舊)",
         "sort_import_time_asc": "匯入時間 (舊 -> 新)",
+        "sort_rating_desc": "評分 (高 -> 低)",
         "all_authors": "全部作者",
         "all_media_types": "全部類型",
         "media_type": "媒體類型",

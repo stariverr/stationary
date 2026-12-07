@@ -1,7 +1,10 @@
 import * as v from "valibot";
-import { computed } from "vue";
+import { storeToRefs } from "pinia";
+import { computed, ref, type Ref } from "vue";
 import type { LocationQuery, RouteLocationNormalizedLoaded, Router } from "vue-router";
-import { PostListQuerySchema, type PostSortBy, type SortOrder, updateRouteQuery } from "@/utils/filter-schemas";
+import { useSortStore } from "@/stores/sort";
+import { useSortPreference } from "@/composables/useSortPreference";
+import { PostListQuerySchema, PostSortBySchema, type PostSortPreference, updateRouteQuery } from "@/utils/filter-schemas";
 import type { MediaType, Platform, SyncStatus } from "@/types/post";
 
 export interface RouteContext {
@@ -9,10 +12,17 @@ export interface RouteContext {
     router: Pick<Router, "push" | "replace">;
 }
 
-/** Reads and writes post list filters directly from `route.query`, resetting `page` when a filter changes. */
-export function usePostFilters(context?: { route: { query: LocationQuery }; router: Pick<Router, "push"> }) {
+/** Reads and writes post list filters directly from `route.query`, persisting sort order across reloads. */
+export function usePostFilters(context?: {
+    route: { query: LocationQuery };
+    router: Pick<Router, "push">;
+    sortPreference?: Ref<PostSortPreference | null>;
+}) {
     const route = context?.route ?? useRoute();
     const router = context?.router ?? useRouter();
+    const savedPreference = context
+        ? (context.sortPreference ?? ref<PostSortPreference | null>(null))
+        : storeToRefs(useSortStore()).postSort;
 
     const parsed = computed(() => v.parse(PostListQuerySchema, route.query));
 
@@ -38,14 +48,13 @@ export function usePostFilters(context?: { route: { query: LocationQuery }; rout
         set: (value: number) => update({ count: value !== 20 ? String(value) : undefined, page: undefined }),
     });
 
-    const sortBy = computed<PostSortBy>({
-        get: () => parsed.value.sort_by,
-        set: (value) => update({ sort_by: value === "import_time" ? undefined : value, page: undefined }),
-    });
-
-    const sortOrder = computed<SortOrder>({
-        get: () => parsed.value.sort_order,
-        set: (value) => update({ sort_order: value === "desc" ? undefined : value, page: undefined }),
+    const { sortBy, sortOrder, setSort } = useSortPreference({
+        bySchema: PostSortBySchema,
+        defaultBy: "import_time",
+        urlBy: computed(() => parsed.value.sort_by),
+        urlOrder: computed(() => parsed.value.sort_order),
+        savedPreference,
+        updateQuery: update,
     });
 
     const authorIds = computed<string[]>({
@@ -73,13 +82,6 @@ export function usePostFilters(context?: { route: { query: LocationQuery }; rout
         set: (value) => update({ min_rating: value ? String(value) : undefined, page: undefined }),
     });
 
-    const setSort = (by: PostSortBy, order: SortOrder) =>
-        update({
-            sort_by: by === "import_time" ? undefined : by,
-            sort_order: order === "desc" ? undefined : order,
-            page: undefined,
-        });
-
     const patch = (updates: { source?: Platform | undefined; authorIds?: string[] }) => {
         const next: Record<string, string | undefined> = { page: undefined };
         if ("source" in updates) next.source = updates.source;
@@ -92,8 +94,6 @@ export function usePostFilters(context?: { route: { query: LocationQuery }; rout
             keyword: undefined,
             source: undefined,
             page: undefined,
-            sort_by: undefined,
-            sort_order: undefined,
             author_ids: undefined,
             tag_ids: undefined,
             media_type: undefined,

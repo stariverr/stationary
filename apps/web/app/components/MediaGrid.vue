@@ -16,11 +16,12 @@ import {
 import * as v from "valibot";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
 import RatingFilterSelect from "@/components/rating/RatingFilterSelect.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
 import { MediaTypeSchema, Platform, SyncStatusSchema } from "@/types/post";
+import type { MediaSortBy, SortOrder } from "@/utils/filter-schemas";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useVisualViewportBottomOffset } from "@/composables/useVisualViewportBottomOffset";
@@ -131,35 +132,31 @@ const areAllMovableVisibleMediaSelected = computed(
 
 const showCreateDialog = isCreateMediaOpen;
 
+const MEDIA_SORT_OPTIONS = {
+    created_desc: ["create_time", "desc"],
+    created_asc: ["create_time", "asc"],
+    published_desc: ["published_time", "desc"],
+    published_asc: ["published_time", "asc"],
+    rating_desc: ["rating", "desc"],
+} as const satisfies Record<string, readonly [MediaSortBy, SortOrder]>;
+
 const sortValue = computed({
     get: () => {
-        if (sortBy.value === "published_time") {
-            return sortOrder.value === "asc" ? "published_asc" : "published_desc";
+        if (sortBy.value === "rating") return "rating_desc";
+        for (const [key, [by, order]] of Object.entries(MEDIA_SORT_OPTIONS)) {
+            if (by === sortBy.value && order === sortOrder.value) return key;
         }
-        return sortOrder.value === "asc" ? "created_asc" : "created_desc";
+        return "created_desc";
     },
     set: (val: string) => {
-        if (val === "published_desc") {
-            setSort("published_time", "desc");
-        } else if (val === "published_asc") {
-            setSort("published_time", "asc");
-        } else if (val === "created_asc") {
-            setSort("create_time", "asc");
-        } else {
-            setSort("create_time", "desc");
-        }
+        const option =
+            val in MEDIA_SORT_OPTIONS ? MEDIA_SORT_OPTIONS[val as keyof typeof MEDIA_SORT_OPTIONS] : MEDIA_SORT_OPTIONS.created_desc;
+        setSort(option[0], option[1]);
     },
 });
 
 const hasActiveFilters = computed(() => {
-    return Boolean(
-        source.value ||
-        mediaType.value ||
-        syncStatus.value ||
-        minRating.value ||
-        (sortBy.value && sortBy.value !== "create_time") ||
-        (sortOrder.value && sortOrder.value !== "desc"),
-    );
+    return Boolean(source.value || mediaType.value || syncStatus.value || minRating.value);
 });
 
 watch(
@@ -486,6 +483,8 @@ const handleMediaClick = (media: MappedMediaItem, event: MouseEvent) => {
                                     <SelectItem value="published_asc">{{
                                         $t("common.sort_published_time_asc", "Oldest Published")
                                     }}</SelectItem>
+                                    <SelectSeparator />
+                                    <SelectItem value="rating_desc">{{ $t("common.sort_rating_desc", "Rating (Highest)") }}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

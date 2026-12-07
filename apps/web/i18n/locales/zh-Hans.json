@@ -38,6 +38,7 @@
         "sort_published_time_asc": "创建时间 (旧 -> 新)",
         "sort_import_time_desc": "导入时间 (新 -> 旧)",
         "sort_import_time_asc": "导入时间 (旧 -> 新)",
+        "sort_rating_desc": "评分 (高 -> 低)",
         "all_authors": "全部作者",
         "all_media_types": "全部类型",
         "media_type": "媒体类型",

@@ -111,10 +111,13 @@ function patchCachedRating(queryClient: QueryClient, { type, id }: RatingTarget,
     );
 }
 
-/** Lists filtered by rating may gain or lose the item; other lists already show the new rating. */
-const filtersByRating = (query: Query) => {
+/** Lists filtered or sorted by rating may gain, lose, or reorder the item; other lists already show the new rating. */
+const dependsOnRating = (query: Query) => {
     const params = query.queryKey[2];
-    return typeof params === "object" && params !== null && "min_rating" in params && !!params.min_rating;
+    if (typeof params !== "object" || params === null) return false;
+    const hasMinRating = "min_rating" in params && !!params.min_rating;
+    const sortedByRating = "sort_by" in params && params.sort_by === "rating";
+    return hasMinRating || sortedByRating;
 };
 
 /** Sets or, with `value: null`, clears the caller's rating of a post or media item. */
@@ -143,6 +146,6 @@ export function useSetRating() {
             }
         },
         onSettled: (_rating, _error, { type }) =>
-            queryClient.invalidateQueries({ queryKey: type === "post" ? postKeys.lists() : mediaKeys.lists(), predicate: filtersByRating }),
+            queryClient.invalidateQueries({ queryKey: type === "post" ? postKeys.lists() : mediaKeys.lists(), predicate: dependsOnRating }),
     });
 }

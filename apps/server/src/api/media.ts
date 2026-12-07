@@ -15,6 +15,7 @@ import {
     TagStatus,
     MediaType,
     SyncStatus,
+    Rating,
 } from "@/db/schema";
 import { s3 } from "@/global/s3";
 import { and, eq, ilike, SQL, sql, count, asc, desc, or, isNull, inArray } from "drizzle-orm";
@@ -62,6 +63,8 @@ import {
     loadRatings,
     minRatingFilter,
     MinRatingQuerySchema,
+    ratingJoinCondition,
+    ratingOrderBy,
     RatingTargetNotFoundError,
     RatingValueSchema,
     setRating,
@@ -99,7 +102,7 @@ export const MediaListRequestBodySchema = v.object({
     ),
     keyword: v.optional(v.string()),
     source: v.optional(v.enum(PostSource)),
-    sort_by: v.optional(v.picklist(["create_time", "published_time"])),
+    sort_by: v.optional(v.picklist(["create_time", "published_time", "rating"])),
     sort_order: v.optional(v.picklist(["asc", "desc"])),
     type: v.optional(v.enum(MediaType)),
     display_mode: v.optional(v.picklist(["flat", "stacked"]), "flat"),
@@ -183,9 +186,12 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
 
     const isAsc = sort_order === "asc";
     const sortField = sort_by === "published_time" ? Media.published_time : Media.create_time;
-    const orderClause = isAsc ? asc(sortField) : desc(sortField);
+    const orderByExprs: SQL[] =
+        sort_by === "rating"
+            ? [ratingOrderBy(isAsc ? "asc" : "desc"), desc(Media.create_time), desc(Media.id)]
+            : [isAsc ? asc(sortField) : desc(sortField), isAsc ? asc(Media.id) : desc(Media.id)];
 
-    const rawMedia = await db
+    const baseMediaQuery = db
         .select({
             id: Media.id,
             eid: Media.eid,
@@ -205,8 +211,15 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
         })
         .from(Media)
         .leftJoin(Post, and(eq(Media.post_id, Post.id), eq(Post.delete_status, DeleteStatus.ACTIVE)))
+        .$dynamic();
+
+    if (sort_by === "rating") {
+        baseMediaQuery.leftJoin(Rating, ratingJoinCondition(user.id, EntityType.MEDIA, Media.id));
+    }
+
+    const rawMedia = await baseMediaQuery
         .where(visibleMediaFilter)
-        .orderBy(orderClause)
+        .orderBy(...orderByExprs)
         .limit(pageSize)
         .offset(offset);
 

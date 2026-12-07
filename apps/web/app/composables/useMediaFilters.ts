@@ -1,7 +1,16 @@
 import * as v from "valibot";
+import { storeToRefs } from "pinia";
 import { computed, inject, provide, ref, type InjectionKey, type Ref } from "vue";
 import type { LocationQuery, Router } from "vue-router";
-import { MediaListQuerySchema, type MediaDisplayMode, type MediaSortBy, type SortOrder, updateRouteQuery } from "@/utils/filter-schemas";
+import { useSortStore } from "@/stores/sort";
+import { useSortPreference } from "@/composables/useSortPreference";
+import {
+    MediaListQuerySchema,
+    MediaSortBySchema,
+    type MediaDisplayMode,
+    type MediaSortPreference,
+    updateRouteQuery,
+} from "@/utils/filter-schemas";
 import type { MediaType, Platform, SyncStatus } from "@/types/post";
 
 export interface MediaViewState {
@@ -37,10 +46,17 @@ export function useMediaViewState(): MediaViewState {
     };
 }
 
-/** Reads and writes media list filters directly from `route.query`, resetting `page` when a filter changes. */
-export function useMediaFilters(context?: { route: { query: LocationQuery }; router: Pick<Router, "push"> }) {
+/** Reads and writes media list filters directly from `route.query`, persisting sort order across reloads. */
+export function useMediaFilters(context?: {
+    route: { query: LocationQuery };
+    router: Pick<Router, "push">;
+    sortPreference?: Ref<MediaSortPreference | null>;
+}) {
     const route = context?.route ?? useRoute();
     const router = context?.router ?? useRouter();
+    const savedPreference = context
+        ? (context.sortPreference ?? ref<MediaSortPreference | null>(null))
+        : storeToRefs(useSortStore()).mediaSort;
 
     const parsed = computed(() => v.parse(MediaListQuerySchema, route.query));
 
@@ -56,14 +72,13 @@ export function useMediaFilters(context?: { route: { query: LocationQuery }; rou
         set: (value) => update({ source: value, page: undefined }),
     });
 
-    const sortBy = computed<MediaSortBy>({
-        get: () => parsed.value.sort_by,
-        set: (value) => update({ sort_by: value === "create_time" ? undefined : value, page: undefined }),
-    });
-
-    const sortOrder = computed<SortOrder>({
-        get: () => parsed.value.sort_order,
-        set: (value) => update({ sort_order: value === "desc" ? undefined : value, page: undefined }),
+    const { sortBy, sortOrder, setSort } = useSortPreference({
+        bySchema: MediaSortBySchema,
+        defaultBy: "create_time",
+        urlBy: computed(() => parsed.value.sort_by),
+        urlOrder: computed(() => parsed.value.sort_order),
+        savedPreference,
+        updateQuery: update,
     });
 
     const mediaType = computed<MediaType | undefined>({
@@ -100,13 +115,6 @@ export function useMediaFilters(context?: { route: { query: LocationQuery }; rou
 
     const clearAiCoverage = () => update({ ai_coverage: undefined, page: undefined });
 
-    const setSort = (by: MediaSortBy, order: SortOrder) =>
-        update({
-            sort_by: by === "create_time" ? undefined : by,
-            sort_order: order === "desc" ? undefined : order,
-            page: undefined,
-        });
-
     const reset = () =>
         update({
             keyword: undefined,
@@ -114,8 +122,6 @@ export function useMediaFilters(context?: { route: { query: LocationQuery }; rou
             type: undefined,
             sync_status: undefined,
             min_rating: undefined,
-            sort_by: undefined,
-            sort_order: undefined,
             page: undefined,
         });
 

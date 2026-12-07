@@ -19,6 +19,7 @@ import {
     SourceErrorKind,
     SyncStatus,
     EntityType,
+    Rating,
 } from "@/db/schema";
 import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, lte, exists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -39,6 +40,8 @@ import {
     loadRatings,
     minRatingFilter,
     MinRatingQuerySchema,
+    ratingJoinCondition,
+    ratingOrderBy,
     RatingTargetNotFoundError,
     RatingValueSchema,
     setRating,
@@ -75,7 +78,7 @@ export const PostListRequestBodySchema = v.object({
     ),
     keyword: v.optional(v.string()),
     source: v.optional(v.enum(PostSource)),
-    sort_by: v.optional(v.picklist(["import_time", "published_time"])),
+    sort_by: v.optional(v.picklist(["import_time", "published_time", "rating"])),
     sort_order: v.optional(v.picklist(["asc", "desc"])),
     author_ids: v.optional(v.string()),
     media_type: v.optional(v.enum(MediaType)),
@@ -171,10 +174,17 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
         );
     }
 
-    const orderColumn = sortBy === "import_time" ? Post.create_time : sql`coalesce(${Post.published_time}, ${Post.create_time})`;
-    const orderByExpr = sortOrder === "asc" ? asc(orderColumn) : desc(orderColumn);
+    const orderByExprs: SQL[] =
+        sortBy === "rating"
+            ? [ratingOrderBy(sortOrder), desc(Post.create_time), desc(Post.id)]
+            : [
+                  sortOrder === "asc"
+                      ? asc(sortBy === "import_time" ? Post.create_time : sql`coalesce(${Post.published_time}, ${Post.create_time})`)
+                      : desc(sortBy === "import_time" ? Post.create_time : sql`coalesce(${Post.published_time}, ${Post.create_time})`),
+                  sortOrder === "asc" ? asc(Post.id) : desc(Post.id),
+              ];
 
-    const rawPosts = await db
+    const basePostQuery = db
         .select({
             id: Post.id,
             library_id: Post.library_id,
@@ -191,8 +201,15 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
         .from(Post)
         .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
         .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
+        .$dynamic();
+
+    if (sortBy === "rating") {
+        basePostQuery.leftJoin(Rating, ratingJoinCondition(user.id, EntityType.POST, Post.id));
+    }
+
+    const rawPosts = await basePostQuery
         .where(and(activePostFilter, ...where))
-        .orderBy(orderByExpr)
+        .orderBy(...orderByExprs)
         .limit(pageSize)
         .offset(offset);
 

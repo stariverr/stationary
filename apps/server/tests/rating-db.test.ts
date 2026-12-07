@@ -167,6 +167,82 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("ratings", () => {
         expect((await call(postRouter, rater!.token, `/list?library_id=${libraryId}&min_rating=6`)).status).toBe(400);
     });
 
+    test("lists sort stably by the caller's rating with unrated items last", async () => {
+        const [rater, stranger] = users;
+        const [library] = await db.insert(Library).values({ name: "sort-rating", description: "", owner_id: rater!.id }).returning();
+        const libraryId = library!.id;
+        users.push({ id: rater!.id, token: rater!.token, libraryId });
+
+        const posts = await Promise.all(Array.from({ length: 11 }, () => newPost(libraryId)));
+        const baseInstant = Temporal.Instant.from("2026-01-01T00:00:00Z");
+        for (let i = 0; i < posts.length; i++) {
+            // Posts 0 and 1 share a timestamp to verify deterministic id DESC tie-breaking.
+            const createTime = baseInstant.add({ seconds: i <= 1 ? 0 : i });
+            await db.update(Post).set({ create_time: createTime }).where(eq(Post.id, posts[i]!.postId));
+            await db.update(Media).set({ create_time: createTime }).where(eq(Media.id, posts[i]!.mediaIds[0]!));
+        }
+
+        // Two posts share rating 4 and the same create_time; tie-breaking must be deterministic by id DESC.
+        await rate(postRouter, rater!.token, posts[0]!.postId, 4);
+        await rate(postRouter, rater!.token, posts[1]!.postId, 4);
+        await rate(postRouter, rater!.token, posts[2]!.postId, 5);
+        await rate(postRouter, rater!.token, posts[3]!.postId, 1);
+        // Stranger's rating on an unrated post must not pull it out of the unrated tail.
+        await db.insert(Rating).values({ user_id: stranger!.id, target_type: EntityType.POST, target_id: posts[4]!.postId, value: 5 });
+
+        const tiedIdsDesc = [posts[0]!.postId, posts[1]!.postId].sort((a, b) => (a > b ? -1 : 1));
+        const unratedPostIds = posts
+            .slice(4)
+            .map((p) => p.postId)
+            .reverse();
+
+        const descPage1 = await data(
+            await call(postRouter, rater!.token, `/list?library_id=${libraryId}&sort_by=rating&sort_order=desc&page=1&count=10`),
+        );
+        const descPage2 = await data(
+            await call(postRouter, rater!.token, `/list?library_id=${libraryId}&sort_by=rating&sort_order=desc&page=2&count=10`),
+        );
+        const descIds = [...descPage1.list, ...descPage2.list].map((item: { id: string }) => item.id);
+        expect(descIds).toEqual([posts[2]!.postId, ...tiedIdsDesc, posts[3]!.postId, ...unratedPostIds]);
+
+        const ascList = await data(
+            await call(postRouter, rater!.token, `/list?library_id=${libraryId}&sort_by=rating&sort_order=asc&count=20`),
+        );
+        expect(ascList.list.map((item: { id: string }) => item.id)).toEqual([
+            posts[3]!.postId,
+            ...tiedIdsDesc,
+            posts[2]!.postId,
+            ...unratedPostIds,
+        ]);
+
+        await rate(mediaRouter, rater!.token, posts[0]!.mediaIds[0]!, 3);
+        await rate(mediaRouter, rater!.token, posts[1]!.mediaIds[0]!, 3);
+        await rate(mediaRouter, rater!.token, posts[2]!.mediaIds[0]!, 5);
+        await rate(mediaRouter, rater!.token, posts[3]!.mediaIds[0]!, 2);
+        await db.insert(Rating).values({
+            user_id: stranger!.id,
+            target_type: EntityType.MEDIA,
+            target_id: posts[4]!.mediaIds[0]!,
+            value: 5,
+        });
+
+        const tiedMediaDesc = [posts[0]!.mediaIds[0]!, posts[1]!.mediaIds[0]!].sort((a, b) => (a > b ? -1 : 1));
+        const unratedMediaIds = posts
+            .slice(4)
+            .map((p) => p.mediaIds[0]!)
+            .reverse();
+
+        const mediaAsc = await data(
+            await call(mediaRouter, rater!.token, `/list?library_id=${libraryId}&sort_by=rating&sort_order=asc&count=20`),
+        );
+        expect(mediaAsc.list.map((item: { id: string }) => item.id)).toEqual([
+            posts[3]!.mediaIds[0]!,
+            ...tiedMediaDesc,
+            posts[2]!.mediaIds[0]!,
+            ...unratedMediaIds,
+        ]);
+    });
+
     test("the trash keeps ratings but takes no new ones; restoring brings them back", async () => {
         const [rater] = users;
         const { postId, mediaIds } = await newPost(rater!.libraryId);

@@ -38,6 +38,7 @@
         "sort_published_time_asc": "Creation Time (Oldest)",
         "sort_import_time_desc": "Import Time (Newest)",
         "sort_import_time_asc": "Import Time (Oldest)",
+        "sort_rating_desc": "Rating (Highest)",
         "all_authors": "All Authors",
         "all_media_types": "All Types",
         "media_type": "Media Type",

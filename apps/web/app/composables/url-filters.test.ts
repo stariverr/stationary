@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { effectScope, nextTick, reactive } from "vue";
+import { effectScope, nextTick, reactive, ref } from "vue";
 import type { LocationQuery } from "vue-router";
+import type { MediaSortPreference, PostSortPreference } from "@/utils/filter-schemas";
 import { useDebouncedSearch } from "./useDebouncedSearch";
 import { useMediaFilters } from "./useMediaFilters";
 import { usePostFilters } from "./usePostFilters";
@@ -138,6 +139,49 @@ describe("URL query filter composables", () => {
         expect(trash.activeTab.value).toBe("all");
         expect(trash.page.value).toBe(1);
         trashScope.stop();
+    });
+
+    test("persists sort_by=rating across reloads without query params and keeps it on filter reset", async () => {
+        const postSortPref = ref<PostSortPreference | null>(null);
+        const postRouterMock = createMockRouter("/posts", { source: "XHS" });
+        const postScope = effectScope();
+        const postFilters = postScope.run(() => usePostFilters({ ...postRouterMock, sortPreference: postSortPref }))!;
+
+        postFilters.setSort("rating", "desc");
+        await nextTick();
+        expect(postRouterMock.route.query).toEqual({ source: "XHS", sort_by: "rating" });
+        expect(postSortPref.value).toEqual({ by: "rating", order: "desc" });
+
+        // Clearing filters leaves the user's preferred sort intact.
+        postFilters.reset();
+        await nextTick();
+        expect(postRouterMock.route.query).toEqual({ sort_by: "rating" });
+        postScope.stop();
+
+        // Re-opening /posts with an empty URL query still restores rating sort from the cookie preference.
+        const reloadedPostRoute = createMockRouter("/posts");
+        const reloadedPostScope = effectScope();
+        const reloadedPosts = reloadedPostScope.run(() => usePostFilters({ ...reloadedPostRoute, sortPreference: postSortPref }))!;
+        expect(reloadedPosts.sortBy.value).toBe("rating");
+        expect(reloadedPosts.sortOrder.value).toBe("desc");
+        reloadedPostScope.stop();
+
+        const mediaSortPref = ref<MediaSortPreference | null>(null);
+        const mediaRouterMock = createMockRouter("/");
+        const mediaScope = effectScope();
+        const mediaFilters = mediaScope.run(() => useMediaFilters({ ...mediaRouterMock, sortPreference: mediaSortPref }))!;
+        mediaFilters.setSort("rating", "desc");
+        await nextTick();
+        expect(mediaRouterMock.route.query).toEqual({ sort_by: "rating" });
+        expect(mediaSortPref.value).toEqual({ by: "rating", order: "desc" });
+        mediaScope.stop();
+
+        const reloadedMediaRoute = createMockRouter("/");
+        const reloadedMediaScope = effectScope();
+        const reloadedMedia = reloadedMediaScope.run(() => useMediaFilters({ ...reloadedMediaRoute, sortPreference: mediaSortPref }))!;
+        expect(reloadedMedia.sortBy.value).toBe("rating");
+        expect(reloadedMedia.sortOrder.value).toBe("desc");
+        reloadedMediaScope.stop();
     });
 
     test("contains no watch(() => route.query across apps/web/app", async () => {

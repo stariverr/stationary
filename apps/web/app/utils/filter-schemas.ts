@@ -2,8 +2,8 @@ import * as v from "valibot";
 import type { LocationQuery, LocationQueryValue, Router } from "vue-router";
 import { MediaTypeSchema, PlatformSchema, SyncStatusSchema } from "@/types/post";
 
-export const PostSortBySchema = v.picklist(["import_time", "published_time"]);
-export const MediaSortBySchema = v.picklist(["create_time", "published_time"]);
+export const PostSortBySchema = v.picklist(["import_time", "published_time", "rating"]);
+export const MediaSortBySchema = v.picklist(["create_time", "published_time", "rating"]);
 export const SortOrderSchema = v.picklist(["asc", "desc"]);
 export const MediaDisplayModeSchema = v.picklist(["flat", "stacked"]);
 export const AiCoverageFilterSchema = v.picklist(["incomplete", "unprocessable"]);
@@ -24,6 +24,22 @@ export type SortOrder = v.InferOutput<typeof SortOrderSchema>;
 export type MediaDisplayMode = v.InferOutput<typeof MediaDisplayModeSchema>;
 export type AiCoverageFilter = v.InferOutput<typeof AiCoverageFilterSchema>;
 export type TrashType = v.InferOutput<typeof TrashTypeSchema>;
+
+export interface SortPreference<TBy extends string> {
+    by: TBy;
+    order: SortOrder;
+}
+
+export const PostSortPreferenceSchema = v.object({
+    by: PostSortBySchema,
+    order: SortOrderSchema,
+});
+export const MediaSortPreferenceSchema = v.object({
+    by: MediaSortBySchema,
+    order: SortOrderSchema,
+});
+export type PostSortPreference = v.InferOutput<typeof PostSortPreferenceSchema>;
+export type MediaSortPreference = v.InferOutput<typeof MediaSortPreferenceSchema>;
 
 const firstQueryValue = (val: unknown): string | undefined => {
     if (typeof val === "string") return val;
@@ -131,8 +147,8 @@ export const PostListQuerySchema = v.object({
     source: queryOptional(PlatformSchema),
     page: queryPage,
     count: queryCount,
-    sort_by: queryWithDefault(PostSortBySchema, "import_time"),
-    sort_order: queryWithDefault(SortOrderSchema, "desc"),
+    sort_by: queryOptional(PostSortBySchema),
+    sort_order: queryOptional(SortOrderSchema),
     author_ids: queryIdList,
     tag_ids: queryIdList,
     media_type: queryOptional(MediaTypeSchema),
@@ -145,8 +161,8 @@ export type PostListQuery = v.InferOutput<typeof PostListQuerySchema>;
 export const MediaListQuerySchema = v.object({
     keyword: queryKeyword,
     source: queryOptional(PlatformSchema),
-    sort_by: queryWithDefault(MediaSortBySchema, "create_time"),
-    sort_order: queryWithDefault(SortOrderSchema, "desc"),
+    sort_by: queryOptional(MediaSortBySchema),
+    sort_order: queryOptional(SortOrderSchema),
     type: queryOptional(MediaTypeSchema),
     sync_status: queryOptional(SyncStatusSchema),
     display_mode: queryWithDefault(MediaDisplayModeSchema, "flat"),

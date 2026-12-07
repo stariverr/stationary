@@ -23,7 +23,7 @@ import {
 import { refDebounced, onClickOutside, useElementSize, useWindowSize } from "@vueuse/core";
 import { PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis } from "reka-ui";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader.vue";
 import RatingFilterSelect from "@/components/rating/RatingFilterSelect.vue";
 import { NumberField, NumberFieldInput } from "@/components/ui/number-field";
@@ -139,7 +139,7 @@ const areAllVisiblePostsSelected = computed(
 );
 
 const sortValue = computed({
-    get: () => `${sortBy.value}_${sortOrder.value}`,
+    get: () => (sortBy.value === "rating" ? "rating_desc" : `${sortBy.value}_${sortOrder.value}`),
     set: (val) => {
         const parts = val.split("_");
         const parsedOrder = v.safeParse(SortOrderSchema, parts.pop());
@@ -801,6 +801,10 @@ onUnmounted(() => {
                                     </SelectItem>
                                     <SelectItem value="published_time_asc">
                                         {{ $t("common.sort_published_time_asc", "Creation Time (Old -> New)") }}
+                                    </SelectItem>
+                                    <SelectSeparator />
+                                    <SelectItem value="rating_desc">
+                                        {{ $t("common.sort_rating_desc", "Rating (Highest)") }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>

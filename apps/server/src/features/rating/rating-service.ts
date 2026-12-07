@@ -72,15 +72,23 @@ export async function loadRatings(userId: string, targetType: EntityType, target
     return ratings;
 }
 
+/** Join predicate matching the caller's rating row for one post or media item. */
+export function ratingJoinCondition(userId: string, targetType: EntityType, targetId: AnyColumn): SQL {
+    return and(eq(Rating.user_id, userId), eq(Rating.target_type, targetType), eq(Rating.target_id, targetId))!;
+}
+
+/** Orders by the caller's rating, always placing unrated items after rated ones. */
+export function ratingOrderBy(order: "asc" | "desc"): SQL {
+    return order === "asc" ? sql`${Rating.value} ASC NULLS LAST` : sql`${Rating.value} DESC NULLS LAST`;
+}
+
 /** List filter: the item behind `targetId` carries a rating of at least `min` stars from the user. */
 export function minRatingFilter(userId: string, targetType: EntityType, targetId: AnyColumn, min: number): SQL {
     return exists(
         db
             .select({ one: sql`1` })
             .from(Rating)
-            .where(
-                and(eq(Rating.user_id, userId), eq(Rating.target_type, targetType), eq(Rating.target_id, targetId), gte(Rating.value, min)),
-            ),
+            .where(and(ratingJoinCondition(userId, targetType, targetId), gte(Rating.value, min))),
     );
 }
 
