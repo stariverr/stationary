@@ -5,16 +5,13 @@ import { env } from "./env";
 const client = createClient({ url: env.REDIS_URL, pingInterval: 50_000 });
 client.on("error", (err) => console.error("[Redis] Client error:", err));
 
-const FIXED_WINDOW_SCRIPT = `local current = redis.call('get', KEYS[1])
-if current and tonumber(current) >= tonumber(ARGV[1]) then
-    local retryAfter = math.ceil(redis.call('pttl', KEYS[1]) / 1000)
-    if retryAfter < 0 then retryAfter = 0 end
-    return {0, retryAfter}
+// Any counter found without an expiry gets the window's: one that lost it would otherwise deny every hit forever.
+const FIXED_WINDOW_SCRIPT = `local count = redis.call('incr', KEYS[1])
+if redis.call('pttl', KEYS[1]) < 0 then
+    redis.call('expire', KEYS[1], ARGV[2])
 end
-if current then
-    redis.call('incr', KEYS[1])
-else
-    redis.call('set', KEYS[1], 1, 'EX', ARGV[2])
+if count > tonumber(ARGV[1]) then
+    return {0, math.ceil(redis.call('pttl', KEYS[1]) / 1000)}
 end
 return {1, 0}`;
 
