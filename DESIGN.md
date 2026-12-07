@@ -100,21 +100,24 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
 - **Icons**: `@lucide/vue` at `size-4`. Icon-only controls carry a translated `aria-label`; a control with visible text keeps that text as its accessible name.
 - **Strings**: user-facing text goes through `t()` / `$t()`. Add each new key to `en-US.json` and `zh-Hans.json` in `apps/web/i18n/locales/`, the two complete locales.
 - **States**: every view that loads data renders a loading, an empty and an error state. A sync failure of a source, media or post renders `SourceErrorNote` (see `docs/failure_handling.zh-Hans.md`).
-- **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`. Its inspector has one focus, the media it shows. Its tabs are details, comments and files; the comments tab exists only for media in a post. The "Part of Post" card only navigates to the post; the post's own actions are not shown there.
-- **Interactions** are a 1–5 rating, on posts and on media, and comments, on posts only (see `docs/content_model.zh-Hans.md` §5).
-    - A comment may point at one media item of its post. It shows that item's thumbnail while the item is still in the post, and clicking the thumbnail opens the item in the lightbox.
-    - A media item's comments tab lists its post's comments that point at it, with a link to all of the post's comments. A comment written there points at that item.
-    - The stage shows the media and carries no interactions. The inspector holds them for its focus, and a single panel never holds the interactions of both the post and a media item.
+- **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`. Its inspector has one focus, the media it shows. Its tabs are details, notes and files. The "Part of Post" card only navigates to the post; the post's own actions are not shown there.
+- **Interactions** are a 1–5 rating, notes and annotations (see `docs/content_model.zh-Hans.md` §5). Comments are deferred (§5.1); their rules are written here when they are built.
+    - Notes and annotations are written by members who can edit the library. Everyone else sees them without add, edit or delete controls.
+    - A notes tab lists its item's notes oldest first, each with its author and time, and its label shows the count. Posts and every media item have one, media outside a post included.
+    - Annotations are listed in the details tab of an image or live photo, numbered in their order.
+    - The stage and the lightbox show the media and carry no interactions, with one exception: annotation markers. A toggle in the top bar shows or hides them, and they start hidden. Shown, each annotation is a numbered dot positioned on the image's rendered rect, not its container, and it follows zoom and pan. Hovering or focusing a dot highlights its row in the list, and the reverse. A dot's accessible name is its number and label; the list is the keyboard path.
+    - An editor adds an annotation from the list: the image enters placing mode, a click places the dot, and the label is typed in the inspector. In placing mode a dot can be dragged to move it, and Escape leaves the mode.
+    - Cards never show annotations or note text.
+    - The inspector holds the interactions for its focus, and a single panel never holds the interactions of both the post and a media item.
     - The rating is the first row of the item's properties list, labeled "Rating", in the post inspector, the media inspector and the lightbox alike. The stars never sit on the media.
     - The number keys `1`–`5` rate the item in focus, and `0` clears its rating.
     - Cards show a rating badge only once it is set. A card never shows a five-star control.
 - **Post detail** has two layouts. The post's content decides which one it uses:
     - **Stage layout** is for posts whose media is the content. The dark media stage sits on the left and the inspector on the right.
-        - The inspector shows one focus at a time, and one row of tabs. The post is its home page, with the tabs details, comments and media.
+        - The inspector shows one focus at a time, and one row of tabs. The post is its home page, with the tabs details, notes and media.
         - The media on the stage is a page under the post. The stage's info button and a "Current media" row in the post's details open it; its header names the media and its position in the post, and its back button or Escape returns to the post. The page has the same tabs as the media lightbox and follows the stage as the user moves between items.
-        - Each comments tab shows its count: the post's counts all its comments, a media item's counts those that point at it.
-        - The stage's top bar is shared by every media type on desktop and mobile, and its bottom toolbar exists only for zoomable media. Neither carries interactions; the top bar's info button only opens the media's page.
+        - The stage's top bar is shared by every media type on desktop and mobile, and its bottom toolbar exists only for zoomable media. Neither carries interactions beyond the annotation toggle on images and live photos; the top bar's info button only opens the media's page.
         - The thumbnail strip marks rated media with a small badge.
     - **Reading layout** is for posts whose text is the content: text-only posts, X threads, and Zhihu answers and articles. The post reads in a centered column (`max-w-3xl mx-auto`), with the inspector docked to the right.
-        - The post's comments follow the body. Its rating sits in the inspector's properties.
+        - The post's notes follow the body. Its rating sits in the inspector's properties.
         - Media opens in the lightbox, and all media interactions live there.

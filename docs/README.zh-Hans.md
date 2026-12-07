@@ -177,7 +177,7 @@ Stationary 采用“源码仓 + 集群仓”分离的现代化 GitOps 持续交�
 - 🎬 **[媒体存储与播放重构方案](./media_refactor.zh-Hans.md)** - 原件、封面与预览图、音视频流信息、字幕与歌词、HLS 与 DASH 播放，取代 Track 表。
 - 🧭 **[Media / Track 数据架构改进任务书](./media_track_improvement_tasks.zh-Hans.md)** - Media、Track、File 身份、生命周期、应用层一致性与迁移任务。
 - 🔌 **[媒体元数据同步工作流 & API 契约](./external_api.contract.zh-Hans.md)** - 客户端对接规范、`external_id` 生成逻辑与 API 结构。
-- 🧩 **[内容模型：引用、评论、合集、标签与访问控制](./content_model.zh-Hans.md)** - Post 之间的引用、X 连续推文与知乎问答、残缺导入、站内互动、Collection、系统标签与平台标签、成员与访客、私密内容和文件签名。
+- 🧩 **[内容模型：引用、站内互动、合集、标签与访问控制](./content_model.zh-Hans.md)** - Post 之间的引用、X 连续推文与知乎问答、残缺导入、备注、标注、评分与评论、Collection、系统标签与平台标签、成员与访客、私密内容和文件签名。
 - 🔄 **[Metadata 物理保存与清理流程详细说明](./save_metadata_flow.zh-Hans.md)** - `saveMetadata` 执行流程、差异检测与 S3 软删除清扫。
 - 🔍 **[多空间 AI 混合检索架构规范](./ai_hybrid_search.zh-Hans.md)** - 向量空间隔离、pgvector HNSW 索引与 RRF 排序融合。
 - ⚖️ **[系统架构设计取舍与 Trade-offs](./trade-offs.zh-Hans.md)** - 媒体模型与原件优先播放的取舍考量。
