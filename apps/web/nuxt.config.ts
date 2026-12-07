@@ -96,6 +96,9 @@ export default defineNuxtConfig({
     runtimeConfig: {
         // Server-side only: direct backend base URL, no browser involved.
         apiBaseUrl: backendApiBaseUrl,
+        // Server-side only: the header the edge proxy sets to the visitor's IP (the API's CLIENT_IP_HEADER),
+        // passed on with SSR requests so the API rate-limits the visitor rather than this server.
+        clientIpHeader: "",
         public: {
             // Browser-facing API base URL (same-origin gateway).
             apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || "/api",

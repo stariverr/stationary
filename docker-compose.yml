@@ -20,6 +20,8 @@ services:
             BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
             # The bundled Caddy sets X-Real-IP; see the README before changing it behind another proxy.
             CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-real-ip}
+            # The web app forwards the same header with its SSR requests to the API.
+            NUXT_CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-real-ip}
             TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:4000}
             NUXT_API_BASE_URL: http://127.0.0.1:9400/api
             NUXT_PUBLIC_API_BASE_URL: ${NUXT_PUBLIC_API_BASE_URL:-}

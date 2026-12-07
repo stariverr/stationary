@@ -8,4 +8,7 @@ data:
   {{- range $key, $val := .Values.config }}
   {{ $key }}: {{ $val | quote }}
   {{- end }}
+  {{- with .Values.config.CLIENT_IP_HEADER }}
+  NUXT_CLIENT_IP_HEADER: {{ . | quote }}
+  {{- end }}
   NUXT_API_BASE_URL: {{ printf "http://%s-server:%d/api" (include "stationary.fullname" .) (int .Values.server.service.port) | quote }}

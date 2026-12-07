@@ -54,7 +54,7 @@ export const runAuthMiddleware = async (
     }
 
     // Grab Nuxt-context composables before the async session check, since unctx drops context after await in a helper.
-    const headers = env.isServer ? (useRequestHeaders(["cookie"]) as HeadersInit) : undefined;
+    const headers = env.isServer ? useForwardedHeaders() : undefined;
     const ssrSession = env.isServer ? useState<AuthSession | null>("auth:ssr-session", () => null) : null;
     const result = await $auth.getSession({ fetchOptions: { headers } }).catch((cause: unknown) => {
         console.error("Session check failed:", cause);

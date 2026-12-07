@@ -6,14 +6,14 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     // Read while the plugin runs in the request's Nuxt context: requests made later, such as from
     // query functions, run outside it.
-    const requestCookie = import.meta.server ? useRequestHeaders(["cookie"]).cookie : undefined;
+    const forwardedHeaders = import.meta.server ? useForwardedHeaders() : {};
 
     const api = $fetch.create({
         baseURL: apiBaseUrl.replace(/\/+$/, ""),
         credentials: "include",
         onRequest({ options }) {
-            if (requestCookie) {
-                options.headers.set("cookie", requestCookie);
+            for (const [name, value] of Object.entries(forwardedHeaders)) {
+                options.headers.set(name, value);
             }
         },
         async onResponseError({ response }) {

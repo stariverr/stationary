@@ -51,7 +51,7 @@ Object.assign(globalThis, {
             },
         };
     },
-    useRequestHeaders: () => {
+    useForwardedHeaders: () => {
         requireNuxtContext();
         return { cookie: "session=abc" };
     },
