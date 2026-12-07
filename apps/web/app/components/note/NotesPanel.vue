@@ -43,8 +43,7 @@ watch(
     },
 );
 
-const failed = (key: string, error: unknown) =>
-    toast.error(t(key), { description: apiErrorMessage(error, t("common.load_error.hint")) });
+const failed = (key: string, error: unknown) => toast.error(t(key), { description: apiErrorMessage(error, t("common.load_error.hint")) });
 
 const add = async () => {
     const body = draft.value.trim();
@@ -213,11 +212,7 @@ const wasEdited = (note: Note) => note.update_time !== note.create_time;
                 @keydown="onSubmitKey($event, add)"
             />
             <div class="flex items-center justify-between gap-2">
-                <span
-                    :id="draftCountId"
-                    class="text-xs tabular-nums"
-                    :class="nearLimit(draft) ? 'text-warning' : 'text-muted-foreground'"
-                >
+                <span :id="draftCountId" class="text-xs tabular-nums" :class="nearLimit(draft) ? 'text-warning' : 'text-muted-foreground'">
                     {{ charCount(draft) }}
                 </span>
                 <Button type="submit" size="sm" :disabled="create.isPending.value || !draft.trim()">

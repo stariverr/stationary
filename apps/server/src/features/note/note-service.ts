@@ -104,7 +104,13 @@ export async function createNote(userId: string, targetType: EntityType, targetI
 }
 
 /** Rewrites any note of the item, not only the caller's own (5.5). */
-export async function updateNote(userId: string, targetType: EntityType, targetId: string, noteId: string, body: string): Promise<NoteView> {
+export async function updateNote(
+    userId: string,
+    targetType: EntityType,
+    targetId: string,
+    noteId: string,
+    body: string,
+): Promise<NoteView> {
     return db.transaction(async (tx) => {
         await lockTarget(tx, targetType, targetId);
         const [note] = await tx

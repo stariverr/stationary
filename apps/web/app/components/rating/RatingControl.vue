@@ -42,11 +42,7 @@ const pick = (value: number) => emit("update:modelValue", props.modelValue === v
             @focus="hovered = null"
             @click="pick(value)"
         >
-            <Star
-                class="size-4"
-                :class="value <= shown ? 'fill-foreground text-foreground' : ''"
-                aria-hidden="true"
-            />
+            <Star class="size-4" :class="value <= shown ? 'fill-foreground text-foreground' : ''" aria-hidden="true" />
         </button>
     </div>
 </template>

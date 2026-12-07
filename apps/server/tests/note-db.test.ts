@@ -26,7 +26,8 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("notes", () => {
             body: body === undefined ? undefined : JSON.stringify(body),
         });
     const data = async (response: Response) => ((await response.json()) as { data: any }).data;
-    const list = async (router: typeof postRouter, token: string, id: string) => (await data(await call(router, token, `/${id}/notes`))).list;
+    const list = async (router: typeof postRouter, token: string, id: string) =>
+        (await data(await call(router, token, `/${id}/notes`))).list;
     const add = (router: typeof postRouter, token: string, id: string, json: unknown) => call(router, token, `/${id}/notes`, json);
 
     const newPost = async (libraryId: string, mediaCount = 1) => {
@@ -43,7 +44,15 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("notes", () => {
     const newMedia = async (libraryId: string, postId: string | null = null, sort_order = 0) => {
         const [media] = await db
             .insert(Media)
-            .values({ eid: crypto.randomUUID(), post_id: postId, library_id: libraryId, sort_order, title: "", description: "", type: MediaType.IMAGE })
+            .values({
+                eid: crypto.randomUUID(),
+                post_id: postId,
+                library_id: libraryId,
+                sort_order,
+                title: "",
+                description: "",
+                type: MediaType.IMAGE,
+            })
             .returning({ id: Media.id });
         return media!.id;
     };
@@ -162,7 +171,9 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("notes", () => {
         const [writer] = users;
         const { postId } = await newPost(writer!.libraryId);
         const [ghost] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name: "ghost" }).returning();
-        await db.insert(Note).values({ target_type: EntityType.POST, target_id: postId, body: "kept", created_by: ghost!.id, updated_by: ghost!.id });
+        await db
+            .insert(Note)
+            .values({ target_type: EntityType.POST, target_id: postId, body: "kept", created_by: ghost!.id, updated_by: ghost!.id });
         await db.delete(User).where(eq(User.id, ghost!.id));
 
         const [note] = await list(postRouter, writer!.token, postId);
