@@ -4,7 +4,15 @@ import { toast } from "vue-sonner";
 import * as v from "valibot";
 import { apiErrorMessage, apiResponseSchema, ensureData, useApiClient } from "@/composables/useApi";
 import type { MediaAiView } from "@/types/ai";
-import { MediaDetailSchema, RatingSchema, type ApiPostDetail, type ApiPostListItem, type PostMediaPage, type Rating } from "@/types/post";
+import {
+    MediaDetailSchema,
+    RatingSchema,
+    type ApiPostDetail,
+    type ApiPostListItem,
+    type MediaDetail,
+    type PostMediaPage,
+    type Rating,
+} from "@/types/post";
 import type { MediaListItem } from "./media";
 import { mediaKeys, postKeys } from "./keys";
 
@@ -19,17 +27,65 @@ export type MediaDetailWithExtras = v.InferOutput<typeof MediaDetailWithExtrasSc
 const MediaDetailResponseSchema = apiResponseSchema(MediaDetailWithExtrasSchema);
 const RatingResponseSchema = apiResponseSchema(v.object({ rating: RatingSchema }));
 
+const MEDIA_DETAIL_STALE_TIME = 5 * 60 * 1000;
+const MEDIA_DETAIL_GC_TIME = 30 * 60 * 1000;
+
+const toMediaDetailPlaceholder = (media: MediaDetail): MediaDetailWithExtras => ({
+    ...media,
+    tags: [],
+    ai: null,
+});
+
+function findCachedMediaPlaceholder(queryClient: QueryClient, mediaId: string): MediaDetailWithExtras | undefined {
+    const cachedPages = queryClient.getQueriesData<PostMediaPage>({ queryKey: [...postKeys.all, "media"] });
+    for (const [, page] of cachedPages) {
+        const match = page?.list.find((item) => item.id === mediaId);
+        if (match) return toMediaDetailPlaceholder(match);
+    }
+    return undefined;
+}
+
+function mediaDetailQueryOptions(api: ReturnType<typeof useApiClient>, mediaId: string) {
+    return {
+        queryKey: mediaKeys.detail(mediaId),
+        staleTime: MEDIA_DETAIL_STALE_TIME,
+        gcTime: MEDIA_DETAIL_GC_TIME,
+        queryFn: async () => {
+            const res = await api(`/media/detail/${mediaId}`, { schema: MediaDetailResponseSchema });
+            return ensureData(res, "Failed to load the media");
+        },
+    };
+}
+
 /** One media item's detail, shared by every view that shows it so a change in one (such as its rating) shows in all. */
 export function useMediaDetailQuery(mediaId: MaybeRefOrGetter<string | null | undefined>) {
     const api = useApiClient();
+    const queryClient = useQueryClient();
     return useQuery({
         queryKey: computed(() => mediaKeys.detail(toValue(mediaId) ?? null)),
         enabled: computed(() => !!toValue(mediaId)),
+        staleTime: MEDIA_DETAIL_STALE_TIME,
+        gcTime: MEDIA_DETAIL_GC_TIME,
+        placeholderData: () => {
+            const id = toValue(mediaId);
+            return id ? findCachedMediaPlaceholder(queryClient, id) : undefined;
+        },
         queryFn: async () => {
-            const res = await api(`/media/detail/${toValue(mediaId)}`, { schema: MediaDetailResponseSchema });
-            return ensureData(res, "Failed to load the media");
+            const id = toValue(mediaId);
+            if (!id) throw new Error("Media ID is required");
+            return mediaDetailQueryOptions(api, id).queryFn();
         },
     });
+}
+
+/** Prefetches `/media/detail/:id` into the shared query cache, skipping items that are still fresh or in flight. */
+export function usePrefetchMediaDetail() {
+    const api = useApiClient();
+    const queryClient = useQueryClient();
+    return (mediaId: string | null | undefined) => {
+        if (!mediaId) return;
+        void queryClient.prefetchQuery(mediaDetailQueryOptions(api, mediaId));
+    };
 }
 
 export type RatingTarget = { type: "post" | "media"; id: string };

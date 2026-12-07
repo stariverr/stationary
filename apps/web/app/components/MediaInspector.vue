@@ -7,6 +7,7 @@ import { apiErrorMessage, useApi } from "@/composables/useApi";
 import { mediaKeys } from "@/queries/keys";
 import { useReplaceMediaTags, useUpdateMediaInfo, type MatchedDetails } from "@/queries/media";
 import { usePostDetailQuery } from "@/queries/posts";
+import { useDelayedLoading } from "@/composables/useDelayedLoading";
 import { useMediaDetailQuery, useSetRating, type MediaDetailWithExtras } from "@/queries/ratings";
 import LocalTime from "@/components/LocalTime.vue";
 import RatingControl from "@/components/rating/RatingControl.vue";
@@ -39,6 +40,9 @@ const { t } = useI18n();
 const queryClient = useQueryClient();
 const detailQuery = useMediaDetailQuery(() => props.mediaId);
 const detail = computed(() => detailQuery.data.value ?? null);
+const showInitialSkeleton = useDelayedLoading(() => !detail.value && detailQuery.isLoading.value);
+const isPendingExtras = computed(() => detailQuery.isPlaceholderData.value && detailQuery.isFetching.value);
+const showExtrasSkeleton = useDelayedLoading(isPendingExtras);
 const postQuery = usePostDetailQuery(() => (props.showPost ? (detail.value?.post_id ?? null) : null));
 const { mutate: setRating } = useSetRating();
 const { mutateAsync: updateMediaInfo } = useUpdateMediaInfo();
@@ -155,10 +159,14 @@ const writeTags = async (tags: string[]) => {
     }
 };
 const addTag = (tag: string) => {
+    if (detailQuery.isPlaceholderData.value) return;
     const tags = detail.value?.tags ?? [];
     if (!tags.includes(tag)) void writeTags([...tags, tag]);
 };
-const removeTag = (tag: string) => void writeTags((detail.value?.tags ?? []).filter((item) => item !== tag));
+const removeTag = (tag: string) => {
+    if (detailQuery.isPlaceholderData.value) return;
+    void writeTags((detail.value?.tags ?? []).filter((item) => item !== tag));
+};
 
 const isRegeneratingPreviews = ref(false);
 const regeneratePreviews = async () => {
@@ -177,7 +185,6 @@ const regeneratePreviews = async () => {
 };
 
 const handleFilesChanged = () => {
-    void detailQuery.refetch();
     emit("changed");
 };
 </script>
@@ -185,9 +192,30 @@ const handleFilesChanged = () => {
 <template>
     <div class="flex min-h-0 flex-1 flex-col">
         <div class="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 md:px-5">
-            <div v-if="detailQuery.isLoading.value" role="status" class="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                {{ t("common.loading") }}
+            <div
+                v-if="showInitialSkeleton"
+                role="status"
+                :aria-label="t('common.loading')"
+                class="space-y-6 animate-pulse motion-reduce:animate-none"
+            >
+                <div class="space-y-2">
+                    <div class="h-3 w-12 rounded bg-muted" />
+                    <div class="h-5 w-48 rounded bg-muted" />
+                </div>
+                <dl class="divide-y divide-border border-y border-border">
+                    <div v-for="row in 4" :key="row" class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5">
+                        <div class="h-3 w-14 rounded bg-muted" />
+                        <div class="h-3.5 w-24 rounded bg-muted" />
+                    </div>
+                </dl>
+                <div class="space-y-2.5 pt-1">
+                    <div class="h-3 w-12 rounded bg-muted" />
+                    <div class="flex gap-1.5">
+                        <div class="h-6 w-14 rounded-full bg-muted" />
+                        <div class="h-6 w-20 rounded-full bg-muted" />
+                    </div>
+                </div>
+                <div class="h-10 w-full rounded-lg border bg-card" />
             </div>
             <LoadError
                 v-else-if="detailQuery.isError.value && !detail"
@@ -299,12 +327,33 @@ const handleFilesChanged = () => {
                     <label class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         <Tag class="size-3.5" /> {{ t("common.tags", "Tags") }}
                     </label>
-                    <TagEditor :tags="detail.tags" @add-tag="addTag" @remove-tag="removeTag" />
+                    <div class="min-h-7">
+                        <div
+                            v-if="showExtrasSkeleton"
+                            class="flex items-center gap-1.5 py-0.5 animate-pulse motion-reduce:animate-none"
+                            aria-busy="true"
+                        >
+                            <div class="h-6 w-14 rounded-full bg-muted" />
+                            <div class="h-6 w-20 rounded-full bg-muted" />
+                        </div>
+                        <TagEditor
+                            v-else
+                            :tags="detail.tags"
+                            :class="isPendingExtras ? 'pointer-events-none' : ''"
+                            @add-tag="addTag"
+                            @remove-tag="removeTag"
+                        />
+                    </div>
                 </div>
 
-                <div v-if="detail.ai" class="border-t border-border pt-5">
-                    <MediaAiPanel :ai="detail.ai" @search="emit('search', $event)" />
-                </div>
+                <Transition
+                    enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+                    enter-from-class="opacity-0"
+                >
+                    <div v-if="detail.ai" class="border-t border-border pt-5">
+                        <MediaAiPanel :ai="detail.ai" @search="emit('search', $event)" />
+                    </div>
+                </Transition>
             </template>
 
             <div v-if="matchedDetails" class="space-y-4 rounded-lg border bg-card/60 p-4">

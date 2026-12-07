@@ -43,7 +43,7 @@ import {
     type TrashMediaResult,
     type UnbindMediaResult,
 } from "@/types/post";
-import { useSetRating } from "@/queries/ratings";
+import { usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { ratingForKey } from "@/utils/rating-keys";
 import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaInspector from "./MediaInspector.vue";
@@ -53,6 +53,7 @@ import PostSyncProblems from "./PostSyncProblems.vue";
 const { selectedPostId, closePost } = usePostRoute();
 const { t } = useI18n();
 const queryClient = useQueryClient();
+const prefetchMediaDetail = usePrefetchMediaDetail();
 
 // The grid on /posts shows the same list, so this shares its query rather than loading it again.
 const { posts } = usePostListQuery({ enabled: () => !!selectedPostId.value });
@@ -425,6 +426,17 @@ const stripSlots = computed(() => {
     if (next && next.id !== current.id) slots.push({ key: next.id, media: next, position: 1 });
     return slots;
 });
+
+watch(
+    [selectedPostId, stripSlots],
+    ([postId, slots]) => {
+        if (!postId) return;
+        for (const slot of slots) {
+            if (slot.media?.id) prefetchMediaDetail(slot.media.id);
+        }
+    },
+    { immediate: true },
+);
 
 const swipeAreaRef = ref<HTMLElement | null>(null);
 // The open panel: the post, or the loading / error state of a linked post.
@@ -1022,6 +1034,9 @@ const confirmTrashMedia = async () => {
                                     ? 'border border-border/80 bg-card text-foreground shadow-xs font-semibold'
                                     : 'border border-transparent font-medium text-muted-foreground hover:text-foreground'
                             "
+                            @pointerenter="prefetchMediaDetail(currentMedia.id)"
+                            @focus="prefetchMediaDetail(currentMedia.id)"
+                            @pointerdown="prefetchMediaDetail(currentMedia.id)"
                             @click="openMediaInspector(currentMedia.id, mediaInspectorTab)"
                         >
                             <span>{{ $t("post_detail.focus_media") }}</span>
@@ -1122,6 +1137,7 @@ const confirmTrashMedia = async () => {
                                 :page="mediaPage"
                                 :total-pages="mediaTotalPages"
                                 @select-media="selectMedia"
+                                @prefetch-media="prefetchMediaDetail"
                                 @inspect-media="(id) => openMediaInspector(id, 'details')"
                                 @prev-page="mediaPage--"
                                 @next-page="mediaPage++"
@@ -1181,6 +1197,9 @@ const confirmTrashMedia = async () => {
                                             ? 'border-primary/70 bg-accent shadow-xs ring-1 ring-primary/20'
                                             : 'border-border bg-card hover:bg-accent/70 hover:border-foreground/20',
                                     ]"
+                                    @pointerenter="prefetchMediaDetail(item.id)"
+                                    @focus="prefetchMediaDetail(item.id)"
+                                    @pointerdown="prefetchMediaDetail(item.id)"
                                     @click="selectMedia(item.id)"
                                 >
                                     <!-- Card Thumbnail -->

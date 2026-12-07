@@ -43,6 +43,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     (event: "select-media", id: string): void;
+    (event: "prefetch-media", id: string): void;
     (event: "inspect-media", id: string): void;
     (event: "prev-page"): void;
     (event: "next-page"): void;
@@ -182,7 +183,11 @@ const mediaListWithPreview = computed(() =>
         </div>
 
         <div class="min-h-0 flex-1 space-y-2 overflow-y-auto py-3 scrollbar-thin">
-            <div v-if="isLoading" class="flex items-center justify-center gap-2 p-8 text-muted-foreground" aria-busy="true">
+            <div
+                v-if="isLoading && list.length === 0"
+                class="flex items-center justify-center gap-2 p-8 text-muted-foreground"
+                aria-busy="true"
+            >
                 <div class="h-4 w-4 animate-spin rounded-full border-2 border-input border-t-foreground"></div>
                 <span class="text-xs">{{ $t("post_detail.manage.loading_playlist") }}</span>
             </div>
@@ -244,6 +249,9 @@ const mediaListWithPreview = computed(() =>
                         type="button"
                         class="absolute inset-0 rounded-lg cursor-pointer"
                         :aria-label="item.title || fallbackTitle(item.position)"
+                        @pointerenter="emit('prefetch-media', item.id)"
+                        @focus="emit('prefetch-media', item.id)"
+                        @pointerdown="emit('prefetch-media', item.id)"
                         @click="emit('select-media', item.id)"
                     ></button>
 

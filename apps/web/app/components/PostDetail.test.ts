@@ -54,4 +54,28 @@ describe("PostDetail header focus switch layout", () => {
             expect(typeof locale.post_detail.manage_media).toBe("string");
         }
     });
+
+    test("prefetches media details and avoids bare loading flashes when switching to media focus", async () => {
+        const postDetail = await Bun.file("app/components/PostDetail.vue").text();
+        const mediaInspector = await Bun.file("app/components/MediaInspector.vue").text();
+        const mediaEditor = await Bun.file("app/components/MediaEditor.vue").text();
+        const mediaBrowser = await Bun.file("app/components/PostMediaBrowser.vue").text();
+        const ratings = await Bun.file("app/queries/ratings.ts").text();
+
+        expect(ratings).toContain("usePrefetchMediaDetail");
+        expect(ratings).toContain("placeholderData");
+        expect(ratings).toContain("staleTime");
+
+        expect(postDetail).toContain("usePrefetchMediaDetail");
+        expect(postDetail).toContain('@pointerenter="prefetchMediaDetail');
+        expect(postDetail).toContain('@pointerdown="prefetchMediaDetail');
+
+        expect(mediaInspector).toContain("useDelayedLoading");
+        expect(mediaInspector).not.toContain('v-if="detailQuery.isLoading.value"');
+
+        expect(mediaEditor).toContain("useMediaDetailQuery");
+        expect(mediaEditor).toContain("useDelayedLoading");
+
+        expect(mediaBrowser).toContain('v-if="isLoading && list.length === 0"');
+    });
 });

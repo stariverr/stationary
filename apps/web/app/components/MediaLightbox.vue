@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick } from "vue";
 import { X, ChevronLeft, ChevronRight, Info, FileImage, Loader2 } from "@lucide/vue";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
-import { useMediaDetailQuery, useSetRating } from "@/queries/ratings";
+import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { ratingForKey } from "@/utils/rating-keys";
@@ -259,8 +259,23 @@ const currentMediaId = computed(() => {
 });
 // The inspector reads the same cached detail.
 const { data: currentDetail } = useMediaDetailQuery(currentMediaId);
+const prefetchMediaDetail = usePrefetchMediaDetail();
 const { mutate: setRating } = useSetRating();
 const inspectorTab = ref<"details" | "files">("details");
+
+watch(
+    [currentMediaId, currentIndex, postSiblings],
+    ([mediaId, index, siblings]) => {
+        if (!mediaId) return;
+        prefetchMediaDetail(mediaId);
+        if (siblings.length <= 1) return;
+        for (const offset of [-1, 1]) {
+            const neighbour = siblings[(index + offset + siblings.length) % siblings.length];
+            if (neighbour && !neighbour.isPlaceholder) prefetchMediaDetail(neighbour.id);
+        }
+    },
+    { immediate: true },
+);
 
 watch(currentMediaId, () => {
     inspectorTab.value = "details";
@@ -415,7 +430,8 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
                             <div
                                 v-for="(media, index) in postSiblings"
                                 :key="media.id || index"
-                                @pointerdown.stop
+                                @pointerdown.stop="!media.isPlaceholder && prefetchMediaDetail(media.id)"
+                                @pointerenter="!media.isPlaceholder && prefetchMediaDetail(media.id)"
                                 @click="swiperInstance?.slideToLoop(index)"
                                 class="w-12 h-12 shrink-0 rounded-md overflow-hidden border-2 cursor-pointer transition-[opacity,border-color,transform] duration-200 hover:opacity-100"
                                 :class="

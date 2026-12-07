@@ -18,9 +18,11 @@ import { toast } from "vue-sonner";
 import { apiErrorMessage, useApi } from "@/composables/useApi";
 import { useImportStore } from "@/stores/import";
 import { useQueryClient } from "@tanstack/vue-query";
+import { useDelayedLoading } from "@/composables/useDelayedLoading";
 import { useDeleteDraftFile, useUploadDraftFile } from "@/queries/drafts";
 import { draftKeys } from "@/queries/keys";
 import { useActiveLibrary } from "@/queries/libraries";
+import { useMediaDetailQuery } from "@/queries/ratings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import MediaChangeTypeDialog from "@/components/MediaChangeTypeDialog.vue";
@@ -28,7 +30,7 @@ import MediaCoverPanel from "@/components/MediaCoverPanel.vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import TechnicalErrorToggle from "@/components/TechnicalErrorToggle.vue";
 import type { ApiResponse } from "@/types/api";
-import { MediaType, type MediaCaption, type MediaDetail, type MediaOriginal, type PlaybackAudioTrack } from "@/types/post";
+import { MediaType, type MediaCaption, type MediaOriginal, type PlaybackAudioTrack } from "@/types/post";
 import { formatBytes } from "@/utils/media";
 import { canManualRetry, canRetry } from "@/utils/source-errors";
 
@@ -55,33 +57,20 @@ const uploadDraftFile = useUploadDraftFile();
 const { mutateAsync: deleteDraftFile } = useDeleteDraftFile();
 const { activeLibraryId } = useActiveLibrary();
 
-const detail = ref<MediaDetail | null>(null);
-const isLoading = ref(false);
+const detailQuery = useMediaDetailQuery(() => props.mediaId);
+const detail = computed(() => detailQuery.data.value ?? null);
+const showSkeleton = useDelayedLoading(() => !detail.value && detailQuery.isLoading.value);
 /** The row an action runs on, e.g. `original:<id>`, `caption:new`; one at a time. */
 const busyKey = ref<string | null>(null);
 const confirmingTrash = ref(false);
 
-const fetchDetail = async () => {
-    const mediaId = props.mediaId;
-    isLoading.value = true;
-    try {
-        const res = await useApi<ApiResponse<MediaDetail>>(`/media/detail/${mediaId}`);
-        if (mediaId === props.mediaId) detail.value = res?.data ?? null;
-    } catch (error) {
-        console.error("Failed to fetch media detail:", error);
-    } finally {
-        isLoading.value = false;
-    }
-};
+const fetchDetail = () => detailQuery.refetch();
 
 watch(
     () => props.mediaId,
-    (mediaId) => {
-        detail.value = null;
+    () => {
         confirmingTrash.value = false;
-        if (mediaId) void fetchDetail();
     },
-    { immediate: true },
 );
 
 const hasCaptions = computed(() => detail.value?.type === MediaType.VIDEO || detail.value?.type === MediaType.AUDIO);
@@ -220,13 +209,17 @@ interface TrackInfoDraft {
 }
 const trackInfoDrafts = ref<Record<string, TrackInfoDraft>>({});
 
-watch(detail, (value) => {
-    const drafts: Record<string, TrackInfoDraft> = {};
-    for (const caption of value?.captions ?? []) drafts[caption.id] = { language: caption.language ?? "", label: caption.label ?? "" };
-    for (const track of value?.playback?.audio_tracks ?? [])
-        drafts[track.id] = { language: track.language ?? "", label: track.label ?? "" };
-    trackInfoDrafts.value = drafts;
-});
+watch(
+    detail,
+    (value) => {
+        const drafts: Record<string, TrackInfoDraft> = {};
+        for (const caption of value?.captions ?? []) drafts[caption.id] = { language: caption.language ?? "", label: caption.label ?? "" };
+        for (const track of value?.playback?.audio_tracks ?? [])
+            drafts[track.id] = { language: track.language ?? "", label: track.label ?? "" };
+        trackInfoDrafts.value = drafts;
+    },
+    { immediate: true },
+);
 
 const infoChanged = (item: MediaCaption | PlaybackAudioTrack) => {
     const draft = trackInfoDrafts.value[item.id];
@@ -336,7 +329,7 @@ const skeletonBgClass = "bg-muted";
         <input ref="fileInput" type="file" :accept="fileAccept" class="hidden" @change="handleFilePicked" />
 
         <!-- Structural loading skeleton matching the real form -->
-        <div v-if="!detail && isLoading" class="space-y-6 animate-pulse motion-reduce:animate-none">
+        <div v-if="!detail && showSkeleton" class="space-y-6 animate-pulse motion-reduce:animate-none">
             <div class="h-11 rounded-xl border p-3 flex items-center justify-between" :class="rowClass">
                 <div class="h-3.5 w-24 rounded" :class="skeletonBgClass" />
                 <div class="h-7 w-18 rounded-lg" :class="skeletonBgClass" />
