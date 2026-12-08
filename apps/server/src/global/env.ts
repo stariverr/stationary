@@ -57,7 +57,8 @@ const envSchema = v.object({
     GOOGLE_CLIENT_SECRET: optionalNonEmpty,
     /** Resend API Key */
     RESEND_API_KEY: v.string(),
-    RESEND_EMAIL_SENDER: v.string(),
+    /** The sender's bare address, such as noreply@mail.example.com; the display name "Stationary" is added when sending. */
+    RESEND_EMAIL_SENDER: v.pipe(v.string(), v.email("RESEND_EMAIL_SENDER must be an email address, such as noreply@mail.example.com")),
     /** The app's one secret: signs better-auth sessions and cookies, media and draft-file URLs, and keys the email rate-limit hashes. */
     AUTH_SECRET: v.pipe(v.string(), v.nonEmpty("AUTH_SECRET is required")),
     /** 32-byte base64 key that encrypts stored credentials such as AI provider API keys (`openssl rand -base64 32`). */
