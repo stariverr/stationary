@@ -587,8 +587,8 @@ const RenditionParamSchema = v.object({
 });
 
 const querySuffixOf = (c: Context) => {
-    const query = new URLSearchParams(c.req.query()).toString();
-    return query ? `?${query}` : undefined;
+    const { search } = new URL(c.req.url);
+    return search || undefined;
 };
 
 router.get("/:id/manifest.mpd", validate("param", ManifestParamSchema), async (c) => {

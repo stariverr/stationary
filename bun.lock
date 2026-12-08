@@ -23,7 +23,7 @@
         "better-auth": "^1.7.4",
         "better-result": "^3.0.1",
         "drizzle-orm": "^1.0.0-rc.5-ab785fc",
-        "hono": "^4.13.7",
+        "hono": "^5.0.0",
         "ky": "^2.1.0",
         "mp4box": "2.5.0",
         "pg": "^8.23.0",
@@ -59,7 +59,7 @@
         "better-auth": "^1.7.17",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
-        "libheif-js": "^1.23.5",
+        "libheif-js": "1.23.5",
         "nuxt": "npm:nuxt-nightly@5x",
         "pinia": "^4.1.0",
         "reka-ui": "^2.11.0",
@@ -1056,7 +1056,7 @@
 
     "hls.js": ["hls.js@1.7.3", "", {}, "sha512-MsPlx6yVW4Qv4C7mEVou4/gk/5cN2dVxOTnrNjPSmyH2f0Ln+/UkG10Ax1PE6OvrmTVPKgQYozTtBaPOuCzq7A=="],
 
-    "hono": ["hono@4.13.7", "", {}, "sha512-c8/gF9ac8Y78/agExVocyLevgR+JlpNB444Py0FSX8pJoPdYUfUzRcXtYEYGwt6l19qIlVZPN5Mfsw9jFShmQQ=="],
+    "hono": ["hono@5.0.0", "", {}, "sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw=="],
 
     "hookable": ["hookable@6.1.2", "", {}, "sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg=="],
 
