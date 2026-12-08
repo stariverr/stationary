@@ -155,6 +155,12 @@ The Public API keeps the server's standard envelope `{ success, code, message, d
 | `posts[].media[].captions`       | Array  | No       | Captions `{ url, source_key, language?, label?, is_default? }`.                    |
 | `posts[].media[].published_time` | String | No       | Original publish time of the media; the post's is used when it is missing.         |
 
+The `url` of an original, cover or caption is one http(s) URL, or an array of them in order of preference when the platform offers several addresses of the same file (mirrors or CDN lines): the download tries them in turn and takes the first that works, and fails the source only when every one fails. An array holds at least one URL; duplicates are dropped.
+
+```json
+"originals": [{ "url": ["https://cdn-a.platform.com/v.mp4", "https://cdn-b.platform.com/v.mp4"], "source_key": "video", "kind": "VIDEO" }]
+```
+
 What `source_key` and `kind` mean, and how originals may combine, is in [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) section 6.3.
 
 ---

@@ -71,6 +71,46 @@ describe("imported media declare their kinds (failure handling, 6)", () => {
     });
 });
 
+describe("imported sources take one URL or several", () => {
+    const post = (url: unknown, coverUrl: unknown = "https://cdn.test/cover") => ({
+        title: "",
+        external_id: "p1",
+        author: {},
+        platform: "DOUYIN",
+        media: [
+            {
+                external_id: "m1",
+                type: MediaType.VIDEO,
+                originals: [{ url, source_key: "video", kind: "VIDEO" }],
+                cover: { url: coverUrl, source_key: "cover" },
+                captions: [{ url, source_key: "caption:zh" }],
+            },
+        ],
+    });
+
+    test("reads one URL as a list of one", () => {
+        const media = v.parse(PostItemSchema, post(" https://cdn.test/a ")).media[0]!;
+        expect(media.originals[0]!.urls).toEqual(["https://cdn.test/a"]);
+        expect(media.cover!.urls).toEqual(["https://cdn.test/cover"]);
+        expect(media.captions[0]!.urls).toEqual(["https://cdn.test/a"]);
+    });
+
+    test("keeps several URLs in their order, without duplicates", () => {
+        const media = v.parse(
+            PostItemSchema,
+            post(["https://cdn.test/a", "https://mirror.test/a", "https://cdn.test/a"], ["https://cdn.test/c", "https://mirror.test/c"]),
+        ).media[0]!;
+        expect(media.originals[0]!.urls).toEqual(["https://cdn.test/a", "https://mirror.test/a"]);
+        expect(media.cover!.urls).toEqual(["https://cdn.test/c", "https://mirror.test/c"]);
+    });
+
+    test("rejects an empty list and any URL that is not http or https", () => {
+        expect(v.safeParse(PostItemSchema, post([])).success).toBe(false);
+        expect(v.safeParse(PostItemSchema, post(["https://cdn.test/a", "ftp://cdn.test/a"])).success).toBe(false);
+        expect(v.safeParse(PostItemSchema, post(["https://cdn.test/a", ""])).success).toBe(false);
+    });
+});
+
 describe("media drafts", () => {
     const ids = {
         video: "01900000-0000-7000-8000-000000000001",

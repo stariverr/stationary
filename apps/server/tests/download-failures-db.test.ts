@@ -55,7 +55,7 @@ afterEach(async () => {
 
 const url = (status: number, name = crypto.randomUUID()) => `http://127.0.0.1:${server!.port}/${status}/${name}`;
 
-async function imageMedia(originalUrl: string, extra: { cover?: string } = {}) {
+async function imageMedia(originalUrl: string | string[], extra: { cover?: string } = {}) {
     const mediaId = crypto.randomUUID();
     await db
         .insert(Library)
@@ -77,7 +77,7 @@ async function imageMedia(originalUrl: string, extra: { cover?: string } = {}) {
     });
     await db.insert(MediaOriginal).values({
         media_id: mediaId,
-        source_url: originalUrl,
+        source_urls: [originalUrl].flat(),
         source_key: "image",
         declared_kind: "IMAGE",
         status: SyncStatus.PENDING,
@@ -85,7 +85,7 @@ async function imageMedia(originalUrl: string, extra: { cover?: string } = {}) {
     if (extra.cover)
         await db.insert(MediaCover).values({
             media_id: mediaId,
-            source_url: extra.cover,
+            source_urls: [extra.cover],
             source_key: "cover",
             status: SyncStatus.PENDING,
         });
@@ -134,7 +134,7 @@ const failOriginal = (mediaId: string, kind: SourceErrorKind, retrying = false) 
             status: retrying ? SyncStatus.PENDING : SyncStatus.FAILED,
             last_error: `${kind} error`,
             error_kind: kind,
-            error_source_url: sql`source_url`,
+            error_source_urls: sql`source_urls`,
         })
         .where(eq(MediaOriginal.media_id, mediaId));
 
@@ -152,17 +152,17 @@ describe("download failures", () => {
             write({
                 last_error: "gone",
                 error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
-                error_source_url: "https://elsewhere",
+                error_source_urls: ["https://elsewhere"],
             }),
         ).rejects.toThrow();
         await write({
             status: SyncStatus.FAILED,
             last_error: "gone",
             error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
-            error_source_url: original.source_url,
+            error_source_urls: original.source_urls,
         });
         // A new URL has to clear the error of the old one with it.
-        await expect(write({ source_url: url(200) })).rejects.toThrow();
+        await expect(write({ source_urls: [url(200)] })).rejects.toThrow();
     });
 
     databaseTest("a source that is gone fails at once, bound to its URL, and fails the media", async () => {
@@ -174,11 +174,46 @@ describe("download failures", () => {
         expect(await originalOf(mediaId)).toMatchObject({
             status: SyncStatus.FAILED,
             error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
-            error_source_url: gone,
+            error_source_urls: [gone],
         });
         expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.FAILED);
         expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([]);
     });
+
+    databaseTest("a URL that fails gives way to the next, and the source fails only when every one does", async () => {
+        const gone = url(404);
+        const expired = url(410);
+        const mediaId = await imageMedia([gone, expired]);
+
+        expect(await reconcile(mediaId)).toEqual({ kind: "done" });
+
+        expect(hits.get(new URL(gone).pathname)).toBe(1);
+        expect(hits.get(new URL(expired).pathname)).toBe(1);
+        expect(await originalOf(mediaId)).toMatchObject({
+            status: SyncStatus.FAILED,
+            error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
+            error_source_urls: [gone, expired],
+        });
+    });
+
+    databaseTest(
+        "when no URL works, the source keeps the error a later attempt may get past",
+        async () => {
+            const broken = url(500);
+            const gone = url(404);
+            const mediaId = await imageMedia([broken, gone]);
+
+            expect(await reconcile(mediaId)).toMatchObject({ kind: "retry", errorKind: SourceErrorKind.NETWORK });
+
+            expect(hits.get(new URL(gone).pathname)).toBe(1);
+            expect(await originalOf(mediaId)).toMatchObject({
+                status: SyncStatus.PENDING,
+                error_kind: SourceErrorKind.NETWORK,
+                error_source_urls: [broken, gone],
+            });
+        },
+        15_000,
+    );
 
     databaseTest(
         "a 403 is tried once more before the source fails",
@@ -211,7 +246,7 @@ describe("download failures", () => {
             expect(await originalOf(mediaId)).toMatchObject({
                 status: SyncStatus.PENDING,
                 error_kind: SourceErrorKind.NETWORK,
-                error_source_url: broken,
+                error_source_urls: [broken],
             });
             expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.PENDING);
             expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([mediaId]);
@@ -230,7 +265,7 @@ describe("download failures", () => {
         expect(await coverOf(mediaId)).toMatchObject({
             status: SyncStatus.FAILED,
             error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
-            error_source_url: cover,
+            error_source_urls: [cover],
         });
         expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.FAILED);
     });
@@ -248,7 +283,7 @@ describe("download failures", () => {
                     status: SyncStatus.FAILED,
                     last_error: error,
                     error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
-                    error_source_url: sql`source_url`,
+                    error_source_urls: sql`source_urls`,
                 })
                 .where(eq(table.media_id, mediaId));
 
@@ -267,7 +302,7 @@ describe("download failures", () => {
             .set({
                 last_error: "503 from the CDN",
                 error_kind: SourceErrorKind.NETWORK,
-                error_source_url: sql`source_url`,
+                error_source_urls: sql`source_urls`,
             })
             .where(eq(MediaOriginal.media_id, mediaId));
 
@@ -320,7 +355,7 @@ describe("download failures", () => {
                 status: SyncStatus.FAILED,
                 last_error: "x",
                 error_kind: SourceErrorKind.UNREADABLE,
-                error_source_url: original,
+                error_source_urls: [original],
             })
             .where(eq(MediaOriginal.media_id, mediaId));
         const before = await originalOf(mediaId);
@@ -334,7 +369,7 @@ describe("download failures", () => {
                     {
                         originals: [
                             {
-                                url: original,
+                                urls: [original],
                                 source_key: "image",
                                 kind,
                                 language: null,
@@ -402,7 +437,7 @@ describe("download failures", () => {
                 status: SyncStatus.FAILED,
                 last_error: "404",
                 error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
-                error_source_url: sql`source_url`,
+                error_source_urls: sql`source_urls`,
             })
             .where(eq(MediaCover.media_id, network));
         await failOriginal(retrying, SourceErrorKind.INTERNAL, true);

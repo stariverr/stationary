@@ -1326,7 +1326,7 @@ describe("download pipeline", () => {
         });
         await db.insert(MediaOriginal).values({
             media_id: mediaId,
-            source_url: "https://cdn.test/a.jpg",
+            source_urls: ["https://cdn.test/a.jpg"],
             source_key: "image",
             declared_kind: "IMAGE",
             status: SyncStatus.PENDING,

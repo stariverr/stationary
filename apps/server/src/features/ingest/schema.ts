@@ -56,6 +56,23 @@ const SourceUrlSchema = v.pipe(
     v.minLength(1, "url is required"),
     v.check(isHttpUrl, "url must be a valid http or https URL"),
 );
+/**
+ * Where a source can be downloaded from: one URL, or several in order of preference, which the download tries in turn
+ * when one cannot be fetched (platforms often offer mirrors of the same file). Read as the list, without duplicates.
+ */
+const SourceUrlsSchema = v.pipe(
+    v.union([
+        v.pipe(
+            SourceUrlSchema,
+            v.transform((url) => [url]),
+        ),
+        v.array(SourceUrlSchema),
+    ]),
+    v.minLength(1, "url is required"),
+    v.transform((urls) => [...new Set(urls)]),
+);
+/** An imported source as read: its `url` given as the list `urls`. */
+const withUrls = <T extends { url: string[] }>({ url, ...rest }: T) => ({ ...rest, urls: url });
 /** Names a source within its media, stable across syncs (e.g. `video`, `audio:ja`, `caption:zh-CN`). */
 const SourceKeySchema = v.pipe(v.string(), v.trim(), v.minLength(1, "source_key is required"), v.maxLength(200));
 const DeclaredTextSchema = v.pipe(
@@ -70,28 +87,37 @@ const DeclaredTextSchema = v.pipe(
  * cannot go into a manifest and stays unavailable there (16). Send every language's audio track, each with its
  * `language`, and mark the platform's original audio `is_default`.
  */
-export const ImportOriginalSchema = v.object({
-    url: SourceUrlSchema,
-    source_key: SourceKeySchema,
-    /** What the file holds: VIDEO for a stream with video, AUDIO for a separate audio track. Checked on download. */
-    kind: v.picklist(ORIGINAL_KINDS),
-    language: DeclaredTextSchema,
-    label: DeclaredTextSchema,
-    is_default: v.optional(v.boolean(), false),
-});
+export const ImportOriginalSchema = v.pipe(
+    v.object({
+        url: SourceUrlsSchema,
+        source_key: SourceKeySchema,
+        /** What the file holds: VIDEO for a stream with video, AUDIO for a separate audio track. Checked on download. */
+        kind: v.picklist(ORIGINAL_KINDS),
+        language: DeclaredTextSchema,
+        label: DeclaredTextSchema,
+        is_default: v.optional(v.boolean(), false),
+    }),
+    v.transform(withUrls),
+);
 
-export const ImportCoverSchema = v.object({
-    url: SourceUrlSchema,
-    source_key: SourceKeySchema,
-});
+export const ImportCoverSchema = v.pipe(
+    v.object({
+        url: SourceUrlsSchema,
+        source_key: SourceKeySchema,
+    }),
+    v.transform(withUrls),
+);
 
-export const ImportCaptionSchema = v.object({
-    url: SourceUrlSchema,
-    source_key: SourceKeySchema,
-    language: DeclaredTextSchema,
-    label: DeclaredTextSchema,
-    is_default: v.optional(v.boolean(), false),
-});
+export const ImportCaptionSchema = v.pipe(
+    v.object({
+        url: SourceUrlsSchema,
+        source_key: SourceKeySchema,
+        language: DeclaredTextSchema,
+        label: DeclaredTextSchema,
+        is_default: v.optional(v.boolean(), false),
+    }),
+    v.transform(withUrls),
+);
 
 const uniqueKeys = <T extends { source_key: string }>(message: string) =>
     v.check<T[], string>((items) => new Set(items.map((item) => item.source_key)).size === items.length, message);

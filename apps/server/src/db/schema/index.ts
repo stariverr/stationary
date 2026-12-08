@@ -127,14 +127,14 @@ const editedFieldsCheck = (name: string, column: AnyPgColumn, fields: readonly s
 
 /**
  * The error columns of a source row and their checks (docs/failure_handling.zh-Hans.md, 4): `last_error`,
- * `error_kind` and `error_source_url` are the latest error on the row's current source, all set or all null. An error
- * of an imported source names the URL it happened on, which must be the current one, so a new URL cannot keep a stale
- * error; an error of a source without a URL (an embedded caption) names none. FAILED rows have an error, COMPLETED
+ * `error_kind` and `error_source_urls` are the latest error on the row's current source, all set or all null. An error
+ * of an imported source names the URLs it happened on, which must be the current ones, so new URLs cannot keep a stale
+ * error; an error of a source without URLs (an embedded caption) names none. FAILED rows have an error, COMPLETED
  * rows none; PENDING and IN_PROGRESS rows may carry the error of their last attempt while it is retried.
  */
 const sourceErrorColumns = () => ({
     error_kind: SourceErrorKindEnum("error_kind"),
-    error_source_url: text("error_source_url"),
+    error_source_urls: text("error_source_urls").array(),
 });
 
 function sourceErrorChecks(
@@ -143,15 +143,16 @@ function sourceErrorChecks(
         status: AnyPgColumn;
         last_error: AnyPgColumn;
         error_kind: AnyPgColumn;
-        error_source_url: AnyPgColumn;
-        source_url: AnyPgColumn;
+        error_source_urls: AnyPgColumn;
+        source_urls: AnyPgColumn;
     },
 ) {
     return [
+        check(`${name}_source_urls_not_empty`, sql`cardinality(${table.source_urls}) > 0`),
         check(`${name}_error_kind_pair`, sql`(${table.last_error} IS NULL) = (${table.error_kind} IS NULL)`),
         check(
             `${name}_error_on_current_source`,
-            sql`${table.error_source_url} IS NOT DISTINCT FROM (CASE WHEN ${table.last_error} IS NULL THEN NULL ELSE ${table.source_url} END)`,
+            sql`${table.error_source_urls} IS NOT DISTINCT FROM (CASE WHEN ${table.last_error} IS NULL THEN NULL ELSE ${table.source_urls} END)`,
         ),
         check(`${name}_error_when_failed`, sql`${table.status} <> 'FAILED' OR ${table.last_error} IS NOT NULL`),
         check(`${name}_no_error_when_completed`, sql`${table.status} <> 'COMPLETED' OR ${table.last_error} IS NULL`),
@@ -525,7 +526,7 @@ export const Media = pgTable(
 
 /**
  * The original cover of a media (docs/media_refactor.zh-Hans.md, 3.4): a user upload, or a platform cover that the
- * download pipeline fetches from `source_url`. At most one per media, and only VIDEO, AUDIO and PDF media have one.
+ * download pipeline fetches from `source_urls`. At most one per media, and only VIDEO, AUDIO and PDF media have one.
  * - [Hard Delete] The row goes when the cover is removed or replaced; its file is soft deleted.
  */
 export const MediaCover = pgTable(
@@ -537,8 +538,8 @@ export const MediaCover = pgTable(
             .$defaultFn(() => uuidv7.generate()),
         media_id: uuid("media_id").notNull(),
         file_id: uuid("file_id"),
-        /** Where an imported cover is downloaded from; null for a user upload. */
-        source_url: text("source_url"),
+        /** Where an imported cover is downloaded from, in order of preference; null for a user upload. */
+        source_urls: text("source_urls").array(),
         /** The import's stable key for the cover; a sync with the same key keeps the cover even if the URL changed. */
         source_key: text("source_key"),
         status: SyncStatusEnum("status").notNull(),
@@ -555,8 +556,8 @@ export const MediaCover = pgTable(
         uniqueIndex("media_cover_media_unique").on(table.media_id),
         ...sourceErrorChecks("media_cover", table),
         check("media_cover_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
-        check("media_cover_source_or_file", sql`${table.source_url} IS NOT NULL OR ${table.file_id} IS NOT NULL`),
-        check("media_cover_source_pair", sql`(${table.source_url} IS NULL) = (${table.source_key} IS NULL)`),
+        check("media_cover_source_or_file", sql`${table.source_urls} IS NOT NULL OR ${table.file_id} IS NOT NULL`),
+        check("media_cover_source_pair", sql`(${table.source_urls} IS NULL) = (${table.source_key} IS NULL)`),
     ],
 );
 
@@ -625,8 +626,11 @@ export const MediaOriginal = pgTable(
         media_id: uuid("media_id").notNull(),
         /** Set once downloaded and probed; a user upload is probed before it is inserted. */
         file_id: uuid("file_id"),
-        /** Where an imported original is downloaded from, and its stable key in the import; both null for an upload. */
-        source_url: text("source_url"),
+        /**
+         * Where an imported original is downloaded from, in order of preference, and its stable key in the import; both
+         * null for an upload.
+         */
+        source_urls: text("source_urls").array(),
         source_key: text("source_key"),
         /** Import declarations for the audio streams inside, applied over the probe (3.7). */
         declared_language: text("declared_language"),
@@ -651,9 +655,9 @@ export const MediaOriginal = pgTable(
             .on(table.media_id, table.source_key)
             .where(sql`${table.source_key} IS NOT NULL`),
         check("media_original_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
-        check("media_original_source_pair", sql`(${table.source_url} IS NULL) = (${table.source_key} IS NULL)`),
+        check("media_original_source_pair", sql`(${table.source_urls} IS NULL) = (${table.source_key} IS NULL)`),
         check("media_original_declared_kind", sql`(${table.source_key} IS NULL) = (${table.declared_kind} IS NULL)`),
-        check("media_original_source_or_file", sql`${table.source_url} IS NOT NULL OR ${table.file_id} IS NOT NULL`),
+        check("media_original_source_or_file", sql`${table.source_urls} IS NOT NULL OR ${table.file_id} IS NOT NULL`),
         ...sourceErrorChecks("media_original", table),
     ],
 );
@@ -775,7 +779,8 @@ export const MediaCaption = pgTable(
         vtt_file_id: uuid("vtt_file_id"),
         source_file_id: uuid("source_file_id"),
         source_stream_id: uuid("source_stream_id"),
-        source_url: text("source_url"),
+        /** Where an imported caption is downloaded from, in order of preference. */
+        source_urls: text("source_urls").array(),
         source_key: text("source_key"),
         status: SyncStatusEnum("status").notNull(),
         last_error: text("last_error"),
@@ -802,7 +807,7 @@ export const MediaCaption = pgTable(
             "media_caption_file_source_when_completed",
             sql`${table.origin} = 'EMBEDDED' OR ${table.status} <> 'COMPLETED' OR ${table.source_file_id} IS NOT NULL`,
         ),
-        check("media_caption_source_pair", sql`(${table.source_url} IS NULL) = (${table.source_key} IS NULL)`),
+        check("media_caption_source_pair", sql`(${table.source_urls} IS NULL) = (${table.source_key} IS NULL)`),
         ...sourceErrorChecks("media_caption", table),
     ],
 );

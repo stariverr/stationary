@@ -133,10 +133,10 @@ async function complete(mediaId: string, sourceKey: string, kind: "IMAGE" | "VID
 
 /** Fails an imported source on its current URL. */
 async function fail(table: typeof MediaOriginal | typeof MediaCaption | typeof MediaCover, id: string, kind: SourceErrorKind) {
-    const [row] = await db.select({ url: table.source_url }).from(table).where(eq(table.id, id));
+    const [row] = await db.select({ url: table.source_urls }).from(table).where(eq(table.id, id));
     await db
         .update(table)
-        .set({ status: SyncStatus.FAILED, last_error: "x", error_kind: kind, error_source_url: row!.url })
+        .set({ status: SyncStatus.FAILED, last_error: "x", error_kind: kind, error_source_urls: row!.url })
         .where(eq(table.id, id));
 }
 

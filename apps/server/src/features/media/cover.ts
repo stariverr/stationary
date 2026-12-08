@@ -6,7 +6,7 @@ import { Aspect } from "@/infra/queue/pipelines";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { COVER_MEDIA_TYPES } from "@/lib/validation/media-composition";
 import { clearPreviews } from "./preview";
-import { NO_SOURCE_ERROR, refreshSource } from "./source-rows";
+import { NO_SOURCE_ERROR, refreshSource, sameUrls } from "./source-rows";
 import { activateFile, softDeleteFiles } from "./storage";
 
 type CoverRow = typeof MediaCover.$inferSelect;
@@ -66,7 +66,7 @@ export const CoverService = {
         const existing = await lockCover(client, media.id);
         const values = {
             file_id: fileId,
-            source_url: null,
+            source_urls: null,
             source_key: null,
             status: SyncStatus.COMPLETED,
             ...NO_SOURCE_ERROR,
@@ -96,7 +96,7 @@ export const CoverService = {
 
     /**
      * Applies the cover a platform import offers, matched by its `source_key`. A new key leaves the cover pending for the
-     * download pipeline (the old file is released now); the same key only refreshes the URL, which platforms re-sign
+     * download pipeline (the old file is released now); the same key only refreshes the URLs, which platforms re-sign
      * (see refreshSource).
      * Without one, a previously imported cover goes. A cover the user uploaded stays and keeps out the imported one
      * (docs/failure_handling.zh-Hans.md, 8.3); so do media types that cannot have a cover. Returns whether a download is
@@ -105,7 +105,7 @@ export const CoverService = {
     async syncImported(
         client: DbClient,
         media: { id: string; type: MediaType },
-        cover: { url: string; source_key: string } | null,
+        cover: { urls: string[]; source_key: string } | null,
         priority: number,
     ): Promise<boolean> {
         if (!COVER_MEDIA_TYPES.has(media.type)) return false;
@@ -116,8 +116,8 @@ export const CoverService = {
             return false;
         }
         if (existing?.source_key === cover.source_key) {
-            const refreshed = refreshSource(existing, cover.url);
-            if (existing.source_url !== cover.url) {
+            const refreshed = refreshSource(existing, cover.urls);
+            if (!sameUrls(existing.source_urls, cover.urls)) {
                 await client
                     .update(MediaCover)
                     .set({ ...refreshed.values, update_time: Temporal.Now.instant() })
@@ -128,7 +128,7 @@ export const CoverService = {
 
         const values = {
             file_id: null,
-            source_url: cover.url,
+            source_urls: cover.urls,
             source_key: cover.source_key,
             status: SyncStatus.PENDING,
             ...NO_SOURCE_ERROR,

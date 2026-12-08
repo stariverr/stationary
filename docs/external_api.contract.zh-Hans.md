@@ -155,6 +155,12 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 | `posts[].media[].captions`       | Array  | 否       | 字幕 `{ url, source_key, language?, label?, is_default? }`。               |
 | `posts[].media[].published_time` | String | 否       | 媒体原始发布时间。未提供时使用 Post 的发布时间。                           |
 
+原件、封面和字幕的 `url` 可以是一个 http(s) 地址，也可以是按优先顺序排列的地址数组，用于平台给出同一文件的多个地址（镜像或不同 CDN 线路）：下载按顺序尝试，用第一个成功的；全部失败才算这个来源失败。数组至少一个地址，重复的会去掉。
+
+```json
+"originals": [{ "url": ["https://cdn-a.platform.com/v.mp4", "https://cdn-b.platform.com/v.mp4"], "source_key": "video", "kind": "VIDEO" }]
+```
+
 `source_key`、`kind` 的含义和原件的组合规则见 [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 6.3 节。
 
 ---

@@ -36,7 +36,7 @@ export async function refreshMediaSyncStatus(tx: Transaction, mediaIds: readonly
             ...(await tx
                 .select({ media_id: table.media_id, status: table.status })
                 .from(table)
-                .where(and(inArray(table.media_id, ids), isNotNull(table.source_url)))),
+                .where(and(inArray(table.media_id, ids), isNotNull(table.source_urls)))),
         );
     }
 

@@ -73,31 +73,35 @@ describe("refreshSource", () => {
 
     test("a new URL starts a source not yet downloaded over, voiding the old URL's error", () => {
         for (const status of [SyncStatus.PENDING, SyncStatus.IN_PROGRESS, SyncStatus.FAILED]) {
-            expect(refreshSource({ status, source_url: url }, resigned)).toEqual({
-                values: { source_url: resigned, status: SyncStatus.PENDING, ...NO_SOURCE_ERROR },
+            expect(refreshSource({ status, source_urls: [url] }, [resigned])).toEqual({
+                values: { source_urls: [resigned], status: SyncStatus.PENDING, ...NO_SOURCE_ERROR },
                 pending: true,
             });
         }
     });
 
-    test("a new URL only replaces the URL of a downloaded source", () => {
-        expect(refreshSource({ status: SyncStatus.COMPLETED, source_url: url }, resigned)).toEqual({
-            values: { source_url: resigned },
+    test("new URLs only replace the URLs of a downloaded source", () => {
+        expect(refreshSource({ status: SyncStatus.COMPLETED, source_urls: [url] }, [resigned])).toEqual({
+            values: { source_urls: [resigned] },
             pending: false,
         });
     });
 
+    test("a URL added as a fallback is new URLs too", () => {
+        expect(refreshSource({ status: SyncStatus.FAILED, source_urls: [url] }, [url, resigned])).toMatchObject({ pending: true });
+    });
+
     test("the same URL leaves a failed source failed and a waiting one waiting", () => {
-        expect(refreshSource({ status: SyncStatus.FAILED, source_url: url }, url)).toEqual({ values: {}, pending: false });
-        expect(refreshSource({ status: SyncStatus.COMPLETED, source_url: url }, url)).toEqual({ values: {}, pending: false });
-        expect(refreshSource({ status: SyncStatus.PENDING, source_url: url }, url)).toEqual({ values: {}, pending: true });
-        expect(refreshSource({ status: SyncStatus.IN_PROGRESS, source_url: url }, url)).toEqual({ values: {}, pending: true });
+        expect(refreshSource({ status: SyncStatus.FAILED, source_urls: [url] }, [url])).toEqual({ values: {}, pending: false });
+        expect(refreshSource({ status: SyncStatus.COMPLETED, source_urls: [url] }, [url])).toEqual({ values: {}, pending: false });
+        expect(refreshSource({ status: SyncStatus.PENDING, source_urls: [url] }, [url])).toEqual({ values: {}, pending: true });
+        expect(refreshSource({ status: SyncStatus.IN_PROGRESS, source_urls: [url] }, [url])).toEqual({ values: {}, pending: true });
     });
 });
 
 describe("isRetryable", () => {
     const url = "https://cdn.test/a.jpg";
-    const failed = (error_kind: SourceErrorKind) => ({ source_url: url, status: SyncStatus.FAILED, error_kind });
+    const failed = (error_kind: SourceErrorKind) => ({ source_urls: [url], status: SyncStatus.FAILED, error_kind });
 
     test("a bulk retry takes only network and internal failures", () => {
         expect(isRetryable(failed(SourceErrorKind.NETWORK), false)).toBe(true);
@@ -112,7 +116,7 @@ describe("isRetryable", () => {
     });
 
     test("only a failed source with a URL is retried", () => {
-        expect(isRetryable({ source_url: url, status: SyncStatus.PENDING, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
-        expect(isRetryable({ source_url: null, status: SyncStatus.FAILED, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
+        expect(isRetryable({ source_urls: [url], status: SyncStatus.PENDING, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
+        expect(isRetryable({ source_urls: null, status: SyncStatus.FAILED, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
     });
 });

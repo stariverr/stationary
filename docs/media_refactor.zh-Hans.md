@@ -74,7 +74,7 @@ media  （现有列）+ display_width, display_height, duration
 ### 3.3 media_original
 
 ```text
-media_original  id, media_id, file_id, source_url, source_key, declared_kind, status, last_error, error_kind, error_source_url
+media_original  id, media_id, file_id, source_urls, source_key, declared_kind, status, last_error, error_kind, error_source_urls
                 index(media_id)
                 CHECK ((status = 'COMPLETED') = (file_id IS NOT NULL))
                 CHECK ((source_key IS NULL) = (declared_kind IS NULL))
@@ -82,15 +82,15 @@ media_original  id, media_id, file_id, source_url, source_key, declared_kind, st
 
 - 没有 role 列。一个原件是什么，看它的文件内容：探测出视频流，就是含视频的原件；只有音频流，就是只有音频的原件；是图片，就是图片原件。
 - `declared_kind` 是导入时声明的类型（第 6.3 节），只有导入的原件有。下载时探测结果必须和它一致才能完成（第 6.2 节），所以完成的导入原件，声明和内容总是一致的。
-- `source_url` 和 `source_key` 用于导入：`source_key` 是同步时用来匹配同一资源的稳定键。手动上传的原件这两列为空，插入时 `status` 就是 `COMPLETED`。
+- `source_urls`（按优先顺序排列的下载地址）和 `source_key` 用于导入：`source_key` 是同步时用来匹配同一资源的稳定键。手动上传的原件这两列为空，插入时 `status` 就是 `COMPLETED`。
 - `status` 沿用 `SyncStatus`。它表示"下载并探测完成"，探测失败也记为 `FAILED`。
-- `last_error`、`error_kind`、`error_source_url` 是当前 URL 上最近一次的错误，原件、字幕、封面都一样，约束见 [failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 4.2 节。
+- `last_error`、`error_kind`、`error_source_urls` 是当前地址上最近一次的错误，原件、字幕、封面都一样，约束见 [failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 4.2 节。
 
 ### 3.4 media_cover
 
 ```text
 media_cover  id, media_id (unique), origin (FILE|EMBEDDED), file_id, original_id → media_original,
-             source_url, source_key, status, last_error, error_kind, error_source_url
+             source_urls, source_key, status, last_error, error_kind, error_source_urls
              CHECK ((origin = 'EMBEDDED') = (original_id IS NOT NULL))
              CHECK ((status = 'COMPLETED') = (file_id IS NOT NULL))
 ```
@@ -170,7 +170,7 @@ CHECK 约束：
 ```text
 media_caption  id, media_id, origin (FILE|EMBEDDED), language, label, is_default,
                vtt_file_id, source_file_id, source_stream_id → av_stream,
-               source_url, source_key, status, last_error, error_kind, error_source_url
+               source_urls, source_key, status, last_error, error_kind, error_source_urls
                index(media_id)；部分唯一索引 (media_id) WHERE is_default
 ```
 
@@ -180,7 +180,7 @@ CHECK 约束：
 - `origin = 'FILE' OR source_file_id IS NULL`
 - `(status = 'COMPLETED') = (vtt_file_id IS NOT NULL)`
 - `origin = 'EMBEDDED' OR status <> 'COMPLETED' OR source_file_id IS NOT NULL`
-- 错误列的四条约束和原件相同。内嵌字幕没有 `source_url`，提取失败时 `error_kind` 是 `UNREADABLE`，`error_source_url` 为空。
+- 错误列的四条约束和原件相同。内嵌字幕没有 `source_urls`，提取失败时 `error_kind` 是 `UNREADABLE`，`error_source_urls` 为空。
 
 说明：
 
@@ -291,6 +291,7 @@ media item
   captions[]    可选       { url, source_key, language?, label?, is_default? }
 ```
 
+- **`url`** 是一个地址，或者按优先顺序排列的地址数组：平台给了同一个文件的多个地址（镜像、不同 CDN 线路）时都推送过来，下载时一个取不到就换下一个（[failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 第 4.5 节）。服务端存为 `source_urls`。
 - **只给地址和声明，不给流信息。** 编码、宽高、时长、sidx、`segment_base` 都由服务端探测（第 6.2 节），采集端不再推断，`duration`、`quality`、`stream_layout`、`metadata` 等字段一律删除。
 - **只给最高画质。** 平台的低画质版本不推送。
 - **`source_key`** 是这个资源在该媒体里的稳定键，比如 `video`、`audio:ja`、`caption:zh-CN`。同步时按它匹配：键相同就认为是同一个资源，即使 URL 变了（平台的签名 URL 每次都会变）也不重新下载；资源真的变了（比如平台有了更高画质），采集端要换一个键。同一个媒体里，同一类（原件、字幕）的键不能重复。

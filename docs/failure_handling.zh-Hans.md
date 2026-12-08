@@ -71,14 +71,15 @@
 
 ### 4.1 列
 
-| 列                 | 含义                                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| `status`           | `PENDING`、`IN_PROGRESS`、`COMPLETED`、`FAILED`，保留为普通的可写列，方便直接查看、筛选和汇总 |
-| `last_error`       | 当前 URL 上最近一次的错误，给人看的详细信息                                                   |
-| `error_kind`       | 错误类别（第 5 节），新增                                                                     |
-| `error_source_url` | 出错时用的 URL，新增                                                                          |
+| 列                  | 含义                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `status`            | `PENDING`、`IN_PROGRESS`、`COMPLETED`、`FAILED`，保留为普通的可写列，方便直接查看、筛选和汇总 |
+| `source_urls`       | 导入给的下载地址，按优先顺序排列，至少一个；上传的行为空                                      |
+| `last_error`        | 当前地址上最近一次的错误，给人看的详细信息                                                    |
+| `error_kind`        | 错误类别（第 5 节）                                                                           |
+| `error_source_urls` | 出错时用的地址列表                                                                            |
 
-错误三列（`last_error`、`error_kind`、`error_source_url`）表示**当前 URL 上最近一次的错误**。`status` 说明这个错误是终态（`FAILED`），还是还会重试（`PENDING`、`IN_PROGRESS`）。
+错误三列（`last_error`、`error_kind`、`error_source_urls`）表示**当前地址上最近一次的错误**。`status` 说明这个错误是终态（`FAILED`），还是还会重试（`PENDING`、`IN_PROGRESS`）。
 
 ### 4.2 约束
 
@@ -87,27 +88,28 @@
 - `COMPLETED` ⇔ 文件列有值；`COMPLETED` ⇒ 错误三列都为空。现有的 `*_file_when_completed` 约束补上后半句。
 - `FAILED` ⇒ 错误三列都有值。
 - 错误三列要么都为空，要么都有值。
-- 有错误 ⇒ `error_source_url = source_url`。
+- 有错误 ⇒ `error_source_urls = source_urls`（同样的地址、同样的顺序）。
+- `source_urls` 不为空数组。
 
-最后一条同时管两件事：错误永远对应当前的 URL；导入换了 URL 时必须清掉旧错误，忘了清，数据库会直接拒绝。用户上传的行没有 `source_url`，永远是 `COMPLETED`，也不会有错误。
+倒数第二条同时管两件事：错误永远对应当前的地址；导入换了地址时必须清掉旧错误，忘了清，数据库会直接拒绝。地址列表只要有一处不同（换了地址、加了备用地址、换了顺序）都算换了地址。用户上传的行没有 `source_urls`，永远是 `COMPLETED`，也不会有错误。
 
 `PENDING` 和 `IN_PROGRESS` 可以带着上一次尝试的错误：download 一次重试周期可能很长（单次运行最长 2 小时，最多 5 次，中间还有退避），这段时间里能看到"重试中：超时"，比只显示一个 `PENDING` 有用。
 
 ### 4.3 谁在什么时候写
 
-| 时机                                             | 写什么                                                                                                                                                                                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 导入了新的键                                     | 插入一行 `PENDING`，没有错误                                                                                                                                                          |
-| 导入了已有的键，URL 变了，这一行还没 `COMPLETED` | 更新 `source_url`，改成 `PENDING`，清空错误                                                                                                                                           |
-| 导入了已有的键，这一行已经 `COMPLETED`           | 只更新 `source_url`，不重新下载                                                                                                                                                       |
-| 一次运行开始下载这个来源                         | `IN_PROGRESS`（原件、字幕、封面都写）                                                                                                                                                 |
-| 遇到可以重试的错误                               | `PENDING` 加上错误三列，交给队列退避重试                                                                                                                                              |
-| 遇到要拒绝的错误                                 | `FAILED` 加上错误三列                                                                                                                                                                 |
-| 重试次数用完（`recordFailure`）                  | 仍在 `PENDING` 或 `IN_PROGRESS` 的行改成 `FAILED`；`last_error` 和 `error_kind` 保留这一行自己记过的值，没有记过的才用运行级的错误补上（`INTERNAL`）；`error_source_url = source_url` |
-| 下载、探测、校验都通过                           | `COMPLETED`，写入文件列，清空错误                                                                                                                                                     |
-| 用户点"重试"                                     | `PENDING`，清空错误，`markChanged(media.source)`                                                                                                                                      |
+| 时机                                             | 写什么                                                                                                                                                                                  |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 导入了新的键                                     | 插入一行 `PENDING`，没有错误                                                                                                                                                            |
+| 导入了已有的键，地址变了，这一行还没 `COMPLETED` | 更新 `source_urls`，改成 `PENDING`，清空错误                                                                                                                                            |
+| 导入了已有的键，这一行已经 `COMPLETED`           | 只更新 `source_urls`，不重新下载                                                                                                                                                        |
+| 一次运行开始下载这个来源                         | `IN_PROGRESS`（原件、字幕、封面都写）                                                                                                                                                   |
+| 遇到可以重试的错误                               | `PENDING` 加上错误三列，交给队列退避重试                                                                                                                                                |
+| 遇到要拒绝的错误                                 | `FAILED` 加上错误三列                                                                                                                                                                   |
+| 重试次数用完（`recordFailure`）                  | 仍在 `PENDING` 或 `IN_PROGRESS` 的行改成 `FAILED`；`last_error` 和 `error_kind` 保留这一行自己记过的值，没有记过的才用运行级的错误补上（`INTERNAL`）；`error_source_urls = source_urls` |
+| 下载、探测、校验都通过                           | `COMPLETED`，写入文件列，清空错误                                                                                                                                                       |
+| 用户点"重试"                                     | `PENDING`，清空错误，`markChanged(media.source)`                                                                                                                                        |
 
-所有写失败的语句都带上条件 `source_url = 这次用的 URL`。运行期间导入换了新 URL 的话，旧 URL 上的失败直接作废，不会写进去，也不会触发约束错误。新 URL 已经让这个媒体重新入队了。
+所有写失败的语句都带上条件 `source_urls = 这次用的地址列表`。运行期间导入换了新地址的话，旧地址上的失败直接作废，不会写进去，也不会触发约束错误。新地址已经让这个媒体重新入队了。
 
 ### 4.4 媒体和帖子的状态
 
@@ -120,6 +122,12 @@
 每个写来源行的地方（导入、下载、编辑器、重试）都在同一个事务里先锁帖子，再刷新媒体和帖子的摘要，沿用现在 `lockPosts` 加 `refreshPostSyncStatus` 的顺序。
 
 导入时就声明了 `kind`，并且校验了组合（第 6 节），下载时又逐个核对，所以全部来源 `COMPLETED` 时组合一定成立。下载完成后的组合校验（`getMediaCompletionError`）因此删掉。摘要不存失败详情，`media.last_error` 和由它拼出来的 `post.last_error` 也都删掉。失败列表改成从来源行查。
+
+### 4.5 多个地址
+
+一次下载按 `source_urls` 的顺序尝试：一个地址返回错误状态码、被地址守卫拦下、连不上或者传到一半断开，就换下一个，用第一个成功的。全部失败时，这个来源记一条错误：有哪个地址的错误可以重试，就记那个（来源回到 `PENDING`，媒体退避重试，下一次运行仍从第一个地址试起）；都不能重试，就记最后一个地址的错误，来源 `FAILED`。
+
+只有取文件这一步会换地址。文件取到之后的错误（探测失败、`KIND_MISMATCH`、存储失败）和地址无关，换地址也一样，直接按第 5 节处理。
 
 ## 5. 错误分类
 
@@ -169,7 +177,7 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 `media` 上新增一列 `excluded_source_keys text[]`，元素带类别前缀，比如 `original:video`、`caption:zh-CN`、`cover:cover`。同步时跳过这些键。
 
 - 用户**删除**一个导入的来源：删掉这一行，并把它的键加入排除列表。
-- 用户**替换**一个导入的来源：排除旧键，再插入一条普通的上传行（没有 `source_url` 和 `source_key`），并继承旧行的 `language`、`label`、`is_default`。
+- 用户**替换**一个导入的来源：排除旧键，再插入一条普通的上传行（没有 `source_urls` 和 `source_key`），并继承旧行的 `language`、`label`、`is_default`。
 - 这样不用放宽 `*_source_pair` 约束，也不用在来源表里留墓碑行，免得播放和组合查询都要绕开它们。
 - 以后如果要做"恢复为导入的版本"，就是把这个键移出排除列表，再删掉用户上传的那一行。这次不做。
 
@@ -250,7 +258,7 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 
 **主要的 `error_kind`。** 媒体和帖子各带一个 `error_kind`，概括它的来源上的错误，读的时候现算，不落库（`source-rows.ts` 的 `mainErrorKind`、`loadMainErrorKinds`、`loadPostErrorKinds`）：
 
-- 只看带 `source_url` 并且 `error_kind` 不为空的来源行，也就是失败了或者正在重试的导入来源。帖子只看它未删除、不在回收站的媒体。
+- 只看带 `source_urls` 并且 `error_kind` 不为空的来源行，也就是失败了或者正在重试的导入来源。帖子只看它未删除、不在回收站的媒体。
 - 按优先级取一个：`SOURCE_UNAVAILABLE` > `KIND_MISMATCH` > `UNREADABLE` > `INTERNAL` > `NETWORK`。重试修不了的排在前面，重新分享能刷新整个帖子的 URL，所以排第一。这样主要的 kind 可以重试，就等于它下面所有失败都可以重试，"重试"按钮不会误导人。
 - 出现在 `GET /media/list` 和 `GET /post/list` 的列表项、`GET /post/:id` 的帖子详情，以及 `MediaDetail`（`/media/detail/:id` 和 `/post/:id/media`）上。
 

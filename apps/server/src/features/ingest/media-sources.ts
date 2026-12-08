@@ -1,7 +1,7 @@
 /**
  * Applies the sources an import offers for one media (docs/media_refactor.zh-Hans.md, 6.3): its originals, cover and
  * captions, each matched to what the media has by `source_key` (originals also by their declared kind). A known
- * source only refreshes its URL and declarations, a new one waits for the download pipeline, and one the import no
+ * source only refreshes its URLs and declarations, a new one waits for the download pipeline, and one the import no
  * longer offers is deleted.
  * What the user owns stays (docs/failure_handling.zh-Hans.md, 8): uploads (no `source_key`) are left alone and keep
  * their place, sources the user deleted or replaced are not brought back, and sources are taken by the media's
@@ -72,7 +72,7 @@ async function syncOriginals(tx: Transaction, media: ImportTarget, offered: Impo
         };
         const current = byKey.get(original.source_key);
         if (current) {
-            const refreshed = refreshSource(current, original.url);
+            const refreshed = refreshSource(current, original.urls);
             await tx
                 .update(MediaOriginal)
                 .set({ ...refreshed.values, ...declared, update_time: now })
@@ -82,7 +82,7 @@ async function syncOriginals(tx: Transaction, media: ImportTarget, offered: Impo
         }
         await tx.insert(MediaOriginal).values({
             media_id: media.id,
-            source_url: original.url,
+            source_urls: original.urls,
             source_key: original.source_key,
             ...declared,
             status: SyncStatus.PENDING,
@@ -115,7 +115,7 @@ async function syncCaptions(tx: Transaction, media: ImportTarget, incoming: Impo
         const current = byKey.get(caption.source_key);
         if (current) {
             // Language, label and default are the caption's own fields, which the user may have edited since.
-            const refreshed = refreshSource(current, caption.url);
+            const refreshed = refreshSource(current, caption.urls);
             await tx
                 .update(MediaCaption)
                 .set({ ...refreshed.values, update_time: now })
@@ -135,7 +135,7 @@ async function syncCaptions(tx: Transaction, media: ImportTarget, incoming: Impo
             language: caption.language,
             label: caption.label,
             is_default: caption.is_default,
-            source_url: caption.url,
+            source_urls: caption.urls,
             source_key: caption.source_key,
             status: SyncStatus.PENDING,
         });

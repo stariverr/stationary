@@ -65,8 +65,8 @@ erDiagram
 媒体的文件按用途分在几张表里，完整定义见 [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 3 节。
 
 - **File（物理资产表）**：对应 S3 中的真实文件。以 UUID 唯一标识，记录可选的审计 hash、大小 `size`、`mime_type`、全局唯一的 S3 对象路径 `path` 和存储桶 `bucket`。File 不在多个记录之间共用：每个原件、封面、预览图、字幕或歌词文件、作者头像、媒体库封面和 Draft 上传都有自己的 File。尺寸、时长和编码信息在 `media`、`av_file`、`av_stream` 上，不在 File 上。
-- **media_original（原件）**：用户上传或导入抓取的文件，从不修改。导入的原件带 `source_url`、稳定的 `source_key` 和导入声明的类型；下载并探测完成后 `status` 变为 `COMPLETED`。每种媒体类型需要哪些原件（一张图片、一个视频加若干音频文件等）由应用层校验。
-- **media_cover（封面）**：每个媒体最多一个，只有 VIDEO、AUDIO、PDF 可以有：用户上传，或从 `source_url` 下载的平台封面。
+- **media_original（原件）**：用户上传或导入抓取的文件，从不修改。导入的原件带 `source_urls`（按顺序尝试的下载地址）、稳定的 `source_key` 和导入声明的类型；下载并探测完成后 `status` 变为 `COMPLETED`。每种媒体类型需要哪些原件（一张图片、一个视频加若干音频文件等）由应用层校验。
+- **media_cover（封面）**：每个媒体最多一个，只有 VIDEO、AUDIO、PDF 可以有：用户上传，或从 `source_urls` 下载的平台封面。
 - **media_preview（预览图）**：`preview` 流水线生成的 AVIF 预览图，每个 `size`（`SMALL`、`MEDIUM`、`LARGE`）一行。一行记录生成它的文件（`source_file_id`）和 `recipe_version`，保存结果或者最终失败（`last_error`）。
 - **av_file / av_stream**：音视频原件的容器信息和流，供播放组装（HLS、DASH）读取。
 - **media_caption / media_lyrics**：音视频媒体的字幕（以 WebVTT 提供）和歌词（以 LRC 提供），来自文件（`FILE`）或从原件中提取（`EMBEDDED`）。

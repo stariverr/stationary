@@ -200,7 +200,7 @@ describe.skipIf(!runDbTests)("S3 uploads before the transaction (DB)", () => {
             .values({
                 media_id: media!.id,
                 origin: AssetOrigin.FILE,
-                source_url: `${base()}/source/caption.srt`,
+                source_urls: [`${base()}/source/caption.srt`],
                 source_key: "caption",
                 status: SyncStatus.PENDING,
             })

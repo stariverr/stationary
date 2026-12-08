@@ -28,7 +28,7 @@ const activeMedia = (mediaId: string) =>
 type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover;
 type SourceRow = {
     id: string;
-    source_url: string | null;
+    source_urls: string[] | null;
     source_key: string | null;
 };
 
@@ -38,7 +38,7 @@ type SourceRow = {
  * share the shape.
  */
 function pendingSource(table: SourceTable): SQL {
-    return and(isNotNull(table.source_url), inArray(table.status, [SyncStatus.PENDING, SyncStatus.IN_PROGRESS]))!;
+    return and(isNotNull(table.source_urls), inArray(table.status, [SyncStatus.PENDING, SyncStatus.IN_PROGRESS]))!;
 }
 
 /** How long to wait before trying a source that answered 403 once more: CDNs also refuse for a moment. */
@@ -79,11 +79,10 @@ function watchSource(body: ReadableStream<Uint8Array>) {
 }
 
 /**
- * Downloads a source into storage under an immutable v3 key and leaves its File row in `UPLOADED`. A refusal keeps
- * its status and a source that cannot be reached or breaks off is a SourceTransferError; storage errors stay as they are.
+ * Downloads one URL into storage under an immutable v3 key and leaves its File row in `UPLOADED`. A refusal keeps its
+ * status and a source that cannot be reached or breaks off is a SourceTransferError; storage errors stay as they are.
  */
-async function fetchSource(ctx: ReconcileContext, source: SourceRow) {
-    const sourceUrl = source.source_url!;
+async function fetchUrl(ctx: ReconcileContext, sourceUrl: string) {
     let response: Response | null;
     try {
         response = await openSource(sourceUrl, ctx.signal);
@@ -113,6 +112,28 @@ async function fetchSource(ctx: ReconcileContext, source: SourceRow) {
     const uploaded = await markFileUploaded(db, pending.id);
     if (!uploaded) throw new Error(`File ${pending.id} left PENDING before download finished`);
     return uploaded;
+}
+
+/** Errors that are about one URL of a source, which another URL of it may get past. */
+const isUrlFailure = (error: unknown) =>
+    error instanceof DownloadStatusError || error instanceof BlockedUrlError || error instanceof SourceTransferError;
+
+/**
+ * Downloads a source from the first of its URLs that works, in their order of preference: a URL that is refused,
+ * blocked, cannot be reached or breaks off gives way to the next. When none works, the error is that of a URL a later
+ * attempt may get past, else the last one's; any other error, such as storage failing, ends the attempt at once.
+ */
+async function fetchSource(ctx: ReconcileContext, source: SourceRow) {
+    const failures: unknown[] = [];
+    for (const url of source.source_urls!) {
+        try {
+            return await fetchUrl(ctx, url);
+        } catch (error) {
+            if (ctx.signal.aborted || !isUrlFailure(error)) throw error;
+            failures.push(error);
+        }
+    }
+    throw failures.find((error) => classifySourceError(error).retryable) ?? failures.at(-1);
 }
 
 /**
@@ -202,7 +223,7 @@ async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: Cove
     });
 }
 
-/** Marks a source as downloading, unless the import gave it another URL or it completed meanwhile. */
+/** Marks a source as downloading, unless the import gave it other URLs or it completed meanwhile. */
 async function startSource(ctx: ReconcileContext, table: SourceTable, row: SourceRow) {
     await db.transaction(async (tx) => {
         await lockPosts(tx, { mediaIds: [ctx.subjectId] });
@@ -212,15 +233,15 @@ async function startSource(ctx: ReconcileContext, table: SourceTable, row: Sourc
                 status: SyncStatus.IN_PROGRESS,
                 update_time: Temporal.Now.instant(),
             })
-            .where(and(eq(table.id, row.id), eq(table.source_url, row.source_url!), ne(table.status, SyncStatus.COMPLETED)));
+            .where(and(eq(table.id, row.id), eq(table.source_urls, row.source_urls!), ne(table.status, SyncStatus.COMPLETED)));
         await refreshMediaSyncStatus(tx, [ctx.subjectId]);
         await ctx.fence(tx);
     });
 }
 
 /**
- * Records the error of a download on its row, bound to the URL it happened on: PENDING while it is retried, FAILED
- * when it is final. An import that gave the source another URL meanwhile voids it.
+ * Records the error of a download on its row, bound to the URLs it happened on: PENDING while it is retried, FAILED
+ * when it is final. An import that gave the source other URLs meanwhile voids it.
  */
 async function recordSourceError(ctx: ReconcileContext, table: SourceTable, row: SourceRow, error: SourceError) {
     await db.transaction(async (tx) => {
@@ -231,10 +252,10 @@ async function recordSourceError(ctx: ReconcileContext, table: SourceTable, row:
                 status: error.retryable ? SyncStatus.PENDING : SyncStatus.FAILED,
                 last_error: error.message,
                 error_kind: error.kind,
-                error_source_url: row.source_url,
+                error_source_urls: row.source_urls,
                 update_time: Temporal.Now.instant(),
             })
-            .where(and(eq(table.id, row.id), eq(table.source_url, row.source_url!), ne(table.status, SyncStatus.COMPLETED)));
+            .where(and(eq(table.id, row.id), eq(table.source_urls, row.source_urls!), ne(table.status, SyncStatus.COMPLETED)));
         await refreshMediaSyncStatus(tx, [ctx.subjectId]);
         await ctx.fence(tx);
     });
@@ -328,7 +349,7 @@ export const downloadPipeline: SubjectPipelineHandler = {
                     status: SyncStatus.FAILED,
                     last_error: sql`coalesce(${table.last_error}, ${error})`,
                     error_kind: sql`coalesce(${table.error_kind}, ${errorKind ?? SourceErrorKind.INTERNAL}::source_error_kind)`,
-                    error_source_url: sql`${table.source_url}`,
+                    error_source_urls: sql`${table.source_urls}`,
                     update_time: Temporal.Now.instant(),
                 })
                 .where(and(eq(table.media_id, mediaId), pendingSource(table)));
@@ -429,7 +450,7 @@ export const downloadPipeline: SubjectPipelineHandler = {
                                   })
                                   .from(table)
                                   .where(
-                                      and(inArray(table.media_id, ids), isNotNull(table.source_url), eq(table.status, SyncStatus.FAILED)),
+                                      and(inArray(table.media_id, ids), isNotNull(table.source_urls), eq(table.status, SyncStatus.FAILED)),
                                   ),
                           ),
                       )
