@@ -8,7 +8,7 @@ This document describes the execution logic and state rules of the `TaskService.
 
 ## Workflow Overview
 
-When an external synchronization payload is sent to `/api/task/create`, the backend executes `saveMetadata` for each post **synchronously and atomically**.
+When an external synchronization payload is sent to `POST /api/v1/post/sync`, the backend executes `saveMetadata` for each post **synchronously and atomically**.
 
 By comparing the incoming payload with existing database states, the method determines if it needs to queue background downloads (on the PostgreSQL job queue, see [System Design, section 6](./system_design.md#6-background-job-queue)). If all media URLs and metadata match the database exactly, the method returns `skipUpdate: true`, skipping the queue and reducing network overhead.
 

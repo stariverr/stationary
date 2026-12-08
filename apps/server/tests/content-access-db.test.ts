@@ -13,7 +13,6 @@ import trashRouter from "@/api/trash";
 import {
     DeleteStatus,
     DraftFile,
-    ExternalApiToken,
     File as DbFile,
     FileStatus,
     JobQueue,
@@ -27,13 +26,13 @@ import {
     TagStatus,
     User,
 } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 
 type Route = [router: Hono<any>, path: string, method?: string, body?: unknown];
 
 /**
- * Drives the content routes through real API tokens against a real PostgreSQL.
+ * Drives the content routes through real sessions against a real PostgreSQL.
  * Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */
 describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () => {
@@ -42,7 +41,6 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
     const fileIds: string[] = [];
 
     let aliceToken: string;
-    let aliceScopedToken: string;
     let aliceLibrary: string;
     let aliceOtherLibrary: string;
     let aliceDeletedLibrary: string;
@@ -54,8 +52,6 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
     let bobMedia: string;
     let bobTag: string;
     let bobDraft: string;
-    let otherLibraryPost: string;
-    let otherLibraryMedia: string;
 
     const createUser = async (name: string) => {
         const [user] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name }).returning();
@@ -162,7 +158,6 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
                 },
             ],
             [importRouter, "/draft/commit-media", "POST", { library_id: id, media_drafts: [draft] }],
-            [taskRouter, "/create", "POST", { library_id: id, posts: [] }],
             [searchRouter, `/?library_id=${id}&keyword=secret`],
             [aiRouter, `/bindings/${id}`],
             [aiRouter, `/bindings/${id}`, "POST", {}],
@@ -232,16 +227,13 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
         alicePost = await createPost(aliceLibrary, "alice post");
         aliceMedia = await createMedia(aliceLibrary, "alice media");
         aliceTag = await createTag(aliceLibrary, "alice-tag");
-        otherLibraryPost = await createPost(aliceOtherLibrary, "alice other post");
-        otherLibraryMedia = await createMedia(aliceOtherLibrary, "alice other media");
         bobPost = await createPost(bobLibrary, "secret post");
         await db.update(Post).set({ sync_status: SyncStatus.FAILED }).where(eq(Post.id, bobPost));
         bobMedia = await createMedia(bobLibrary, "secret media");
         bobTag = await createTag(bobLibrary, "secret-tag");
         bobDraft = await createDraft(bobLibrary, bob);
 
-        ({ rawToken: aliceToken } = await ApiTokenService.generateToken(alice, "alice"));
-        ({ rawToken: aliceScopedToken } = await ApiTokenService.generateToken(alice, "alice scoped", aliceLibrary));
+        aliceToken = await sessionToken(alice);
     });
 
     afterAll(async () => {
@@ -252,7 +244,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
         await db.delete(Tag).where(inArray(Tag.library_id, libraryIds));
         await db.delete(Media).where(inArray(Media.library_id, libraryIds));
         await db.delete(Post).where(inArray(Post.library_id, libraryIds));
-        await db.delete(ExternalApiToken).where(inArray(ExternalApiToken.owner_id, userIds));
+        await deleteSessions(userIds);
         await db.delete(Library).where(inArray(Library.id, libraryIds));
         await db.delete(User).where(inArray(User.id, userIds));
     });
@@ -267,23 +259,6 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
             itemRoutes(bobPost, bobMedia, bobTag, bobDraft),
             itemRoutes(crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()),
         );
-    });
-
-    test("a library-scoped token cannot reach the owner's other libraries", async () => {
-        for (const route of libraryRoutes(aliceOtherLibrary)) {
-            const response = await request(aliceScopedToken, route);
-            expect([route[1], response.status]).toEqual([route[1], 404]);
-        }
-    });
-
-    test("a library-scoped token cannot reach items of the owner's other libraries", async () => {
-        const otherTag = await createTag(aliceOtherLibrary, "other-tag");
-        const otherDraft = await createDraft(aliceOtherLibrary, userIds[0]);
-
-        for (const route of itemRoutes(otherLibraryPost, otherLibraryMedia, otherTag, otherDraft)) {
-            const response = await request(aliceScopedToken, route);
-            expect([route[1], response.status]).toEqual([route[1], 404]);
-        }
     });
 
     test("a deleted library is gone for its owner too", async () => {
@@ -361,7 +336,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
         );
     });
 
-    test("a library-scoped token still works on its own library", async () => {
+    test("the owner reaches every content route of their library", async () => {
         const routes: Route[] = [
             [postRouter, `/authors?library_id=${aliceLibrary}`],
             [postRouter, `/detail/${alicePost}`],
@@ -373,18 +348,16 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
             [aiRouter, `/status/${aliceLibrary}/progress`],
         ];
 
-        expect(await listedIds(aliceScopedToken, [postRouter, `/list?library_id=${aliceLibrary}`])).toEqual({ ids: [alicePost], total: 1 });
+        expect(await listedIds(aliceToken, [postRouter, `/list?library_id=${aliceLibrary}`])).toEqual({ ids: [alicePost], total: 1 });
         for (const route of routes) {
-            const response = await request(aliceScopedToken, route);
+            const response = await request(aliceToken, route);
             expect([route[1], response.status]).toEqual([route[1], 200]);
         }
     });
 
-    test("/task/retry-sync accepts session-less tokens with and without a library scope", async () => {
-        for (const token of [aliceToken, aliceScopedToken]) {
-            const response = await request(token, [taskRouter, "/retry-sync", "POST", { post_ids: [alicePost], media_ids: [aliceMedia] }]);
-            expect(response.status).toBe(200);
-        }
+    test("/task/retry-sync retries the owner's items", async () => {
+        const response = await request(aliceToken, [taskRouter, "/retry-sync", "POST", { post_ids: [alicePost], media_ids: [aliceMedia] }]);
+        expect(response.status).toBe(200);
     });
 
     test("/tag/merge treats a foreign tag like a missing one", async () => {

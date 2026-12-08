@@ -254,7 +254,7 @@ class ApiService {
 
   Future<List<LibraryItem>> fetchLibraries() async {
     final response = await _client.get(
-      Uri.parse('$baseUrl/api/library/list?page=1&count=50'),
+      Uri.parse('$baseUrl/api/internal/library/list?page=1&count=50'),
       headers: _headers,
     );
 
@@ -270,7 +270,7 @@ class ApiService {
     String description = '',
   ]) async {
     final response = await _client.post(
-      Uri.parse('$baseUrl/api/library/create'),
+      Uri.parse('$baseUrl/api/internal/library/create'),
       headers: _headers,
       body: jsonEncode({'name': name, 'description': description}),
     );
@@ -307,7 +307,7 @@ class ApiService {
       if (mediaType != null && mediaType.isNotEmpty) 'media_type': mediaType,
     };
     final uri = Uri.parse(
-      '$baseUrl/api/post/list',
+      '$baseUrl/api/internal/post/list',
     ).replace(queryParameters: queryParams);
 
     final response = await _client.get(uri, headers: _headers);
@@ -326,11 +326,11 @@ class ApiService {
   Future<Post> fetchPostDetail(String postId) async {
     // Fetch post detail and post media concurrently in parallel
     final detailFuture = _client.get(
-      Uri.parse('$baseUrl/api/post/detail/$postId'),
+      Uri.parse('$baseUrl/api/internal/post/detail/$postId'),
       headers: _headers,
     );
     final mediaFuture = _client.get(
-      Uri.parse('$baseUrl/api/post/$postId/media?page=1&limit=100'),
+      Uri.parse('$baseUrl/api/internal/post/$postId/media?page=1&limit=100'),
       headers: _headers,
     );
 
@@ -360,7 +360,7 @@ class ApiService {
     int limit = 50,
   }) async {
     final response = await _client.get(
-      Uri.parse('$baseUrl/api/post/$postId/media?page=$page&limit=$limit'),
+      Uri.parse('$baseUrl/api/internal/post/$postId/media?page=$page&limit=$limit'),
       headers: _headers,
     );
 
@@ -376,7 +376,7 @@ class ApiService {
     String? keyword,
     String? platform,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/post/authors').replace(
+    final uri = Uri.parse('$baseUrl/api/internal/post/authors').replace(
       queryParameters: {
         'library_id': libraryId,
         if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
@@ -394,7 +394,7 @@ class ApiService {
 
   Future<List<TagItem>> fetchTags(String libraryId) async {
     final uri = Uri.parse(
-      '$baseUrl/api/tag/list',
+      '$baseUrl/api/internal/tag/list',
     ).replace(queryParameters: {'library_id': libraryId});
 
     final response = await _client.get(uri, headers: _headers);

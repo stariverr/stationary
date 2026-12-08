@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import * as v from "valibot";
 import { app } from "@/app";
-import { DeleteStatus, ExternalApiToken, JobQueue, Library, Media, MediaType, Post, PostSource, User } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
+import { DeleteStatus, JobQueue, Library, Media, MediaType, Post, PostSource, User } from "@/db/schema";
 import { IngestPipeline } from "@/features/ingest/pipeline";
 import { PostItemSchema } from "@/features/ingest/schema";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 import { Code } from "@/lib/code";
 
 /**
@@ -64,7 +64,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
     beforeAll(async () => {
         const [user] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name: "lifecycle" }).returning();
         userId = user.id;
-        ({ rawToken: token } = await ApiTokenService.generateToken(userId, "lifecycle"));
+        token = await sessionToken(userId);
         libraryId = await createLibrary("main");
         targetLibraryId = await createLibrary("target");
     });
@@ -73,7 +73,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         await db.delete(JobQueue).where(inArray(JobQueue.library_id, libraryIds));
         await db.delete(Media).where(inArray(Media.library_id, libraryIds));
         await db.delete(Post).where(inArray(Post.library_id, libraryIds));
-        await db.delete(ExternalApiToken).where(eq(ExternalApiToken.owner_id, userId));
+        await deleteSessions([userId]);
         await db.delete(Library).where(inArray(Library.id, libraryIds));
         await db.delete(User).where(eq(User.id, userId));
     });
@@ -82,17 +82,17 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         const before = Date.now();
         const { postId, media } = await importPost("timed", ["timed-1"], "2024-01-02T03:04:05Z");
 
-        const { body: post } = await call("GET", `/api/post/detail/${postId}`);
+        const { body: post } = await call("GET", `/api/internal/post/detail/${postId}`);
         expect(Temporal.Instant.from(post.data.published_time).toString()).toBe("2024-01-02T03:04:05Z");
         expect(Temporal.Instant.from(post.data.create_time).epochMilliseconds).toBeGreaterThanOrEqual(before - 1000);
 
-        const { body: list } = await call("GET", `/api/media/list?library_id=${libraryId}`);
+        const { body: list } = await call("GET", `/api/internal/media/list?library_id=${libraryId}`);
         const item = list.data.list.find((m: { id: string }) => m.id === media[0]!.id);
         expect(Temporal.Instant.from(item.published_time).toString()).toBe("2024-01-02T03:04:05Z");
     });
 
     test("media list items carry their previews and main URL, and no cover URL", async () => {
-        const { body } = await call("GET", `/api/media/list?library_id=${libraryId}`);
+        const { body } = await call("GET", `/api/internal/media/list?library_id=${libraryId}`);
 
         expect(body.data.list.length).toBeGreaterThan(0);
         for (const item of body.data.list) {
@@ -105,14 +105,14 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
     test("a trashed post leaves the normal lists for the trash, and a restore brings it back", async () => {
         const { postId, media } = await importPost("trashed", ["trashed-1"]);
 
-        expect((await call("POST", `/api/post/trash/${postId}`)).status).toBe(200);
-        expect(await listedIds(`/api/post/list?library_id=${libraryId}`)).not.toContain(postId);
-        expect(await listedIds(`/api/media/list?library_id=${libraryId}`)).not.toContain(media[0]!.id);
-        expect(await listedIds(`/api/trash/list?library_id=${libraryId}`)).toContain(postId);
+        expect((await call("POST", `/api/internal/post/trash/${postId}`)).status).toBe(200);
+        expect(await listedIds(`/api/internal/post/list?library_id=${libraryId}`)).not.toContain(postId);
+        expect(await listedIds(`/api/internal/media/list?library_id=${libraryId}`)).not.toContain(media[0]!.id);
+        expect(await listedIds(`/api/internal/trash/list?library_id=${libraryId}`)).toContain(postId);
 
-        expect((await call("POST", `/api/post/restore/${postId}`)).status).toBe(200);
-        expect(await listedIds(`/api/post/list?library_id=${libraryId}`)).toContain(postId);
-        expect(await listedIds(`/api/trash/list?library_id=${libraryId}`)).not.toContain(postId);
+        expect((await call("POST", `/api/internal/post/restore/${postId}`)).status).toBe(200);
+        expect(await listedIds(`/api/internal/post/list?library_id=${libraryId}`)).toContain(postId);
+        expect(await listedIds(`/api/internal/trash/list?library_id=${libraryId}`)).not.toContain(postId);
     });
 
     test("a re-import that drops a media soft-deletes it", async () => {
@@ -124,7 +124,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         const [row] = await db.select().from(Media).where(eq(Media.id, dropped.id));
         expect(row?.delete_status).toBe(DeleteStatus.DELETED);
         expect(row?.delete_time).not.toBeNull();
-        expect(await listedIds(`/api/media/list?library_id=${libraryId}`)).not.toContain(dropped.id);
+        expect(await listedIds(`/api/internal/media/list?library_id=${libraryId}`)).not.toContain(dropped.id);
     });
 
     test("a re-import brings back a media the source had dropped, as a new media", async () => {
@@ -153,7 +153,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
 
     test("re-importing a post from the trash restores it and its media", async () => {
         const { postId, media } = await importPost("trash-revived", ["trash-revived-1"]);
-        expect((await call("POST", `/api/post/trash/${postId}`)).status).toBe(200);
+        expect((await call("POST", `/api/internal/post/trash/${postId}`)).status).toBe(200);
 
         const { postId: again } = await importPost("trash-revived", ["trash-revived-1"]);
 
@@ -162,14 +162,14 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         expect(post?.recycle_time).toBeNull();
         const [row] = await db.select().from(Media).where(eq(Media.id, media[0]!.id));
         expect(row?.recycle_time).toBeNull();
-        expect(await listedIds(`/api/post/list?library_id=${libraryId}`)).toContain(postId);
-        expect(await listedIds(`/api/trash/list?library_id=${libraryId}`)).not.toContain(postId);
+        expect(await listedIds(`/api/internal/post/list?library_id=${libraryId}`)).toContain(postId);
+        expect(await listedIds(`/api/internal/trash/list?library_id=${libraryId}`)).not.toContain(postId);
     });
 
     test("re-importing a permanently deleted post creates it anew", async () => {
         const { postId } = await importPost("deleted-revived", ["deleted-revived-1"]);
-        expect((await call("POST", `/api/post/trash/${postId}`)).status).toBe(200);
-        expect((await call("POST", `/api/post/delete/${postId}`)).status).toBe(200);
+        expect((await call("POST", `/api/internal/post/trash/${postId}`)).status).toBe(200);
+        expect((await call("POST", `/api/internal/post/delete/${postId}`)).status).toBe(200);
 
         const { postId: again, media } = await importPost("deleted-revived", ["deleted-revived-1"]);
 
@@ -177,13 +177,13 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         const [old] = await db.select().from(Post).where(eq(Post.id, postId));
         expect(old?.delete_status).toBe(DeleteStatus.DELETED);
         expect(media.map((m) => m.delete_status)).toEqual([DeleteStatus.ACTIVE]);
-        expect(await listedIds(`/api/post/list?library_id=${libraryId}`)).toContain(again);
+        expect(await listedIds(`/api/internal/post/list?library_id=${libraryId}`)).toContain(again);
     });
 
     test("re-importing a post brings back a media the user deleted", async () => {
         const { postId, media } = await importPost("media-revived", ["media-revived-1"]);
-        expect((await call("POST", `/api/media/trash/${media[0]!.id}`)).status).toBe(200);
-        expect((await call("POST", `/api/media/delete/${media[0]!.id}`)).status).toBe(200);
+        expect((await call("POST", `/api/internal/media/trash/${media[0]!.id}`)).status).toBe(200);
+        expect((await call("POST", `/api/internal/media/delete/${media[0]!.id}`)).status).toBe(200);
 
         const { postId: again, media: after } = await importPost("media-revived", ["media-revived-1"]);
 
@@ -197,7 +197,10 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
         const { postId } = await importPost("move-clash", ["move-clash-1"]);
         await importPost("move-clash", ["move-clash-1"], undefined, targetLibraryId);
 
-        const { status } = await call("POST", "/api/library/move-items", { post_ids: [postId], target_library_id: targetLibraryId });
+        const { status } = await call("POST", "/api/internal/library/move-items", {
+            post_ids: [postId],
+            target_library_id: targetLibraryId,
+        });
 
         expect(status).toBe(400);
         const [post] = await db.select().from(Post).where(eq(Post.id, postId));
@@ -207,7 +210,10 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
     test("moving a post moves its media with it", async () => {
         const { postId, media } = await importPost("moved", ["moved-1", "moved-2"]);
 
-        const { status } = await call("POST", "/api/library/move-items", { post_ids: [postId], target_library_id: targetLibraryId });
+        const { status } = await call("POST", "/api/internal/library/move-items", {
+            post_ids: [postId],
+            target_library_id: targetLibraryId,
+        });
 
         expect(status).toBe(200);
         const [post] = await db.select().from(Post).where(eq(Post.id, postId));
@@ -225,18 +231,18 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("content lifecycle", () => {
     });
 
     test("preview jobs can be queued for a library", async () => {
-        const { status } = await call("POST", `/api/library/${libraryId}/preview-jobs`, { force: true });
+        const { status } = await call("POST", `/api/internal/library/${libraryId}/preview-jobs`, { force: true });
 
         expect(status).toBe(202);
     });
 
     test("a library with active content cannot be deleted; an empty one can", async () => {
-        const refused = await call("POST", `/api/library/delete/${libraryId}`);
+        const refused = await call("POST", `/api/internal/library/delete/${libraryId}`);
         expect(refused.status).toBe(400);
         expect(refused.body.code).toBe(Code.LIBRARY_NOT_EMPTY);
 
         const emptyLibraryId = await createLibrary("empty");
-        expect((await call("POST", `/api/library/delete/${emptyLibraryId}`)).status).toBe(200);
+        expect((await call("POST", `/api/internal/library/delete/${emptyLibraryId}`)).status).toBe(200);
         const [library] = await db.select().from(Library).where(eq(Library.id, emptyLibraryId));
         expect(library?.delete_status).toBe(DeleteStatus.DELETED);
     });

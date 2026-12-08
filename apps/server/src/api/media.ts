@@ -704,7 +704,6 @@ async function checkMediaOwnership(
             mediaId,
             {
                 ownerId: user.id,
-                scopedLibraryId: c.get("apiToken")?.library_id,
             },
             { allowRecycled },
         );

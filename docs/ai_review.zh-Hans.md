@@ -21,7 +21,7 @@
 **已修复（2026-10-15）**：
 
 - `assessBuildingSpace()` 决定能否切换：失败不超过已完成的 5%，且 READY 数不少于当前 ACTIVE 空间的 95%。用 ACTIVE 空间的向量数做基准，不必推算"应覆盖多少媒体"。
-- 不满足时停在 BUILDING，`/api/ai/status` 返回 `blocked`，设置页显示原因。"重试失败项"同时会为覆盖不足的空间重新发起回填。
+- 不满足时停在 BUILDING，`/api/internal/ai/status` 返回 `blocked`，设置页显示原因。"重试失败项"同时会为覆盖不足的空间重新发起回填。
 - 被替换的空间改为 `RETIRED`，保留 7 天。期间重新选择旧模型即可恢复，不重新计算全部向量；过期后由 embedding worker 删除。
 - 详见 [ai_hybrid_search.zh-Hans.md](ai_hybrid_search.zh-Hans.md) 第 4.1 节。
 
@@ -38,7 +38,7 @@
 
 设置页部分也已修复（2026-10-15）：
 
-- `/api/ai/status` 改由 `features/ai/status.ts` 汇总，新增 `issues`（无法使用的绑定及原因）和 `describe`（当前描述流水线的完成、排队、失败数）。每个空间以及描述都带 `lastError`，即仍在排队或已失败的条目中最近一次的错误。
+- `/api/internal/ai/status` 改由 `features/ai/status.ts` 汇总，新增 `issues`（无法使用的绑定及原因）和 `describe`（当前描述流水线的完成、排队、失败数）。每个空间以及描述都带 `lastError`，即仍在排队或已失败的条目中最近一次的错误。
 - 描述失败时，供应商的错误写入 `asset_ai_metadata.last_error`：可重试的保持 PENDING，不可重试的直接标记 FAILED。`finalizeTask` 不再用笼统的 "AI enrichment task failed" 覆盖原错误。库级任务原本不回写失败状态，现在会把记录过错误的行标记为 FAILED（见 async 文档第 7 节）。
 - 设置页在每个角色下显示绑定问题、描述进度和最近错误。"重试失败项"在有描述失败时会重新发起一次库级处理；已有结果会复用，只有缺失的部分会发给供应商。
 - rerank 只在搜索时调用，它的失败通过搜索响应的 `degraded` 展示，不单独记录。
@@ -75,7 +75,7 @@
 
 ### 1.5 配置写入不是原子的，同一份信息存了两处（已修复）
 
-- `POST /api/ai/bindings/:library_id` 先更新 `library.ai_bindings`，再逐个角色调用 `syncEmbeddingSpace`。中途失败的话，两边就不一致了。
+- `POST /api/internal/ai/bindings/:library_id` 先更新 `library.ai_bindings`，再逐个角色调用 `syncEmbeddingSpace`。中途失败的话，两边就不一致了。
 - 删除 provider 或 model 时，`clearBindingsForModels` 和后续的删除分成好几条语句，没有包在一个事务里。
 - `ai_bindings.textEmbedding/imageEmbedding` 和 `library_embedding_space` 记的是同一件事。resolver 只读 spaces，bindings 实际只用来给前端回显。
 
@@ -122,7 +122,7 @@
 
 - 描述流水线 ID 去掉了模型，只由 prompt 版本和语言组成（`image-metadata:v2:zh-Hans`），模型记在 `asset_ai_metadata.model` 列。以前 ID 带着模型，换模型后任何一次全库任务（补建向量、重试失败）都会悄悄把整库重新描述一遍，"只用于新内容"做不到。现在换模型不会让旧描述失效。已有数据要手动执行一次 SQL，把旧 ID 去掉模型前缀；不执行的话，状态会显示"已描述 0"，而且每个媒体下次被处理时都会重新描述一次。（这一条后来被 4.6 取代：流水线 ID 整个去掉了。）
 - 保存绑定时，描述模型变了且库里有媒体，就弹确认框："仅用于新内容"或"重新描述全部"。请求体新增 `redescribe`；换语言仍然全部重新描述，不受它影响。
-- "全部重新描述"的入口：`POST /api/ai/status/:library_id/redescribe`，设置页在"N 条由其他模型生成"后面放了"用当前模型重新描述"。任务把 `input_snapshot.redescribe` 传给 `enrichMediaItem`：只重做由其他模型写的描述，已是当前模型的跳过，所以任务中断或重试都不会重复花钱。
+- "全部重新描述"的入口：`POST /api/internal/ai/status/:library_id/redescribe`，设置页在"N 条由其他模型生成"后面放了"用当前模型重新描述"。任务把 `input_snapshot.redescribe` 传给 `enrichMediaItem`：只重做由其他模型写的描述，已是当前模型的跳过，所以任务中断或重试都不会重复花钱。
 - 状态里的 `describe.otherModel` 是已完成描述中由其他模型生成的数量，用来决定是否显示入口。
 - 首次绑定描述模型时，同样可以选"重新描述全部"，把已有媒体都描述一遍。
 
@@ -133,7 +133,7 @@
 
 - 退回 JSON mode 要维护第二套解析和校验路径，不同模型的输出质量也不一致，出问题时很难排查。
 - 能力开关只是目录或用户的声明，不能保证端点真的支持。例如目录把 DeepSeek 标为支持结构化输出，而它的聊天接口文档只列了 `json_object`，没有 `json_schema`（未实测）。
-- 所以 `POST /api/ai/bindings/:library_id` 对新绑定的模型（与当前绑定不同的）跑一遍 `probeModel`，任何检查失败都返回 400 和原因，不会存下一个运行时才失败的绑定。没有改动的角色不重复探测。
+- 所以 `POST /api/internal/ai/bindings/:library_id` 对新绑定的模型（与当前绑定不同的）跑一遍 `probeModel`，任何检查失败都返回 400 和原因，不会存下一个运行时才失败的绑定。没有改动的角色不重复探测。
 - 设置页保存失败时显示服务端的原因。
 - 代价是保存绑定时多几次小请求，而且只支持 `json_object` 的端点不能做描述模型，这是有意取舍。
 
@@ -238,7 +238,7 @@ AI 生成的 `tags`、`objects`、`styles`、`colors` 不能一键采纳为正�
 
 ### 4.5 小问题
 
-- `ai_model` 没有 `(provider_id, name)` 唯一约束，同一模型可以重复添加。**已修复（2026-10-16）**：加了唯一索引 `ai_model_provider_name_unique`，`POST /api/ai/models` 重复时返回 409。库里已有重复行的话，建索引会失败，需要先删掉多余的。
+- `ai_model` 没有 `(provider_id, name)` 唯一约束，同一模型可以重复添加。**已修复（2026-10-16）**：加了唯一索引 `ai_model_provider_name_unique`，`POST /api/internal/ai/models` 重复时返回 409。库里已有重复行的话，建索引会失败，需要先删掉多余的。
 - rerank 缓存键只包含文档 id，不包含文档内容；文档在 10 分钟内被修改的话，用的仍是旧分数。**已修复（2026-10-16）**：缓存键改为模型、查询和文档内容的哈希，调用方不再传文档 id。
 
 ### 4.6 状态的分母和查询方式（已修复）
@@ -264,7 +264,7 @@ AI 生成的 `tags`、`objects`、`styles`、`colors` 不能一键采纳为正�
 
 **修复**：
 
-- 库级覆盖率（见 hybrid search 文档 4.3.1）：以媒体为单位统计已覆盖、未处理、失败、无法处理，放在 AI 模型区最上方，配一个"开始处理 / 继续处理"按钮（`POST /api/ai/status/:library_id/process`，替代 `retry-failed`）。表单有未保存的改动时，处理和更新按钮禁用。
+- 库级覆盖率（见 hybrid search 文档 4.3.1）：以媒体为单位统计已覆盖、未处理、失败、无法处理，放在 AI 模型区最上方，配一个"开始处理 / 继续处理"按钮（`POST /api/internal/ai/status/:library_id/process`，替代 `retry-failed`）。表单有未保存的改动时，处理和更新按钮禁用。
 - `asset_ai_metadata` 和 `asset_embedding` 新增 `error_kind`，记录错误分类；`errors.ts` 把它映射成 `input`、`auth`、`quota`、`unavailable`、`model`、`unknown`，前端按类别给出下一步建议。
 - 数字可点：跳转到按 `ai_coverage` 筛选的媒体列表。
 - 描述复用规则：语言不同才重新描述；其他模型或旧 prompt 版本的描述保留，计入已覆盖，另显示"N 项描述可以更新"及原因，"更新描述"确认后才执行。原因文案按版本写在前端语言包 `describe_update_reason_<version>`，提升版本时要补一条。

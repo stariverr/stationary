@@ -3,11 +3,11 @@ import { eq, inArray } from "drizzle-orm";
 
 import mediaRouter from "@/api/media";
 import postRouter from "@/api/post";
-import { DeleteStatus, ExternalApiToken, JobQueue, Library, Media, MediaType, Post, User } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
+import { DeleteStatus, JobQueue, Library, Media, MediaType, Post, User } from "@/db/schema";
 import { batchDeleteMedia, trashMedia } from "@/features/media/lifecycle";
 import { batchDeletePost, trashPost } from "@/features/post/lifecycle";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 
 /**
  * Deleting for good takes only what is in the trash: a client that calls the delete endpoint where it meant to trash
@@ -56,7 +56,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("permanent delete", () => {
         userId = user!.id;
         const [library] = await db.insert(Library).values({ name: "delete", description: "", owner_id: userId }).returning();
         libraryId = library!.id;
-        ({ rawToken: token } = await ApiTokenService.generateToken(userId, "delete"));
+        token = await sessionToken(userId);
     });
 
     afterAll(async () => {
@@ -64,7 +64,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("permanent delete", () => {
         await db.delete(Media).where(eq(Media.library_id, libraryId));
         await db.delete(Post).where(eq(Post.library_id, libraryId));
         await db.delete(Library).where(eq(Library.id, libraryId));
-        await db.delete(ExternalApiToken).where(eq(ExternalApiToken.owner_id, userId));
+        await deleteSessions([userId]);
         await db.delete(User).where(inArray(User.id, [userId]));
     });
 

@@ -161,12 +161,12 @@ export const PostItemSchema = v.pipe(
 );
 
 /** Each post is saved synchronously inside the request, so a batch is capped to keep the request short. */
-export const MAX_TASK_POSTS = 100;
+export const MAX_SYNC_POSTS = 100;
 
-export const CreateTaskSchema = v.pipe(
+export const SyncPostsSchema = v.pipe(
     v.object({
         library_id: v.pipe(v.string(), v.uuid()),
-        posts: v.pipe(v.array(PostItemSchema), v.maxLength(MAX_TASK_POSTS, `A task carries at most ${MAX_TASK_POSTS} posts`)),
+        posts: v.pipe(v.array(PostItemSchema), v.maxLength(MAX_SYNC_POSTS, `A sync request carries at most ${MAX_SYNC_POSTS} posts`)),
     }),
     v.check(
         (data) =>
@@ -191,5 +191,5 @@ export const WorkflowPayloadSchema = v.object({
 export type AuthorData = v.InferOutput<typeof AuthorSchema>;
 export type MediaItemData = v.InferOutput<typeof MediaItemSchema>;
 export type PostItemData = v.InferOutput<typeof PostItemSchema>;
-export type CreateTaskPayload = v.InferOutput<typeof CreateTaskSchema>;
+export type SyncPostsPayload = v.InferOutput<typeof SyncPostsSchema>;
 export type WorkflowPayload = v.InferOutput<typeof WorkflowPayloadSchema>;

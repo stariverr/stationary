@@ -8,7 +8,6 @@ import {
     DeleteStatus,
     DraftFile,
     DraftFileStatus,
-    ExternalApiToken,
     File as DbFile,
     FileStatus,
     Library,
@@ -25,13 +24,13 @@ import {
     User,
     AssetEmbedding,
 } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
 import { avatarPipeline } from "@/features/author/avatar-pipeline";
 import { confirmDraftUpload, listDraftFiles, presignDraftUpload } from "@/features/import/draft-files";
 import { ImportError } from "@/features/import/errors";
 import { renderAndStorePreview, type PreviewState } from "@/features/media/preview";
 import { activateFile, createPendingFile, FileActivationError, fileKey, markFileUploaded } from "@/features/media/storage";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
 import type { ReconcileContext } from "@/infra/queue/types";
@@ -89,7 +88,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
             cleanupFileIds.length = 0;
         }
         if (cleanupUserIds.length > 0) {
-            await db.delete(ExternalApiToken).where(inArray(ExternalApiToken.owner_id, cleanupUserIds));
+            await deleteSessions(cleanupUserIds);
             await db.delete(User).where(inArray(User.id, cleanupUserIds));
             cleanupUserIds.length = 0;
         }
@@ -103,7 +102,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         cleanupUserIds.push(user!.id);
         const [library] = await db.insert(Library).values({ name: "test-lib", description: "", owner_id: user!.id }).returning();
         cleanupLibraryIds.push(library!.id);
-        const { rawToken } = await ApiTokenService.generateToken(user!.id, "test");
+        const rawToken = await sessionToken(user!.id);
         return { userId: user!.id, libraryId: library!.id, rawToken };
     }
 

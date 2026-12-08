@@ -46,7 +46,7 @@
 
 不完全照搬 REST，只用 `GET` 和 `POST` 两种方法，规则如下：
 
-- 路径按“资源 → ID → 子资源 → 动词”的顺序写，资源名沿用现在的单数前缀：`/api/post`、`/api/media`。
+- 路径按“资源 → ID → 子资源 → 动词”的顺序写，资源名沿用现在的单数前缀：`/api/internal/post`、`/api/internal/media`。
 - 读用 `GET`：
     - 列表：`GET /post/list`；
     - 单个资源：`GET /post/:id`；
@@ -125,7 +125,7 @@
 
 `GET /post/:id` 和 `GET /media/:id` 的 `:id` 只接受 UUID，`list`、`authors` 这类固定路径注册在它们之前。
 
-### 4.1 帖子（前缀 `/api/post` 不变）
+### 4.1 帖子（前缀 `/api/internal/post` 不变）
 
 | 现在                                   | 改为                       |
 | -------------------------------------- | -------------------------- |
@@ -143,7 +143,7 @@
 | `POST /post/:id/media/reorder`         | 不变                       |
 | `POST /post/:id/media/:mediaId/remove` | 不变                       |
 
-### 4.2 媒体（前缀 `/api/media` 不变）
+### 4.2 媒体（前缀 `/api/internal/media` 不变）
 
 | 现在                                                | 改为                                  |
 | --------------------------------------------------- | ------------------------------------- |

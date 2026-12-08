@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 
-describe("task time fields", () => {
+describe("post sync time fields", () => {
     test("accepts published_time for posts and media", async () => {
-        const taskApi = await import("../src/api/task");
+        const taskApi = await import("../src/features/ingest/schema");
 
-        const parsed = v.parse(taskApi.CreateTaskSchema, {
+        const parsed = v.parse(taskApi.SyncPostsSchema, {
             library_id: "018f3b06-70ce-7b2a-9f60-3ed8f0f7b7b3",
             posts: [
                 {
@@ -36,9 +36,9 @@ describe("task time fields", () => {
     });
 
     test("keeps legacy create_time input as an alias for original publish time", async () => {
-        const taskApi = await import("../src/api/task");
+        const taskApi = await import("../src/features/ingest/schema");
 
-        const parsed = v.parse(taskApi.CreateTaskSchema, {
+        const parsed = v.parse(taskApi.SyncPostsSchema, {
             library_id: "018f3b06-70ce-7b2a-9f60-3ed8f0f7b7b3",
             posts: [
                 {
@@ -68,8 +68,8 @@ describe("task time fields", () => {
     });
 
     test("requires stable post and media external identities", async () => {
-        const taskApi = await import("../src/api/task");
-        const result = v.safeParse(taskApi.CreateTaskSchema, {
+        const taskApi = await import("../src/features/ingest/schema");
+        const result = v.safeParse(taskApi.SyncPostsSchema, {
             library_id: "018f3b06-70ce-7b2a-9f60-3ed8f0f7b7b3",
             posts: [
                 {
@@ -91,8 +91,8 @@ describe("task time fields", () => {
     });
 
     test("rejects duplicate media external identities within one post", async () => {
-        const taskApi = await import("../src/api/task");
-        const result = v.safeParse(taskApi.CreateTaskSchema, {
+        const taskApi = await import("../src/features/ingest/schema");
+        const result = v.safeParse(taskApi.SyncPostsSchema, {
             library_id: "018f3b06-70ce-7b2a-9f60-3ed8f0f7b7b3",
             posts: [
                 {

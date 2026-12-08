@@ -20,7 +20,6 @@ function getTagAuth(c: Context<AuthEnv>) {
 
     return {
         ownerId: user.id,
-        scopedLibraryId: c.get("apiToken")?.library_id,
     };
 }
 

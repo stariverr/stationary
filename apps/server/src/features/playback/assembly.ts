@@ -170,8 +170,8 @@ function assemble(
         playback: {
             direct_url: buildCdnUrl(main.file.bucket, main.file.path),
             direct_mime_type: main.file.mime_type,
-            hls_url: signature ? `/api/media/${media.id}/manifest.m3u8?${signature}` : null,
-            dash_url: signature ? `/api/media/${media.id}/manifest.mpd?${signature}` : null,
+            hls_url: signature ? `/api/internal/media/${media.id}/manifest.m3u8?${signature}` : null,
+            dash_url: signature ? `/api/internal/media/${media.id}/manifest.mpd?${signature}` : null,
             duration: media.duration,
             video: videoStream
                 ? {

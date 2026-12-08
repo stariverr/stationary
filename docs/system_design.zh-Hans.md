@@ -196,4 +196,4 @@ flowchart TD
 - **来源**：VIDEO 有封面用封面，否则截一帧；AUDIO 有封面用封面，否则不生成；PDF 有封面用封面，否则取第一页；IMAGE、LIVE_PHOTO 用图片原件。
 - **已是最新的不重新生成**：`media_preview` 行的 `source_file_id` 是媒体当前的预览图来源、`recipe_version` 是当前配方时，这一行就是最新的。封面或原件变化时删除这个媒体的预览图并排入流水线；提高配方版本会让所有行过期。
 - **失败**：在当前来源和配方上的失败记在 `last_error`。媒体库扫描跳过它；变化或显式重新排队时会重试。
-- **整库重新生成**：`POST /api/library/:id/preview-jobs` 把媒体库排入流水线；带 `force` 时先删掉这个库的所有预览图，全部重新生成。
+- **整库重新生成**：`POST /api/internal/library/:id/preview-jobs` 把媒体库排入流水线；带 `force` 时先删掉这个库的所有预览图，全部重新生成。

@@ -281,7 +281,7 @@ ffprobe 解不开文件时，按"输入被拒"处理（见 [job_queue.zh-Hans.md
 
 ### 6.3 导入数据格式
 
-采集端（stationary-script）推送给 `POST /api/task/create` 的每个媒体，不再带 `tracks` 数组，改为：
+采集端（stationary-script）推送给 `POST /api/v1/post/sync` 的每个媒体，不再带 `tracks` 数组，改为：
 
 ```text
 media item
@@ -455,7 +455,7 @@ playback
 - **init 段**：由原件的 `trak` 生成单流的 `moov`，sample entry 原样搬过来，再加上 `mvex`。
 - **分片**：生成 `moof`（`tfdt` 加 `trun`，带样本时长、大小、关键帧标记和 `ctts` 偏移），后面接 `mdat`。`mdat` 的内容就是从原件按字节范围读出来的样本数据。不解码，也不调用 ffmpeg。
 - **时间对齐**：`elst` 换算进 `trun`（version 1）的有符号合成偏移，init 段不带 `edts`，`tfdt` 用原件的解码时间。这样分片的时间轴就是原件的呈现时间轴，各条流不单独归零；清单里即时打包的流起始偏移为 0。
-- **地址**：`/api/media/:id/packaged/:streamId/init.mp4` 和 `.../:segment.m4s`，带和清单相同的播放签名（第 8.5 节）。具体路径在实施时定。
+- **地址**：`/api/internal/media/:id/packaged/:streamId/init.mp4` 和 `.../:segment.m4s`，带和清单相同的播放签名（第 8.5 节）。具体路径在实施时定。
 - **读取原件**：ffmpeg 写出的文件通常逐个样本交错存放音视频，一个 6 秒的分片在原件里散成上百段。每段一个 Range 请求会让分片慢到几秒（S3 每次请求有固定延迟），播放卡顿。所以相邻的段只要间隔不超过 32 KiB，就合并成一次读取，多读的别条流的字节直接丢掉；每次读取最多 1 MiB，先读到的先发出去。读取向前并发，最多领先 32 次读取或 4 MiB。这样一个分片通常只要几次请求，耗时从约 6 秒降到 0.2 到 0.4 秒。
 - **代价**：这些分片的字节要经过服务端转发，不能 302 到 S3。CPU 开销很小，只在需要清单、而且原件不是 fMP4 时才发生（第 8.1 节）。
 - **依赖**：用 mp4box.js 解析 moov 和生成 init 段。moov 先按 Range 读出来，不必把整个文件读进内存。moof 自己写，因为它的 `createFragment` 只能处理已在内存里的样本。

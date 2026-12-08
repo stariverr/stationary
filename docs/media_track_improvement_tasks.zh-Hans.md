@@ -410,7 +410,7 @@ apps/server/src/lib/utils/media-identity.ts
 - 设置 `source_track_id` 时校验来源是否允许；
 - 更新 MediaTag、PostTag 时校验目标 Tag 属于同一 Library 或明确允许共享；
 - 所有访问路径统一执行 Library 权限检查；
-- 增加周期性完整性扫描任务：`POST /api/task/sweep-media-track-integrity`，默认只报告和计数，不自动物理删除。
+- 增加周期性完整性扫描任务：`POST /api/internal/task/sweep-media-track-integrity`，默认只报告和计数，不自动物理删除。
 
 reconciliation 至少检查：
 

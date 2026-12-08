@@ -8,7 +8,7 @@
 
 ## 工作流概述
 
-当外部同步负载发送到 `/api/task/create` 时，后端会为每个帖子**同步且原子性地**执行 `saveMetadata`。
+当外部同步负载发送到 `POST /api/v1/post/sync` 时，后端会为每个帖子**同步且原子性地**执行 `saveMetadata`。
 
 通过对比传入的负载与数据库现有的状态，该方法能够确定是否需要把后台下载放进队列（PostgreSQL 任务队列，见 [系统设计第 6 节](./system_design.zh-Hans.md#6-后台任务队列-background-job-queue)）。如果传入的所有媒体 URL 及元数据与数据库完全一致，该方法将返回 `skipUpdate: true`，从而跳过后台任务入队，减少网络和计算开销。
 

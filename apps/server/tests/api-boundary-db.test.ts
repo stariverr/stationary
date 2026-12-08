@@ -8,7 +8,6 @@ import { aiRouter } from "@/api/ai";
 import {
     Author,
     DeleteStatus,
-    ExternalApiToken,
     File as DbFile,
     FileStatus,
     JobQueue,
@@ -22,11 +21,11 @@ import {
     TagStatus,
     User,
 } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
 import { canReachItems } from "@/features/library/access";
 import { PostService, PostServiceError } from "@/features/post/post-service";
 import { TrashService } from "@/features/trash/trash-service";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 
 describe.skipIf(process.env.RUN_DB_TESTS !== "1")("API boundary and access DB checks", () => {
     let ownerId: string;
@@ -39,7 +38,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("API boundary and access DB ch
         ownerId = user!.id;
         const [library] = await db.insert(Library).values({ name: "boundary", description: "", owner_id: ownerId }).returning();
         libraryId = library!.id;
-        ({ rawToken: token } = await ApiTokenService.generateToken(ownerId, "boundary"));
+        token = await sessionToken(ownerId);
     });
 
     afterAll(async () => {
@@ -52,7 +51,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("API boundary and access DB ch
             await db.delete(DbFile).where(inArray(DbFile.id, createdFileIds));
         }
         await db.delete(Library).where(eq(Library.id, libraryId));
-        await db.delete(ExternalApiToken).where(eq(ExternalApiToken.owner_id, ownerId));
+        await deleteSessions([ownerId]);
         await db.delete(User).where(eq(User.id, ownerId));
     });
 

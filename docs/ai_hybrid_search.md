@@ -123,7 +123,7 @@ Records which spaces a library writes, per embedding role (`textEmbedding` / `im
     - failed vectors are at most 5% of the finished ones;
     - it holds at least 95% as many READY vectors as the ACTIVE space.
 
-    Otherwise it stays BUILDING and `/api/ai/status` reports `blocked` (`too_many_failures` / `low_coverage`). "Continue processing" in settings (`POST /api/ai/status/:library_id/process`) requeues failed vectors and starts a library-wide run, which becomes the backfill of a space held back for low coverage.
+    Otherwise it stays BUILDING and `/api/internal/ai/status` reports `blocked` (`too_many_failures` / `low_coverage`). "Continue processing" in settings (`POST /api/internal/ai/status/:library_id/process`) requeues failed vectors and starts a library-wide run, which becomes the backfill of a space held back for low coverage.
 
 - `status = RETIRED`: the replaced ACTIVE space. Its vectors are kept for 7 days, neither searched nor written. Choosing its model again in that time turns it back into a BUILDING space that only catches up on what changed, without re-embedding everything. The embedding worker drops it once it expires. Each role has at most one RETIRED space.
 - `model_id`: the model producing the space. Serving the same space from another provider only updates this column; nothing is rebuilt.
@@ -181,7 +181,7 @@ A re-description keeps the stored result until the new one replaces it, so a lan
 
 Settings summarize AI search per media item rather than per pipeline (`features/ai/coverage.ts`). An item is covered once every artifact that applies to it is ready in the spaces search reads: the text vector (unless the item has no text), and for items with an image, a description in the library's language and the image vector. Items that are not covered are split by their failures: `unprocessable` when a failure belongs to the item (`error_kind` `INVALID_REQUEST`, `UNSUPPORTED` or `NO_SOURCE`), which a retry does not fix; `failed` for provider-side failures (key, quota, availability, model); `missing` otherwise. Only `failed` and `missing` items show the "Continue processing" button, so a broken image cannot keep it on screen. The latest provider-side failure is shown as a category with advice, and the raw message on demand. The media list takes `ai_coverage=incomplete|unprocessable` to list those items.
 
-Coverage reads every item of the library, so it is computed when settings open and once running work ends. While work runs, settings poll `GET /api/ai/status/:library_id/progress`, which reads only the running library task's unit counts and the number of queued vectors.
+Coverage reads every item of the library, so it is computed when settings open and once running work ends. While work runs, settings poll `GET /api/internal/ai/status/:library_id/progress`, which reads only the running library task's unit counts and the number of queued vectors.
 
 ### 4.4 `asset_embedding`
 

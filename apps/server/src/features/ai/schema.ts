@@ -12,7 +12,7 @@ export const QueueAiSchema = v.pipe(
 
 export type QueueAiInput = v.InferOutput<typeof QueueAiSchema>;
 
-/** Body of `POST /api/ai/bindings/:library_id`: every role binding plus library-level AI options. */
+/** Body of `POST /api/internal/ai/bindings/:library_id`: every role binding plus library-level AI options. */
 export const UpdateLibraryAiBindingsSchema = v.object({
     ...LibraryAiBindingsSchema.entries,
     /** BCP 47 language for image descriptions. */

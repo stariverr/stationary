@@ -210,8 +210,8 @@ describe("DASH manifest generator", () => {
                     segments: {
                         kind: "template",
                         timescale: 15_360,
-                        initialization: "/api/media/m/packaged/video/init.mp4?expires=1&sig=a",
-                        media: "/api/media/m/packaged/video/$Number$.m4s?expires=1&sig=a",
+                        initialization: "/api/internal/media/m/packaged/video/init.mp4?expires=1&sig=a",
+                        media: "/api/internal/media/m/packaged/video/$Number$.m4s?expires=1&sig=a",
                         timeline: [
                             { time: 0, duration: 92_160 },
                             { time: 92_160, duration: 92_160 },
@@ -244,7 +244,7 @@ describe("DASH manifest generator", () => {
             ],
         });
         expect(manifest).toContain(
-            '<SegmentTemplate timescale="15360" initialization="/api/media/m/packaged/video/init.mp4?expires=1&amp;sig=a" media="/api/media/m/packaged/video/$Number$.m4s?expires=1&amp;sig=a" startNumber="0">',
+            '<SegmentTemplate timescale="15360" initialization="/api/internal/media/m/packaged/video/init.mp4?expires=1&amp;sig=a" media="/api/internal/media/m/packaged/video/$Number$.m4s?expires=1&amp;sig=a" startNumber="0">',
         );
         expect(manifest).toContain('<S t="0" d="92160" r="1" /><S t="184320" d="30720" />');
         expect(manifest).not.toContain("presentationTimeOffset");

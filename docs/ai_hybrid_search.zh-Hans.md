@@ -123,7 +123,7 @@ MVP 会在 `apps/server/src/db/schema/index.ts` 中引入以下逻辑表。
     - 失败的向量不超过已完成的 5%；
     - READY 向量数不少于 ACTIVE 空间的 95%。
 
-    不满足时空间停在 BUILDING，`/api/ai/status` 返回 `blocked`（`too_many_failures` / `low_coverage`）。设置页的"继续处理"（`POST /api/ai/status/:library_id/process`）会把失败的向量重新排队，并发起一次库级处理；覆盖不足的空间以这次处理作为回填。
+    不满足时空间停在 BUILDING，`/api/internal/ai/status` 返回 `blocked`（`too_many_failures` / `low_coverage`）。设置页的"继续处理"（`POST /api/internal/ai/status/:library_id/process`）会把失败的向量重新排队，并发起一次库级处理；覆盖不足的空间以这次处理作为回填。
 
 - `status = RETIRED`：被替换下来的旧 ACTIVE 空间，向量保留 7 天，既不检索也不写入。期间重新选择它的模型，会直接把它恢复为 BUILDING，只补齐这段时间的变化，不需要重新计算全部向量。过期后由 embedding worker 删除。每个角色最多一个 RETIRED。
 - `model_id`：提供该空间向量的模型；同一空间换供应商只更新这里，不重建。
@@ -181,7 +181,7 @@ MVP 会在 `apps/server/src/db/schema/index.ts` 中引入以下逻辑表。
 
 设置页按媒体而不是按流水线汇总 AI 搜索的状态（`features/ai/coverage.ts`）。一个媒体在搜索读取的空间里，所有适用的产物都就绪才算覆盖：文本向量（媒体没有文本时不需要），有图片的媒体还需要库语言的描述和图片向量。未覆盖的媒体按失败原因分开：失败属于媒体本身（`error_kind` 为 `INVALID_REQUEST`、`UNSUPPORTED` 或 `NO_SOURCE`）的算"无法处理"，重试也不会变；服务商一侧的失败（密钥、额度、可用性、模型）算"失败"；其余算"未处理"。只有"失败"和"未处理"会让"继续处理"按钮出现，坏图片不会让按钮一直留着。最近一次服务商一侧的失败按类别显示建议，原始错误可展开查看。媒体列表接受 `ai_coverage=incomplete|unprocessable`，列出这些媒体。
 
-覆盖率要读库里的每个媒体，所以只在打开设置页和运行中的工作结束时计算。工作运行期间，设置页轮询 `GET /api/ai/status/:library_id/progress`，它只读运行中库级任务的单元计数和排队中的向量数。
+覆盖率要读库里的每个媒体，所以只在打开设置页和运行中的工作结束时计算。工作运行期间，设置页轮询 `GET /api/internal/ai/status/:library_id/progress`，它只读运行中库级任务的单元计数和排队中的向量数。
 
 ### 4.4 `asset_embedding`
 

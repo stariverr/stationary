@@ -58,13 +58,54 @@
 
 ## 4. API 契约与 Payload 格式
 
-### 4.1 任务创建接口
+### 4.1 路径与认证
 
-- **Endpoint**: `POST /api/task/create`
+服务端的接口按调用方分成两组，都挂在 `/api` 下：
+
+| 前缀              | 调用方                         | 认证             | 兼容性                                        |
+| :---------------- | :----------------------------- | :--------------- | :-------------------------------------------- |
+| `/api/v1/*`       | 仓库以外的调用方（Public API） | 只接受 API Token | 承诺兼容；不兼容的改动放进新版本（`/api/v2`） |
+| `/api/internal/*` | 本仓库的 Web、Flutter、Apple   | 只接受登录会话   | 不保证兼容，随客户端一起改                    |
+
+`/api/auth/*`（better-auth）和 `/api/health/*` 不属于这两组。
+
+API Token 放在 `Authorization: Bearer st_...` 请求头里。创建 Token 时可以把它限定到一个媒体库：限定后，它只能看到和写入这个库，其他库一律按不存在处理（404）。
+
+Public API 的响应沿用服务端统一的外层结构 `{ success, code, message, data }`。
+
+### 4.2 列出媒体库
+
+- **Endpoint**: `GET /api/v1/library/list`
+- 返回这个 Token 能访问的全部有效媒体库，按创建时间排序：账户级 Token 返回所有者名下所有的库，限定到某个库的 Token 只返回那一个。调用方用它让用户选择导入目标。
+
+```json
+{
+    "success": true,
+    "code": 0,
+    "message": "Success",
+    "data": {
+        "list": [
+            {
+                "id": "uuid",
+                "name": "媒体库名称",
+                "description": "",
+                "create_time": "2026-12-08T10:00:00Z"
+            }
+        ],
+        "total": 1
+    }
+}
+```
+
+### 4.3 同步帖子
+
+- **Endpoint**: `POST /api/v1/post/sync`
 - **Content-Type**: `application/json`
 - **数量上限**：每次请求最多 100 个帖子，超过时返回 400，需要拆成多次请求。
+- 按 `external_id` 新建或更新帖子和媒体，请求内同步完成（[save_metadata_flow.zh-Hans.md](./save_metadata_flow.zh-Hans.md)）。Token 访问不到 `library_id` 指向的库时返回 404，什么都不写。
+- 成功时 `data` 为 `{ "count": 同步的帖子数 }`。
 
-#### 请求体 Schema (JSON Schema 表达)
+#### 请求体
 
 ```json
 {
@@ -87,17 +128,10 @@
             "media": [
                 {
                     "external_id": "media_unique_id",
-                    "title": "媒体分段标题",
+                    "title": "媒体标题",
                     "description": "媒体描述",
                     "type": "IMAGE",
-                    "tracks": [
-                        {
-                            "url": "https://platform.com/media_primary.jpg",
-                            "type": "IMAGE",
-                            "purpose": "CONTENT",
-                            "quality": "HIGH"
-                        }
-                    ],
+                    "originals": [{ "url": "https://platform.com/media_primary.jpg", "source_key": "image", "kind": "IMAGE" }],
                     "tags": [],
                     "published_time": "2026-05-19T10:00:00Z"
                 }
@@ -109,15 +143,19 @@
 
 #### 关键字段约束说明
 
-| 字段路径                         | 类型   | 是否必填 | 约束说明                                                                    |
-| :------------------------------- | :----- | :------- | :-------------------------------------------------------------------------- |
-| `library_id`                     | String | 是       | 此次导入任务的目标媒体库 UUID。                                             |
-| `posts[].platform`               | String | 是       | 枚举值：`UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`  |
-| `posts[].external_id`            | String | 是       | 源平台帖子稳定身份，不允许为空。                                            |
-| `posts[].media[].external_id`    | String | 是       | 源平台媒体稳定身份；同一帖子内必须唯一。                                    |
-| `posts[].media[].type`           | String | 是       | 枚举值：`IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`                      |
-| `posts[].media[].tracks`         | Array  | 是       | 至少一个 Track；每个 Track 必须包含 `url`、`type`、`purpose` 和 `quality`。 |
-| `posts[].media[].published_time` | String | 否       | 媒体原始发布时间。未提供时使用 Post 的发布时间。                            |
+| 字段路径                         | 类型   | 是否必填 | 约束说明                                                                   |
+| :------------------------------- | :----- | :------- | :------------------------------------------------------------------------- |
+| `library_id`                     | String | 是       | 目标媒体库 UUID，取自 `GET /api/v1/library/list`。                         |
+| `posts[].platform`               | String | 是       | 枚举值：`UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM` |
+| `posts[].external_id`            | String | 是       | 源平台帖子稳定身份，不允许为空。                                           |
+| `posts[].media[].external_id`    | String | 是       | 源平台媒体稳定身份；同一帖子内必须唯一。                                   |
+| `posts[].media[].type`           | String | 是       | 枚举值：`IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`                     |
+| `posts[].media[].originals`      | Array  | 是       | 至少一个原件 `{ url, source_key, kind, language?, label?, is_default? }`。 |
+| `posts[].media[].cover`          | Object | 否       | 封面 `{ url, source_key }`。                                               |
+| `posts[].media[].captions`       | Array  | 否       | 字幕 `{ url, source_key, language?, label?, is_default? }`。               |
+| `posts[].media[].published_time` | String | 否       | 媒体原始发布时间。未提供时使用 Post 的发布时间。                           |
+
+`source_key`、`kind` 的含义和原件的组合规则见 [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 6.3 节。
 
 ---
 

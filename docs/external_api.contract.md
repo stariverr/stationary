@@ -58,28 +58,69 @@ For streaming media, the synchronization flow adapts as follows:
 
 ## 4. API Contract & Payload Schema
 
-### 4.1 Create Task Endpoint
+### 4.1 Paths and Authentication
 
-- **Endpoint**: `POST /api/task/create`
+The server's routes fall into two groups by caller, both under `/api`:
+
+| Prefix            | Caller                                        | Authentication  | Compatibility                                                          |
+| :---------------- | :-------------------------------------------- | :-------------- | :--------------------------------------------------------------------- |
+| `/api/v1/*`       | Callers outside this repository (Public API)  | API tokens only | Kept compatible; a breaking change goes into a new version (`/api/v2`) |
+| `/api/internal/*` | This repository's web, Flutter and Apple apps | Sessions only   | Not guaranteed; changes together with the clients                      |
+
+`/api/auth/*` (better-auth) and `/api/health/*` belong to neither group.
+
+An API token goes in the `Authorization: Bearer st_...` header. A token can be scoped to one library when it is created: it then sees and writes that library only, and every other library reads as missing (404).
+
+The Public API keeps the server's standard envelope `{ success, code, message, data }`.
+
+### 4.2 List Libraries
+
+- **Endpoint**: `GET /api/v1/library/list`
+- Returns every active library the token reaches, in creation order: an account token gets all of its owner's libraries, a library-scoped token only its own. Callers use it to let the user pick where to import.
+
+```json
+{
+    "success": true,
+    "code": 0,
+    "message": "Success",
+    "data": {
+        "list": [
+            {
+                "id": "uuid",
+                "name": "Library name",
+                "description": "",
+                "create_time": "2026-12-08T10:00:00Z"
+            }
+        ],
+        "total": 1
+    }
+}
+```
+
+### 4.3 Sync Posts
+
+- **Endpoint**: `POST /api/v1/post/sync`
 - **Content-Type**: `application/json`
 - **Limit**: at most 100 posts per request; a larger batch is rejected with 400. Split it into several requests.
+- Creates or updates posts and media by `external_id`, synchronously within the request ([save_metadata_flow.md](./save_metadata_flow.md)). A `library_id` the token cannot reach answers 404 and writes nothing.
+- On success `data` is `{ "count": <posts synced> }`.
 
-#### Request Payload JSON Schema Example
+#### Request Body
 
 ```json
 {
     "library_id": "uuid-of-target-library",
     "posts": [
         {
-            "title": "Post Title",
+            "title": "Post title",
             "url": "https://platform.com/post/12345",
-            "description": "Post description details",
+            "description": "Post description",
             "external_id": "platform_post_unique_id",
             "tags": ["tag1", "tag2"],
             "platform": "XHS",
             "published_time": "2026-05-19T10:00:00Z",
             "author": {
-                "name": "Author Nickname",
+                "name": "Author nickname",
                 "short_id": "123456",
                 "external_id": "author_platform_unique_id",
                 "avatar_file_url": "https://platform.com/avatar.jpg"
@@ -87,17 +128,10 @@ For streaming media, the synchronization flow adapts as follows:
             "media": [
                 {
                     "external_id": "media_unique_id",
-                    "title": "Sub-title for media",
+                    "title": "Media title",
                     "description": "Media description",
                     "type": "IMAGE",
-                    "tracks": [
-                        {
-                            "url": "https://platform.com/media_primary.jpg",
-                            "type": "IMAGE",
-                            "purpose": "CONTENT",
-                            "quality": "HIGH"
-                        }
-                    ],
+                    "originals": [{ "url": "https://platform.com/media_primary.jpg", "source_key": "image", "kind": "IMAGE" }],
                     "tags": [],
                     "published_time": "2026-05-19T10:00:00Z"
                 }
@@ -107,17 +141,21 @@ For streaming media, the synchronization flow adapts as follows:
 }
 ```
 
-#### Key Field Rules
+#### Field Constraints
 
-| Field Path                       | Type   | Required | Description                                                                        |
+| Field Path                       | Type   | Required | Constraints                                                                        |
 | :------------------------------- | :----- | :------- | :--------------------------------------------------------------------------------- |
-| `library_id`                     | String | Yes      | UUID of the target library where the post batch is imported.                       |
-| `posts[].platform`               | String | Yes      | Enum: `UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`           |
-| `posts[].external_id`            | String | Yes      | Stable source-platform identity for the Post; must not be empty.                   |
-| `posts[].media[].external_id`    | String | Yes      | Stable source-platform identity for the Media; unique within one Post.             |
-| `posts[].media[].type`           | String | Yes      | Enum: `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`                               |
-| `posts[].media[].tracks`         | Array  | Yes      | At least one Track; each Track includes `url`, `type`, `purpose`, and `quality`.   |
-| `posts[].media[].published_time` | String | No       | Original publication time for the Media. Falls back to the Post time when omitted. |
+| `library_id`                     | String | Yes      | UUID of the target library, taken from `GET /api/v1/library/list`.                 |
+| `posts[].platform`               | String | Yes      | One of `UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`.         |
+| `posts[].external_id`            | String | Yes      | Stable identity of the post on its platform; never empty.                          |
+| `posts[].media[].external_id`    | String | Yes      | Stable identity of the media on its platform; unique within the post.              |
+| `posts[].media[].type`           | String | Yes      | One of `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`.                             |
+| `posts[].media[].originals`      | Array  | Yes      | At least one original `{ url, source_key, kind, language?, label?, is_default? }`. |
+| `posts[].media[].cover`          | Object | No       | Cover `{ url, source_key }`.                                                       |
+| `posts[].media[].captions`       | Array  | No       | Captions `{ url, source_key, language?, label?, is_default? }`.                    |
+| `posts[].media[].published_time` | String | No       | Original publish time of the media; the post's is used when it is missing.         |
+
+What `source_key` and `kind` mean, and how originals may combine, is in [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) section 6.3.
 
 ---
 

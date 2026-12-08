@@ -114,7 +114,7 @@ flowchart TD
 | `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（共用一个文件）                                                                                                                        |
 | `features/ai/rate-limit.ts`                                                              | Redis 限流器和熔断                                                                                                                                                                       |
 | `features/ai/embedding-spaces.ts`                                                        | 向量空间的提升和删除                                                                                                                                                                     |
-| `api/jobs.ts`                                                                            | `GET /api/jobs/pipelines`、暂停开关、失败列表、"重试失败"                                                                                                                                |
+| `api/jobs.ts`                                                                            | `GET /api/internal/jobs/pipelines`、暂停开关、失败列表、"重试失败"                                                                                                                                |
 | `apps/web/app/pages/jobs.vue`、`components/jobs/`、`components/GlobalProviderNotice.vue` | 任务页和顶部的 provider 封锁提醒                                                                                                                                                         |
 | `docker/entrypoint.ts`                                                                   | 容器的 1 号进程，负责把关停信号传给 server 并等它退出                                                                                                                                    |
 
@@ -318,7 +318,7 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 | 正在处理 / 重试中 | 剩余行里租约有效的 / `attempts > 0` 且没有有效租约的 |
 
 - 该库的 scan 行还在时显示"正在统计…"，否则剩余数会偏小。
-- `enqueued_at` 只在建行时写，重试、`postpone`、再次入队都不改，所以能看出真实的等待时长。`GET /api/jobs/pipelines` 返回最久等待时长（包括 scan 行）和 provider 剩余封锁时长（`blocked_seconds`，包含 429 冷却）。
+- `enqueued_at` 只在建行时写，重试、`postpone`、再次入队都不改，所以能看出真实的等待时长。`GET /api/internal/jobs/pipelines` 返回最久等待时长（包括 scan 行）和 provider 剩余封锁时长（`blocked_seconds`，包含 429 冷却）。
 - 不保留任务历史，要追查时看日志。
 
 ### 9.2 界面
@@ -328,11 +328,11 @@ handler 返回 `done`，或者下面三类之一（抛异常等同于 `retry`）
 
 ### 9.3 接口
 
-- `GET /api/jobs/pipelines?library_id=`：各流水线的状态、是否暂停、等待和封锁时长。
-- `PUT /api/jobs/pipelines/:library_id/paused`，body `{ paused }`。
-- `GET /api/jobs/pipelines/:library_id/:pipeline/failures`：当前的失败按 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量大的组在前。`limit` 是每组的条数，`kind` 和 `offset` 取一组的下一页。
-- `POST /api/jobs/pipelines/:library_id/:pipeline/retry-failed`，body 为空、`{ kind }` 或 `{ subject_ids }`：重新排队全部、一组或点名的失败，只排重试能解决的。哪些能解决由流水线的 `retryable(kind, targeted)` 决定，点名的重试 `targeted` 为真；有 `resetFailures` 的流水线由它重置自己的行。详见 [failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 9.2 节。
-- `POST /api/ai/media/process`：重试已记录的失败，并给四条 AI 流水线各请求一次 scan。
+- `GET /api/internal/jobs/pipelines?library_id=`：各流水线的状态、是否暂停、等待和封锁时长。
+- `PUT /api/internal/jobs/pipelines/:library_id/paused`，body `{ paused }`。
+- `GET /api/internal/jobs/pipelines/:library_id/:pipeline/failures`：当前的失败按 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量大的组在前。`limit` 是每组的条数，`kind` 和 `offset` 取一组的下一页。
+- `POST /api/internal/jobs/pipelines/:library_id/:pipeline/retry-failed`，body 为空、`{ kind }` 或 `{ subject_ids }`：重新排队全部、一组或点名的失败，只排重试能解决的。哪些能解决由流水线的 `retryable(kind, targeted)` 决定，点名的重试 `targeted` 为真；有 `resetFailures` 的流水线由它重置自己的行。详见 [failure_handling.zh-Hans.md](./failure_handling.zh-Hans.md) 9.2 节。
+- `POST /api/internal/ai/media/process`：重试已记录的失败，并给四条 AI 流水线各请求一次 scan。
 - 以上接口都校验库归属和 API 令牌的库范围。
 
 ### 9.4 新增一条流水线

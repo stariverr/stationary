@@ -196,4 +196,4 @@ The `preview` pipeline renders each media's previews ([media_refactor.zh-Hans.md
 - **Source**: VIDEO uses its cover, or a frame of the video; AUDIO uses its cover, or gets no preview; PDF uses its cover, or its first page; IMAGE and LIVE_PHOTO use the image original.
 - **Current previews are not rendered again**: A `media_preview` row is current while its `source_file_id` is the media's current preview source and its `recipe_version` is the current recipe. A change to the cover or originals deletes the media's previews and queues the pipeline; raising the recipe version makes every row stale.
 - **Failures**: A failure on the current source and recipe is stored in `last_error`. Library scans skip it; a change or an explicit requeue retries it.
-- **Regenerating a library**: `POST /api/library/:id/preview-jobs` queues the library; with `force` it first deletes all of the library's previews so every one is rendered again.
+- **Regenerating a library**: `POST /api/internal/library/:id/preview-jobs` queues the library; with `force` it first deletes all of the library's previews so every one is rendered again.

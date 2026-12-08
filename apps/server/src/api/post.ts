@@ -648,7 +648,6 @@ async function checkPostAccess(
             postId,
             {
                 ownerId: user.id,
-                scopedLibraryId: c.get("apiToken")?.library_id,
             },
             { allowRecycled },
         );
@@ -781,7 +780,7 @@ router.post("/create", requireAuth, validate("json", CreatePostSchema), async (c
     }
 
     try {
-        const result = await createPost(body, { ownerId: user.id, scopedLibraryId: c.get("apiToken")?.library_id });
+        const result = await createPost(body, { ownerId: user.id });
         return c.json(success(Code.SUCCESS, { post_id: result.postId }));
     } catch (e) {
         if (!(e instanceof CreatePostError)) throw e;

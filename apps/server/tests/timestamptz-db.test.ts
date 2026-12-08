@@ -2,10 +2,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
 import postRouter from "@/api/post";
-import { ExternalApiToken, Library, Media, MediaType, Post, User } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
+import { Library, Media, MediaType, Post, User } from "@/db/schema";
 import { trashPost } from "@/features/post/lifecycle";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 
 /** Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance. */
 describe.skipIf(process.env.RUN_DB_TESTS !== "1")("timestamptz columns", () => {
@@ -18,13 +18,13 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("timestamptz columns", () => {
         userId = user!.id;
         const [library] = await db.insert(Library).values({ name: "timestamps", description: "", owner_id: userId }).returning();
         libraryId = library!.id;
-        ({ rawToken: token } = await ApiTokenService.generateToken(userId, "timestamps"));
+        token = await sessionToken(userId);
     });
 
     afterAll(async () => {
         await db.delete(Media).where(eq(Media.library_id, libraryId));
         await db.delete(Post).where(eq(Post.library_id, libraryId));
-        await db.delete(ExternalApiToken).where(eq(ExternalApiToken.owner_id, userId));
+        await deleteSessions([userId]);
         await db.delete(Library).where(eq(Library.id, libraryId));
         await db.delete(User).where(eq(User.id, userId));
     });

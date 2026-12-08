@@ -3,13 +3,13 @@ import { eq, inArray } from "drizzle-orm";
 
 import mediaRouter from "@/api/media";
 import postRouter from "@/api/post";
-import { EntityType, ExternalApiToken, JobQueue, Library, Media, MediaType, Note, Post, User } from "@/db/schema";
+import { EntityType, JobQueue, Library, Media, MediaType, Note, Post, User } from "@/db/schema";
 import { buildSearchDocuments } from "@/features/ai/search-document";
 import { NOTE_MAX_LENGTH } from "@/features/note/note-service";
-import { ApiTokenService } from "@/features/auth/api-token";
 import { batchDeleteMedia, trashMedia } from "@/features/media/lifecycle";
 import { batchDeletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 
 /**
  * Notes (docs/content_model.zh-Hans.md, 5.5): plain text on posts and media, behind the same access check as editing
@@ -62,8 +62,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("notes", () => {
         for (const name of ["writer", "stranger"]) {
             const [user] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name }).returning();
             const [library] = await db.insert(Library).values({ name, description: "", owner_id: user!.id }).returning();
-            const { rawToken } = await ApiTokenService.generateToken(user!.id, name);
-            users.push({ id: user!.id, token: rawToken, libraryId: library!.id });
+            users.push({ id: user!.id, token: await sessionToken(user!.id), libraryId: library!.id });
         }
     });
 
@@ -77,7 +76,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("notes", () => {
         await db.delete(Media).where(inArray(Media.library_id, libraryIds));
         await db.delete(Post).where(inArray(Post.library_id, libraryIds));
         await db.delete(Library).where(inArray(Library.id, libraryIds));
-        await db.delete(ExternalApiToken).where(inArray(ExternalApiToken.owner_id, userIds));
+        await deleteSessions(userIds);
         await db.delete(User).where(inArray(User.id, userIds));
     });
 

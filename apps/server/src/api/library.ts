@@ -76,10 +76,6 @@ router.get("/list", requireAuth, validate("query", LibraryListQuerySchema), asyn
     const { keyword } = query;
 
     const where: SQL[] = [eq(Library.owner_id, user.id), eq(Library.delete_status, DeleteStatus.ACTIVE)];
-    const scopedLibraryId = c.get("apiToken")?.library_id;
-    if (scopedLibraryId) {
-        where.push(eq(Library.id, scopedLibraryId));
-    }
     if (keyword) {
         where.push(ilike(Library.name, containsPattern(keyword)));
     }
@@ -109,9 +105,6 @@ router.post("/create", requireAuth, validate("json", LibraryCreateBodySchema), a
     const user = c.get("user");
     if (!user) {
         return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
-    }
-    if (c.get("apiToken")?.library_id) {
-        return c.json(error(Code.FORBIDDEN, "Library-scoped API tokens cannot create libraries"), 403);
     }
 
     const newLib = await db
@@ -148,7 +141,6 @@ router.post("/delete/:id", requireAuth, validate("param", LibraryIdParamSchema),
     try {
         const result = await deleteLibrary(id, {
             ownerId: user.id,
-            scopedLibraryId: c.get("apiToken")?.library_id,
         });
         return c.json(success(Code.SUCCESS, result));
     } catch (cause) {
@@ -168,7 +160,6 @@ router.post("/move-items", requireAuth, validate("json", LibraryMoveItemsBodySch
     try {
         const result = await moveLibraryItems(c.req.valid("json"), {
             ownerId: user.id,
-            scopedLibraryId: c.get("apiToken")?.library_id,
         });
         return c.json(success(Code.SUCCESS, result));
     } catch (cause) {

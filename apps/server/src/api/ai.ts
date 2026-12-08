@@ -42,13 +42,10 @@ export const aiRouter = new Hono<AuthEnv>();
 type AiContext = Context<AuthEnv>;
 type ProviderRow = typeof AiProvider.$inferSelect;
 
-/** Account-level AI resources cannot be reached with a library-scoped API token. */
+/** The signed-in user, or the 401 to answer with. */
 function requireAccountUser(c: AiContext) {
     const user = c.get("user");
     if (!user) return { denied: c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401) };
-    if (c.get("apiToken")?.library_id) {
-        return { denied: c.json(error(Code.FORBIDDEN, "Library-scoped API tokens cannot manage AI providers"), 403) };
-    }
     return { user };
 }
 
@@ -600,7 +597,6 @@ aiRouter.post("/media/process", requireAuth, validate("json", QueueAiSchema), as
     try {
         const result = await queueMediaAi(c.req.valid("json"), {
             ownerId: user.id,
-            scopedLibraryId: c.get("apiToken")?.library_id,
         });
         return c.json(success(Code.SUCCESS, result));
     } catch (cause) {

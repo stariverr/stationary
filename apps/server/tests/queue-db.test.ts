@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { jobsApp } from "@/api/jobs";
-import { ExternalApiToken, JobQueue, Library, Media, MediaOriginal, MediaType, QueuePatrol, SyncStatus, User } from "@/db/schema";
+import { JobQueue, Library, Media, MediaOriginal, MediaType, QueuePatrol, SyncStatus, User } from "@/db/schema";
 import { downloadPipeline } from "@/features/ingest/download-pipeline";
 import { deleteLibrary } from "@/features/library/delete-library";
-import { ApiTokenService } from "@/features/auth/api-token";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 import { markChanged, requeue } from "@/infra/queue/changes";
 import { Aspect, PIPELINE_NAMES, scanQueueName } from "@/infra/queue/pipelines";
 import { DEFAULT_MAX_ATTEMPTS, Priority } from "@/infra/queue/policy";
@@ -1265,16 +1265,11 @@ describe("pausing a library", () => {
         return user!;
     }
 
-    databaseTest("the endpoint reaches only the libraries the caller's token may reach, and the status reports it", async () => {
+    databaseTest("the endpoint reaches only the caller's own libraries, and the status reports it", async () => {
         const owner = await newUser("owner");
         const stranger = await newUser("stranger");
-        const sibling = crypto.randomUUID();
-        await db.insert(Library).values([
-            { id: libraryId, name: "test", description: "", owner_id: owner.id },
-            { id: sibling, name: "sibling", description: "", owner_id: owner.id },
-        ]);
-        const token = async (userId: string, scope?: string) => (await ApiTokenService.generateToken(userId, "test", scope)).rawToken;
-        const [ownerToken, strangerToken, scopedToken] = await Promise.all([token(owner.id), token(stranger.id), token(owner.id, sibling)]);
+        await db.insert(Library).values({ id: libraryId, name: "test", description: "", owner_id: owner.id });
+        const [ownerToken, strangerToken] = await Promise.all([sessionToken(owner.id), sessionToken(stranger.id)]);
         const request = (bearer: string, path: string, init: RequestInit = {}) =>
             jobsApp.request(path, {
                 ...init,
@@ -1289,8 +1284,7 @@ describe("pausing a library", () => {
 
         try {
             expect((await setPaused(strangerToken, true)).status).toBe(404);
-            expect((await setPaused(scopedToken, true)).status).toBe(404);
-            expect((await request(scopedToken, `/pipelines?library_id=${libraryId}`)).status).toBe(404);
+            expect((await request(strangerToken, `/pipelines?library_id=${libraryId}`)).status).toBe(404);
             expect(await isPaused()).toBe(false);
 
             expect((await setPaused(ownerToken, true)).status).toBe(200);
@@ -1301,9 +1295,8 @@ describe("pausing a library", () => {
             expect((await setPaused(ownerToken, false)).status).toBe(200);
             expect(await isPaused()).toBe(false);
         } finally {
-            await db.delete(ExternalApiToken).where(inArray(ExternalApiToken.owner_id, [owner.id, stranger.id]));
+            await deleteSessions([owner.id, stranger.id]);
             await db.delete(User).where(inArray(User.id, [owner.id, stranger.id]));
-            await db.delete(Library).where(eq(Library.id, sibling));
         }
     });
 

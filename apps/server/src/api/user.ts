@@ -21,14 +21,6 @@ router.get("/", (c) => {
     );
 });
 
-// Token management is account-wide, so a library-scoped token may not touch it at all
-router.use("/tokens/*", async (c, next) => {
-    if (c.get("apiToken")?.library_id) {
-        return c.json(error(Code.FORBIDDEN, "Library-scoped API tokens cannot manage API tokens"), 403);
-    }
-    return next();
-});
-
 export const TokenCreateBodySchema = v.strictObject({
     name: v.pipe(v.string(), v.nonEmpty("Name is required")),
     library_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid("Invalid library_id format")))),

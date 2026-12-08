@@ -14,6 +14,7 @@ import tag from "@/api/tag";
 import task from "@/api/task";
 import trash from "@/api/trash";
 import user from "@/api/user";
+import publicApiV1 from "@/api/v1";
 import { env } from "@/global/env";
 import { Code } from "@/lib/code";
 import { error } from "@/lib/response";
@@ -48,16 +49,21 @@ app.use(
 );
 app.onError(handleError);
 
+/** Routes of our own web and app clients: they change together with them and keep no compatibility. */
+const internal = new Hono();
+internal.route("/post", post);
+internal.route("/media", media);
+internal.route("/import", importRouter);
+internal.route("/task", task);
+internal.route("/user", user);
+internal.route("/library", library);
+internal.route("/ai", aiRouter);
+internal.route("/search", search);
+internal.route("/tag", tag);
+internal.route("/trash", trash);
+internal.route("/jobs", jobsApp);
+
 app.route("/api/health", healthApp);
 app.route("/api/auth", authRouter);
-app.route("/api/post", post);
-app.route("/api/media", media);
-app.route("/api/import", importRouter);
-app.route("/api/task", task);
-app.route("/api/user", user);
-app.route("/api/library", library);
-app.route("/api/ai", aiRouter);
-app.route("/api/search", search);
-app.route("/api/tag", tag);
-app.route("/api/trash", trash);
-app.route("/api/jobs", jobsApp);
+app.route("/api/internal", internal);
+app.route("/api/v1", publicApiV1);

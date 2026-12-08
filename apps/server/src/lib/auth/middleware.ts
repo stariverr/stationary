@@ -20,79 +20,56 @@ export type AuthEnv = {
 
 /** Resolves a library the caller owns and its API token may reach; a miss stays a 404 so it never reveals that the library exists. */
 export function ownedLibrary(c: Context<AuthEnv>, userId: string, libraryId: string) {
-    return findOwnedLibrary(libraryId, { ownerId: userId, scopedLibraryId: c.get("apiToken")?.library_id });
+    return findOwnedLibrary(libraryId, {
+        ownerId: userId,
+        scopedLibraryId: c.get("apiToken")?.library_id,
+    });
 }
 
 /**
- * Common helper to resolve authentication from either:
- * 1. Developer API Tokens (Authorization: Bearer st_...)
- * 2. Better-Auth Sessions (via Cookie or Authorization: Bearer <session_token>)
+ * Internal routes (`/api/internal`) take a better-auth session only: the web app's cookie, or the session token the
+ * mobile apps send as `Authorization: Bearer <token>` (better-auth's bearer plugin). API tokens never reach them.
  */
-async function resolveAuth(c: Context<AuthEnv>) {
-    let user: typeof User.$inferSelect | null = null;
-    let authUser: typeof auth.$Infer.Session.user | null = null;
-    let session: typeof auth.$Infer.Session.session | null = null;
-    let apiToken: typeof ExternalApiToken.$inferSelect | null = null;
-
-    const authHeader = c.req.header("Authorization");
-    const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-
-    // 1. Try resolving via Developer API Token first
-    if (bearerToken) {
-        const tokenRecord = await ApiTokenService.verifyToken(bearerToken);
-        if (tokenRecord) {
-            const businessUsers = await db.select().from(User).where(eq(User.id, tokenRecord.owner_id)).limit(1);
-            user = businessUsers[0] || null;
-            apiToken = tokenRecord;
-        }
-    }
-
-    // 2. If not a developer token, retrieve session via better-auth
-    // (better-auth's bearer plugin automatically handles Bearer tokens in addition to Cookies)
-    if (!apiToken) {
-        const sessionResult = await auth.api.getSession({
-            headers: c.req.raw.headers,
-        });
-        if (sessionResult) {
-            user = await ensureBusinessUser(sessionResult.user);
-            authUser = sessionResult.user;
-            session = sessionResult.session;
-        }
-    }
-
-    return { user, authUser, session, apiToken };
-}
-
-export const authMiddleware = async (c: Context<AuthEnv>, next: Next) => {
-    const authData = await resolveAuth(c);
-    c.set("user", authData.user);
-    c.set("authUser", authData.authUser);
-    c.set("session", authData.session);
-    c.set("apiToken", authData.apiToken);
-    return next();
-};
-
 export const requireAuth = async (c: Context<AuthEnv>, next: Next) => {
     const authHeader = c.req.header("Authorization");
     if (authHeader && !authHeader.startsWith("Bearer ")) {
         return c.json(error(Code.UNAUTHORIZED, "Invalid authorization format"), 401);
     }
 
-    const { user, authUser, session, apiToken } = await resolveAuth(c);
-
-    // If neither session nor apiToken was resolved
-    if (!session && !apiToken) {
+    const sessionResult = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!sessionResult) {
         return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
     }
 
-    // An API token whose owner no longer exists
+    const user = await ensureBusinessUser(sessionResult.user);
     if (!user) {
         return c.json(error(Code.UNAUTHORIZED, "User profile not found"), 401);
     }
 
     c.set("user", user);
-    c.set("authUser", authUser);
-    c.set("session", session);
+    c.set("authUser", sessionResult.user);
+    c.set("session", sessionResult.session);
+    c.set("apiToken", null);
+    return next();
+};
+
+/** The public API (`/api/v1`) is reached with an API token only, so a browser session can never call it. */
+export const requireApiToken = async (c: Context<AuthEnv>, next: Next) => {
+    const authHeader = c.req.header("Authorization");
+    const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
+    const apiToken = bearerToken ? await ApiTokenService.verifyToken(bearerToken) : null;
+    if (!apiToken) {
+        return c.json(error(Code.UNAUTHORIZED, "A valid API token is required"), 401);
+    }
+
+    const [user] = await db.select().from(User).where(eq(User.id, apiToken.owner_id)).limit(1);
+    if (!user) {
+        return c.json(error(Code.UNAUTHORIZED, "User profile not found"), 401);
+    }
+
+    c.set("user", user);
+    c.set("authUser", null);
+    c.set("session", null);
     c.set("apiToken", apiToken);
     return next();
 };

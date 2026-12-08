@@ -57,7 +57,7 @@ const RetryFailedBodySchema = v.strictObject({
     subject_ids: v.optional(v.pipe(v.array(v.pipe(v.string(), v.uuid("Invalid subject ID format"))), v.minLength(1))),
 });
 
-// GET /api/jobs/pipelines?library_id - Whether the library is paused and, per pipeline, its queued, running, retrying and failed subjects
+// GET /api/internal/jobs/pipelines?library_id - Whether the library is paused and, per pipeline, its queued, running, retrying and failed subjects
 jobsApp.get("/pipelines", requireAuth, validate("query", LibraryQuerySchema), async (c) => {
     const user = c.get("user");
     if (!user) return c.json(error(Code.UNAUTHORIZED, "Unauthorized"), 401);
@@ -74,7 +74,7 @@ jobsApp.get("/pipelines", requireAuth, validate("query", LibraryQuerySchema), as
     return c.json(success(Code.SUCCESS, { paused: library.jobs_paused, pipelines }));
 });
 
-// PUT /api/jobs/pipelines/:library_id/paused - Put the library's background work on hold, or let it go on
+// PUT /api/internal/jobs/pipelines/:library_id/paused - Put the library's background work on hold, or let it go on
 jobsApp.put(
     "/pipelines/:library_id/paused",
     requireAuth,
@@ -93,7 +93,7 @@ jobsApp.put(
     },
 );
 
-// GET /api/jobs/pipelines/:library_id/:pipeline/failures - Subjects whose failure still applies, grouped by kind
+// GET /api/internal/jobs/pipelines/:library_id/:pipeline/failures - Subjects whose failure still applies, grouped by kind
 jobsApp.get(
     "/pipelines/:library_id/:pipeline/failures",
     requireAuth,
@@ -133,7 +133,7 @@ jobsApp.get(
     },
 );
 
-// POST /api/jobs/pipelines/:library_id/:pipeline/retry-failed - Queue current failures again: all, one group, or chosen subjects
+// POST /api/internal/jobs/pipelines/:library_id/:pipeline/retry-failed - Queue current failures again: all, one group, or chosen subjects
 jobsApp.post(
     "/pipelines/:library_id/:pipeline/retry-failed",
     requireAuth,

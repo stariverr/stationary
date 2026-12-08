@@ -107,7 +107,7 @@ describe("API boundary validation", () => {
     test("secondary UUID path params reject not-a-uuid with 400", async () => {
         mockAuthenticatedUser();
 
-        const response = await app.request(`/api/post/${VALID_UUID}/media/not-a-uuid/remove`, { method: "POST" });
+        const response = await app.request(`/api/internal/post/${VALID_UUID}/media/not-a-uuid/remove`, { method: "POST" });
         expect(response.status).toBe(400);
         expect(await response.json()).toMatchObject({ success: false, code: Code.INVALID_PARAMETER });
     });
@@ -146,12 +146,12 @@ describe("API boundary validation", () => {
         );
 
         const cases: Array<[string, string, unknown?]> = [
-            ["POST", "/api/task/retry-sync", { post_ids: [VALID_UUID] }],
-            ["POST", `/api/library/delete/${VALID_UUID}`],
-            ["POST", "/api/library/move-items", { post_ids: [VALID_UUID], media_ids: [], target_library_id: VALID_UUID }],
-            ["POST", `/api/tag/delete/${VALID_UUID}`],
-            ["GET", `/api/search?library_id=${VALID_UUID}&keyword=hello`],
-            ["POST", `/api/post/update-info/${VALID_UUID}`, { title: "updated" }],
+            ["POST", "/api/internal/task/retry-sync", { post_ids: [VALID_UUID] }],
+            ["POST", `/api/internal/library/delete/${VALID_UUID}`],
+            ["POST", "/api/internal/library/move-items", { post_ids: [VALID_UUID], media_ids: [], target_library_id: VALID_UUID }],
+            ["POST", `/api/internal/tag/delete/${VALID_UUID}`],
+            ["GET", `/api/internal/search?library_id=${VALID_UUID}&keyword=hello`],
+            ["POST", `/api/internal/post/update-info/${VALID_UUID}`, { title: "updated" }],
         ];
 
         for (const [method, path, body] of cases) {

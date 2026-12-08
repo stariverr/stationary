@@ -9,7 +9,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     const forwardedHeaders = import.meta.server ? useForwardedHeaders() : {};
 
     const api = $fetch.create({
-        baseURL: apiBaseUrl.replace(/\/+$/, ""),
+        // Our own routes; auth (`/auth`) and the public API (`/v1`) sit beside them under the same base.
+        baseURL: `${apiBaseUrl.replace(/\/+$/, "")}/internal`,
         credentials: "include",
         onRequest({ options }) {
             for (const [name, value] of Object.entries(forwardedHeaders)) {

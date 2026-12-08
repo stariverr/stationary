@@ -5,6 +5,8 @@ public final class APIClient: Sendable {
     public static let shared = APIClient()
     
     public let baseURL: URL = URL(string: "http://localhost:9400/api")!
+    /// Our own routes; auth stays at `baseURL/auth`.
+    private var internalURL: URL { baseURL.appendingPathComponent("internal") }
     public var sessionToken: String? = nil
     
     private init() {}
@@ -109,13 +111,13 @@ public final class APIClient: Sendable {
     }
     
     public func fetchCurrentUser() async throws -> User {
-        let url = baseURL.appendingPathComponent("user")
+        let url = internalURL.appendingPathComponent("user")
         return try await Fetch(url: url)
     }
     
     // MARK: - Library Endpoints
     public func fetchLibraries(page: Int = 1, count: Int = 50) async throws -> LibraryListResponse {
-        var components = URLComponents(url: baseURL.appendingPathComponent("library/list"), resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: internalURL.appendingPathComponent("library/list"), resolvingAgainstBaseURL: false)
         components?.queryItems = [
             URLQueryItem(name: "page", value: "\(page)"),
             URLQueryItem(name: "count", value: "\(count)")
@@ -125,7 +127,7 @@ public final class APIClient: Sendable {
     }
     
     public func createLibrary(name: String, description: String?) async throws -> LibraryItem {
-        let url = baseURL.appendingPathComponent("library/create")
+        let url = internalURL.appendingPathComponent("library/create")
         var body: [String: String] = ["name": name]
         if let desc = description { body["description"] = desc }
         let jsonData = try JSONEncoder().encode(body)
@@ -145,7 +147,7 @@ public final class APIClient: Sendable {
         mediaType: MediaType? = nil,
         tagIds: [String] = []
     ) async throws -> PaginatedData<PostListItem> {
-        var components = URLComponents(url: baseURL.appendingPathComponent("post/list"), resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: internalURL.appendingPathComponent("post/list"), resolvingAgainstBaseURL: false)
         var queryItems = [
             URLQueryItem(name: "library_id", value: libraryId),
             URLQueryItem(name: "page", value: "\(page)"),
@@ -175,12 +177,12 @@ public final class APIClient: Sendable {
     }
     
     public func fetchPostDetail(id: String) async throws -> PostDetailResponse {
-        let url = baseURL.appendingPathComponent("post").appendingPathComponent("detail").appendingPathComponent(id)
+        let url = internalURL.appendingPathComponent("post").appendingPathComponent("detail").appendingPathComponent(id)
         return try await Fetch(url: url)
     }
     
     public func fetchPostMedia(postId: String, page: Int = 1, limit: Int = 50) async throws -> [MediaItem] {
-        var components = URLComponents(url: baseURL.appendingPathComponent("post").appendingPathComponent(postId).appendingPathComponent("media"), resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: internalURL.appendingPathComponent("post").appendingPathComponent(postId).appendingPathComponent("media"), resolvingAgainstBaseURL: false)
         components?.queryItems = [
             URLQueryItem(name: "page", value: "\(page)"),
             URLQueryItem(name: "limit", value: "\(limit)")
@@ -191,7 +193,7 @@ public final class APIClient: Sendable {
     }
     
     public func fetchAuthors(libraryId: String = "", keyword: String? = nil) async throws -> [Author] {
-        var components = URLComponents(url: baseURL.appendingPathComponent("post").appendingPathComponent("authors"), resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: internalURL.appendingPathComponent("post").appendingPathComponent("authors"), resolvingAgainstBaseURL: false)
         var queryItems: [URLQueryItem] = []
         if !libraryId.isEmpty {
             queryItems.append(URLQueryItem(name: "library_id", value: libraryId))
@@ -206,7 +208,7 @@ public final class APIClient: Sendable {
     }
     
     public func fetchTags(libraryId: String) async throws -> [Tag] {
-        var components = URLComponents(url: baseURL.appendingPathComponent("tag").appendingPathComponent("list"), resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: internalURL.appendingPathComponent("tag").appendingPathComponent("list"), resolvingAgainstBaseURL: false)
         components?.queryItems = [URLQueryItem(name: "library_id", value: libraryId)]
         guard let url = components?.url else { throw APIError.invalidURL }
         let resp: APIResponse<[Tag]> = try await Fetch(url: url)
@@ -214,7 +216,7 @@ public final class APIClient: Sendable {
     }
     
     public func updatePost(id: String, title: String?, originalUrl: String?, authorName: String?) async throws -> PostDetailResponse {
-        let url = baseURL.appendingPathComponent("post").appendingPathComponent(id).appendingPathComponent("update")
+        let url = internalURL.appendingPathComponent("post").appendingPathComponent(id).appendingPathComponent("update")
         var body: [String: String] = [:]
         if let title = title { body["title"] = title }
         if let url = originalUrl { body["original_url"] = url }
@@ -224,14 +226,14 @@ public final class APIClient: Sendable {
     }
     
     public func updatePostTags(id: String, tags: [String]) async throws -> PostDetailResponse {
-        let url = baseURL.appendingPathComponent("post").appendingPathComponent(id).appendingPathComponent("tag").appendingPathComponent("replace")
+        let url = internalURL.appendingPathComponent("post").appendingPathComponent(id).appendingPathComponent("tag").appendingPathComponent("replace")
         let body = ["tags": tags]
         let jsonData = try JSONEncoder().encode(body)
         return try await Post(url: url, bodyData: jsonData)
     }
     
     public func trashPost(id: String) async throws {
-        let url = baseURL.appendingPathComponent("post").appendingPathComponent("trash").appendingPathComponent(id)
+        let url = internalURL.appendingPathComponent("post").appendingPathComponent("trash").appendingPathComponent(id)
         let _: APIResponse<String> = try await Post(url: url, bodyData: nil)
     }
     

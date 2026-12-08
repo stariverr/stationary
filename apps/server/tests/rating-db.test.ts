@@ -3,11 +3,11 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import mediaRouter from "@/api/media";
 import postRouter from "@/api/post";
-import { EntityType, ExternalApiToken, JobQueue, Library, Media, MediaType, Post, Rating, User } from "@/db/schema";
-import { ApiTokenService } from "@/features/auth/api-token";
+import { EntityType, JobQueue, Library, Media, MediaType, Post, Rating, User } from "@/db/schema";
 import { batchDeleteMedia, trashMedia } from "@/features/media/lifecycle";
 import { batchDeletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { db } from "@/global/db";
+import { deleteSessions, sessionToken } from "./session";
 
 /**
  * Ratings (docs/content_model.zh-Hans.md, 5.4): each user's own 1–5 stars on a post or media item, behind the same
@@ -60,8 +60,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("ratings", () => {
         for (const name of ["rater", "stranger"]) {
             const [user] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name }).returning();
             const [library] = await db.insert(Library).values({ name, description: "", owner_id: user!.id }).returning();
-            const { rawToken } = await ApiTokenService.generateToken(user!.id, name);
-            users.push({ id: user!.id, token: rawToken, libraryId: library!.id });
+            users.push({ id: user!.id, token: await sessionToken(user!.id), libraryId: library!.id });
         }
     });
 
@@ -73,7 +72,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("ratings", () => {
         await db.delete(Media).where(inArray(Media.library_id, libraryIds));
         await db.delete(Post).where(inArray(Post.library_id, libraryIds));
         await db.delete(Library).where(inArray(Library.id, libraryIds));
-        await db.delete(ExternalApiToken).where(inArray(ExternalApiToken.owner_id, userIds));
+        await deleteSessions(userIds);
         await db.delete(User).where(inArray(User.id, userIds));
     });
 

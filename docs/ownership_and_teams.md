@@ -26,7 +26,7 @@ Consequences:
 
 - Anyone allowed to process media in a library (for example an `EDITOR` collaborator) uses the owner's provider and the owner pays. This is intended: the owner decided to enable AI for the library.
 - Only the owner can add, edit or delete providers and models, or change a library's bindings.
-- Account-level routes reject library-scoped API tokens.
+- API tokens reach only the public API (`/api/v1`); account-level routes take a session.
 
 ## 3. Credentials
 

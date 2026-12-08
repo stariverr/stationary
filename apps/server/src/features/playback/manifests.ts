@@ -48,7 +48,7 @@ function signatureQuery(mediaId: string, querySuffix?: string) {
 
 /** Segment URLs live on our server: they never expire mid-playback and need no cookie (8.5). */
 const packagedUrl = (mediaId: string, streamId: string, name: string, query: string) =>
-    `/api/media/${mediaId}/packaged/${streamId}/${name}?${query}`;
+    `/api/internal/media/${mediaId}/packaged/${streamId}/${name}?${query}`;
 
 async function dashSegments(mediaId: string, source: ManifestStream, query: string): Promise<DashSegments> {
     if (source.source.kind === "sidx") {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
-import { CreateTaskSchema, MAX_TASK_POSTS } from "@/features/ingest/schema";
+import { SyncPostsSchema, MAX_SYNC_POSTS } from "@/features/ingest/schema";
 
 const post = (index: number) => ({
     title: `Post ${index}`,
@@ -17,15 +17,15 @@ const task = (count: number) => ({
     posts: Array.from({ length: count }, (_, index) => post(index)),
 });
 
-describe("POST /task/create post limit", () => {
+describe("POST /api/v1/post/sync post limit", () => {
     test("accepts a batch at the limit", () => {
-        expect(v.safeParse(CreateTaskSchema, task(MAX_TASK_POSTS)).success).toBe(true);
+        expect(v.safeParse(SyncPostsSchema, task(MAX_SYNC_POSTS)).success).toBe(true);
     });
 
     test("rejects a batch over the limit", () => {
-        const result = v.safeParse(CreateTaskSchema, task(MAX_TASK_POSTS + 1));
+        const result = v.safeParse(SyncPostsSchema, task(MAX_SYNC_POSTS + 1));
 
         expect(result.success).toBe(false);
-        expect(result.issues?.[0]?.message).toBe(`A task carries at most ${MAX_TASK_POSTS} posts`);
+        expect(result.issues?.[0]?.message).toBe(`A sync request carries at most ${MAX_SYNC_POSTS} posts`);
     });
 });
