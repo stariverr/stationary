@@ -218,7 +218,7 @@ kind          VIDEO | AUDIO | IMAGE | PDF，必填，和 OriginalKind 一致
 | 删除       | `POST originals/:originalId/delete`、`POST captions/:captionId/delete`、`POST cover/delete`                                                              |
 | 改类型     | `POST type`，`{ type, delete_original_ids }`；新类型不能有字幕或封面时，一并删掉                                                                         |
 | 重试       | `POST originals/:originalId/retry`、`POST captions/:captionId/retry`、`POST cover/retry`；`NETWORK`、`INTERNAL`、`SOURCE_UNAVAILABLE` 以外的失败返回 400 |
-| 移到回收站 | `POST /api/internal/media/trash/:id`                                                                                                                              |
+| 移到回收站 | `POST /api/internal/media/trash/:id`                                                                                                                     |
 
 详情 DTO 里，原件的 `kind` 在下载完成前是声明的类型；导入封面的状态在 `cover_source` 里；`post_url` 是帖子在平台上的页面，来源 `SOURCE_UNAVAILABLE` 时编辑器链接到它。
 
