@@ -26,3 +26,7 @@ const defaults: Record<string, string> = {
 for (const [key, value] of Object.entries(defaults)) {
     process.env[key] ??= value;
 }
+
+// Bun has already loaded apps/server/.env, which may configure Google: unset it so Google stays unconfigured.
+delete process.env.GOOGLE_CLIENT_ID;
+delete process.env.GOOGLE_CLIENT_SECRET;
