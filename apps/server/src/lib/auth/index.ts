@@ -9,6 +9,7 @@ import { kv } from "@/global/kv";
 import { Resend } from "resend";
 import { clientIpOptions } from "./client-ip";
 import { enforceOtpRateLimits } from "./otp-rate-limit";
+import { emailDeliveryPlugin, markEmailSendFailed } from "./email-delivery";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
@@ -118,6 +119,7 @@ export const auth: ReturnType<typeof betterAuth<BetterAuthOptions>> = betterAuth
                     subject = "Stationary - Email Verification Code";
                 }
 
+                // Better Auth swallows what this callback throws, so a failure is recorded for emailDeliveryPlugin to report.
                 try {
                     const { data, error } = await resend.emails.send({
                         from: `Stationary <${env.RESEND_EMAIL_SENDER}>`,
@@ -126,13 +128,14 @@ export const auth: ReturnType<typeof betterAuth<BetterAuthOptions>> = betterAuth
                         html: html,
                     });
                     if (error) {
-                        console.error(`[Resend] Failed to send OTP to ${email}:`, error);
-                        throw new Error(`Failed to send verification email: ${error.message}`);
+                        console.error(`[Resend] Failed to send OTP (${type}) to ${email}:`, error);
+                        await markEmailSendFailed();
+                        return;
                     }
                     console.log(`[Resend] Successfully sent OTP (${type}) to ${email}, id: ${data?.id}`);
                 } catch (error) {
-                    console.error(`[Resend] Error in sendVerificationOTP callback for ${email}:`, error);
-                    throw error;
+                    console.error(`[Resend] Failed to send OTP (${type}) to ${email}:`, error);
+                    await markEmailSendFailed();
                 }
             },
         }),
@@ -146,6 +149,7 @@ export const auth: ReturnType<typeof betterAuth<BetterAuthOptions>> = betterAuth
               ]
             : []),
         emailRateLimitPlugin(),
+        emailDeliveryPlugin(),
     ],
     trustedOrigins: env.TRUSTED_ORIGINS,
     socialProviders,
