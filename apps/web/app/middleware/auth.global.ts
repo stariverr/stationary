@@ -1,5 +1,5 @@
 import type { AuthSession } from "@/plugins/auth";
-import { authRedirectTarget } from "@/utils/auth-redirect";
+import { authRedirectTarget, navigateToAuthRedirect } from "@/utils/auth-redirect";
 
 const publicRoutes = ["/login", "/register", "/verify-email", "/forgot-password", "/terms", "/privacy"];
 const authOnlyRoutes = ["/login", "/register", "/verify-email", "/forgot-password"];
@@ -43,7 +43,7 @@ export const runAuthMiddleware = async (
         const cachedSession = $auth.$store?.atoms?.session?.get() as CachedSessionAtom | undefined;
         if (cachedSession?.data?.user) {
             if (authOnlyRoutes.includes(to.path)) {
-                return navigateTo(authRedirectTarget(to.query.redirect));
+                return navigateToAuthRedirect(authRedirectTarget(to.query.redirect));
             }
             return;
         }
@@ -83,7 +83,7 @@ export const runAuthMiddleware = async (
     }
 
     if (authOnlyRoutes.includes(to.path)) {
-        return nuxtApp.runWithContext(() => navigateTo(authRedirectTarget(to.query.redirect)));
+        return nuxtApp.runWithContext(() => navigateToAuthRedirect(authRedirectTarget(to.query.redirect)));
     }
 };
 

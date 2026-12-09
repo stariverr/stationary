@@ -27,7 +27,7 @@ watch(
 );
 
 // Inputs
-const email = ref("");
+const email = ref(typeof route.query.email === "string" ? route.query.email : "");
 const password = ref("");
 const showPassword = ref(false);
 const loading = ref(false);
@@ -148,7 +148,13 @@ const handleSignIn = async () => {
                         t(translationKey) === translationKey ? resendError.message || t("auth.toast_unexpected_error") : t(translationKey);
                     toast.error(msg);
                 }
-                navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`);
+                navigateTo({
+                    path: "/verify-email",
+                    query: {
+                        email: email.value,
+                        ...(typeof route.query.redirect === "string" ? { redirect: route.query.redirect } : {}),
+                    },
+                });
             } else {
                 const translationKey = `auth.err_${error.code?.toLowerCase()}`;
                 const message =
@@ -158,7 +164,7 @@ const handleSignIn = async () => {
             }
         } else {
             toast.success(t("auth.toast_welcome_back"));
-            navigateTo(redirectTarget.value);
+            navigateToAuthRedirect(redirectTarget.value);
         }
     } catch (err: any) {
         toast.error(err.message || t("auth.toast_unexpected_error"));
@@ -205,7 +211,13 @@ const handleSignUp = async () => {
             turnstileRef.value?.reset();
         } else {
             toast.success(t("auth.toast_registration_success"));
-            navigateTo(`/verify-email?email=${encodeURIComponent(email.value)}`);
+            navigateTo({
+                path: "/verify-email",
+                query: {
+                    email: email.value,
+                    ...(typeof route.query.redirect === "string" ? { redirect: route.query.redirect } : {}),
+                },
+            });
         }
     } catch (err: any) {
         toast.error(err.message || t("auth.toast_unexpected_error"));
@@ -374,7 +386,7 @@ const handleSubmit = async () => {
                             </div>
                             <NuxtLink
                                 v-if="currentMode === 'login'"
-                                to="/forgot-password"
+                                :to="{ path: '/forgot-password', query: route.query }"
                                 class="text-xs font-bold text-foreground underline-offset-2 hover:underline col-start-2 row-start-1 justify-self-end"
                             >
                                 {{ $t("auth.forgot_password") }}

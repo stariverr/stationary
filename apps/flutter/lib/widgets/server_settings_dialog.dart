@@ -73,11 +73,12 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
     });
 
     try {
-      final duration = await _apiService.testConnection(rawUrl);
+      final resolved = await _apiService.resolveServerUrl(rawUrl);
       if (!mounted) return;
       setState(() {
+        _urlController.text = resolved.url;
         _testResultSuccess =
-            'Connected successfully (${duration.inMilliseconds}ms)';
+            'Connected to ${resolved.url} (${resolved.latency.inMilliseconds}ms)';
         _testResultError = null;
       });
     } catch (e) {
@@ -104,7 +105,24 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
       return;
     }
 
-    final normalized = ApiService.normalizeUrl(rawUrl);
+    setState(() {
+      _isSaving = true;
+      _testResultSuccess = null;
+      _testResultError = null;
+    });
+    // Saving an unreachable address is allowed (the server may be offline
+    // for now); it then keeps the scheme normalizeUrl picks.
+    String normalized;
+    try {
+      normalized = (await _apiService.resolveServerUrl(rawUrl)).url;
+    } catch (_) {
+      normalized = ApiService.normalizeUrl(rawUrl);
+    }
+    if (!mounted) return;
+    setState(() {
+      _urlController.text = normalized;
+      _isSaving = false;
+    });
     final isDifferent = normalized != _apiService.baseUrl;
 
     if (widget.isLoggedIn && isDifferent) {
@@ -227,7 +245,7 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
                 keyboardType: TextInputType.url,
                 autocorrect: false,
                 decoration: InputDecoration(
-                  hintText: 'http://192.168.1.100:9400',
+                  hintText: 'https://stationary.example.com',
                   prefixIcon: Icon(
                     LucideIcons.globe,
                     size: 16,

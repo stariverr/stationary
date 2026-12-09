@@ -66,9 +66,11 @@ describe("mobileConfirmPage", () => {
     });
 
     test("links every configured provider to a fresh sign-in for the same challenge", async () => {
-        const page = String(await mobileConfirmPage("a@example.com", challenge, ["github", "google"]));
+        const page = String(await mobileConfirmPage("a@example.com", challenge, ["github", "google"], "Kazuha"));
 
         expect(page).toContain("Use another account");
+        expect(page).toContain("<!--email_off-->a@example.com<!--/email_off-->");
+        expect(page).toContain("Kazuha");
         for (const [provider, name] of [
             ["github", "GitHub"],
             ["google", "Google"],

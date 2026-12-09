@@ -56,7 +56,7 @@ const handleVerifyEmail = async () => {
             toast.error(error.message || t("auth.toast_unexpected_error"));
         } else {
             toast.success(t("auth.toast_verify_success"));
-            navigateTo("/");
+            navigateToAuthRedirect(authRedirectTarget(route.query.redirect));
         }
     } catch (err: any) {
         toast.error(err.message || t("auth.toast_unexpected_error"));
@@ -162,7 +162,11 @@ const handleResendOTP = async () => {
                         </button>
 
                         <NuxtLink
-                            to="/register"
+                            :to="
+                                typeof route.query.redirect === 'string'
+                                    ? { path: '/register', query: { redirect: route.query.redirect } }
+                                    : '/register'
+                            "
                             class="text-xs text-muted-foreground hover:text-foreground hover:underline flex items-center gap-1 mt-2"
                         >
                             <ArrowLeft class="w-3.5 h-3.5" />

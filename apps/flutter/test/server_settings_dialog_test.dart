@@ -168,7 +168,7 @@ void main() {
   );
 
   testWidgets(
-    'LoginPage supports Sign In / Sign Up / Forgot Password / Server & Language',
+    'LoginPage renders focused Sign In, Social, Server & Language controls',
     (tester) async {
       tester.view.physicalSize = const Size(900, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -185,6 +185,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Primary actions without dead inline password forms
+      expect(find.text('Stationary'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Continue with GitHub'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Sign Up'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+
       // Server indicator opens ServerSettingsDialog
       expect(find.byIcon(LucideIcons.server), findsOneWidget);
       await tester.tap(find.byType(ActionChip).last);
@@ -193,37 +201,13 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      // Switch to Sign Up via SegmentedButton
-      await tester.tap(find.text('Sign Up').first);
-      await tester.pumpAndSettle();
-      expect(find.text('Create Account'), findsOneWidget);
-      expect(find.text('Name'), findsOneWidget);
-
-      // Enter password to verify strength meter renders
-      final textFields = find.byType(TextField);
-      expect(textFields, findsNWidgets(3));
-      await tester.enterText(textFields.at(2), 'Str0ng!Pass123');
-      await tester.pump();
-      expect(find.text('Strong'), findsOneWidget);
-
-      // Switch back to Sign In and test Forgot Password view
-      await tester.tap(find.text('Sign In').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Forgot password?'));
-      await tester.pumpAndSettle();
-      expect(find.text('Reset Password'), findsOneWidget);
-      expect(find.text('Send Reset Code'), findsOneWidget);
-
-      await tester.tap(find.text('Back to Sign In'));
-      await tester.pumpAndSettle();
-      expect(find.text('Welcome Back'), findsOneWidget);
-
       // Language pill cycles EN -> 中文 -> Auto
       expect(find.text('EN'), findsOneWidget);
       await tester.tap(find.byType(ActionChip).first);
       await tester.pumpAndSettle();
       expect(find.text('中文'), findsOneWidget);
-      expect(find.text('欢迎回来'), findsOneWidget);
+      expect(find.text('登录'), findsOneWidget);
+      expect(find.text('注册'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
     },

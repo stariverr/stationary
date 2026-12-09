@@ -78,7 +78,7 @@ authRouter.get("/mobile-callback", async (c) => {
     }
     c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
     c.header("Cache-Control", "no-store");
-    return c.html(mobileConfirmPage(session.user.email, challenge.output, configuredSocialProviders));
+    return c.html(mobileConfirmPage(session.user.email, challenge.output, configuredSocialProviders, session.user.name));
 });
 
 authRouter.post("/mobile-callback", csrf(), validate("form", v.object({ code_challenge: CodeChallengeSchema })), async (c) => {

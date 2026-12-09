@@ -8,6 +8,7 @@ definePageMeta({
 });
 
 const config = useRuntimeConfig();
+const route = useRoute();
 const { t } = useI18n();
 useHead({ title: () => t("auth.reset_password_title") });
 const { $auth } = useNuxtApp();
@@ -153,7 +154,11 @@ const handleResetPassword = async () => {
             turnstileResetRef.value?.reset();
         } else {
             toast.success(t("auth.toast_reset_success"));
-            navigateTo("/login");
+            navigateTo(
+                typeof route.query.redirect === "string"
+                    ? { path: "/login", query: { redirect: route.query.redirect } }
+                    : "/login",
+            );
         }
     } catch (err: any) {
         toast.error(err.message || t("auth.toast_unexpected_error"));
@@ -223,7 +228,11 @@ const handleResetPassword = async () => {
                     </form>
 
                     <NuxtLink
-                        to="/login"
+                        :to="
+                            typeof route.query.redirect === 'string'
+                                ? { path: '/login', query: { redirect: route.query.redirect } }
+                                : '/login'
+                        "
                         class="w-full text-center text-xs text-muted-foreground hover:text-foreground hover:underline mt-6 flex items-center justify-center gap-1"
                     >
                         <ArrowLeft class="w-3.5 h-3.5" />

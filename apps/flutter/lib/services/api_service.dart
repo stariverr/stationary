@@ -46,11 +46,45 @@ class ApiService {
   bool get isCustomBaseUrl =>
       _customBaseUrl != null && _customBaseUrl!.isNotEmpty;
 
+  static bool _hasScheme(String url) =>
+      url.startsWith('http://') || url.startsWith('https://');
+
+  /// True for addresses that only resolve inside a local network, where
+  /// self-hosted servers usually run without TLS: loopback, private and
+  /// link-local IPs, single-label host names and local-only domains.
+  static bool isLocalHost(String host) {
+    final h = host.toLowerCase();
+    if (h == 'localhost' || !h.contains('.') && !h.contains(':')) return true;
+    if (h.endsWith('.localhost') ||
+        h.endsWith('.local') ||
+        h.endsWith('.lan') ||
+        h.endsWith('.home.arpa')) {
+      return true;
+    }
+    if (h.contains(':')) {
+      return h == '::1' ||
+          h.startsWith('fe80:') ||
+          h.startsWith('fc') ||
+          h.startsWith('fd');
+    }
+    final octets = h.split('.').map(int.tryParse).toList();
+    if (octets.length != 4 || octets.contains(null)) return false;
+    final a = octets[0]!, b = octets[1]!;
+    return a == 10 ||
+        a == 127 ||
+        (a == 172 && b >= 16 && b <= 31) ||
+        (a == 192 && b == 168) ||
+        (a == 169 && b == 254);
+  }
+
+  /// Trims the address and adds a scheme when it has none: `http://` for a
+  /// local-network host, `https://` for everything else.
   static String normalizeUrl(String input) {
     var trimmed = input.trim();
     if (trimmed.isEmpty) return '';
-    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-      trimmed = 'http://$trimmed';
+    if (!_hasScheme(trimmed)) {
+      final host = Uri.tryParse('http://$trimmed')?.host ?? '';
+      trimmed = '${isLocalHost(host) ? 'http' : 'https'}://$trimmed';
     }
     while (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
@@ -96,32 +130,47 @@ class ApiService {
     await setBaseUrl(null);
   }
 
-  Future<Duration> testConnection([String? targetUrl]) async {
-    final urlToTest = (targetUrl != null && targetUrl.trim().isNotEmpty)
-        ? normalizeUrl(targetUrl)
-        : baseUrl;
-
-    final uri = Uri.parse(urlToTest);
-    final stopwatch = Stopwatch()..start();
+  /// Resolves what the user typed to a reachable server address. An address
+  /// with a scheme is checked as given. Without one, the scheme
+  /// [normalizeUrl] picks is tried first and the other one only when the
+  /// server cannot be reached that way (a connection, TLS or timeout error).
+  Future<({String url, Duration latency})> resolveServerUrl(
+    String input,
+  ) async {
+    final first = normalizeUrl(input);
     try {
-      final response = await _client
-          .get(uri)
+      return (url: first, latency: await _probe(first));
+    } on _UnreachableServer catch (e) {
+      if (_hasScheme(input.trim())) throw Exception(e.message);
+      final second = first.startsWith('https://')
+          ? 'http://${first.substring(8)}'
+          : 'https://${first.substring(7)}';
+      try {
+        return (url: second, latency: await _probe(second));
+      } on _UnreachableServer {
+        throw Exception(e.message);
+      }
+    }
+  }
+
+  Future<Duration> _probe(String url) async {
+    final stopwatch = Stopwatch()..start();
+    final http.Response response;
+    try {
+      response = await _client
+          .get(Uri.parse(url))
           .timeout(const Duration(seconds: 5));
-      stopwatch.stop();
-      if (response.statusCode < 500) {
-        return stopwatch.elapsed;
-      } else {
-        throw Exception('Server returned error status: ${response.statusCode}');
-      }
+    } on TimeoutException {
+      throw const _UnreachableServer('Connection timed out after 5 seconds');
     } catch (e) {
-      stopwatch.stop();
-      if (e is TimeoutException) {
-        throw Exception('Connection timed out after 5 seconds');
-      }
-      throw Exception(
+      throw _UnreachableServer(
         'Cannot connect to server: ${e.toString().replaceAll('Exception: ', '')}',
       );
     }
+    if (response.statusCode >= 500) {
+      throw Exception('Server returned error status: ${response.statusCode}');
+    }
+    return stopwatch.elapsed;
   }
 
   bool get isAuthenticated => _token != null;
@@ -170,21 +219,43 @@ class ApiService {
 
   // --- Auth API (/api/auth/*) ---
 
-  /// Starts a social sign-in with PKCE (RFC 7636): keeps a fresh code verifier
-  /// in memory and returns the sign-in URL carrying its S256 challenge.
-  Uri socialLoginUrl(String provider, {bool switchAccount = false}) {
+  String _beginPkceChallenge() {
     final random = Random.secure();
     final verifier = _base64UrlNoPadding(
       List<int>.generate(32, (_) => random.nextInt(256)),
     );
     _pendingCodeVerifier = verifier;
-    final challenge = _base64UrlNoPadding(
-      sha256.convert(ascii.encode(verifier)).bytes,
-    );
+    return _base64UrlNoPadding(sha256.convert(ascii.encode(verifier)).bytes);
+  }
+
+  /// Starts a social sign-in with PKCE (RFC 7636): keeps a fresh code verifier
+  /// in memory and returns the sign-in URL carrying its S256 challenge.
+  Uri socialLoginUrl(String provider, {bool switchAccount = false}) {
+    final challenge = _beginPkceChallenge();
     return Uri.parse('$baseUrl/api/auth/login/social/$provider').replace(
       queryParameters: {
         'code_challenge': challenge,
         if (switchAccount) 'switch_account': '1',
+      },
+    );
+  }
+
+  /// Starts a Web login/registration flow (with Turnstile captcha and email OTP)
+  /// backed by the same PKCE one-time code handoff.
+  Uri webLoginUrl({
+    String? email,
+    bool register = false,
+  }) {
+    final challenge = _beginPkceChallenge();
+    final callbackPath =
+        '/api/auth/mobile-callback?code_challenge=$challenge';
+    final path = register ? '/register' : '/login';
+    final trimmedEmail = email?.trim();
+    return Uri.parse('$baseUrl$path').replace(
+      queryParameters: {
+        'redirect': callbackPath,
+        if (trimmedEmail != null && trimmedEmail.isNotEmpty)
+          'email': trimmedEmail,
       },
     );
   }
@@ -213,137 +284,6 @@ class ApiService {
 
   static String _base64UrlNoPadding(List<int> bytes) =>
       base64UrlEncode(bytes).replaceAll('=', '');
-
-  Future<void> login(
-    String email,
-    String password, {
-    String? captchaToken,
-  }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'x-captcha-response': captchaToken ?? '1x00000000000000000000AA',
-    };
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/sign-in/email'),
-      headers: headers,
-      body: jsonEncode({'email': email, 'password': password}),
-    );
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      final sessionToken =
-          (json['token'] ?? json['session']?['token']) as String;
-      await saveToken(sessionToken);
-    } else {
-      _parseAndThrowAuthError(response);
-    }
-  }
-
-  /// Registers an account. Returns `true` when the session is immediately
-  /// signed in (token returned), or `false` when email verification is needed.
-  Future<bool> signUp(
-    String email,
-    String password,
-    String name, {
-    String? captchaToken,
-  }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'x-captcha-response': captchaToken ?? '1x00000000000000000000AA',
-    };
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/sign-up/email'),
-      headers: headers,
-      body: jsonEncode({'email': email, 'password': password, 'name': name}),
-    );
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      final sessionToken =
-          (json['token'] ?? json['session']?['token']) as String?;
-      if (sessionToken != null && sessionToken.isNotEmpty) {
-        await saveToken(sessionToken);
-        return true;
-      }
-      return false;
-    } else {
-      _parseAndThrowAuthError(response);
-    }
-  }
-
-  Future<void> sendVerificationOtp(
-    String email, {
-    String type = 'email-verification',
-  }) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/email-otp/send-verification-otp'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email, 'type': type}),
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      _parseAndThrowAuthError(response);
-    }
-  }
-
-  /// Verifies email with the 6-digit OTP. Saves session token if auto-sign-in
-  /// is enabled on the server.
-  Future<bool> verifyEmail(String email, String otp) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/email-otp/verify-email'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email, 'otp': otp}),
-    );
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      try {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
-        final sessionToken =
-            (json['token'] ?? json['session']?['token']) as String?;
-        if (sessionToken != null && sessionToken.isNotEmpty) {
-          await saveToken(sessionToken);
-          return true;
-        }
-      } catch (_) {}
-      return false;
-    } else {
-      _parseAndThrowAuthError(response);
-    }
-  }
-
-  Future<void> requestPasswordReset(
-    String email, {
-    String? captchaToken,
-  }) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/email-otp/request-password-reset'),
-      headers: {
-        'Content-Type': 'application/json',
-        'x-captcha-response': captchaToken ?? '1x00000000000000000000AA',
-      },
-      body: jsonEncode({'email': email}),
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      _parseAndThrowAuthError(response);
-    }
-  }
-
-  Future<void> resetPassword(
-    String email,
-    String otp,
-    String password, {
-    String? captchaToken,
-  }) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/email-otp/reset-password'),
-      headers: {
-        'Content-Type': 'application/json',
-        'x-captcha-response': ?captchaToken,
-      },
-      body: jsonEncode({'email': email, 'otp': otp, 'password': password}),
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      _parseAndThrowAuthError(response);
-    }
-  }
 
   Future<void> signOut() async {
     try {
@@ -472,11 +412,7 @@ class ApiService {
     final response = await _client.post(
       Uri.parse('$baseUrl/api/internal/library/update'),
       headers: _headers,
-      body: jsonEncode({
-        'id': id,
-        'name': ?name,
-        'description': ?description,
-      }),
+      body: jsonEncode({'id': id, 'name': ?name, 'description': ?description}),
     );
     final json = _handleEnvelopeResponse(response);
     return LibraryItem.fromJson(Map<String, dynamic>.from(json['data'] as Map));
@@ -677,7 +613,8 @@ class ApiService {
     List<MediaDraftPayload> draftMedia = const [],
     List<Map<String, dynamic>>? mediaItems,
   }) async {
-    final items = mediaItems ??
+    final items =
+        mediaItems ??
         [
           for (final id in existingMediaIds)
             {'kind': 'existing', 'media_id': id},
@@ -715,10 +652,7 @@ class ApiService {
         'published_time': null
       else
         'published_time': ?publishedTime,
-      if (clearUrl)
-        'url': null
-      else
-        'url': ?url,
+      if (clearUrl) 'url': null else 'url': ?url,
     };
     final response = await _client.post(
       Uri.parse('$baseUrl/api/internal/post/update-info/$id'),
@@ -1043,10 +977,7 @@ class ApiService {
     final response = await _client.post(
       Uri.parse('$baseUrl/api/internal/media/$mediaId/originals'),
       headers: _headers,
-      body: jsonEncode({
-        'draft_file_id': draftFileId,
-        'replaces': ?replaces,
-      }),
+      body: jsonEncode({'draft_file_id': draftFileId, 'replaces': ?replaces}),
     );
     final json = _handleEnvelopeResponse(response);
     return json['data']['id'] as String;
@@ -1121,14 +1052,8 @@ class ApiService {
     bool? isDefault,
   }) async {
     final body = <String, dynamic>{
-      if (clearLanguage)
-        'language': null
-      else
-        'language': ?language,
-      if (clearLabel)
-        'label': null
-      else
-        'label': ?label,
+      if (clearLanguage) 'language': null else 'language': ?language,
+      if (clearLabel) 'label': null else 'label': ?label,
       'is_default': ?isDefault,
     };
     final response = await _client.post(
@@ -1171,14 +1096,8 @@ class ApiService {
     bool? isDefault,
   }) async {
     final body = <String, dynamic>{
-      if (clearLanguage)
-        'language': null
-      else
-        'language': ?language,
-      if (clearLabel)
-        'label': null
-      else
-        'label': ?label,
+      if (clearLanguage) 'language': null else 'language': ?language,
+      if (clearLabel) 'label': null else 'label': ?label,
       'is_default': ?isDefault,
     };
     final response = await _client.post(
@@ -1312,10 +1231,7 @@ class ApiService {
 
   // --- Task Sync Retry (/api/internal/task/retry-sync) ---
 
-  Future<int> retrySync({
-    List<String>? postIds,
-    List<String>? mediaIds,
-  }) async {
+  Future<int> retrySync({List<String>? postIds, List<String>? mediaIds}) async {
     final response = await _client.post(
       Uri.parse('$baseUrl/api/internal/task/retry-sync'),
       headers: _headers,
@@ -1338,9 +1254,7 @@ class ApiService {
     final json = _handleEnvelopeResponse(response);
     final list = json['data'] as List? ?? [];
     return list
-        .map(
-          (f) => DraftFileItem.fromJson(Map<String, dynamic>.from(f as Map)),
-        )
+        .map((f) => DraftFileItem.fromJson(Map<String, dynamic>.from(f as Map)))
         .toList();
   }
 
@@ -1518,10 +1432,7 @@ class ApiService {
       body: jsonEncode({
         'id': id,
         'name': ?name,
-        if (clearColor)
-          'color': null
-        else
-          'color': ?color,
+        if (clearColor) 'color': null else 'color': ?color,
         'status': ?status,
         'aliases': ?aliases,
       }),
@@ -1660,25 +1571,24 @@ class ApiService {
     String? kind,
     bool filterUnclassified = false,
   }) async {
-    final uri = Uri.parse(
-      '$baseUrl/api/internal/jobs/pipelines/$libraryId/$pipeline/failures',
-    ).replace(
-      queryParameters: {
-        'limit': limit.toString(),
-        'offset': offset.toString(),
-        if (filterUnclassified)
-          'kind': ''
-        else
-          'kind': ?kind,
-      },
-    );
+    final uri =
+        Uri.parse(
+          '$baseUrl/api/internal/jobs/pipelines/$libraryId/$pipeline/failures',
+        ).replace(
+          queryParameters: {
+            'limit': limit.toString(),
+            'offset': offset.toString(),
+            if (filterUnclassified) 'kind': '' else 'kind': ?kind,
+          },
+        );
     final response = await _client.get(uri, headers: _headers);
     final json = _handleEnvelopeResponse(response);
     final list = json['data']['groups'] as List? ?? [];
     return list
         .map(
-          (g) =>
-              PipelineFailureGroup.fromJson(Map<String, dynamic>.from(g as Map)),
+          (g) => PipelineFailureGroup.fromJson(
+            Map<String, dynamic>.from(g as Map),
+          ),
         )
         .toList();
   }
@@ -2069,4 +1979,9 @@ class ApiService {
     }
     throw Exception('Server error (${response.statusCode})');
   }
+}
+
+class _UnreachableServer implements Exception {
+  final String message;
+  const _UnreachableServer(this.message);
 }

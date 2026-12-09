@@ -24,6 +24,8 @@ dependencies:
     gal: ^2.2.1
     jxl_coder: ^1.0.0
     heif_converter: ^1.0.6
+    webview_flutter: ^4.14.1
+    flutter_web_auth_2: ^6.1.0
 dev_dependencies:
     flutter_test:
         sdk: flutter
