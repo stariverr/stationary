@@ -114,7 +114,7 @@ function triggerCreateMedia() {
                         class="w-4.5 h-4.5 shrink-0 transition-colors"
                         :class="item.active ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'"
                     />
-                    <span class="truncate leading-none">{{ item.label.includes(".") ? $t(item.label) : item.label }}</span>
+                    <span class="truncate">{{ item.label.includes(".") ? $t(item.label) : item.label }}</span>
                 </div>
                 <span
                     v-if="item.badge && item.badge > 0"
@@ -141,7 +141,7 @@ function triggerCreateMedia() {
                     :is="Settings"
                     class="w-4.5 h-4.5 text-muted-foreground group-hover:text-foreground transition-colors shrink-0"
                 />
-                <span class="truncate leading-none">{{ $t("common.settings") }}</span>
+                <span class="truncate">{{ $t("common.settings") }}</span>
             </NuxtLink>
         </div>
     </aside>

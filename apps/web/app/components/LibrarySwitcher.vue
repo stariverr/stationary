@@ -70,9 +70,9 @@ const showCreateDialog = ref(false);
                     <AvatarImage v-if="displayImage" :src="displayImage" />
                     <AvatarFallback>{{ displayName.charAt(0) || "U" }}</AvatarFallback>
                 </Avatar>
-                <div class="flex flex-col space-y-1 overflow-hidden">
-                    <span class="text-sm font-medium leading-none truncate">{{ displayName }}</span>
-                    <span class="text-xs text-muted-foreground leading-none truncate">{{ userEmail }}</span>
+                <div class="flex flex-col overflow-hidden">
+                    <span class="text-sm font-medium truncate">{{ displayName }}</span>
+                    <span class="text-xs text-muted-foreground truncate">{{ userEmail }}</span>
                 </div>
             </div>
 
