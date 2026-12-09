@@ -1,26 +1,16 @@
-import 'package:material_ui/material_ui.dart';
 import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../services/media_decoder.dart';
+
 import '../services/api_service.dart';
+import '../services/media_decoder.dart';
+import '../theme/app_theme.dart';
 
 /// A high-performance, seamless media image viewer widget.
-///
-/// **Best Practice Patterns Enforced:**
-/// 1. **Frame 0 Instant Painting**: When [placeholderUrl] (e.g. list cover URL) is provided,
-///    it is rendered synchronously on Frame 0 via Flutter's `imageCache` matching with 0ms latency.
-/// 2. **Dual-Layer Stack Architecture**: Keeps [placeholderUrl] / previous image rendered
-///    at 100% opacity in the bottom layer of a [Stack], ensuring zero black/white flashes
-///    while a higher-resolution [imageUrl] is being fetched over HTTP.
-/// 3. **Smooth Cross-Fade Dissolve**: Uses [AnimatedOpacity] inside [Image.network]'s `frameBuilder`
-///    to smoothly dissolve the high-resolution image over the placeholder image (250ms `Curves.easeOut`).
 class PremiumImage extends StatefulWidget {
-  /// Target image URL (supports standard formats, HEIC, and JPEG XL / JXL).
   final String imageUrl;
-
-  /// Optional cover/thumbnail placeholder URL passed from list view for 0ms Frame 0 painting.
   final String? placeholderUrl;
-
   final BoxFit fit;
   final double? width;
   final double? height;
@@ -67,7 +57,9 @@ class _PremiumImageState extends State<PremiumImage> {
 
   Future<void> _loadImage() async {
     final isJxl = MediaDecoder.isJxl(widget.imageUrl);
-    final needManualHeic = MediaDecoder.shouldDecodeHeicManually(widget.imageUrl);
+    final needManualHeic = MediaDecoder.shouldDecodeHeicManually(
+      widget.imageUrl,
+    );
 
     if (!isJxl && !needManualHeic) {
       setState(() {
@@ -85,12 +77,9 @@ class _PremiumImageState extends State<PremiumImage> {
 
     try {
       final rawBytes = await MediaDecoder.fetchBytes(widget.imageUrl);
-      Uint8List decoded;
-      if (isJxl) {
-        decoded = await MediaDecoder.decodeJxl(rawBytes);
-      } else {
-        decoded = await MediaDecoder.decodeHeic(rawBytes);
-      }
+      final Uint8List decoded = isJxl
+          ? await MediaDecoder.decodeJxl(rawBytes)
+          : await MediaDecoder.decodeHeic(rawBytes);
       if (mounted) {
         setState(() {
           _decodedBytes = decoded;
@@ -108,24 +97,18 @@ class _PremiumImageState extends State<PremiumImage> {
     }
   }
 
-  String _resolveUrl(String url) {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return url;
-    }
-    return '${ApiService().baseUrl}$url';
-  }
+  String _resolveUrl(String url) => ApiService().resolveUrl(url);
 
   Map<String, String>? _getHeaders() {
-    final token = ApiService().token;
-    if (token != null) {
-      return {'Authorization': 'Bearer $token'};
-    }
-    return null;
+    final headers = ApiService().authHeaders;
+    return headers.isEmpty ? null : headers;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final surfaceBg = AppColors.fill(context);
+    final muted = AppColors.secondaryLabel(context);
+    final destructive = AppColors.destructive(context);
 
     Widget imageWidget;
 
@@ -145,14 +128,14 @@ class _PremiumImageState extends State<PremiumImage> {
               filterQuality: widget.filterQuality,
             ),
             ColoredBox(
-              color: Colors.black26,
+              color: Colors.black.withValues(alpha: 0.26),
               child: const Center(
                 child: SizedBox(
                   width: 24,
                   height: 24,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    strokeWidth: 2.2,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -173,18 +156,18 @@ class _PremiumImageState extends State<PremiumImage> {
               errorBuilder: (context, error, stackTrace) => Container(
                 width: widget.width,
                 height: widget.height,
-                color: theme.colorScheme.surfaceContainerHighest,
+                color: surfaceBg,
               ),
             ),
             ColoredBox(
-              color: Colors.black26,
+              color: Colors.black.withValues(alpha: 0.26),
               child: const Center(
                 child: SizedBox(
                   width: 24,
                   height: 24,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    strokeWidth: 2.2,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -195,20 +178,24 @@ class _PremiumImageState extends State<PremiumImage> {
         imageWidget = Container(
           width: widget.width,
           height: widget.height,
-          color: theme.colorScheme.surfaceContainerHighest,
-          child: const Center(
+          color: surfaceBg,
+          child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   'Decoding image...',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: muted,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
               ],
             ),
@@ -219,16 +206,20 @@ class _PremiumImageState extends State<PremiumImage> {
       imageWidget = Container(
         width: widget.width,
         height: widget.height,
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: surfaceBg,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.imageOff, color: theme.colorScheme.error, size: 24),
+              Icon(LucideIcons.imageOff, color: destructive, size: 24),
               const SizedBox(height: 4),
               Text(
                 'Failed to load image',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: muted,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ],
           ),
@@ -273,26 +264,16 @@ class _PremiumImageState extends State<PremiumImage> {
               errorBuilder: (context, error, stackTrace) => Container(
                 width: widget.width,
                 height: widget.height,
-                color: theme.colorScheme.surfaceContainerHighest,
-                child: Center(
-                  child: Icon(
-                    LucideIcons.image,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                color: surfaceBg,
+                child: Center(child: Icon(LucideIcons.image, color: muted)),
               ),
             );
           }
           return Container(
             width: widget.width,
             height: widget.height,
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: Center(
-              child: Icon(
-                LucideIcons.image,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            color: surfaceBg,
+            child: Center(child: Icon(LucideIcons.image, color: muted)),
           );
         },
       );
@@ -308,7 +289,8 @@ class _PremiumImageState extends State<PremiumImage> {
               width: widget.width,
               height: widget.height,
               filterQuality: widget.filterQuality,
-              errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
             ),
             mainImage,
           ],

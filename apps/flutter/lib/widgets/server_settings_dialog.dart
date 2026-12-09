@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../theme/app_theme.dart';
+import 'app_toast.dart';
 
 class ServerSettingsDialog extends StatefulWidget {
   final bool isLoggedIn;
@@ -106,29 +110,24 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
     if (widget.isLoggedIn && isDifferent) {
       final confirm = await showDialog<bool>(
         context: context,
-        builder: (ctx) {
-          final theme = Theme.of(ctx);
-          return AlertDialog(
-            title: const Text('Switch Server?'),
-            content: const Text(
-              'Switching to a different server instance will log you out of your current session. Do you want to continue?',
+        builder: (ctx) => AlertDialog(
+          title: const Text('Switch Server?'),
+          content: Text(ctx.l10n.t('auth.switch_server_warn')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.l10n.t('common.cancel')),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.destructive(ctx),
+                foregroundColor: Colors.white,
               ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.colorScheme.error,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Switch & Sign Out'),
-              ),
-            ],
-          );
-        },
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.l10n.t('common.confirm')),
+            ),
+          ],
+        ),
       );
 
       if (confirm != true) return;
@@ -147,14 +146,7 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
 
       if (!mounted) return;
       Navigator.pop(context, true);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Server address updated to $normalized'),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-      );
+      AppToast.success(context, 'Server address updated to $normalized');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -164,7 +156,7 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
     }
   }
 
-  Future<void> _handleReset() async {
+  void _handleReset() {
     setState(() {
       _urlController.text = _apiService.defaultBaseUrl;
       _testResultSuccess = null;
@@ -174,94 +166,76 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final l10n = context.l10n;
+    final cs = Theme.of(context).colorScheme;
 
-    final dialogBg = isDark ? const Color(0xFF18181B) : const Color(0xFFFFFFFF);
-    final borderColor = isDark
-        ? const Color(0xFF27272A)
-        : const Color(0xFFE5E5E5);
-    final textMuted = isDark
-        ? const Color(0xFFA1A1AA)
-        : const Color(0xFF6B7280);
-
-    return Dialog(
-      backgroundColor: dialogBg,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: borderColor),
+    return AlertDialog(
+      titlePadding: const EdgeInsets.fromLTRB(22, 20, 14, 0),
+      contentPadding: const EdgeInsets.fromLTRB(22, 16, 22, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
+      title: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: cs.surfaceContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(LucideIcons.server, size: 18, color: cs.onSurface),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.t('auth.server_settings'),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                ),
+                Text(
+                  l10n.t('auth.server_address'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: () => Navigator.pop(context, false),
+            icon: Icon(LucideIcons.x, size: 18, color: cs.onSurfaceVariant),
+            tooltip: l10n.t('common.close'),
+          ),
+        ],
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF27272A)
-                          : const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      LucideIcons.server,
-                      size: 18,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Server Settings',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? const Color(0xFFFAFAFA)
-                                : const Color(0xFF111827),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Self-hosted instance configuration',
-                          style: TextStyle(fontSize: 12, color: textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(LucideIcons.x, size: 18),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => Navigator.pop(context, false),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Server Address Input Field
               TextField(
                 controller: _urlController,
-                autofocus: false,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
                 decoration: InputDecoration(
-                  labelText: 'Server Address',
                   hintText: 'http://192.168.1.100:9400',
-                  prefixIcon: const Icon(LucideIcons.globe, size: 16),
+                  prefixIcon: Icon(
+                    LucideIcons.globe,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
                   suffixIcon: _urlController.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(LucideIcons.xCircle, size: 16),
+                          icon: const Icon(LucideIcons.x, size: 15),
                           onPressed: () {
                             setState(() {
                               _urlController.clear();
@@ -272,215 +246,156 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
                         )
                       : null,
                 ),
-                keyboardType: TextInputType.url,
                 onChanged: (_) => setState(() {
                   _testResultSuccess = null;
                   _testResultError = null;
                 }),
               ),
               const SizedBox(height: 8),
-
-              // Default info & quick reset
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
                       'Default: ${_apiService.defaultBaseUrl}',
-                      style: TextStyle(fontSize: 11, color: textMuted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: cs.onSurfaceVariant,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  GestureDetector(
-                    onTap: _handleReset,
-                    child: Text(
-                      'Use Default',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Test Connection Row & Feedback
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _isTesting ? null : _runConnectionTest,
-                    icon: _isTesting
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(LucideIcons.activity, size: 15),
-                    label: Text(
-                      _isTesting ? 'Testing...' : 'Test Connection',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    style: OutlinedButton.styleFrom(
+                  TextButton(
+                    onPressed: _handleReset,
+                    style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        horizontal: 8,
+                        vertical: 4,
                       ),
-                      minimumSize: const Size(0, 36),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      l10n.t('auth.use_default'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.info(context),
+                      ),
                     ),
                   ),
                 ],
               ),
-
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _isTesting ? null : _runConnectionTest,
+                  icon: _isTesting
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.activity, size: 15),
+                  label: Text(
+                    _isTesting
+                        ? l10n.t('auth.testing')
+                        : l10n.t('auth.test_connection'),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ),
               if (_testResultSuccess != null) ...[
                 const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        LucideIcons.checkCircle,
-                        color: Color(0xFF10B981),
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _testResultSuccess!,
-                          style: const TextStyle(
-                            color: Color(0xFF10B981),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                _FeedbackBanner(
+                  color: AppColors.success(context),
+                  icon: LucideIcons.circleCheck,
+                  message: _testResultSuccess!,
                 ),
               ],
-
               if (_testResultError != null) ...[
                 const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.error.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: theme.colorScheme.error.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2.0),
-                        child: Icon(
-                          LucideIcons.alertTriangle,
-                          color: theme.colorScheme.error,
-                          size: 15,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _testResultError!,
-                          style: TextStyle(
-                            color: theme.colorScheme.error,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                _FeedbackBanner(
+                  color: AppColors.destructive(context),
+                  icon: LucideIcons.triangleAlert,
+                  message: _testResultError!,
                 ),
               ],
-
               if (widget.isLoggedIn) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        LucideIcons.info,
-                        color: Color(0xFFF59E0B),
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Changing server while logged in will sign you out of current session.',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark
-                                ? const Color(0xFFFCD34D)
-                                : const Color(0xFFB45309),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 12),
+                _FeedbackBanner(
+                  color: AppColors.warning(context),
+                  icon: LucideIcons.info,
+                  message: l10n.t('auth.switch_server_warn'),
                 ),
               ],
-
-              const SizedBox(height: 24),
-
-              // Action Buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _isSaving
-                        ? null
-                        : () => Navigator.pop(context, false),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _isSaving ? null : _handleSave,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      minimumSize: const Size(80, 40),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: _isSaving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Save & Apply'),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context, false),
+          child: Text(l10n.t('common.cancel')),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _handleSave,
+          child: _isSaving
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: cs.onPrimary,
+                  ),
+                )
+              : Text(l10n.t('auth.save_apply')),
+        ),
+      ],
+    );
+  }
+}
+
+class _FeedbackBanner extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final String message;
+
+  const _FeedbackBanner({
+    required this.color,
+    required this.icon,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, color: color, size: 15),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: color,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

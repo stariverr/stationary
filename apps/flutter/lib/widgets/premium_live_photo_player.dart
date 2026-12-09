@@ -1,17 +1,13 @@
 import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:video_player/video_player.dart';
+
+import '../services/api_service.dart';
 import 'premium_image.dart';
 
-/// An iOS Apple Photos style Live Photo player widget.
-///
-/// **Best Practice Patterns Enforced:**
-/// 1. **Zero-Remount Widget Tree**: Keeps the base [PremiumImage] mounted continuously
-///    on Frame 0. The motion video layer is mounted lazily on top without unmounting or rebuilding
-///    the underlying image render box.
-/// 2. **Smooth Gesture Cross-Fade**: Long-press and release gestures control [AnimatedOpacity] (250ms),
-///    smoothly dissolving the motion video over the high-resolution photo without frame drops (120 FPS).
+/// An Apple Photos / Material 3 Live Photo player widget.
 class PremiumLivePhotoPlayer extends StatefulWidget {
   final String imageUrl;
   final String? videoUrl;
@@ -72,8 +68,11 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
       });
 
       try {
-        final uri = Uri.parse(widget.videoUrl!);
-        _controller = VideoPlayerController.networkUrl(uri);
+        final uri = Uri.parse(ApiService().resolveUrl(widget.videoUrl!));
+        _controller = VideoPlayerController.networkUrl(
+          uri,
+          httpHeaders: ApiService().authHeaders,
+        );
         await _controller!.initialize();
         await _controller!.setLooping(true);
         if (mounted && _isPlaying) {
@@ -83,13 +82,14 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
           });
           await _controller!.play();
         } else {
-          // If the user released the hold before initialization completed
           _controller?.dispose();
           _controller = null;
-          setState(() {
-            _isInitialized = false;
-            _isLoading = false;
-          });
+          if (mounted) {
+            setState(() {
+              _isInitialized = false;
+              _isLoading = false;
+            });
+          }
         }
       } catch (e) {
         if (mounted) {
@@ -120,7 +120,7 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
   Widget build(BuildContext context) {
     final showVideo = _isInitialized && _isPlaying && !_isLoading;
 
-    Widget player = GestureDetector(
+    final Widget player = GestureDetector(
       onLongPressStart: (_) => _startPlayback(),
       onLongPressEnd: (_) => _stopPlayback(),
       onLongPressUp: () => _stopPlayback(),
@@ -129,15 +129,12 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Static Image (Fallback/Default)
           PremiumImage(
             imageUrl: widget.imageUrl,
             fit: widget.fit,
             width: widget.width,
             height: widget.height,
           ),
-
-          // 2. Video Player Overlay
           if (_controller != null)
             AnimatedOpacity(
               opacity: showVideo ? 1.0 : 0.0,
@@ -155,8 +152,6 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
                 ),
               ),
             ),
-
-          // 3. Elegant "LIVE" Badge (Fades out when playing)
           Positioned(
             top: 10,
             left: 10,
@@ -168,12 +163,15 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.1),
+                        color: Colors.white.withValues(alpha: 0.14),
                         width: 1.0,
                       ),
                     ),
@@ -193,6 +191,7 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.0,
+                            decoration: TextDecoration.none,
                           ),
                         ),
                       ],
@@ -202,8 +201,6 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
               ),
             ),
           ),
-
-          // 4. Subtle Loading Indicator (Centered when long pressing and video is loading)
           if (_isLoading)
             Center(
               child: Container(
@@ -217,13 +214,11 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    color: Colors.white,
                   ),
                 ),
               ),
             ),
-
-          // 5. Error Indicator (If video failed to load, display in corner)
           if (_error != null)
             Positioned(
               bottom: 10,
@@ -231,12 +226,12 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.black54,
+                  color: Colors.black.withValues(alpha: 0.54),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Icon(
-                  LucideIcons.alertCircle,
-                  color: Colors.red,
+                child: Icon(
+                  LucideIcons.circleAlert,
+                  color: Theme.of(context).colorScheme.error,
                   size: 16,
                 ),
               ),
