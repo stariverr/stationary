@@ -155,7 +155,10 @@ export const mobileConfirmPage = (email: string, codeChallenge: string, provider
                         font-weight: 600;
                         text-decoration: none;
                         cursor: pointer;
-                        transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+                        transition:
+                            opacity 0.15s ease,
+                            background-color 0.15s ease,
+                            transform 0.1s ease;
                     }
                     .btn:active {
                         transform: scale(0.99);
@@ -230,7 +233,11 @@ export const mobileConfirmPage = (email: string, codeChallenge: string, provider
                               <div class="providers">
                                   ${providers.map(
                                       (provider) =>
-                                          html`<a class="btn btn-secondary" href="login/social/${provider}?code_challenge=${codeChallenge}&amp;switch_account=1">Sign in with ${providerNames[provider] ?? provider}</a>`,
+                                          html`<a
+                                              class="btn btn-secondary"
+                                              href="login/social/${provider}?code_challenge=${codeChallenge}&amp;switch_account=1"
+                                              >Sign in with ${providerNames[provider] ?? provider}</a
+                                          >`,
                                   )}
                               </div>
                           `

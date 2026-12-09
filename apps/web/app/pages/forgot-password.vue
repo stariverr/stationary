@@ -154,11 +154,7 @@ const handleResetPassword = async () => {
             turnstileResetRef.value?.reset();
         } else {
             toast.success(t("auth.toast_reset_success"));
-            navigateTo(
-                typeof route.query.redirect === "string"
-                    ? { path: "/login", query: { redirect: route.query.redirect } }
-                    : "/login",
-            );
+            navigateTo(typeof route.query.redirect === "string" ? { path: "/login", query: { redirect: route.query.redirect } } : "/login");
         }
     } catch (err: any) {
         toast.error(err.message || t("auth.toast_unexpected_error"));
