@@ -38,5 +38,6 @@ xcuserdata/
 *.xcarchive
 .build/
 .build*/
+**/xcshareddata/swiftpm/
 
 .claude
