@@ -85,7 +85,6 @@
         "title": "게시물 상세",
         "close": "게시물 상세 닫기",
         "back_to_details": "상세로 돌아가기",
-        "media_fullscreen": "미디어 전체 화면으로 보기",
         "show_media_browser": "탐색 및 관리",
         "hide_media_browser": "브라우저 숨기기",
         "media_item": "미디어 {number}",

@@ -985,12 +985,11 @@
         "title": "帖子详情",
         "close": "关闭帖子详情",
         "back_to_details": "返回详情",
-        "media_fullscreen": "全屏查看媒体",
         "show_media_browser": "浏览与管理",
         "hide_media_browser": "收起媒体浏览器",
         "show_details": "显示详情侧栏",
         "hide_details": "隐藏详情侧栏",
-        "exit_fullscreen": "退出全屏",
+        "download_original": "下载原始文件",
         "media_item": "媒体 {number}",
         "previous_media": "上一个媒体",
         "next_media": "下一个媒体",
@@ -1046,11 +1045,6 @@
             "untitled_pdf": "无标题 PDF",
             "pdf_document": "PDF 文档",
             "open_pdf": "在新标签页中打开 PDF",
-            "zoom_in": "放大",
-            "zoom_out": "缩小",
-            "zoom_reset_fit": "适应屏幕",
-            "zoom_reset_original": "原始尺寸 (1:1)",
-            "rotate_right": "顺时针旋转",
             "player": {
                 "play": "播放",
                 "pause": "暂停",
@@ -1087,8 +1081,7 @@
                 "unsupported_codec": "此浏览器无法播放该视频的格式。请下载原始文件观看。",
                 "audio_track_unavailable": "格式不支持"
             },
-            "download": "下载",
-            "open_original": "在新标签页打开原文件"
+            "download": "下载"
         },
         "toasts": {
             "copy_success": "帖子链接已复制",

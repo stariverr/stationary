@@ -188,7 +188,6 @@
         "title": "Post details",
         "close": "Close post details",
         "back_to_details": "Back to details",
-        "media_fullscreen": "View media full screen",
         "show_media_browser": "Browse and manage",
         "hide_media_browser": "Hide browser",
         "media_item": "Media {number}",

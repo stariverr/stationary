@@ -896,7 +896,6 @@
         "title": "貼文詳情",
         "close": "關閉貼文詳情",
         "back_to_details": "返回詳情",
-        "media_fullscreen": "全螢幕檢視媒體",
         "show_media_browser": "瀏覽與管理",
         "hide_media_browser": "收合媒體瀏覽器",
         "media_item": "媒體 {number}",

@@ -85,7 +85,6 @@
         "title": "Détails de la publication",
         "close": "Fermer les détails de la publication",
         "back_to_details": "Revenir aux détails",
-        "media_fullscreen": "Afficher le média en plein écran",
         "show_media_browser": "Parcourir et gérer",
         "hide_media_browser": "Masquer le navigateur",
         "media_item": "Média {number}",

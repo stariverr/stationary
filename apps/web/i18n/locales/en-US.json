@@ -985,12 +985,11 @@
         "title": "Post details",
         "close": "Close post details",
         "back_to_details": "Back to details",
-        "media_fullscreen": "View media full screen",
         "show_media_browser": "Browse and manage",
         "hide_media_browser": "Hide browser",
         "show_details": "Show details sidebar",
         "hide_details": "Hide details sidebar",
-        "exit_fullscreen": "Exit fullscreen",
+        "download_original": "Download original",
         "media_item": "Media {number}",
         "previous_media": "Previous media",
         "next_media": "Next media",
@@ -1046,11 +1045,6 @@
             "untitled_pdf": "Untitled PDF",
             "pdf_document": "PDF document",
             "open_pdf": "Open PDF in a new tab",
-            "zoom_in": "Zoom in",
-            "zoom_out": "Zoom out",
-            "zoom_reset_fit": "Fit to screen",
-            "zoom_reset_original": "Original size (1:1)",
-            "rotate_right": "Rotate clockwise",
             "player": {
                 "play": "Play",
                 "pause": "Pause",
@@ -1087,8 +1081,7 @@
                 "unsupported_codec": "This browser can't play this video's format. Download the original file to watch it.",
                 "audio_track_unavailable": "Format not supported"
             },
-            "download": "Download",
-            "open_original": "Open original in new tab"
+            "download": "Download"
         },
         "toasts": {
             "copy_success": "Post link copied",

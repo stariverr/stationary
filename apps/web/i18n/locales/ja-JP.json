@@ -85,7 +85,6 @@
         "title": "投稿の詳細",
         "close": "投稿の詳細を閉じる",
         "back_to_details": "詳細に戻る",
-        "media_fullscreen": "メディアを全画面表示",
         "show_media_browser": "閲覧と管理",
         "hide_media_browser": "ブラウザーを閉じる",
         "media_item": "メディア {number}",
