@@ -2,6 +2,11 @@ import { defineStore, skipHydrate } from "pinia";
 import { ref } from "vue";
 import { useStorage } from "@vueuse/core";
 
+const VIEW_COOKIE_OPTIONS = {
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax" as const,
+};
+
 export type PostItemAspectRatio = "4:3" | "3:4" | "16:9" | "1:1" | "3:2" | "9:16" | "auto";
 export type PostLayoutMode = "grid" | "list";
 
@@ -11,11 +16,15 @@ export const useLayoutStore = defineStore("layout", () => {
     const isCreatePostOpen = ref(false);
     const isCreateMediaOpen = ref(false);
 
-    // Persisted view settings for post list cards
-    const postItemAspectRatio = useStorage<PostItemAspectRatio>("stationary-post-item-aspect-ratio", "3:4");
-    const postItemColumns = useStorage<number>("stationary-post-item-columns", 0);
+    // View settings that shape the server-rendered post grid live in cookies, so SSR renders
+    // the same columns, card ratio and layout as the first client render.
+    const postItemAspectRatio = useCookie<PostItemAspectRatio>("stationary-post-item-aspect-ratio", {
+        ...VIEW_COOKIE_OPTIONS,
+        default: () => "3:4",
+    });
+    const postItemColumns = useCookie<number>("stationary-post-item-columns", { ...VIEW_COOKIE_OPTIONS, default: () => 0 });
     const postItemTargetWidth = useStorage<number>("stationary-post-item-target-width", 200);
-    const postLayoutMode = useStorage<PostLayoutMode>("stationary-post-layout-mode", "grid");
+    const postLayoutMode = useCookie<PostLayoutMode>("stationary-post-layout-mode", { ...VIEW_COOKIE_OPTIONS, default: () => "grid" });
 
     const toggleSidebar = () => {
         if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -34,10 +43,10 @@ export const useLayoutStore = defineStore("layout", () => {
         isSidebarCollapsed,
         isCreatePostOpen,
         isCreateMediaOpen,
-        postItemAspectRatio: skipHydrate(postItemAspectRatio),
-        postItemColumns: skipHydrate(postItemColumns),
+        postItemAspectRatio,
+        postItemColumns,
         postItemTargetWidth: skipHydrate(postItemTargetWidth),
-        postLayoutMode: skipHydrate(postLayoutMode),
+        postLayoutMode,
         toggleSidebar,
         closeSidebar,
     };

@@ -287,49 +287,33 @@ const scrollContainer = ref<HTMLElement | null>(null);
 const { width: scrollWidth } = useElementSize(scrollContainer);
 const { width: windowWidth } = useWindowSize();
 
+// Column range per scroll-container width. The grid applies every tier at once through
+// container queries (see `gridColumnVars` and the grid's classes), so the server and the
+// first client render agree without measuring anything. Only the view options popover reads
+// the measured width, and it is never server-rendered.
+const COLUMN_TIERS = [
+    { minWidth: 0, minCols: 1, maxCols: 3, defaultCols: 2 },
+    { minWidth: 640, minCols: 2, maxCols: 4, defaultCols: 4 },
+    { minWidth: 900, minCols: 3, maxCols: 6, defaultCols: 4 },
+    { minWidth: 1300, minCols: 4, maxCols: 8, defaultCols: 4 },
+] as const;
+type ColumnTier = (typeof COLUMN_TIERS)[number];
+
+const columnsForTier = (tier: ColumnTier, pref: number) =>
+    pref > 0 ? Math.min(Math.max(tier.minCols, pref), tier.maxCols) : tier.defaultCols;
+
+const gridColumnVars = computed(() =>
+    Object.fromEntries(COLUMN_TIERS.map((tier, i) => [`--post-grid-cols-${i}`, columnsForTier(tier, postItemColumns.value)])),
+);
+
 const currentWidth = computed(() => scrollWidth.value || windowWidth.value || 1200);
-const isMobile = computed(() => currentWidth.value < 640);
-
-const columnBounds = computed(() => {
-    const w = currentWidth.value;
-    const padding = w < 640 ? 24 : 48;
-    const gap = w < 640 ? 10 : 16;
-    const usableWidth = Math.max(200, w - padding);
-
-    let minCols = 1;
-    let maxCols = 3;
-
-    if (w < 640) {
-        minCols = 1;
-        maxCols = 3;
-    } else if (w < 900) {
-        minCols = 2;
-        maxCols = 4;
-    } else if (w < 1300) {
-        minCols = 3;
-        maxCols = 6;
-    } else {
-        minCols = 4;
-        maxCols = 8;
-    }
-
-    return { minCols, maxCols, usableWidth, gap };
-});
-
-const minCols = computed(() => columnBounds.value.minCols);
-const maxCols = computed(() => columnBounds.value.maxCols);
+const columnBounds = computed(() => COLUMN_TIERS.findLast((tier) => currentWidth.value >= tier.minWidth) ?? COLUMN_TIERS[0]);
 
 const activeCols = computed({
-    get: () => {
-        const pref = postItemColumns.value;
-        const isMobile = (scrollWidth.value || windowWidth.value) < 640;
-        if (!pref || pref <= 0) {
-            return Math.min(maxCols.value, isMobile ? 2 : 4);
-        }
-        return Math.min(Math.max(minCols.value, pref), maxCols.value);
-    },
+    get: () => columnsForTier(columnBounds.value, postItemColumns.value),
     set: (val: number) => {
-        postItemColumns.value = Math.min(Math.max(minCols.value, val), maxCols.value);
+        const { minCols, maxCols } = columnBounds.value;
+        postItemColumns.value = Math.min(Math.max(minCols, val), maxCols);
     },
 });
 
@@ -1159,7 +1143,7 @@ onUnmounted(() => {
             </div>
 
             <!-- Content -->
-            <div ref="scrollContainer" class="flex-1 overflow-y-auto p-4 sm:p-6 bg-muted/15">
+            <div ref="scrollContainer" class="@container flex-1 overflow-y-auto p-4 sm:p-6 bg-muted/15">
                 <!-- Skeletons when loading -->
                 <div v-if="isLoading" class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
                     <div v-for="i in 8" :key="i" class="rounded-2xl border bg-card p-3.5 flex flex-col gap-3 animate-pulse">
@@ -1211,8 +1195,12 @@ onUnmounted(() => {
                     v-else
                     ref="gridContainer"
                     class="pb-[calc(3.75rem+env(safe-area-inset-bottom)+var(--visual-viewport-bottom-offset,0))] sm:pb-0 transition-[padding] duration-300"
-                    :class="postLayoutMode === 'list' ? 'flex flex-col gap-3' : 'grid gap-2.5 sm:gap-4'"
-                    :style="postLayoutMode === 'list' ? undefined : { gridTemplateColumns: `repeat(${activeCols}, minmax(0, 1fr))` }"
+                    :class="
+                        postLayoutMode === 'list'
+                            ? 'flex flex-col gap-3'
+                            : 'grid gap-2.5 sm:gap-4 grid-cols-[repeat(var(--post-grid-cols-0),minmax(0,1fr))] @min-[640px]:grid-cols-[repeat(var(--post-grid-cols-1),minmax(0,1fr))] @min-[900px]:grid-cols-[repeat(var(--post-grid-cols-2),minmax(0,1fr))] @min-[1300px]:grid-cols-[repeat(var(--post-grid-cols-3),minmax(0,1fr))]'
+                    "
+                    :style="postLayoutMode === 'list' ? undefined : gridColumnVars"
                 >
                     <PostCard
                         v-for="(post, index) in posts"
