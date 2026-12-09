@@ -224,9 +224,7 @@ class _MediaInspectorState extends State<MediaInspector> {
         DateTime.tryParse(
           _publishedTimeController.text.trim().replaceFirst(' ', 'T'),
         ) ??
-        DateTime.tryParse(
-          d?.publishedTime ?? d?.createTime ?? '',
-        )?.toLocal() ??
+        DateTime.tryParse(d?.publishedTime ?? d?.createTime ?? '')?.toLocal() ??
         DateTime.now();
     final pickedDate = await showDatePicker(
       context: context,
@@ -797,9 +795,7 @@ class _MediaInspectorState extends State<MediaInspector> {
         ),
 
         // Part of Post
-        if (widget.showPost &&
-            d.postId != null &&
-            d.postId!.isNotEmpty) ...[
+        if (widget.showPost && d.postId != null && d.postId!.isNotEmpty) ...[
           const SizedBox(height: 20),
           Container(height: 0.7, color: separator),
           const SizedBox(height: 16),
@@ -855,7 +851,8 @@ class _MediaInspectorState extends State<MediaInspector> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              _parentPost!.authorName ?? l10n.t('common.unknown'),
+                              _parentPost!.authorName ??
+                                  l10n.t('common.unknown'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1123,7 +1120,9 @@ class _MediaAiPanel extends StatelessWidget {
                     foregroundColor: secondary,
                   ),
                   onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: result.ocrText));
+                    await Clipboard.setData(
+                      ClipboardData(text: result.ocrText),
+                    );
                     if (context.mounted) {
                       AppToast.success(
                         context,
@@ -1627,7 +1626,12 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
         file,
         (draftId) => _api.addMediaOriginal(widget.detail.id, draftId),
       ),
-      trFallback(context, 'media.original_added', 'Audio file added.', '已添加音轨文件。'),
+      trFallback(
+        context,
+        'media.original_added',
+        'Audio file added.',
+        '已添加音轨文件。',
+      ),
     );
   }
 
@@ -1644,7 +1648,12 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
           replaces: original.id,
         ),
       ),
-      trFallback(context, 'media.original_replaced', 'File replaced.', '源文件已替换。'),
+      trFallback(
+        context,
+        'media.original_replaced',
+        'File replaced.',
+        '源文件已替换。',
+      ),
     );
   }
 
@@ -1710,7 +1719,12 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
           replaces: caption.id,
         ),
       ),
-      trFallback(context, 'media.caption_replaced', 'Caption replaced.', '字幕已替换。'),
+      trFallback(
+        context,
+        'media.caption_replaced',
+        'Caption replaced.',
+        '字幕已替换。',
+      ),
     );
   }
 
@@ -1727,7 +1741,12 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
     await _runEdit(
       'caption:${caption.id}',
       () => _api.deleteMediaCaption(widget.detail.id, caption.id),
-      trFallback(context, 'media.caption_deleted', 'Caption deleted.', '已删除字幕。'),
+      trFallback(
+        context,
+        'media.caption_deleted',
+        'Caption deleted.',
+        '已删除字幕。',
+      ),
     );
   }
 
@@ -1885,7 +1904,9 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                     vertical: 4,
                   ),
                 ),
-                onPressed: _busyKey != null ? null : () => _openChangeTypeDialog(),
+                onPressed: _busyKey != null
+                    ? null
+                    : () => _openChangeTypeDialog(),
                 child: Text(
                   l10n.t('media.change_type'),
                   style: const TextStyle(fontSize: 12),
@@ -2129,12 +2150,12 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                                   horizontal: 10,
                                   vertical: 5,
                                 ),
-                                backgroundColor: AppColors.destructive(context)
-                                    .withValues(alpha: 0.1),
+                                backgroundColor: AppColors.destructive(
+                                  context,
+                                ).withValues(alpha: 0.1),
                                 foregroundColor: AppColors.destructive(context),
                               ),
-                              onPressed:
-                                  _busyKey != null ? null : _deleteCover,
+                              onPressed: _busyKey != null ? null : _deleteCover,
                               icon: const Icon(LucideIcons.trash2, size: 13),
                               label: Text(
                                 l10n.t('media.remove_cover'),
@@ -2175,15 +2196,15 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                         onPressed: _busyKey != null
                             ? null
                             : () => _runEdit(
-                                  'cover:retry',
-                                  () => _api.retryMediaCover(d.id),
-                                  trFallback(
-                                    context,
-                                    'media.source_retried',
-                                    'Retry queued.',
-                                    '已加入重试队列。',
-                                  ),
+                                'cover:retry',
+                                () => _api.retryMediaCover(d.id),
+                                trFallback(
+                                  context,
+                                  'media.source_retried',
+                                  'Retry queued.',
+                                  '已加入重试队列。',
                                 ),
+                              ),
                         child: Text(
                           l10n.t('sync.retry'),
                           style: const TextStyle(fontSize: 12),
@@ -2220,8 +2241,9 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
         FilledButton.tonalIcon(
           style: FilledButton.styleFrom(
             minimumSize: const Size(double.infinity, 42),
-            backgroundColor: AppColors.destructive(context)
-                .withValues(alpha: 0.1),
+            backgroundColor: AppColors.destructive(
+              context,
+            ).withValues(alpha: 0.1),
             foregroundColor: AppColors.destructive(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -2348,8 +2370,9 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                       minHeight: 28,
                     ),
                     visualDensity: VisualDensity.compact,
-                    onPressed:
-                        _busyKey != null ? null : () => _downloadOriginal(original),
+                    onPressed: _busyKey != null
+                        ? null
+                        : () => _downloadOriginal(original),
                     icon: Icon(
                       LucideIcons.download,
                       size: 14,
@@ -2367,8 +2390,9 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                       borderRadius: BorderRadius.circular(7),
                     ),
                   ),
-                  onPressed:
-                      _busyKey != null ? null : () => _replaceOriginal(original),
+                  onPressed: _busyKey != null
+                      ? null
+                      : () => _replaceOriginal(original),
                   child: Text(
                     context.l10n.t('media.replace'),
                     style: const TextStyle(fontSize: 11.5),
@@ -2382,8 +2406,9 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                     minHeight: 28,
                   ),
                   visualDensity: VisualDensity.compact,
-                  onPressed:
-                      _busyKey != null ? null : () => _deleteOriginal(original),
+                  onPressed: _busyKey != null
+                      ? null
+                      : () => _deleteOriginal(original),
                   icon: Icon(
                     LucideIcons.trash2,
                     size: 14,
@@ -2414,10 +2439,7 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                       errorKind: original.errorKind,
                       declaredKind: original.kind,
                     ),
-                  if (canManualRetrySync(
-                        original.status,
-                        original.errorKind,
-                      ) ||
+                  if (canManualRetrySync(original.status, original.errorKind) ||
                       (original.errorKind == 'KIND_MISMATCH' &&
                           original.status == 'FAILED') ||
                       (original.errorKind == 'SOURCE_UNAVAILABLE' &&
@@ -2443,18 +2465,18 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                             onPressed: _busyKey != null
                                 ? null
                                 : () => _runEdit(
-                                      'original:${original.id}',
-                                      () => _api.retryMediaOriginal(
-                                        detail.id,
-                                        original.id,
-                                      ),
-                                      trFallback(
-                                        context,
-                                        'media.source_retried',
-                                        'Retry queued.',
-                                        '已加入重试队列。',
-                                      ),
+                                    'original:${original.id}',
+                                    () => _api.retryMediaOriginal(
+                                      detail.id,
+                                      original.id,
                                     ),
+                                    trFallback(
+                                      context,
+                                      'media.source_retried',
+                                      'Retry queued.',
+                                      '已加入重试队列。',
+                                    ),
+                                  ),
                             child: Text(
                               context.l10n.t('sync.retry'),
                               style: const TextStyle(fontSize: 12),
@@ -2575,19 +2597,14 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                 onPressed: (_busyKey != null || track.isDefault)
                     ? null
                     : () => _runEdit(
-                          'audio:${track.id}',
-                          () => _api.updateAudioTrack(
-                            widget.detail.id,
-                            track.id,
-                            isDefault: true,
-                          ),
-                          trFallback(
-                            context,
-                            'media.saved',
-                            'Saved.',
-                            '已保存。',
-                          ),
+                        'audio:${track.id}',
+                        () => _api.updateAudioTrack(
+                          widget.detail.id,
+                          track.id,
+                          isDefault: true,
                         ),
+                        trFallback(context, 'media.saved', 'Saved.', '已保存。'),
+                      ),
                 icon: Icon(
                   track.isDefault
                       ? Icons.star_rounded
@@ -2599,12 +2616,7 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                 ),
                 label: Text(
                   track.isDefault
-                      ? trFallback(
-                          context,
-                          'media.default',
-                          'Default',
-                          '默认',
-                        )
+                      ? trFallback(context, 'media.default', 'Default', '默认')
                       : trFallback(
                           context,
                           'media.make_default',
@@ -2670,26 +2682,21 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                   onPressed: _busyKey != null
                       ? null
                       : () => _runEdit(
-                            'audio:${track.id}',
-                            () => _api.updateAudioTrack(
-                              widget.detail.id,
-                              track.id,
-                              label: labelCtrl.text.trim().isNotEmpty
-                                  ? labelCtrl.text.trim()
-                                  : null,
-                              clearLabel: labelCtrl.text.trim().isEmpty,
-                              language: langCtrl.text.trim().isNotEmpty
-                                  ? langCtrl.text.trim()
-                                  : null,
-                              clearLanguage: langCtrl.text.trim().isEmpty,
-                            ),
-                            trFallback(
-                              context,
-                              'media.saved',
-                              'Saved.',
-                              '已保存。',
-                            ),
+                          'audio:${track.id}',
+                          () => _api.updateAudioTrack(
+                            widget.detail.id,
+                            track.id,
+                            label: labelCtrl.text.trim().isNotEmpty
+                                ? labelCtrl.text.trim()
+                                : null,
+                            clearLabel: labelCtrl.text.trim().isEmpty,
+                            language: langCtrl.text.trim().isNotEmpty
+                                ? langCtrl.text.trim()
+                                : null,
+                            clearLanguage: langCtrl.text.trim().isEmpty,
                           ),
+                          trFallback(context, 'media.saved', 'Saved.', '已保存。'),
+                        ),
                   child: Text(
                     context.l10n.t('common.save'),
                     style: const TextStyle(fontSize: 12),
@@ -2784,27 +2791,26 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                         onPressed: _busyKey != null
                             ? null
                             : () => _runEdit(
-                                  'caption:${caption.id}',
-                                  () => _api.updateMediaCaption(
-                                    widget.detail.id,
-                                    caption.id,
-                                    label: labelCtrl.text.trim().isNotEmpty
-                                        ? labelCtrl.text.trim()
-                                        : null,
-                                    clearLabel: labelCtrl.text.trim().isEmpty,
-                                    language: langCtrl.text.trim().isNotEmpty
-                                        ? langCtrl.text.trim()
-                                        : null,
-                                    clearLanguage:
-                                        langCtrl.text.trim().isEmpty,
-                                  ),
-                                  trFallback(
-                                    context,
-                                    'media.saved',
-                                    'Saved.',
-                                    '已保存。',
-                                  ),
+                                'caption:${caption.id}',
+                                () => _api.updateMediaCaption(
+                                  widget.detail.id,
+                                  caption.id,
+                                  label: labelCtrl.text.trim().isNotEmpty
+                                      ? labelCtrl.text.trim()
+                                      : null,
+                                  clearLabel: labelCtrl.text.trim().isEmpty,
+                                  language: langCtrl.text.trim().isNotEmpty
+                                      ? langCtrl.text.trim()
+                                      : null,
+                                  clearLanguage: langCtrl.text.trim().isEmpty,
                                 ),
+                                trFallback(
+                                  context,
+                                  'media.saved',
+                                  'Saved.',
+                                  '已保存。',
+                                ),
+                              ),
                         child: Text(
                           context.l10n.t('common.save'),
                           style: const TextStyle(fontSize: 12),
@@ -2849,19 +2855,19 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                       onPressed: _busyKey != null
                           ? null
                           : () => _runEdit(
-                                'caption:${caption.id}',
-                                () => _api.updateMediaCaption(
-                                  widget.detail.id,
-                                  caption.id,
-                                  isDefault: !caption.isDefault,
-                                ),
-                                trFallback(
-                                  context,
-                                  'media.saved',
-                                  'Saved.',
-                                  '已保存。',
-                                ),
+                              'caption:${caption.id}',
+                              () => _api.updateMediaCaption(
+                                widget.detail.id,
+                                caption.id,
+                                isDefault: !caption.isDefault,
                               ),
+                              trFallback(
+                                context,
+                                'media.saved',
+                                'Saved.',
+                                '已保存。',
+                              ),
+                            ),
                       icon: Icon(
                         caption.isDefault
                             ? Icons.star_rounded
@@ -2949,7 +2955,10 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                       status: caption.status,
                       errorKind: caption.errorKind,
                     ),
-                  if (canManualRetrySync(caption.status, caption.errorKind)) ...[
+                  if (canManualRetrySync(
+                    caption.status,
+                    caption.errorKind,
+                  )) ...[
                     const SizedBox(height: 8),
                     FilledButton(
                       style: FilledButton.styleFrom(
@@ -2962,18 +2971,18 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
                       onPressed: _busyKey != null
                           ? null
                           : () => _runEdit(
-                                'caption:${caption.id}',
-                                () => _api.retryMediaCaption(
-                                  widget.detail.id,
-                                  caption.id,
-                                ),
-                                trFallback(
-                                  context,
-                                  'media.source_retried',
-                                  'Retry queued.',
-                                  '已加入重试队列。',
-                                ),
+                              'caption:${caption.id}',
+                              () => _api.retryMediaCaption(
+                                widget.detail.id,
+                                caption.id,
                               ),
+                              trFallback(
+                                context,
+                                'media.source_retried',
+                                'Retry queued.',
+                                '已加入重试队列。',
+                              ),
+                            ),
                       child: Text(
                         context.l10n.t('sync.retry'),
                         style: const TextStyle(fontSize: 12),
@@ -3149,10 +3158,7 @@ class _MediaEditorSectionState extends State<_MediaEditorSection> {
           ),
           if (expanded) ...[
             const SizedBox(height: 4),
-            Text(
-              errorText,
-              style: TextStyle(fontSize: 11, color: secondary),
-            ),
+            Text(errorText, style: TextStyle(fontSize: 11, color: secondary)),
           ],
         ],
       ),
@@ -3468,7 +3474,10 @@ class _ChangeTypeSheetState extends State<_ChangeTypeSheet> {
               for (final original in widget.media.originals) ...[
                 Builder(
                   builder: (context) {
-                    final compatible = _takesOriginalKind(_newType, original.kind);
+                    final compatible = _takesOriginalKind(
+                      _newType,
+                      original.kind,
+                    );
                     final kept = _keptIds.contains(original.id);
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),

@@ -38,18 +38,23 @@ class MediaDecoder {
     if (token != null) {
       headers['Authorization'] = 'Bearer $token';
     }
-    
+
     // Support relative paths if necessary, otherwise assume absolute
     String absoluteUrl = url;
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
       absoluteUrl = '${_apiService.baseUrl}$url';
     }
 
-    final response = await _apiService.client.get(Uri.parse(absoluteUrl), headers: headers);
+    final response = await _apiService.client.get(
+      Uri.parse(absoluteUrl),
+      headers: headers,
+    );
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.bodyBytes;
     } else {
-      throw Exception('Failed to load image from network (status ${response.statusCode})');
+      throw Exception(
+        'Failed to load image from network (status ${response.statusCode})',
+      );
     }
   }
 
@@ -61,10 +66,15 @@ class MediaDecoder {
   static Future<Uint8List> decodeHeic(Uint8List heicBytes) async {
     try {
       final tempDir = Directory.systemTemp;
-      final tempFile = File('${tempDir.path}/temp_${DateTime.now().microsecondsSinceEpoch}.heic');
+      final tempFile = File(
+        '${tempDir.path}/temp_${DateTime.now().microsecondsSinceEpoch}.heic',
+      );
       await tempFile.writeAsBytes(heicBytes);
       try {
-        final String? jpgPath = await HeifConverter.convert(tempFile.path, format: 'jpg');
+        final String? jpgPath = await HeifConverter.convert(
+          tempFile.path,
+          format: 'jpg',
+        );
         if (jpgPath == null) {
           return heicBytes;
         }

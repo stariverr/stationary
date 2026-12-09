@@ -135,9 +135,9 @@ class _PostMediaBrowserState extends State<PostMediaBrowser> {
                         }),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(sheetCtx).textTheme.titleSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+                  style: Theme.of(
+                    sheetCtx,
+                  ).textTheme.titleSmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
             ),
@@ -318,180 +318,179 @@ class _PostMediaBrowserState extends State<PostMediaBrowser> {
                   ),
                 )
               : widget.list.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.image, size: 30, color: secondary),
-                            const SizedBox(height: 8),
-                            Text(
-                              l10n.t('post_detail.no_media'),
-                              style: TextStyle(fontSize: 13, color: secondary),
-                            ),
-                          ],
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.image, size: 30, color: secondary),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.t('post_detail.no_media'),
+                          style: TextStyle(fontSize: 13, color: secondary),
                         ),
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      itemCount: widget.list.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, idx) {
-                        final item = widget.list[idx];
-                        final isActive = widget.activeMediaId == item.id;
-                        final thumbUrl = item.previews.thumbnail?.url;
-                        final title = item.title.isNotEmpty
-                            ? item.title
-                            : l10n.t('post_detail.media_item', {
-                                'number': item.position + 1,
-                              });
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  itemCount: widget.list.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, idx) {
+                    final item = widget.list[idx];
+                    final isActive = widget.activeMediaId == item.id;
+                    final thumbUrl = item.previews.thumbnail?.url;
+                    final title = item.title.isNotEmpty
+                        ? item.title
+                        : l10n.t('post_detail.media_item', {
+                            'number': item.position + 1,
+                          });
 
-                        return Material(
-                          color: isActive
-                              ? cs.primary.withValues(alpha: 0.08)
-                              : Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: isActive
-                                ? BorderSide(color: cs.primary, width: 1.2)
-                                : BorderSide.none,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => widget.onSelectMedia(item.id),
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 56,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: AppColors.isDark(context)
-                                            ? Colors.white.withValues(alpha: 0.10)
-                                            : Colors.black.withValues(alpha: 0.08),
-                                        width: 0.5,
-                                      ),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(5.5),
-                                      child: ColoredBox(
-                                        color: AppColors.fill(context),
-                                        child: thumbUrl != null
-                                            ? Image.network(
-                                                ApiService().resolveUrl(thumbUrl),
-                                                headers: ApiService().authHeaders,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) => Icon(
-                                                  _iconForType(item.type),
-                                                  size: 16,
-                                                  color: secondary,
-                                                ),
-                                              )
-                                            : Icon(
-                                                _iconForType(item.type),
-                                                size: 16,
-                                                color: secondary,
-                                              ),
-                                      ),
-                                    ),
+                    return Material(
+                      color: isActive
+                          ? cs.primary.withValues(alpha: 0.08)
+                          : Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: isActive
+                            ? BorderSide(color: cs.primary, width: 1.2)
+                            : BorderSide.none,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => widget.onSelectMedia(item.id),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: AppColors.isDark(context)
+                                        ? Colors.white.withValues(alpha: 0.10)
+                                        : Colors.black.withValues(alpha: 0.08),
+                                    width: 0.5,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(5.5),
+                                  child: ColoredBox(
+                                    color: AppColors.fill(context),
+                                    child: thumbUrl != null
+                                        ? Image.network(
+                                            ApiService().resolveUrl(thumbUrl),
+                                            headers: ApiService().authHeaders,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) => Icon(
+                                              _iconForType(item.type),
+                                              size: 16,
+                                              color: secondary,
+                                            ),
+                                          )
+                                        : Icon(
+                                            _iconForType(item.type),
+                                            size: 16,
+                                            color: secondary,
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                title,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.label(context),
-                                                ),
-                                              ),
+                                        Expanded(
+                                          child: Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.label(context),
                                             ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              '#${item.position + 1}',
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                                color: secondary,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                        const SizedBox(height: 4),
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.fill(context),
-                                                borderRadius:
-                                                    BorderRadius.circular(5),
-                                              ),
-                                              child: Text(
-                                                l10n.mediaType(item.type),
-                                                style: TextStyle(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: secondary,
-                                                ),
-                                              ),
-                                            ),
-                                            if (item.errorKind != null) ...[
-                                              const SizedBox(width: 6),
-                                              Icon(
-                                                LucideIcons.circleAlert,
-                                                size: 12,
-                                                color: AppColors.destructive(
-                                                  context,
-                                                ),
-                                              ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '#${item.position + 1}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
                                             ],
-                                          ],
+                                            color: secondary,
+                                          ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                  IconButton(
-                                    padding: const EdgeInsets.all(6),
-                                    constraints: const BoxConstraints(
-                                      minWidth: 32,
-                                      minHeight: 32,
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.fill(context),
+                                            borderRadius: BorderRadius.circular(
+                                              5,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            l10n.mediaType(item.type),
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: secondary,
+                                            ),
+                                          ),
+                                        ),
+                                        if (item.errorKind != null) ...[
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            LucideIcons.circleAlert,
+                                            size: 12,
+                                            color: AppColors.destructive(
+                                              context,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => _showItemActions(item),
-                                    icon: Icon(
-                                      LucideIcons.ellipsisVertical,
-                                      size: 16,
-                                      color: secondary,
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
+                              IconButton(
+                                padding: const EdgeInsets.all(6),
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _showItemActions(item),
+                                icon: Icon(
+                                  LucideIcons.ellipsisVertical,
+                                  size: 16,
+                                  color: secondary,
+                                ),
+                              ),
+                            ],
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
 
         // Pagination footer
@@ -530,8 +529,8 @@ class _PostMediaBrowserState extends State<PostMediaBrowser> {
                       minHeight: 32,
                     ),
                     visualDensity: VisualDensity.compact,
-                    onPressed: (widget.page < widget.totalPages &&
-                            !widget.isLoading)
+                    onPressed:
+                        (widget.page < widget.totalPages && !widget.isLoading)
                         ? widget.onNextPage
                         : null,
                     icon: const Icon(LucideIcons.chevronRight, size: 17),

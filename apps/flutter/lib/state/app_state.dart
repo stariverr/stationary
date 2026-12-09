@@ -10,6 +10,10 @@ import '../models.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 
+/// How the long lists (media, posts, trash) bring in items past the first
+/// page: by scrolling on, or one numbered page at a time.
+enum ListBrowsing { scroll, pages }
+
 enum UploadTaskStatus { pending, uploading, success, error }
 
 enum WorkspaceTab { media, posts, drafts, tags, trash, jobs, settings }
@@ -83,6 +87,7 @@ class AppState extends ChangeNotifier {
   static const String _postSortOrderKey = 'stationary_post_sort_order';
   static const String _mediaSortByKey = 'stationary_media_sort_by';
   static const String _mediaSortOrderKey = 'stationary_media_sort_order';
+  static const String _listBrowsingKey = 'stationary_list_browsing';
 
   // --- Workspace Navigation & Intents ---
   WorkspaceTab _activeTab = WorkspaceTab.media;
@@ -249,9 +254,11 @@ class AppState extends ChangeNotifier {
   int _postColumns = 0; // 0 = auto
   String _postLayoutMode = 'grid'; // 'grid' | 'list'
   String _mediaDisplayMode = 'flat'; // 'flat' | 'stacked'
-  String _postSortBy = 'import_time'; // 'import_time' | 'published_time' | 'rating'
+  String _postSortBy =
+      'import_time'; // 'import_time' | 'published_time' | 'rating'
   String _postSortOrder = 'desc'; // 'asc' | 'desc'
-  String _mediaSortBy = 'create_time'; // 'create_time' | 'published_time' | 'rating'
+  String _mediaSortBy =
+      'create_time'; // 'create_time' | 'published_time' | 'rating'
   String _mediaSortOrder = 'desc'; // 'asc' | 'desc'
 
   String get postAspectRatio => _postAspectRatio;
@@ -262,6 +269,9 @@ class AppState extends ChangeNotifier {
   String get postSortOrder => _postSortOrder;
   String get mediaSortBy => _mediaSortBy;
   String get mediaSortOrder => _mediaSortOrder;
+
+  ListBrowsing _listBrowsing = ListBrowsing.scroll;
+  ListBrowsing get listBrowsing => _listBrowsing;
 
   Future<void> init() async {
     await _api.init();
@@ -299,6 +309,11 @@ class AppState extends ChangeNotifier {
     _postSortOrder = prefs.getString(_postSortOrderKey) ?? 'desc';
     _mediaSortBy = prefs.getString(_mediaSortByKey) ?? 'create_time';
     _mediaSortOrder = prefs.getString(_mediaSortOrderKey) ?? 'desc';
+    final browsingStr = prefs.getString(_listBrowsingKey);
+    _listBrowsing = ListBrowsing.values.firstWhere(
+      (e) => e.name == browsingStr,
+      orElse: () => ListBrowsing.scroll,
+    );
   }
 
   Future<void> onAuthenticated() async {
@@ -310,10 +325,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _hydrateSession() async {
-    await Future.wait([
-      refreshUser(),
-      loadLibraries(),
-    ]);
+    await Future.wait([refreshUser(), loadLibraries()]);
     _startPipelinePolling();
   }
 
@@ -338,9 +350,7 @@ class AppState extends ChangeNotifier {
       final savedId = await _api.getActiveLibraryId();
       LibraryItem? nextActive;
       if (_activeLibrary != null) {
-        nextActive = list
-            .where((l) => l.id == _activeLibrary!.id)
-            .firstOrNull;
+        nextActive = list.where((l) => l.id == _activeLibrary!.id).firstOrNull;
       }
       nextActive ??= savedId != null
           ? list.where((l) => l.id == savedId).firstOrNull
@@ -355,10 +365,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
 
       if (_activeLibrary != null) {
-        await Future.wait([
-          refreshDraftCount(),
-          refreshBlockedPipelines(),
-        ]);
+        await Future.wait([refreshDraftCount(), refreshBlockedPipelines()]);
       } else {
         _draftCount = 0;
         _blockedSeconds = 0;
@@ -383,10 +390,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     await _api.setActiveLibraryId(found.id);
-    await Future.wait([
-      refreshDraftCount(),
-      refreshBlockedPipelines(),
-    ]);
+    await Future.wait([refreshDraftCount(), refreshBlockedPipelines()]);
   }
 
   Future<LibraryItem> createLibrary(
@@ -415,9 +419,7 @@ class AppState extends ChangeNotifier {
       name: name,
       description: description,
     );
-    _libraries = _libraries
-        .map((lib) => lib.id == id ? updated : lib)
-        .toList();
+    _libraries = _libraries.map((lib) => lib.id == id ? updated : lib).toList();
     if (_activeLibrary?.id == id) {
       _activeLibrary = updated;
     }
@@ -432,10 +434,7 @@ class AppState extends ChangeNotifier {
       _activeLibrary = _libraries.firstOrNull;
       if (_activeLibrary != null) {
         await _api.setActiveLibraryId(_activeLibrary!.id);
-        await Future.wait([
-          refreshDraftCount(),
-          refreshBlockedPipelines(),
-        ]);
+        await Future.wait([refreshDraftCount(), refreshBlockedPipelines()]);
       } else {
         await _api.clearActiveLibraryId();
         _draftCount = 0;
@@ -476,10 +475,7 @@ class AppState extends ChangeNotifier {
     UploadFileInput file, {
     String? libraryId,
   }) async {
-    final results = await enqueueDraftUploads(
-      [file],
-      libraryId: libraryId,
-    );
+    final results = await enqueueDraftUploads([file], libraryId: libraryId);
     return results.first;
   }
 
@@ -706,6 +702,14 @@ class AppState extends ChangeNotifier {
     await prefs.setString(_postLayoutModeKey, value);
   }
 
+  Future<void> setListBrowsing(ListBrowsing value) async {
+    if (_listBrowsing == value) return;
+    _listBrowsing = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_listBrowsingKey, value.name);
+  }
+
   Future<void> setMediaDisplayMode(String value) async {
     if (_mediaDisplayMode == value) return;
     _mediaDisplayMode = value;
@@ -787,11 +791,8 @@ class AppState extends ChangeNotifier {
 }
 
 class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({
-    super.key,
-    required AppState state,
-    required super.child,
-  }) : super(notifier: state);
+  const AppScope({super.key, required AppState state, required super.child})
+    : super(notifier: state);
 
   static AppState of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

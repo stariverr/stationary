@@ -12,9 +12,11 @@ import 'package:stationary/state/app_state.dart';
 import 'package:stationary/theme/app_theme.dart';
 import 'package:stationary/widgets/batch_actions_bar.dart';
 import 'package:stationary/widgets/create_sheets.dart';
+import 'package:stationary/widgets/list_end_footer.dart';
 import 'package:stationary/widgets/media_card.dart';
 import 'package:stationary/widgets/media_inspector.dart';
 import 'package:stationary/widgets/post_card.dart';
+import 'package:stationary/widgets/premium_video_player.dart';
 import 'package:stationary/widgets/shared_components.dart';
 
 Widget _buildMaterialTestApp({
@@ -473,6 +475,106 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'MediaLightbox video without playback does not mount image viewer, hides duplicate info button, and ListPager switches pages',
+    (tester) async {
+      addTearDown(() => _resetSurface(tester));
+      _setLogicalSurface(tester, const Size(1280, 820));
+
+      final videoWithoutPlayback = Media(
+        id: 'vid-no-playback',
+        title: 'Swiped Video',
+        type: 'VIDEO',
+        sortOrder: 0,
+        url: '/api/internal/media/raw.mp4',
+        previews: const MediaPreviews(),
+      );
+      final videoWithPlayback = Media(
+        id: 'vid-with-playback',
+        title: 'Played Video',
+        type: 'VIDEO',
+        sortOrder: 1,
+        previews: const MediaPreviews(),
+        playback: MediaPlayback(
+          directUrl: 'http://127.0.0.1:9/video.mp4',
+          directMimeType: 'video/mp4',
+          audioTracks: const [],
+          captions: const [],
+          lyrics: const [],
+        ),
+      );
+      final imageSibling = Media(
+        id: 'img-sib',
+        title: 'Sibling Image',
+        type: 'IMAGE',
+        sortOrder: 2,
+        previews: const MediaPreviews(),
+      );
+
+      // 1. Video lacking playback uses poster/retry placeholder instead of LightboxImage.
+      await tester.pumpWidget(
+        _buildMaterialTestApp(
+          appState: appState,
+          home: MediaLightbox(
+            key: const ValueKey('lightbox-no-playback'),
+            mediaList: [videoWithoutPlayback, imageSibling],
+            initialIndex: 0,
+            stackedMode: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byType(LightboxImage), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // 2. Stacked video with playback renders filmstrip and omits duplicate info button in controls.
+      await tester.pumpWidget(
+        _buildMaterialTestApp(
+          appState: appState,
+          home: MediaLightbox(
+            key: const ValueKey('lightbox-with-playback'),
+            mediaList: [videoWithPlayback, imageSibling],
+            initialIndex: 0,
+            stackedMode: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(PremiumVideoPlayer), findsOneWidget);
+      expect(find.bySemanticsLabel('Video information'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // 3. ListPager renders count, current page, and calls onPageChanged cleanly.
+      var tappedPage = -1;
+      await tester.pumpWidget(
+        _buildMaterialTestApp(
+          appState: appState,
+          home: Scaffold(
+            body: Center(
+              child: ListPager(
+                page: 1,
+                pageCount: 5,
+                total: 176,
+                onPageChanged: (p) => tappedPage = p,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 5'), findsOneWidget);
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pump();
+      expect(tappedPage, 2);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     },
   );
 }

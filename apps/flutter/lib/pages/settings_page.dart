@@ -10,6 +10,7 @@ import '../models.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_header.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/premium_image.dart';
 import '../widgets/server_settings_dialog.dart';
@@ -50,10 +51,7 @@ const List<String> _reasoningLevels = [
   'xhigh',
 ];
 
-String _describeModelSpec(
-  Map<String, dynamic> cap,
-  bool isZh,
-) {
+String _describeModelSpec(Map<String, dynamic> cap, bool isZh) {
   String fmtTokens(int? tokens) {
     if (tokens == null || tokens <= 0) return '—';
     if (tokens >= 1000000) {
@@ -79,9 +77,8 @@ String _describeModelSpec(
   }
 
   final ctx = (cap['contextWindow'] as num?)?.toInt();
-  final modalities = (cap['inputModalities'] as List?)
-          ?.map((e) => e.toString())
-          .toList() ??
+  final modalities =
+      (cap['inputModalities'] as List?)?.map((e) => e.toString()).toList() ??
       const <String>[];
   final structured = (cap['structuredOutput'] as bool?) ?? false;
   final reasoning = cap['reasoning'] as String?;
@@ -167,12 +164,8 @@ class _SettingsPageState extends State<SettingsPage> {
       MaterialPageRoute<void>(
         builder: (ctx) => Scaffold(
           backgroundColor: AppColors.groupedBackground(ctx),
-          appBar: AppBar(
-            title: Text(_sectionTitle(ctx, section)),
-          ),
-          body: SafeArea(
-            child: _buildSectionBody(section),
-          ),
+          appBar: AppBar(title: Text(_sectionTitle(ctx, section))),
+          body: SafeArea(child: _buildSectionBody(section)),
         ),
       ),
     );
@@ -181,41 +174,16 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final showDesktopHeader = width >= 768;
     final isWide = width >= 840;
 
     return Scaffold(
       backgroundColor: AppColors.groupedBackground(context),
       body: SafeArea(
-        top: showDesktopHeader,
+        top: false,
         bottom: false,
         child: Column(
           children: [
-            if (showDesktopHeader)
-              Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                width: double.infinity,
-                alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(
-                  color: AppColors.background(context),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: AppColors.separator(context).withValues(alpha: 0.4),
-                      width: 0.5,
-                    ),
-                  ),
-                ),
-                child: Text(
-                  context.l10n.t('settings.title'),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.label(context),
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
+            PageHeader(title: context.l10n.t('settings.title')),
             Expanded(
               child: isWide
                   ? Row(
@@ -259,7 +227,10 @@ class _SettingsPageState extends State<SettingsPage> {
                             ],
                           ),
                         ),
-                        const VerticalDivider(width: 1, thickness: 0.5),
+                        VerticalDivider(
+                          width: 1,
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
                         Expanded(
                           child: Align(
                             alignment: Alignment.topCenter,
@@ -594,6 +565,39 @@ class _AppearanceSettingsSection extends StatelessWidget {
                       color: AppColors.label(context),
                     ),
                     title: Text(context.l10n.t('settings.theme_system')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _SettingsGroupCard(
+          header: context.l10n.t('settings.list_browsing'),
+          children: [
+            RadioGroup<ListBrowsing>(
+              groupValue: appState.listBrowsing,
+              onChanged: (v) {
+                if (v != null) appState.setListBrowsing(v);
+              },
+              child: Column(
+                children: [
+                  RadioListTile<ListBrowsing>(
+                    value: ListBrowsing.scroll,
+                    title: Text(
+                      context.l10n.t('settings.list_browsing_scroll'),
+                    ),
+                    subtitle: Text(
+                      context.l10n.t('settings.list_browsing_scroll_hint'),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  RadioListTile<ListBrowsing>(
+                    value: ListBrowsing.pages,
+                    title: Text(context.l10n.t('settings.list_browsing_pages')),
+                    subtitle: Text(
+                      context.l10n.t('settings.list_browsing_pages_hint'),
+                    ),
                   ),
                 ],
               ),
@@ -1300,7 +1304,9 @@ class _LibraryConfigSectionState extends State<_LibraryConfigSection> {
     super.didChangeDependencies();
     final appState = AppScope.of(context);
     final nextId =
-        _selectedLibraryId ?? appState.activeLibraryId ?? appState.libraries.firstOrNull?.id;
+        _selectedLibraryId ??
+        appState.activeLibraryId ??
+        appState.libraries.firstOrNull?.id;
     if (nextId != null && nextId != _selectedLibraryId) {
       _selectedLibraryId = nextId;
       unawaited(_fetchPreviewStatus(nextId));
@@ -1429,11 +1435,9 @@ class _LibraryConfigSectionState extends State<_LibraryConfigSection> {
 
     if (saved == true && nextName.isNotEmpty && mounted) {
       try {
-        await AppScope.read(context).updateLibrary(
-          lib.id,
-          name: nextName,
-          description: nextDesc,
-        );
+        await AppScope.read(
+          context,
+        ).updateLibrary(lib.id, name: nextName, description: nextDesc);
         if (mounted) {
           AppToast.success(context, _tr('Library updated.', '媒体库已更新。'));
         }
@@ -1538,9 +1542,8 @@ class _LibraryConfigSectionState extends State<_LibraryConfigSection> {
   Widget build(BuildContext context) {
     final appState = AppScope.of(context);
     final libs = appState.libraries;
-    final selectedLib = libs
-        .where((l) => l.id == _selectedLibraryId)
-        .firstOrNull ??
+    final selectedLib =
+        libs.where((l) => l.id == _selectedLibraryId).firstOrNull ??
         libs.firstOrNull;
     final cs = Theme.of(context).colorScheme;
 
@@ -1674,11 +1677,11 @@ class _LibraryConfigSectionState extends State<_LibraryConfigSection> {
                                 _libraryPaused
                                     ? context.l10n.t('jobs.paused_notice')
                                     : (_previewStatus!.queued > 0
-                                        ? _tr(
-                                            'Queued: ${_previewStatus!.queued}, Running: ${_previewStatus!.running}',
-                                            '排队: ${_previewStatus!.queued}，运行中: ${_previewStatus!.running}',
-                                          )
-                                        : _tr('Counting items…', '正在统计项目…')),
+                                          ? _tr(
+                                              'Queued: ${_previewStatus!.queued}, Running: ${_previewStatus!.running}',
+                                              '排队: ${_previewStatus!.queued}，运行中: ${_previewStatus!.running}',
+                                            )
+                                          : _tr('Counting items…', '正在统计项目…')),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
@@ -1705,11 +1708,13 @@ class _LibraryConfigSectionState extends State<_LibraryConfigSection> {
                                     onPressed: _isRetryingPreviews
                                         ? null
                                         : () => _retryFailedPreviews(
-                                              selectedLib.id,
-                                            ),
+                                            selectedLib.id,
+                                          ),
                                     style: OutlinedButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
-                                      textStyle: const TextStyle(fontSize: 11.5),
+                                      textStyle: const TextStyle(
+                                        fontSize: 11.5,
+                                      ),
                                     ),
                                     child: Text(context.l10n.t('common.retry')),
                                   ),
@@ -2148,8 +2153,10 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
     if (modelId == null || modelId == _none) return _tr('Not bound', '未绑定');
     final model = _models.where((m) => m.id == modelId).firstOrNull;
     if (model == null) return modelId;
-    final p =
-        _providers.where((pr) => pr.id == model.providerId).firstOrNull?.name;
+    final p = _providers
+        .where((pr) => pr.id == model.providerId)
+        .firstOrNull
+        ?.name;
     return p != null ? '${model.displayName} · $p' : model.displayName;
   }
 
@@ -2157,8 +2164,9 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
   Widget build(BuildContext context) {
     final appState = AppScope.read(context);
     final coverage = _status?.coverage;
-    final incomplete =
-        coverage != null ? (coverage.missing + coverage.failed) : 0;
+    final incomplete = coverage != null
+        ? (coverage.missing + coverage.failed)
+        : 0;
     final updatable = _status?.describe?.updatable ?? 0;
 
     final roleDefs = [
@@ -2189,10 +2197,7 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
       (
         key: 'rerank',
         label: _tr('Reranker', '重排模型 (Rerank)'),
-        hint: _tr(
-          'Refines hybrid search ranking.',
-          '优化混合搜索的结果排序。',
-        ),
+        hint: _tr('Refines hybrid search ranking.', '优化混合搜索的结果排序。'),
       ),
     ];
 
@@ -2222,11 +2227,11 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
                               _progress!.paused
                                   ? context.l10n.t('jobs.paused_notice')
                                   : (_progress!.queued > 0
-                                      ? _tr(
-                                          'Processing AI queue (${_progress!.queued} remaining)',
-                                          'AI 处理中（剩余 ${_progress!.queued} 项）',
-                                        )
-                                      : _tr('Scanning library…', '正在扫描媒体库…')),
+                                        ? _tr(
+                                            'Processing AI queue (${_progress!.queued} remaining)',
+                                            'AI 处理中（剩余 ${_progress!.queued} 项）',
+                                          )
+                                        : _tr('Scanning library…', '正在扫描媒体库…')),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -2246,15 +2251,16 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
                                       'No eligible media items yet.',
                                       '暂无可处理的媒体资产。',
                                     )
-                                  : (incomplete == 0 && coverage.unprocessable == 0)
-                                      ? _tr(
-                                          'All ${coverage.eligible} eligible items covered.',
-                                          '全部 ${coverage.eligible} 项媒体已完成 AI 覆盖。',
-                                        )
-                                      : _tr(
-                                          'Covered ${coverage.covered} of ${coverage.eligible} items.',
-                                          '已覆盖 ${coverage.covered} / ${coverage.eligible} 项媒体。',
-                                        ),
+                                  : (incomplete == 0 &&
+                                        coverage.unprocessable == 0)
+                                  ? _tr(
+                                      'All ${coverage.eligible} eligible items covered.',
+                                      '全部 ${coverage.eligible} 项媒体已完成 AI 覆盖。',
+                                    )
+                                  : _tr(
+                                      'Covered ${coverage.covered} of ${coverage.eligible} items.',
+                                      '已覆盖 ${coverage.covered} / ${coverage.eligible} 项媒体。',
+                                    ),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -2271,8 +2277,9 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
                                 ),
                                 minimumSize: const Size(28, 30),
                               ),
-                              onPressed:
-                                  (_isStarting || _isDirty) ? null : _startProcessing,
+                              onPressed: (_isStarting || _isDirty)
+                                  ? null
+                                  : _startProcessing,
                               child: Text(
                                 coverage.covered > 0
                                     ? _tr('Continue', '继续处理')
@@ -2296,7 +2303,8 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   minimumSize: const Size(24, 24),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 onPressed: () {
                                   appState.selectLibrary(widget.libraryId);
@@ -2320,7 +2328,8 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   minimumSize: const Size(24, 24),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 onPressed: () {
                                   appState.selectLibrary(widget.libraryId);
@@ -2367,8 +2376,9 @@ class _LibraryAiBindingsPanelState extends State<_LibraryAiBindingsPanel> {
                                 ),
                                 minimumSize: const Size(28, 30),
                               ),
-                              onPressed:
-                                  (_isStarting || _isDirty) ? null : _startRedescribe,
+                              onPressed: (_isStarting || _isDirty)
+                                  ? null
+                                  : _startRedescribe,
                               child: Text(
                                 context.l10n.t('settings.ai_redescribe'),
                                 style: const TextStyle(fontSize: 12),
@@ -2706,9 +2716,7 @@ class _AiServicesSectionState extends State<_AiServicesSection> {
                       MaterialPageRoute<void>(
                         builder: (ctx) => Scaffold(
                           backgroundColor: AppColors.groupedBackground(ctx),
-                          appBar: AppBar(
-                            title: Text(p.name),
-                          ),
+                          appBar: AppBar(title: Text(p.name)),
                           body: SafeArea(
                             child: _AiProviderDetailView(
                               provider: p,
@@ -2934,9 +2942,7 @@ class _CreateAiProviderSheetState extends State<_CreateAiProviderSheet> {
     return Scaffold(
       backgroundColor: AppColors.groupedBackground(context),
       appBar: AppBar(
-        title: Text(
-          _template?.name ?? context.l10n.t('settings.add_provider'),
-        ),
+        title: Text(_template?.name ?? context.l10n.t('settings.add_provider')),
         leading: IconButton(
           onPressed: () {
             if (_template != null) {
@@ -3127,8 +3133,9 @@ class _AiProviderDetailViewState extends State<_AiProviderDetailView> {
         widget.provider.id,
         name: name,
         baseUrl: url,
-        apiKey:
-            _keyController.text.trim().isEmpty ? null : _keyController.text.trim(),
+        apiKey: _keyController.text.trim().isEmpty
+            ? null
+            : _keyController.text.trim(),
         maxConcurrency: concurrency,
         requestsPerMinute: rpm,
         clearRequestsPerMinute: rpm == null,
@@ -3338,10 +3345,11 @@ class _AiProviderDetailViewState extends State<_AiProviderDetailView> {
             margin: const EdgeInsets.only(top: 10),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: (check.ok
-                      ? AppColors.success(context)
-                      : AppColors.destructive(context))
-                  .withValues(alpha: 0.1),
+              color:
+                  (check.ok
+                          ? AppColors.success(context)
+                          : AppColors.destructive(context))
+                      .withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
@@ -3452,7 +3460,8 @@ class _AiProviderDetailViewState extends State<_AiProviderDetailView> {
         ),
         const SizedBox(height: 18),
         _SettingsGroupCard(
-          header: '${context.l10n.t('settings.ai_models')} (${widget.models.length})',
+          header:
+              '${context.l10n.t('settings.ai_models')} (${widget.models.length})',
           headerTrailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -3716,7 +3725,9 @@ class _AiCatalogPickerSheetState extends State<_AiCatalogPickerSheet> {
                                         ctx,
                                         name: m.name,
                                         def: m,
-                                        alreadyAdded: addedNames.contains(m.name),
+                                        alreadyAdded: addedNames.contains(
+                                          m.name,
+                                        ),
                                         isZh: isZh,
                                       ),
                                   ],
@@ -3772,8 +3783,9 @@ class _AiCatalogPickerSheetState extends State<_AiCatalogPickerSheet> {
                 ),
                 if (def != null)
                   FilledButton(
-                    onPressed:
-                        _addingName != null ? null : () => _quickAdd(name, def),
+                    onPressed: _addingName != null
+                        ? null
+                        : () => _quickAdd(name, def),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       textStyle: const TextStyle(
@@ -3843,7 +3855,8 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
       text: widget.model?.name ?? widget.initialName ?? '',
     );
     _displayNameController = TextEditingController(
-      text: widget.model?.displayName ??
+      text:
+          widget.model?.displayName ??
           widget.initialDefinition?.displayName ??
           '',
     );
@@ -3872,8 +3885,9 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
       final multimodal = (cap['multimodal'] as bool?) ?? false;
       _inputModalities = multimodal ? ['text', 'image'] : ['text'];
       if (cap['imageFormats'] is List) {
-        _imageFormats =
-            (cap['imageFormats'] as List).map((e) => e.toString()).toList();
+        _imageFormats = (cap['imageFormats'] as List)
+            .map((e) => e.toString())
+            .toList();
       }
     } else if (category == 'rerank') {
       _contextController.text =
@@ -3885,12 +3899,14 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
       _outputController.text =
           ((cap['maxOutputTokens'] as num?)?.toInt() ?? 8192).toString();
       if (cap['inputModalities'] is List) {
-        _inputModalities =
-            (cap['inputModalities'] as List).map((e) => e.toString()).toList();
+        _inputModalities = (cap['inputModalities'] as List)
+            .map((e) => e.toString())
+            .toList();
       }
       if (cap['imageFormats'] is List) {
-        _imageFormats =
-            (cap['imageFormats'] as List).map((e) => e.toString()).toList();
+        _imageFormats = (cap['imageFormats'] as List)
+            .map((e) => e.toString())
+            .toList();
       }
       _structuredOutput = (cap['structuredOutput'] as bool?) ?? true;
       _reasoning = (cap['reasoning'] as String?) ?? '';
@@ -3974,7 +3990,10 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
       });
       AppToast.success(
         context,
-        _tr('Matched ${def.displayName} from catalog.', '已从目录匹配 ${def.displayName}。'),
+        _tr(
+          'Matched ${def.displayName} from catalog.',
+          '已从目录匹配 ${def.displayName}。',
+        ),
       );
     } catch (_) {}
   }
@@ -4058,9 +4077,7 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
       backgroundColor: AppColors.groupedBackground(context),
       appBar: AppBar(
         title: Text(
-          editing
-              ? widget.model!.displayName
-              : _tr('Configure Model', '配置模型'),
+          editing ? widget.model!.displayName : _tr('Configure Model', '配置模型'),
         ),
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(false),
@@ -4070,8 +4087,9 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(
-              onPressed:
-                  (_isSaving || _nameController.text.trim().isEmpty) ? null : _save,
+              onPressed: (_isSaving || _nameController.text.trim().isEmpty)
+                  ? null
+                  : _save,
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
               ),
@@ -4151,8 +4169,9 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
                               final v = sel.first;
                               setState(() {
                                 _category = v;
-                                _contextController.text =
-                                    v == 'generation' ? '128000' : '8192';
+                                _contextController.text = v == 'generation'
+                                    ? '128000'
+                                    : '8192';
                                 _inputModalities = v == 'generation'
                                     ? ['text', 'image']
                                     : ['text'];
@@ -4398,22 +4417,23 @@ class _AiModelFormSheetState extends State<_AiModelFormSheet> {
                 header: _tr('Probe Results', '探测结果'),
                 children: [
                   if (_probeResults!.isEmpty)
-                    ListTile(
-                      title: Text(_tr('No checks run.', '无探测项。')),
-                    )
+                    ListTile(title: Text(_tr('No checks run.', '无探测项。')))
                   else
                     for (final res in _probeResults!)
                       ListTile(
                         leading: Icon(
-                          res.ok ? LucideIcons.circleCheck : LucideIcons.circleX,
+                          res.ok
+                              ? LucideIcons.circleCheck
+                              : LucideIcons.circleX,
                           color: res.ok
                               ? AppColors.success(context)
                               : AppColors.destructive(context),
                           size: 18,
                         ),
                         title: Text(res.check),
-                        subtitle:
-                            res.message != null ? Text(res.message!) : null,
+                        subtitle: res.message != null
+                            ? Text(res.message!)
+                            : null,
                       ),
                 ],
               ),

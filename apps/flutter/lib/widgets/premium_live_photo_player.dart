@@ -241,10 +241,7 @@ class _PremiumLivePhotoPlayerState extends State<PremiumLivePhotoPlayer> {
     );
 
     if (widget.borderRadius != null) {
-      return ClipRRect(
-        borderRadius: widget.borderRadius!,
-        child: player,
-      );
+      return ClipRRect(borderRadius: widget.borderRadius!, child: player);
     }
 
     return player;

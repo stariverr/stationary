@@ -72,7 +72,8 @@ class _PostSyncProblemsState extends State<PostSyncProblems> {
     final failedMedia = widget.media
         .where((item) => item.errorKind != null && item.errorKind!.isNotEmpty)
         .toList();
-    final needsReshare = widget.post.errorKind == 'SOURCE_UNAVAILABLE' ||
+    final needsReshare =
+        widget.post.errorKind == 'SOURCE_UNAVAILABLE' ||
         failedMedia.any((item) => item.errorKind == 'SOURCE_UNAVAILABLE');
     final isFailed =
         status == 'FAILED' || failedMedia.any((m) => m.syncStatus == 'FAILED');
@@ -82,8 +83,9 @@ class _PostSyncProblemsState extends State<PostSyncProblems> {
         item.errorKind == widget.post.errorKind &&
         item.syncStatus == widget.post.syncStatus;
 
-    final tone =
-        isFailed ? AppColors.destructive(context) : AppColors.warning(context);
+    final tone = isFailed
+        ? AppColors.destructive(context)
+        : AppColors.warning(context);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -152,7 +154,10 @@ class _PostSyncProblemsState extends State<PostSyncProblems> {
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),
-                  if (canRetrySync(widget.post.syncStatus, widget.post.errorKind))
+                  if (canRetrySync(
+                    widget.post.syncStatus,
+                    widget.post.errorKind,
+                  ))
                     FilledButton.tonalIcon(
                       onPressed: _isRetrying ? null : _retry,
                       style: FilledButton.styleFrom(
@@ -418,10 +423,7 @@ class _PostDetailInfoState extends State<PostDetailInfo> {
     } catch (e) {
       if (mounted) {
         widget.onPostUpdated(
-          widget.post.copyWith(
-            rating: previous,
-            clearRating: previous == null,
-          ),
+          widget.post.copyWith(rating: previous, clearRating: previous == null),
         );
         AppToast.error(context, e.toString());
       }
@@ -614,11 +616,7 @@ class _PostDetailInfoState extends State<PostDetailInfo> {
             (post.description != null && post.description!.isNotEmpty)
                 ? post.description!
                 : l10n.t('common.no_description'),
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.5,
-              color: secondary,
-            ),
+            style: TextStyle(fontSize: 13.5, height: 1.5, color: secondary),
           ),
 
         const SizedBox(height: 22),
@@ -696,7 +694,10 @@ class _PostDetailInfoState extends State<PostDetailInfo> {
                           Expanded(
                             child: TextField(
                               controller: _publishedTimeController,
-                              style: TextStyle(fontSize: 12.5, color: labelColor),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: labelColor,
+                              ),
                               decoration: const InputDecoration(
                                 hintText: 'YYYY-MM-DD HH:mm',
                                 isDense: true,
@@ -776,39 +777,39 @@ class _PostDetailInfoState extends State<PostDetailInfo> {
                         ),
                       )
                     : (post.url != null && post.url!.isNotEmpty)
-                        ? InkWell(
-                            borderRadius: BorderRadius.circular(6),
-                            onTap: _openSourceUrl,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 4,
-                                horizontal: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    l10n.t('common.link'),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primary(context),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    LucideIcons.externalLink,
-                                    size: 13,
-                                    color: AppColors.primary(context),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : Text(
-                            '—',
-                            style: TextStyle(fontSize: 13, color: secondary),
+                    ? InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: _openSourceUrl,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 2,
                           ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n.t('common.link'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary(context),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                LucideIcons.externalLink,
+                                size: 13,
+                                color: AppColors.primary(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Text(
+                        '—',
+                        style: TextStyle(fontSize: 13, color: secondary),
+                      ),
               ),
             ],
           ),

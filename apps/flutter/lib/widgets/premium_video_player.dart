@@ -21,6 +21,7 @@ class PremiumVideoPlayer extends StatefulWidget {
   final double? height;
   final VoidCallback? onFullscreen;
   final bool autoPlay;
+  final bool showInfoButton;
   final ValueChanged<bool>? onControlsVisibilityChanged;
   final BorderRadiusGeometry? borderRadius;
 
@@ -32,6 +33,7 @@ class PremiumVideoPlayer extends StatefulWidget {
     this.height,
     this.onFullscreen,
     this.autoPlay = false,
+    this.showInfoButton = true,
     this.onControlsVisibilityChanged,
     this.borderRadius,
   });
@@ -515,7 +517,9 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                     style: TextStyle(
                       color: isActive ? activeTextColor : inactiveTextColor,
                       fontSize: 13,
-                      fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                      fontWeight: isActive
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                       decoration: TextDecoration.none,
                     ),
                   ),
@@ -536,11 +540,7 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
               ),
             ),
             if (isActive)
-              const Icon(
-                LucideIcons.check,
-                color: activeAccentColor,
-                size: 16,
-              ),
+              const Icon(LucideIcons.check, color: activeAccentColor, size: 16),
           ],
         ),
       ),
@@ -750,10 +750,7 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
         infoRow('Format', formatStr),
         infoRow('Resolution', resolution),
         infoRow('Duration', duration),
-        infoRow(
-          'Video Codec',
-          video?.codecString ?? video?.codec ?? 'Unknown',
-        ),
+        infoRow('Video Codec', video?.codecString ?? video?.codec ?? 'Unknown'),
         if (video?.frameRate != null)
           infoRow('Frame Rate', '${video!.frameRate!.toStringAsFixed(2)} fps'),
         infoRow(
@@ -785,17 +782,20 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
     final bgColor = isCenterPlay
         ? Colors.black.withValues(alpha: 0.65)
         : emphasized
-            ? Colors.white.withValues(alpha: 0.18)
-            : active
-                ? Colors.white.withValues(alpha: 0.22)
-                : Colors.white.withValues(alpha: 0.08);
+        ? Colors.white.withValues(alpha: 0.18)
+        : active
+        ? Colors.white.withValues(alpha: 0.22)
+        : Colors.white.withValues(alpha: 0.08);
 
     final button = IconButton(
       key: key,
       onPressed: onPressed,
       tooltip: semanticsLabel,
       padding: EdgeInsets.zero,
-      constraints: BoxConstraints.tightFor(width: buttonSize, height: buttonSize),
+      constraints: BoxConstraints.tightFor(
+        width: buttonSize,
+        height: buttonSize,
+      ),
       style: IconButton.styleFrom(
         backgroundColor: bgColor,
         foregroundColor: Colors.white,
@@ -1100,10 +1100,7 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Color(0xE6000000),
-                        ],
+                        colors: [Colors.transparent, Color(0xE6000000)],
                       ),
                     ),
                     child: Column(
@@ -1134,7 +1131,8 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                             final isVeryCompact = constraints.maxWidth < 330;
                             final spacing = isVeryCompact ? 5.0 : 8.0;
                             final showVolumeSlider = !isMobile && !isCompact;
-                            final showInfoButton = !isVeryCompact;
+                            final showInfoButton =
+                                widget.showInfoButton && !isVeryCompact;
 
                             return Row(
                               children: [
@@ -1150,12 +1148,11 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                                 ),
                                 SizedBox(width: spacing),
                                 _buildControlButton(
-                                  icon:
-                                      _isMuted || controller.value.volume == 0
-                                          ? LucideIcons.volumeX
-                                          : controller.value.volume < 0.5
-                                              ? LucideIcons.volume1
-                                              : LucideIcons.volume2,
+                                  icon: _isMuted || controller.value.volume == 0
+                                      ? LucideIcons.volumeX
+                                      : controller.value.volume < 0.5
+                                      ? LucideIcons.volume1
+                                      : LucideIcons.volume2,
                                   semanticsLabel: _isMuted ? 'Unmute' : 'Mute',
                                   active: _isMuted,
                                   onPressed: _toggleMute,
@@ -1172,8 +1169,8 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                                         ),
                                         overlayShape:
                                             const RoundSliderOverlayShape(
-                                          overlayRadius: 11,
-                                        ),
+                                              overlayRadius: 11,
+                                            ),
                                         activeTrackColor: Colors.white,
                                         inactiveTrackColor: Colors.white
                                             .withValues(alpha: 0.28),
@@ -1182,8 +1179,10 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                                       child: Slider(
                                         value: _isMuted
                                             ? 0.0
-                                            : controller.value.volume
-                                                .clamp(0.0, 1.0),
+                                            : controller.value.volume.clamp(
+                                                0.0,
+                                                1.0,
+                                              ),
                                         onChanged: _setVolume,
                                       ),
                                     ),
@@ -1208,10 +1207,12 @@ class _PremiumVideoPlayerState extends State<PremiumVideoPlayer> {
                                 const Spacer(),
                                 TextButton(
                                   style: TextButton.styleFrom(
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.08),
-                                    foregroundColor:
-                                        Colors.white.withValues(alpha: 0.92),
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.08,
+                                    ),
+                                    foregroundColor: Colors.white.withValues(
+                                      alpha: 0.92,
+                                    ),
                                     minimumSize: const Size(0, 30),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
@@ -1675,7 +1676,8 @@ class PremiumVideoProgressBar extends StatelessWidget {
         final width = constraints.maxWidth;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (details) => _seekFromLocalDx(details.localPosition.dx, width),
+          onTapDown: (details) =>
+              _seekFromLocalDx(details.localPosition.dx, width),
           onHorizontalDragStart: (details) {
             onDragStart();
             _seekFromLocalDx(details.localPosition.dx, width);
@@ -1701,12 +1703,16 @@ class PremiumVideoProgressBar extends StatelessWidget {
                   for (final range in value.buffered)
                     Positioned(
                       left:
-                          (range.start.inMilliseconds / totalMs).clamp(0.0, 1.0) *
+                          (range.start.inMilliseconds / totalMs).clamp(
+                            0.0,
+                            1.0,
+                          ) *
                           width,
-                      width: ((range.end.inMilliseconds -
-                                  range.start.inMilliseconds) /
-                              totalMs)
-                          .clamp(0.0, 1.0) *
+                      width:
+                          ((range.end.inMilliseconds -
+                                      range.start.inMilliseconds) /
+                                  totalMs)
+                              .clamp(0.0, 1.0) *
                           width,
                       child: Container(
                         height: 3.5,
@@ -1725,7 +1731,10 @@ class PremiumVideoProgressBar extends StatelessWidget {
                   ),
                 ),
                 Positioned(
-                  left: (width * progress - 6).clamp(0.0, (width - 12).clamp(0.0, width)),
+                  left: (width * progress - 6).clamp(
+                    0.0,
+                    (width - 12).clamp(0.0, width),
+                  ),
                   child: Container(
                     width: 12,
                     height: 12,

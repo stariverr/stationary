@@ -68,11 +68,8 @@ class AppToast {
     _currentEntry = null;
 
     final entry = OverlayEntry(
-      builder: (ctx) => _ToastBanner(
-        message: cleanMessage,
-        tone: tone,
-        onDismiss: dismiss,
-      ),
+      builder: (ctx) =>
+          _ToastBanner(message: cleanMessage, tone: tone, onDismiss: dismiss),
     );
 
     _currentEntry = entry;

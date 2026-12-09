@@ -301,10 +301,7 @@ class _PremiumImageState extends State<PremiumImage> {
     }
 
     if (widget.borderRadius != null) {
-      return ClipRRect(
-        borderRadius: widget.borderRadius!,
-        child: imageWidget,
-      );
+      return ClipRRect(borderRadius: widget.borderRadius!, child: imageWidget);
     }
 
     return imageWidget;

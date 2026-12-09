@@ -441,11 +441,7 @@ class MediaCoverSource {
   final String? lastError;
   final String? errorKind;
 
-  MediaCoverSource({
-    required this.status,
-    this.lastError,
-    this.errorKind,
-  });
+  MediaCoverSource({required this.status, this.lastError, this.errorKind});
 
   bool get isRetryable => errorKind == 'NETWORK' || errorKind == 'INTERNAL';
 
@@ -501,11 +497,7 @@ class MediaAiView {
   final String? error;
   final MediaAiResult? result;
 
-  MediaAiView({
-    required this.status,
-    this.error,
-    this.result,
-  });
+  MediaAiView({required this.status, this.error, this.result});
 
   factory MediaAiView.fromJson(Map<String, dynamic> json) {
     return MediaAiView(
@@ -648,8 +640,9 @@ class Media {
       sortOrder: sortOrder,
       position: position,
       createTime: createTime,
-      publishedTime:
-          clearPublishedTime ? null : (publishedTime ?? this.publishedTime),
+      publishedTime: clearPublishedTime
+          ? null
+          : (publishedTime ?? this.publishedTime),
       syncStatus: syncStatus,
       errorKind: errorKind,
       url: url,
@@ -734,7 +727,8 @@ class Post {
       authorAvatarUrl: json['author_avatar_url'] as String?,
       description: json['description'] as String?,
       mediaCount: mediaCount,
-      type: rawType ??
+      type:
+          rawType ??
           ((mediaList.isNotEmpty || (mediaCount ?? 0) > 0)
               ? 'MULTI_MEDIA'
               : 'TEXT'),
@@ -766,8 +760,9 @@ class Post {
       authorName: authorName,
       authorExternalId: authorExternalId,
       createTime: createTime,
-      publishedTime:
-          clearPublishedTime ? null : (publishedTime ?? this.publishedTime),
+      publishedTime: clearPublishedTime
+          ? null
+          : (publishedTime ?? this.publishedTime),
       url: clearUrl ? null : (url ?? this.url),
       syncStatus: syncStatus,
       errorKind: errorKind,
@@ -916,7 +911,8 @@ class PostListItem {
       errorKind: json['error_kind'] as String?,
       authorAvatarUrl: json['author_avatar_url'] as String?,
       description: json['description'] as String?,
-      type: (json['type'] as String?) ??
+      type:
+          (json['type'] as String?) ??
           (mediaList.isNotEmpty ? 'MULTI_MEDIA' : 'TEXT'),
       rating: (json['rating'] as num?)?.toInt(),
       tags: tagsList,
@@ -1126,8 +1122,10 @@ class MediaListItem {
     this.rating,
   });
 
-  factory MediaListItem.fromJson(Map<String, dynamic> json,
-      {String? fallbackSource}) {
+  factory MediaListItem.fromJson(
+    Map<String, dynamic> json, {
+    String? fallbackSource,
+  }) {
     return MediaListItem(
       id: json['id'] as String,
       eid: (json['eid'] as String?) ?? '',
@@ -1419,11 +1417,11 @@ class DraftCaptionPayload {
   });
 
   Map<String, dynamic> toJson() => {
-        'draft_file_id': draftFileId,
-        'language': language,
-        'label': label,
-        'is_default': isDefault,
-      };
+    'draft_file_id': draftFileId,
+    'language': language,
+    'label': label,
+    'is_default': isDefault,
+  };
 }
 
 class MediaDraftPayload {
@@ -1446,14 +1444,14 @@ class MediaDraftPayload {
   });
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        if (description != null) 'description': description,
-        'type': type,
-        if (tagIds != null) 'tag_ids': tagIds,
-        'originals': originals,
-        'cover': cover,
-        'captions': captions.map((c) => c.toJson()).toList(),
-      };
+    'title': title,
+    if (description != null) 'description': description,
+    'type': type,
+    if (tagIds != null) 'tag_ids': tagIds,
+    'originals': originals,
+    'cover': cover,
+    'captions': captions.map((c) => c.toJson()).toList(),
+  };
 }
 
 class TrashItem {
@@ -1586,10 +1584,7 @@ class LibraryPipelines {
   final bool paused;
   final List<PipelineStatus> pipelines;
 
-  LibraryPipelines({
-    required this.paused,
-    required this.pipelines,
-  });
+  LibraryPipelines({required this.paused, required this.pipelines});
 
   int get maxBlockedSeconds {
     var maxVal = 0;
@@ -1836,7 +1831,8 @@ class AiModel {
       (capabilities['maxOutputTokens'] as num?)?.toInt();
   List<String> get inputModalities =>
       _stringList(capabilities['inputModalities']);
-  bool get structuredOutput => (capabilities['structuredOutput'] as bool?) ?? false;
+  bool get structuredOutput =>
+      (capabilities['structuredOutput'] as bool?) ?? false;
   String? get reasoning => capabilities['reasoning'] as String?;
   List<String> get reasoningLevels =>
       _stringList(capabilities['reasoningLevels']);
@@ -1903,8 +1899,8 @@ class AiCatalogModel {
           : const {},
       supportedDimensions: json['supportedDimensions'] is List
           ? (json['supportedDimensions'] as List)
-              .map((e) => (e as num).toInt())
-              .toList()
+                .map((e) => (e as num).toInt())
+                .toList()
           : null,
       releaseDate: json['releaseDate'] as String?,
     );
@@ -1966,12 +1962,12 @@ class LibraryAiBindings {
   }
 
   Map<String, dynamic> toJson() => {
-        'describe': describe?.toJson(),
-        'textEmbedding': textEmbedding?.toJson(),
-        'imageEmbedding': imageEmbedding?.toJson(),
-        'rerank': rerank?.toJson(),
-        if (language != null) 'language': language,
-      };
+    'describe': describe?.toJson(),
+    'textEmbedding': textEmbedding?.toJson(),
+    'imageEmbedding': imageEmbedding?.toJson(),
+    'rerank': rerank?.toJson(),
+    if (language != null) 'language': language,
+  };
 }
 
 class AiErrorView {
@@ -2208,11 +2204,7 @@ class AiModelProbeResult {
   final bool ok;
   final String? message;
 
-  AiModelProbeResult({
-    required this.check,
-    required this.ok,
-    this.message,
-  });
+  AiModelProbeResult({required this.check, required this.ok, this.message});
 
   factory AiModelProbeResult.fromJson(Map<String, dynamic> json) {
     return AiModelProbeResult(
@@ -2283,7 +2275,10 @@ class DraftMediaRules {
   }
 
   /// Returns categories from `IMAGE`, `VIDEO`, `AUDIO`, `SUBTITLE`, `PDF`.
-  static List<String> getFileCategories(String fileName, [String mimeType = '']) {
+  static List<String> getFileCategories(
+    String fileName, [
+    String mimeType = '',
+  ]) {
     final ext = getFileExtension(fileName);
     if (_ambiguousExtensions.contains(ext)) return const ['VIDEO', 'AUDIO'];
     if (_imageExtensions.contains(ext)) return const ['IMAGE'];
@@ -2340,10 +2335,7 @@ class DraftMediaRules {
     return categories.any(allowed.contains) ? 'ORIGINAL' : null;
   }
 
-  static bool isValidComposition(
-    String mediaType,
-    List<DraftFileItem> files,
-  ) {
+  static bool isValidComposition(String mediaType, List<DraftFileItem> files) {
     if (files.isEmpty) return false;
     final originals = <List<String>>[];
     var covers = 0;
@@ -2359,8 +2351,9 @@ class DraftMediaRules {
     switch (mediaType) {
       case 'VIDEO':
         final hasVideo = originals.any((c) => c.contains('VIDEO'));
-        final pureVideoCount =
-            originals.where((c) => c.length == 1 && c.first == 'VIDEO').length;
+        final pureVideoCount = originals
+            .where((c) => c.length == 1 && c.first == 'VIDEO')
+            .length;
         return hasVideo && pureVideoCount <= 1;
       case 'LIVE_PHOTO':
         return originals.length == 2 &&
@@ -2373,9 +2366,7 @@ class DraftMediaRules {
 
   static List<String> getCompatibleMediaTypes(List<DraftFileItem> files) {
     if (files.isEmpty) return const [];
-    return mediaTypes
-        .where((type) => isValidComposition(type, files))
-        .toList();
+    return mediaTypes.where((type) => isValidComposition(type, files)).toList();
   }
 
   static String? guessMediaType(List<DraftFileItem> files) {

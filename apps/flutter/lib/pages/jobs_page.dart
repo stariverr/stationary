@@ -9,6 +9,7 @@ import '../models.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_header.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/media_inspector.dart';
 import 'post_detail_page.dart';
@@ -126,10 +127,7 @@ class _JobsPageState extends State<JobsPage> {
       );
       if (!mounted) return;
       setState(() {
-        _data = LibraryPipelines(
-          paused: nextPaused,
-          pipelines: data.pipelines,
-        );
+        _data = LibraryPipelines(paused: nextPaused, pipelines: data.pipelines);
       });
       unawaited(_fetchPipelines(silent: true));
       unawaited(appState.refreshBlockedPipelines());
@@ -235,8 +233,9 @@ class _JobsPageState extends State<JobsPage> {
     final isWide = MediaQuery.sizeOf(context).width >= 960;
     if (isWide) {
       setState(() {
-        _selectedPipeline =
-            _selectedPipeline == status.pipeline ? null : status.pipeline;
+        _selectedPipeline = _selectedPipeline == status.pipeline
+            ? null
+            : status.pipeline;
       });
     } else {
       final libId = AppScope.read(context).activeLibraryId;
@@ -281,13 +280,14 @@ class _JobsPageState extends State<JobsPage> {
     final paused = _data?.paused ?? false;
     final pipelines = _data?.pipelines ?? const <PipelineStatus>[];
     final byName = {for (final p in pipelines) p.pipeline: p};
-    final selectedStatus =
-        _selectedPipeline != null ? byName[_selectedPipeline!] : null;
+    final selectedStatus = _selectedPipeline != null
+        ? byName[_selectedPipeline!]
+        : null;
 
     return Scaffold(
       backgroundColor: AppColors.background(context),
       body: SafeArea(
-        top: isWideHeader,
+        top: false,
         bottom: false,
         child: Column(
           children: [
@@ -342,16 +342,18 @@ class _JobsPageState extends State<JobsPage> {
                       isWideHeader,
                     ),
                   ),
-                  if (isWide && selectedStatus != null && appState.activeLibraryId != null)
+                  if (isWide &&
+                      selectedStatus != null &&
+                      appState.activeLibraryId != null)
                     Container(
                       width: 440,
                       decoration: BoxDecoration(
                         color: AppColors.background(context),
                         border: Border(
                           left: BorderSide(
-                            color: AppColors.separator(context).withValues(
-                              alpha: 0.3,
-                            ),
+                            color: AppColors.separator(
+                              context,
+                            ).withValues(alpha: 0.3),
                             width: 0.5,
                           ),
                         ),
@@ -386,146 +388,51 @@ class _JobsPageState extends State<JobsPage> {
         ? null
         : FilledButton.tonalIcon(
             onPressed: (_isPausing || _data == null) ? null : _togglePaused,
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: const Size(0, 32),
-              textStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            icon: Icon(
-              paused ? LucideIcons.play : LucideIcons.pause,
-              size: 14,
-            ),
+            icon: Icon(paused ? LucideIcons.play : LucideIcons.pause, size: 14),
             label: Text(
               paused
                   ? context.l10n.t('jobs.resume')
                   : context.l10n.t('jobs.pause'),
             ),
           );
-
-    if (!isWide) {
-      return Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: AppColors.background(context),
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.separator(context).withValues(alpha: 0.35),
-              width: 0.5,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            if (summary != null) ...[
+    final summaryWidget = summary == null
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Container(
-                width: 8,
-                height: 8,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: summary.dot,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  summary.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.secondaryLabel(context),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ] else
-              const Spacer(),
-            if (pauseButton != null) ...[
-              const SizedBox(width: 10),
-              pauseButton,
+              const SizedBox(width: 6),
+              Text(summary.text, style: AppText.meta(context)),
             ],
-          ],
-        ),
+          );
+
+    if (!isWide) {
+      return Column(
+        children: [
+          PageHeader(
+            title: context.l10n.t('jobs.title'),
+            actions: [?pauseButton],
+          ),
+          if (summaryWidget != null) PageToolbar(leading: [summaryWidget]),
+        ],
       );
     }
-
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.35),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(
-            context.l10n.t('jobs.title'),
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.label(context),
-              letterSpacing: -0.2,
-            ),
-          ),
-          if (appState.activeLibrary != null) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.fill(context),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                appState.activeLibrary!.name,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.secondaryLabel(context),
-                ),
-              ),
-            ),
-          ],
-          const Spacer(),
-          if (summary != null) ...[
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: summary.dot,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  summary.text,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.secondaryLabel(context),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 14),
-          ],
-          ?pauseButton,
+    return PageHeader(
+      title: context.l10n.t('jobs.title'),
+      actions: [
+        if (summaryWidget != null) ...[
+          summaryWidget,
+          const SizedBox(width: 10),
         ],
-      ),
+        ?pauseButton,
+      ],
     );
   }
 
@@ -590,69 +497,79 @@ class _JobsPageState extends State<JobsPage> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(horizontalPad, 20, horizontalPad, 32),
             sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (mediaRows.isNotEmpty) ...[
-                  _buildSectionLabel(
-                    context,
-                    _tr('Media Pipelines', '媒体流水线'),
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 880),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (mediaRows.isNotEmpty) ...[
+                        _buildSectionLabel(
+                          context,
+                          _tr('Media Pipelines', '媒体流水线'),
+                        ),
+                        const SizedBox(height: 8),
+                        _GroupedRows(
+                          children: [
+                            for (final row in mediaRows)
+                              _buildPipelineRow(
+                                context,
+                                row,
+                                paused,
+                                selected: selectedPipeline == row.pipeline,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                      if (aiRows.isNotEmpty) ...[
+                        _buildSectionLabel(
+                          context,
+                          _tr('AI Pipelines', 'AI 流水线'),
+                        ),
+                        const SizedBox(height: 8),
+                        _GroupedRows(
+                          children: [
+                            for (final row in aiRows)
+                              _buildPipelineRow(
+                                context,
+                                row,
+                                paused,
+                                selected: selectedPipeline == row.pipeline,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 6,
+                        children: [
+                          _LegendItem(
+                            color: AppColors.info(context),
+                            label: _tr('Active', '运行中'),
+                          ),
+                          _LegendItem(
+                            color: AppColors.warning(context),
+                            label: _tr('Blocked', '受阻'),
+                          ),
+                          _LegendItem(
+                            color: AppColors.destructive(context),
+                            label: context.l10n.t('jobs.failed'),
+                          ),
+                          _LegendItem(
+                            color: AppColors.tertiaryLabel(context),
+                            label: _tr('Idle', '空闲'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < mediaRows.length; i++) ...[
-                    _buildPipelineCard(
-                      context,
-                      mediaRows[i],
-                      paused,
-                      selected: selectedPipeline == mediaRows[i].pipeline,
-                    ),
-                    if (i < mediaRows.length - 1) const SizedBox(height: 8),
-                  ],
-                  const SizedBox(height: 24),
-                ],
-                if (aiRows.isNotEmpty) ...[
-                  _buildSectionLabel(
-                    context,
-                    _tr('AI Pipelines', 'AI 流水线'),
-                  ),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < aiRows.length; i++) ...[
-                    _buildPipelineCard(
-                      context,
-                      aiRows[i],
-                      paused,
-                      selected: selectedPipeline == aiRows[i].pipeline,
-                    ),
-                    if (i < aiRows.length - 1) const SizedBox(height: 8),
-                  ],
-                  const SizedBox(height: 18),
-                ],
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    _LegendItem(
-                      color: AppColors.info(context),
-                      label: _tr('Active', '运行中'),
-                    ),
-                    _LegendItem(
-                      color: AppColors.warning(context),
-                      label: _tr('Blocked', '受阻'),
-                    ),
-                    _LegendItem(
-                      color: AppColors.destructive(context),
-                      label: context.l10n.t('jobs.failed'),
-                    ),
-                    _LegendItem(
-                      color: AppColors.tertiaryLabel(context),
-                      label: _tr('Idle', '空闲'),
-                    ),
-                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
         ],
       ),
     );
@@ -673,7 +590,7 @@ class _JobsPageState extends State<JobsPage> {
     );
   }
 
-  Widget _buildPipelineCard(
+  Widget _buildPipelineRow(
     BuildContext context,
     PipelineStatus status,
     bool paused, {
@@ -690,25 +607,12 @@ class _JobsPageState extends State<JobsPage> {
         ? (status.running / totalUnits).clamp(0.14, 1.0)
         : 0.08;
 
-    return Card.outlined(
-      color: selected
-          ? cs.primary.withValues(alpha: 0.06)
-          : cs.surfaceContainerLowest,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected
-              ? cs.primary.withValues(alpha: 0.6)
-              : cs.outlineVariant.withValues(alpha: 0.8),
-          width: selected ? 1.2 : 0.6,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      color: selected ? cs.secondaryContainer : Colors.transparent,
       child: InkWell(
         onTap: () => _selectPipeline(status),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1007,10 +911,7 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
     final extra = _extraByGroup[_groupKey(group.kind)] ?? const [];
     if (extra.isEmpty) return group.items;
     final seen = group.items.map((e) => e.subjectId).toSet();
-    return [
-      ...group.items,
-      ...extra.where((e) => !seen.contains(e.subjectId)),
-    ];
+    return [...group.items, ...extra.where((e) => !seen.contains(e.subjectId))];
   }
 
   Future<void> _loadMore(PipelineFailureGroup group) async {
@@ -1028,7 +929,9 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
         filterUnclassified: group.kind == null,
       );
       if (!mounted) return;
-      final extraItems = pages.isNotEmpty ? pages.first.items : <PipelineFailureItem>[];
+      final extraItems = pages.isNotEmpty
+          ? pages.first.items
+          : <PipelineFailureItem>[];
       setState(() {
         _extraByGroup[key] = [
           ...(_extraByGroup[key] ?? const []),
@@ -1097,7 +1000,8 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
     final label = item.label?.trim();
     if (label != null && label.isNotEmpty) return label;
     if (item.media != null) {
-      final m = '#${item.media!.position} ${context.l10n.mediaType(item.media!.type)}';
+      final m =
+          '#${item.media!.position} ${context.l10n.mediaType(item.media!.type)}';
       if (item.post?.title != null && item.post!.title!.isNotEmpty) {
         return '${item.post!.title!} · $m';
       }
@@ -1112,8 +1016,12 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
     if (dt == null) return iso;
     final diff = DateTime.now().difference(dt);
     if (diff.inMinutes < 1) return _tr('just now', '刚刚');
-    if (diff.inHours < 1) return _tr('${diff.inMinutes}m ago', '${diff.inMinutes} 分钟前');
-    if (diff.inDays < 1) return _tr('${diff.inHours}h ago', '${diff.inHours} 小时前');
+    if (diff.inHours < 1) {
+      return _tr('${diff.inMinutes}m ago', '${diff.inMinutes} 分钟前');
+    }
+    if (diff.inDays < 1) {
+      return _tr('${diff.inHours}h ago', '${diff.inHours} 小时前');
+    }
     return _tr('${diff.inDays}d ago', '${diff.inDays} 天前');
   }
 
@@ -1390,10 +1298,10 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
                     onPressed: _retryingKey != null
                         ? null
                         : () => _retry(
-                              kind: group.kind,
-                              includeNullKind: group.kind == null,
-                              key: 'group:$gKey',
-                            ),
+                            kind: group.kind,
+                            includeNullKind: group.kind == null,
+                            key: 'group:$gKey',
+                          ),
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       textStyle: const TextStyle(
@@ -1428,8 +1336,9 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
                     ),
                   ),
                   TextButton(
-                    onPressed:
-                        _loadingMoreKey == gKey ? null : () => _loadMore(group),
+                    onPressed: _loadingMoreKey == gKey
+                        ? null
+                        : () => _loadMore(group),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       textStyle: const TextStyle(
@@ -1532,9 +1441,9 @@ class _PipelineInspectorState extends State<_PipelineInspector> {
                   onPressed: _retryingKey != null
                       ? null
                       : () => _retry(
-                            subjectIds: [item.subjectId],
-                            key: 'item:${item.subjectId}',
-                          ),
+                          subjectIds: [item.subjectId],
+                          key: 'item:${item.subjectId}',
+                        ),
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     textStyle: const TextStyle(fontSize: 12),
@@ -1642,11 +1551,39 @@ class _StatCell extends StatelessWidget {
               color: isDestructive
                   ? AppColors.destructive(context)
                   : (value == 0
-                      ? AppColors.secondaryLabel(context)
-                      : AppColors.label(context)),
+                        ? AppColors.secondaryLabel(context)
+                        : AppColors.label(context)),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rows inside one rounded, bordered group, separated by hairlines.
+class _GroupedRows extends StatelessWidget {
+  final List<Widget> children;
+
+  const _GroupedRows({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(AppLayout.cardRadius),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, indent: 32, color: cs.outlineVariant),
+            children[i],
+          ],
         ],
       ),
     );

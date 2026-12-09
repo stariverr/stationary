@@ -9,6 +9,9 @@ import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/list_end_footer.dart';
+import '../widgets/page_header.dart';
+import '../widgets/selection.dart';
 import '../widgets/premium_image.dart';
 
 enum _TrashTab { all, post, media }
@@ -29,8 +32,15 @@ class _TrashPageState extends State<TrashPage> {
 
   List<TrashItem> _items = const [];
   int _total = 0;
+
+  /// When scrolling, the number of pages loaded: a reload fetches all of
+  /// them again so the scroll position survives. When paged, the page on
+  /// screen. Resetting it to 1 starts from the top either way.
   int _page = 1;
-  static const int _pageSize = 20;
+  static const int _pageSize = 40;
+  bool _loadingMore = false;
+  int _requestToken = 0;
+  final ScrollController _scrollController = ScrollController();
 
   bool _isLoading = true;
   bool _isActing = false;
@@ -44,14 +54,18 @@ class _TrashPageState extends State<TrashPage> {
 
   String? _lastLibraryId;
   int _lastDataVersion = -1;
+  ListBrowsing? _lastBrowsing;
+  bool get _paged => _lastBrowsing == ListBrowsing.pages;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final appState = AppScope.of(context);
     if (appState.activeLibraryId != _lastLibraryId ||
-        appState.dataVersion != _lastDataVersion) {
+        appState.dataVersion != _lastDataVersion ||
+        appState.listBrowsing != _lastBrowsing) {
       _lastLibraryId = appState.activeLibraryId;
+      _lastBrowsing = appState.listBrowsing;
       _lastDataVersion = appState.dataVersion;
       _page = 1;
       _selectedIds.clear();
@@ -63,18 +77,27 @@ class _TrashPageState extends State<TrashPage> {
   void dispose() {
     _debounce?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   String _tr(String en, String zh) => context.l10n.isZh ? zh : en;
 
   String get _tabQuery => switch (_tab) {
-        _TrashTab.all => 'all',
-        _TrashTab.post => 'post',
-        _TrashTab.media => 'media',
-      };
+    _TrashTab.all => 'all',
+    _TrashTab.post => 'post',
+    _TrashTab.media => 'media',
+  };
 
-  int get _totalPages => (_total / _pageSize).ceil().clamp(1, 999999);
+  Future<TrashListResult> _fetchPage(String libraryId, int page) {
+    return _api.fetchTrash(
+      libraryId,
+      type: _tabQuery,
+      keyword: _keyword.trim().isEmpty ? null : _keyword.trim(),
+      page: page,
+      count: _pageSize,
+    );
+  }
 
   Future<void> _loadTrash({bool silent = false}) async {
     final libId = AppScope.read(context).activeLibraryId;
@@ -90,37 +113,106 @@ class _TrashPageState extends State<TrashPage> {
       return;
     }
 
-    if (!silent && mounted) {
+    final reqId = ++_requestToken;
+    if (mounted) {
       setState(() {
-        _isLoading = _items.isEmpty;
-        _error = null;
+        if (!silent) {
+          _isLoading = _items.isEmpty;
+          _error = null;
+        }
+        _loadingMore = false;
       });
     }
 
     try {
-      final result = await _api.fetchTrash(
-        libId,
-        type: _tabQuery,
-        keyword: _keyword.trim().isEmpty ? null : _keyword.trim(),
-        page: _page,
-        count: _pageSize,
-      );
-      if (!mounted) return;
-      final existing = result.list.map((e) => e.id).toSet();
+      final results = await Future.wait([
+        for (var p = _paged ? _page : 1; p <= _page; p++) _fetchPage(libId, p),
+      ]);
+      if (!mounted || reqId != _requestToken) return;
+      final lastPage = (results.last.total / _pageSize).ceil();
+      if (_paged &&
+          results.last.list.isEmpty &&
+          _page > 1 &&
+          lastPage < _page) {
+        _page = lastPage < 1 ? 1 : lastPage;
+        _loadTrash();
+        return;
+      }
+      final items = _dedupe([for (final r in results) ...r.list]);
+      final existing = items.map((e) => e.id).toSet();
       setState(() {
-        _items = result.list;
-        _total = result.total;
+        _items = items;
+        _total = results.last.total;
         _selectedIds.removeWhere((id) => !existing.contains(id));
         _isLoading = false;
         _error = null;
       });
+      _loadMoreIfShort();
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || reqId != _requestToken) return;
       setState(() {
         _isLoading = false;
         _error = e.toString().replaceFirst('Exception: ', '');
       });
     }
+  }
+
+  bool get _reachedEnd => _items.length >= _total;
+
+  Future<void> _loadMore() async {
+    final libId = AppScope.read(context).activeLibraryId;
+    if (libId == null ||
+        _paged ||
+        _isLoading ||
+        _loadingMore ||
+        _error != null ||
+        _reachedEnd) {
+      return;
+    }
+    final reqId = _requestToken;
+    setState(() => _loadingMore = true);
+    try {
+      final result = await _fetchPage(libId, _page + 1);
+      if (!mounted || reqId != _requestToken) return;
+      setState(() {
+        _page++;
+        _items = _dedupe([..._items, ...result.list]);
+        // An empty page means the total went stale; stop asking for more.
+        _total = result.list.isEmpty ? _items.length : result.total;
+        _loadingMore = false;
+      });
+      _loadMoreIfShort();
+    } catch (_) {
+      if (mounted && reqId == _requestToken) {
+        setState(() => _loadingMore = false);
+      }
+    }
+  }
+
+  void _goToPage(int page) {
+    setState(() => _page = page);
+    _loadTrash();
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  /// Keeps loading while the loaded items do not yet fill the viewport,
+  /// since no scroll will come to ask for the next page.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (_scrollController.position.extentAfter < loadMoreThreshold) {
+        _loadMore();
+      }
+    });
+  }
+
+  /// Pages can shift while new items arrive, so drop repeats by id.
+  List<TrashItem> _dedupe(List<TrashItem> items) {
+    final seen = <String>{};
+    return [
+      for (final i in items)
+        if (seen.add(i.id)) i,
+    ];
   }
 
   void _onSearchChanged(String value) {
@@ -142,14 +234,45 @@ class _TrashPageState extends State<TrashPage> {
   List<TrashItem> get _selectedItems =>
       _items.where((e) => _selectedIds.contains(e.id)).toList();
 
+  /// Selecting on a phone, started from the header's menu or, on Android,
+  /// a long-press. On desktop the checks show whenever something is checked.
+  bool _selecting = false;
+
+  bool get _showsChecks => _selecting || _selectedIds.isNotEmpty;
+
+  void _stopSelecting() => setState(() {
+    _selecting = false;
+    _selectedIds.clear();
+  });
+
   void _toggleSelect(String id) {
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
+        if (_selectedIds.isEmpty && !SelectionGestures.staysInSelectMode) {
+          _selecting = false;
+        }
       } else {
         _selectedIds.add(id);
       }
     });
+  }
+
+  void _onItemTap(TrashItem item) {
+    if (_showsChecks || SelectionGestures.isModifierClick) {
+      _toggleSelect(item.id);
+    } else {
+      _openPreview(item);
+    }
+  }
+
+  void _onItemLongPress(TrashItem item) {
+    if (SelectionGestures.longPressSelects) {
+      setState(() => _selecting = true);
+      if (!_selectedIds.contains(item.id)) _toggleSelect(item.id);
+    } else {
+      _showTrashActionSheet(item);
+    }
   }
 
   void _toggleSelectAll() {
@@ -176,18 +299,17 @@ class _TrashPageState extends State<TrashPage> {
 
     setState(() => _isActing = true);
     try {
-      await _api.restoreTrashItems(
-        libId,
-        postIds: postIds,
-        mediaIds: mediaIds,
-      );
+      await _api.restoreTrashItems(libId, postIds: postIds, mediaIds: mediaIds);
       if (!mounted) return;
       for (final item in targets) {
         _selectedIds.remove(item.id);
       }
       AppToast.success(
         context,
-        _tr('Restored ${targets.length} item(s).', '已还原 ${targets.length} 个项目。'),
+        _tr(
+          'Restored ${targets.length} item(s).',
+          '已还原 ${targets.length} 个项目。',
+        ),
       );
       appState.notifyDataChanged();
       await _loadTrash(silent: true);
@@ -232,19 +354,12 @@ class _TrashPageState extends State<TrashPage> {
 
     setState(() => _isActing = true);
     try {
-      await _api.deleteTrashItems(
-        libId,
-        postIds: postIds,
-        mediaIds: mediaIds,
-      );
+      await _api.deleteTrashItems(libId, postIds: postIds, mediaIds: mediaIds);
       if (!mounted) return;
       for (final item in targets) {
         _selectedIds.remove(item.id);
       }
-      AppToast.success(
-        context,
-        _tr('Permanently deleted.', '已彻底删除。'),
-      );
+      AppToast.success(context, _tr('Permanently deleted.', '已彻底删除。'));
       await _loadTrash(silent: true);
     } catch (e) {
       if (mounted) {
@@ -350,405 +465,214 @@ class _TrashPageState extends State<TrashPage> {
     final appState = AppScope.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= 768;
 
-    return Scaffold(
-      backgroundColor: AppColors.background(context),
-      body: SafeArea(
-        top: isWide,
-        bottom: false,
-        child: Column(
-          children: [
-            _buildHeader(context, appState, isWide),
-            _buildToolbar(context, isWide),
-            if (!_isLoading && _error == null && _items.isNotEmpty)
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isWide ? 24 : 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: AppColors.warning(context).withValues(alpha: 0.35),
-                      width: 0.5,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.triangleAlert,
-                      size: 14,
-                      color: AppColors.warning(context),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _tr(
-                          'Items in Trash can be restored or permanently purged.',
-                          '回收站中的项目可以还原或彻底清除。',
-                        ),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.secondaryLabel(context),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Expanded(child: _buildBody(context, appState, isWide)),
-            if (!_isLoading && _error == null && _totalPages > 1)
-              _buildPagination(context),
-          ],
+    return SelectionShortcuts(
+      hasSelection: _selectedIds.isNotEmpty,
+      onSelectAll: () {
+        if (!_areAllVisibleSelected) _toggleSelectAll();
+      },
+      onClear: _stopSelecting,
+      child: Scaffold(
+        backgroundColor: AppColors.background(context),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              _buildHeader(context, isWide),
+              _buildToolbar(context, isWide),
+              Expanded(child: _buildBody(context, appState, isWide)),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSearchField(BuildContext context) {
-    return SizedBox(
-      height: 36,
-      child: TextField(
-        controller: _searchController,
-        onChanged: _onSearchChanged,
-        style: TextStyle(fontSize: 13.5, color: AppColors.label(context)),
-        decoration: InputDecoration(
-          hintText: context.l10n.t('common.search'),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
-          ),
-          prefixIcon: Icon(
-            LucideIcons.search,
-            size: 15,
-            color: AppColors.secondaryLabel(context),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 34,
-            minHeight: 34,
-          ),
-          suffixIcon: _searchController.text.isNotEmpty
-              ? IconButton(
-                  onPressed: () {
-                    _searchController.clear();
-                    _onSearchChanged('');
-                  },
-                  icon: Icon(
-                    LucideIcons.x,
-                    size: 14,
-                    color: AppColors.secondaryLabel(context),
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 28,
-                    height: 28,
-                  ),
-                )
-              : null,
-        ),
-      ),
+    return ToolbarSearchField(
+      controller: _searchController,
+      hintText: context.l10n.t('common.search'),
+      onChanged: _onSearchChanged,
+      onClear: () {
+        _searchController.clear();
+        _onSearchChanged('');
+      },
     );
   }
 
-  Widget _buildHeader(BuildContext context, AppState appState, bool isWide) {
+  Widget _buildHeader(BuildContext context, bool isWide) {
+    final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    if (!isWide) {
-      return Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.background(context),
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.separator(context).withValues(alpha: 0.4),
-              width: 0.5,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _buildSearchField(context)),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: context.l10n.t('trash.empty_trash'),
-              onPressed:
-                  (_total == 0 || _isActing) ? null : _confirmEmptyTrash,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                LucideIcons.trash2,
-                size: 17,
-                color: (_total == 0 || _isActing)
-                    ? AppColors.tertiaryLabel(context)
-                    : cs.error,
-              ),
-            ),
-          ],
-        ),
+    if (!isWide && _selecting) {
+      return SelectionHeader(
+        count: _selectedIds.length,
+        onDone: _stopSelecting,
       );
     }
-
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.4),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    context.l10n.t('trash.title'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.label(context),
-                      letterSpacing: -0.2,
-                    ),
+    final canEmpty = _total > 0 && !_isActing;
+    return PageHeader(
+      title: l10n.t('trash.title'),
+      count: _total > 0 ? _total : null,
+      actions: isWide
+          ? [
+              OutlinedButton.icon(
+                onPressed: canEmpty ? _confirmEmptyTrash : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: cs.error,
+                  side: BorderSide(
+                    color: canEmpty
+                        ? cs.error.withValues(alpha: 0.45)
+                        : cs.outlineVariant,
                   ),
                 ),
-                if (appState.activeLibrary != null) ...[
-                  const SizedBox(width: 10),
-                  Flexible(
+                icon: const Icon(LucideIcons.trash2, size: 15),
+                label: Text(l10n.t('trash.empty_trash')),
+              ),
+            ]
+          : [
+              HeaderMenuButton(
+                tooltip: l10n.t('common.more'),
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(LucideIcons.circleCheck, size: 16),
+                    onPressed: () => setState(() => _selecting = true),
+                    child: Text(l10n.t('common.select')),
+                  ),
+                  const Divider(height: 8),
+                  for (final (mode, label) in [
+                    (_TrashViewMode.grid, l10n.isZh ? '网格' : 'Grid'),
+                    (_TrashViewMode.list, l10n.isZh ? '列表' : 'List'),
+                  ])
+                    CheckedMenuItem(
+                      label: label,
+                      checked: _viewMode == mode,
+                      onPressed: () => setState(() => _viewMode = mode),
+                    ),
+                  const Divider(height: 8),
+                  MenuItemButton(
+                    leadingIcon: Icon(
+                      LucideIcons.trash2,
+                      size: 16,
+                      color: cs.error,
+                    ),
+                    onPressed: canEmpty ? _confirmEmptyTrash : null,
                     child: Text(
-                      '${appState.activeLibrary!.name} · $_total',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryLabel(context),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      l10n.t('trash.empty_trash'),
+                      style: TextStyle(color: canEmpty ? cs.error : null),
                     ),
                   ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: _buildSearchField(context),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: (_total == 0 || _isActing) ? null : _confirmEmptyTrash,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: cs.error,
-              side: BorderSide(
-                color: (_total == 0 || _isActing)
-                    ? cs.outlineVariant
-                    : cs.error.withValues(alpha: 0.45),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: const Size(0, 34),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            icon: const Icon(LucideIcons.trash2, size: 14),
-            label: Text(context.l10n.t('trash.empty_trash')),
-          ),
-        ],
-      ),
+            ],
     );
   }
 
   Widget _buildToolbar(BuildContext context, bool isWide) {
     final selected = _selectedItems;
     final cs = Theme.of(context).colorScheme;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 46),
-      padding: EdgeInsets.symmetric(
-        horizontal: isWide ? 24 : 12,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.4),
-            width: 0.5,
-          ),
+    final tabs = SegmentedButton<_TrashTab>(
+      showSelectedIcon: false,
+      selected: {_tab},
+      onSelectionChanged: (sel) {
+        if (sel.isEmpty) return;
+        final tab = sel.first;
+        if (tab == _tab) return;
+        setState(() {
+          _tab = tab;
+          _page = 1;
+          _selectedIds.clear();
+        });
+        unawaited(_loadTrash());
+      },
+      segments: [
+        ButtonSegment(
+          value: _TrashTab.all,
+          label: Text(context.l10n.t('trash.tab_all')),
         ),
+        ButtonSegment(
+          value: _TrashTab.post,
+          label: Text(context.l10n.t('trash.tab_posts')),
+        ),
+        ButtonSegment(
+          value: _TrashTab.media,
+          label: Text(context.l10n.t('trash.tab_media')),
+        ),
+      ],
+    );
+    final selectionActions = <Widget>[
+      FilledButton.tonalIcon(
+        onPressed: _isActing ? null : () => _restoreItems(selected),
+        icon: const Icon(LucideIcons.rotateCcw, size: 14),
+        label: Text('${context.l10n.t('trash.restore')} (${selected.length})'),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
+      OutlinedButton.icon(
+        onPressed: _isActing ? null : () => _confirmPermanentDelete(selected),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: cs.error,
+          side: BorderSide(color: cs.error.withValues(alpha: 0.45)),
+        ),
+        icon: const Icon(LucideIcons.trash2, size: 14),
+        label: Text(context.l10n.t('trash.delete_forever')),
+      ),
+    ];
+
+    if (isWide) {
+      return PageToolbar(
+        search: _buildSearchField(context),
+        leading: [tabs],
+        trailing: [
+          if (selected.isNotEmpty) ...selectionActions,
+          SegmentedButton<_TrashViewMode>(
+            showSelectedIcon: false,
+            selected: {_viewMode},
+            onSelectionChanged: (sel) {
+              if (sel.isNotEmpty) setState(() => _viewMode = sel.first);
+            },
+            segments: const [
+              ButtonSegment(
+                value: _TrashViewMode.grid,
+                icon: Icon(LucideIcons.layoutGrid, size: 15),
+              ),
+              ButtonSegment(
+                value: _TrashViewMode.list,
+                icon: Icon(LucideIcons.list, size: 15),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    // On a phone the tabs get the full width under the search, and the
+    // actions on the selection a row of their own.
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Column(
         children: [
+          _buildSearchField(context),
+          const SizedBox(height: 8),
           SegmentedButton<_TrashTab>(
             showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            selected: {_tab},
-            onSelectionChanged: (sel) {
-              if (sel.isEmpty) return;
-              final tab = sel.first;
-              if (tab == _tab) return;
-              setState(() {
-                _tab = tab;
-                _page = 1;
-                _selectedIds.clear();
-              });
-              unawaited(_loadTrash());
-            },
-            segments: [
-              ButtonSegment(
-                value: _TrashTab.all,
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _tab == _TrashTab.all
-                        ? '${context.l10n.t('trash.tab_all')} ($_total)'
-                        : context.l10n.t('trash.tab_all'),
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                ),
-              ),
-              ButtonSegment(
-                value: _TrashTab.post,
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _tab == _TrashTab.post
-                        ? '${context.l10n.t('trash.tab_posts')} ($_total)'
-                        : context.l10n.t('trash.tab_posts'),
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                ),
-              ),
-              ButtonSegment(
-                value: _TrashTab.media,
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _tab == _TrashTab.media
-                        ? '${context.l10n.t('trash.tab_media')} ($_total)'
-                        : context.l10n.t('trash.tab_media'),
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                ),
-              ),
-            ],
+            expandedInsets: EdgeInsets.zero,
+            selected: tabs.selected,
+            onSelectionChanged: tabs.onSelectionChanged,
+            segments: tabs.segments,
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (_items.isNotEmpty)
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: _toggleSelectAll,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Checkbox(
-                          value: _areAllVisibleSelected,
-                          onChanged: (_) => _toggleSelectAll(),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _areAllVisibleSelected
-                              ? context.l10n.t('common.deselect_all')
-                              : context.l10n.t('common.select_all'),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.label(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (selected.isNotEmpty) ...[
-                FilledButton.tonalIcon(
-                  onPressed: _isActing ? null : () => _restoreItems(selected),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                  label: Text(
-                    '${context.l10n.t('trash.restore')} (${selected.length})',
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed:
-                      _isActing ? null : () => _confirmPermanentDelete(selected),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: cs.error,
-                    side: BorderSide(color: cs.error.withValues(alpha: 0.45)),
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons.trash2, size: 14),
-                  label: Text(context.l10n.t('trash.delete_forever')),
-                ),
-              ],
-              SegmentedButton<_TrashViewMode>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                selected: {_viewMode},
-                onSelectionChanged: (sel) {
-                  if (sel.isNotEmpty) setState(() => _viewMode = sel.first);
-                },
-                segments: const [
-                  ButtonSegment(
-                    value: _TrashViewMode.grid,
-                    icon: Icon(LucideIcons.layoutGrid, size: 15),
-                  ),
-                  ButtonSegment(
-                    value: _TrashViewMode.list,
-                    icon: Icon(LucideIcons.list, size: 15),
-                  ),
+          if (selected.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final action in selectionActions) ...[
+                  if (action != selectionActions.first)
+                    const SizedBox(width: 8),
+                  Expanded(child: action),
                 ],
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -886,7 +810,10 @@ class _TrashPageState extends State<TrashPage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final avail = (constraints.maxWidth - horizPad * 2).clamp(200.0, 4000.0);
+        final avail = (constraints.maxWidth - horizPad * 2).clamp(
+          200.0,
+          4000.0,
+        );
         final cols = isWide
             ? (avail / 210).floor().clamp(2, 6)
             : (avail / 165).floor().clamp(2, 3);
@@ -897,35 +824,61 @@ class _TrashPageState extends State<TrashPage> {
 
         return RefreshIndicator.adaptive(
           onRefresh: () => _loadTrash(silent: true),
-          child: CustomScrollView(
-            slivers: [
-              if (_viewMode == _TrashViewMode.grid)
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizPad, 16, horizPad, 24),
-                  sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      mainAxisSpacing: 16,
-                      crossAxisSpacing: spacing,
-                      mainAxisExtent: tileHeight,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (isNearListEnd(n)) _loadMore();
+              return false;
+            },
+            child: CustomScrollView(
+              controller: _scrollController,
+              slivers: [
+                if (_viewMode == _TrashViewMode.grid)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(horizPad, 16, horizPad, 24),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: spacing,
+                        mainAxisExtent: tileHeight,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _buildGridCard(context, _items[index]),
+                        childCount: _items.length,
+                      ),
                     ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => _buildGridCard(context, _items[index]),
-                      childCount: _items.length,
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(horizPad, 8, horizPad, 24),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _buildListRow(context, _items[index]),
+                        childCount: _items.length,
+                      ),
                     ),
                   ),
-                )
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizPad, 8, horizPad, 24),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => _buildListRow(context, _items[index]),
-                      childCount: _items.length,
-                    ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _paged
+                        ? ListPager(
+                            page: _page,
+                            pageCount: (_total / _pageSize).ceil(),
+                            total: _total,
+                            onPageChanged: _goToPage,
+                          )
+                        : ListEndFooter(
+                            loadingMore: _loadingMore,
+                            reachedEnd: _reachedEnd,
+                            total: _total,
+                          ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -935,7 +888,7 @@ class _TrashPageState extends State<TrashPage> {
   Widget _buildGridCard(BuildContext context, TrashItem item) {
     final selected = _selectedIds.contains(item.id);
     final hovered = _hoveredId == item.id;
-    final showCheck = selected || _selectedIds.isNotEmpty || hovered;
+    final showCheck = selected || _showsChecks || hovered;
     final coverUrl = item.previews.thumbnail?.url ?? item.url;
 
     return MouseRegion(
@@ -946,15 +899,15 @@ class _TrashPageState extends State<TrashPage> {
       },
       child: Material(
         color: selected
-            ? AppColors.primary(context).withValues(alpha: 0.08)
+            ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08)
             : (hovered
                   ? AppColors.fill(context).withValues(alpha: 0.45)
                   : Colors.transparent),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => _openPreview(item),
-          onLongPress: () => _showTrashActionSheet(item),
+          onTap: () => _onItemTap(item),
+          onLongPress: () => _onItemLongPress(item),
           onSecondaryTapUp: (_) => _showTrashActionSheet(item),
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -970,10 +923,10 @@ class _TrashPageState extends State<TrashPage> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: selected
-                                ? AppColors.primary(context)
-                                : AppColors.separator(context).withValues(
-                                    alpha: 0.35,
-                                  ),
+                                ? Theme.of(context).colorScheme.tertiary
+                                : AppColors.separator(
+                                    context,
+                                  ).withValues(alpha: 0.35),
                             width: selected ? 2 : 0.6,
                           ),
                         ),
@@ -1002,24 +955,11 @@ class _TrashPageState extends State<TrashPage> {
                       ),
                       if (showCheck)
                         Positioned(
-                          top: 6,
-                          left: 6,
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: AppColors.background(context).withValues(
-                                alpha: 0.92,
-                              ),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Checkbox(
-                              value: selected,
-                              onChanged: (_) => _toggleSelect(item.id),
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          top: 2,
+                          left: 2,
+                          child: SelectionCheck(
+                            checked: selected,
+                            onTap: () => _toggleSelect(item.id),
                           ),
                         ),
                       Positioned(
@@ -1066,9 +1006,9 @@ class _TrashPageState extends State<TrashPage> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.background(context).withValues(
-                                  alpha: 0.88,
-                                ),
+                                color: AppColors.background(
+                                  context,
+                                ).withValues(alpha: 0.88),
                                 borderRadius: BorderRadius.circular(5),
                               ),
                               child: Text(
@@ -1110,7 +1050,10 @@ class _TrashPageState extends State<TrashPage> {
                           context.l10n.platform(item.source),
                           style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.platformColor(item.source, context),
+                            color: AppColors.platformColor(
+                              item.source,
+                              context,
+                            ),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -1145,11 +1088,11 @@ class _TrashPageState extends State<TrashPage> {
 
     return Material(
       color: selected
-          ? AppColors.primary(context).withValues(alpha: 0.08)
+          ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08)
           : Colors.transparent,
       child: InkWell(
-        onTap: () => _openPreview(item),
-        onLongPress: () => _showTrashActionSheet(item),
+        onTap: () => _onItemTap(item),
+        onLongPress: () => _onItemLongPress(item),
         onSecondaryTapUp: (_) => _showTrashActionSheet(item),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -1163,12 +1106,15 @@ class _TrashPageState extends State<TrashPage> {
           ),
           child: Row(
             children: [
-              Checkbox(
-                value: selected,
-                onChanged: (_) => _toggleSelect(item.id),
-                visualDensity: VisualDensity.compact,
-              ),
-              const SizedBox(width: 8),
+              if (_showsChecks) ...[
+                SelectionCheck(
+                  checked: selected,
+                  overMedia: false,
+                  size: 20,
+                  onTap: () => _toggleSelect(item.id),
+                ),
+                const SizedBox(width: 6),
+              ],
               SizedBox(
                 width: 36,
                 height: 36,
@@ -1239,8 +1185,9 @@ class _TrashPageState extends State<TrashPage> {
               ),
               IconButton(
                 tooltip: context.l10n.t('trash.delete_forever'),
-                onPressed:
-                    _isActing ? null : () => _confirmPermanentDelete([item]),
+                onPressed: _isActing
+                    ? null
+                    : () => _confirmPermanentDelete([item]),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   LucideIcons.trash2,
@@ -1253,124 +1200,6 @@ class _TrashPageState extends State<TrashPage> {
         ),
       ),
     );
-  }
-
-  Widget _buildPagination(BuildContext context) {
-    final pages = _visiblePages(_page, _totalPages);
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.4),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            context.l10n.t('common.total_items', {'count': _total}),
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.secondaryLabel(context),
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                onPressed: _page > 1
-                    ? () {
-                        setState(() => _page--);
-                        unawaited(_loadTrash());
-                      }
-                    : null,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(LucideIcons.chevronLeft, size: 16),
-              ),
-              for (final p in pages)
-                if (p == -1)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      '…',
-                      style: TextStyle(color: AppColors.secondaryLabel(context)),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: p == _page
-                          ? null
-                          : () {
-                              setState(() => _page = p);
-                              unawaited(_loadTrash());
-                            },
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 30,
-                          minHeight: 30,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: p == _page ? cs.primary : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$p',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: p == _page
-                                ? cs.onPrimary
-                                : AppColors.label(context),
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              IconButton(
-                onPressed: _page < _totalPages
-                    ? () {
-                        setState(() => _page++);
-                        unawaited(_loadTrash());
-                      }
-                    : null,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(LucideIcons.chevronRight, size: 16),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<int> _visiblePages(int current, int total) {
-    if (total <= 7) return [for (var i = 1; i <= total; i++) i];
-    final set = <int>{1, total, current - 1, current, current + 1}
-      ..removeWhere((p) => p < 1 || p > total);
-    final sorted = set.toList()..sort();
-    final out = <int>[];
-    for (var i = 0; i < sorted.length; i++) {
-      if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
-        out.add(-1);
-      }
-      out.add(sorted[i]);
-    }
-    return out;
   }
 }
 
@@ -1424,28 +1253,26 @@ class _TrashPreviewSheetState extends State<_TrashPreviewSheet> {
     final title = (item.title?.trim().isNotEmpty ?? false)
         ? item.title!
         : (item.description?.trim().isNotEmpty ?? false)
-            ? item.description!
-            : (item.isPost
-                ? context.l10n.t('post.untitled')
-                : context.l10n.t('media.untitled'));
+        ? item.description!
+        : (item.isPost
+              ? context.l10n.t('post.untitled')
+              : context.l10n.t('media.untitled'));
 
     final activeMedia = _mediaList.isNotEmpty
         ? _mediaList[_index.clamp(0, _mediaList.length - 1)]
         : null;
     final displayUrl = activeMedia != null
         ? (activeMedia.previews.poster?.url ??
-            activeMedia.previews.thumbnail?.url ??
-            activeMedia.url)
-        : (item.previews.poster?.url ?? item.previews.thumbnail?.url ?? item.url);
+              activeMedia.previews.thumbnail?.url ??
+              activeMedia.url)
+        : (item.previews.poster?.url ??
+              item.previews.thumbnail?.url ??
+              item.url);
 
     return Scaffold(
       backgroundColor: AppColors.background(context),
       appBar: AppBar(
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(LucideIcons.x, size: 18),
@@ -1453,9 +1280,7 @@ class _TrashPreviewSheetState extends State<_TrashPreviewSheet> {
         actions: [
           FilledButton.tonal(
             onPressed: widget.onRestore,
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-            ),
+            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
             child: Text(context.l10n.t('trash.restore')),
           ),
           IconButton(
@@ -1510,65 +1335,65 @@ class _TrashPreviewSheetState extends State<_TrashPreviewSheet> {
                 child: _loading && displayUrl == null
                     ? const Center(child: CircularProgressIndicator())
                     : (displayUrl != null && displayUrl.isNotEmpty)
-                        ? Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: PremiumImage(
-                                  imageUrl: _api.resolveUrl(displayUrl),
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                              if (_mediaList.length > 1 && _index > 0)
-                                Positioned(
-                                  left: 8,
-                                  child: IconButton.filledTonal(
-                                    onPressed: () =>
-                                        setState(() => _index--),
-                                    style: IconButton.styleFrom(
-                                      backgroundColor:
-                                          Colors.black.withValues(alpha: 0.55),
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: const Icon(
-                                      LucideIcons.chevronLeft,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
-                              if (_mediaList.length > 1 &&
-                                  _index < _mediaList.length - 1)
-                                Positioned(
-                                  right: 8,
-                                  child: IconButton.filledTonal(
-                                    onPressed: () =>
-                                        setState(() => _index++),
-                                    style: IconButton.styleFrom(
-                                      backgroundColor:
-                                          Colors.black.withValues(alpha: 0.55),
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: const Icon(
-                                      LucideIcons.chevronRight,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          )
-                        : Center(
-                            child: Text(
-                              item.description?.trim().isNotEmpty == true
-                                  ? item.description!
-                                  : title,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.secondaryLabel(context),
-                              ),
+                    ? Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: PremiumImage(
+                              imageUrl: _api.resolveUrl(displayUrl),
+                              fit: BoxFit.contain,
                             ),
                           ),
+                          if (_mediaList.length > 1 && _index > 0)
+                            Positioned(
+                              left: 8,
+                              child: IconButton.filledTonal(
+                                onPressed: () => setState(() => _index--),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.black.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(
+                                  LucideIcons.chevronLeft,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          if (_mediaList.length > 1 &&
+                              _index < _mediaList.length - 1)
+                            Positioned(
+                              right: 8,
+                              child: IconButton.filledTonal(
+                                onPressed: () => setState(() => _index++),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.black.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                        ],
+                      )
+                    : Center(
+                        child: Text(
+                          item.description?.trim().isNotEmpty == true
+                              ? item.description!
+                              : title,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.secondaryLabel(context),
+                          ),
+                        ),
+                      ),
               ),
               if (_mediaList.length > 1) ...[
                 const SizedBox(height: 12),

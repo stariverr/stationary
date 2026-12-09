@@ -58,10 +58,7 @@ class CreateMediaSheet {
 }
 
 class CreatePostSheet {
-  static Future<void> show(
-    BuildContext context, {
-    VoidCallback? onCreated,
-  }) {
+  static Future<void> show(BuildContext context, {VoidCallback? onCreated}) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -95,10 +92,10 @@ class StagedDraftGroup {
   });
 
   MediaDraftPayload toPayload() => DraftMediaRules.buildMediaDraft(
-        title: title,
-        mediaType: mediaType,
-        files: files,
-      );
+    title: title,
+    mediaType: mediaType,
+    files: files,
+  );
 }
 
 class _CreateMediaBody extends StatefulWidget {
@@ -289,10 +286,9 @@ class _CreateMediaBodyState extends State<_CreateMediaBody> {
         mediaType: _mediaType,
         files: _sessionFiles,
       );
-      final mediaIds = await ApiService().commitMediaDrafts(
-        widget.libraryId,
-        [payload],
-      );
+      final mediaIds = await ApiService().commitMediaDrafts(widget.libraryId, [
+        payload,
+      ]);
       _committed = true;
       if (!mounted) return;
       final appState = AppScope.read(context);
@@ -792,10 +788,7 @@ class _StagedPostMediaItem {
     if (isExisting && existingMedia != null) {
       return {'kind': 'existing', 'media_id': existingMedia!.id};
     }
-    return {
-      'kind': 'draft',
-      'draft': draftGroup!.toPayload().toJson(),
-    };
+    return {'kind': 'draft', 'draft': draftGroup!.toPayload().toJson()};
   }
 }
 
@@ -803,10 +796,7 @@ class _CreatePostBody extends StatefulWidget {
   final VoidCallback onCreated;
   final VoidCallback onCancel;
 
-  const _CreatePostBody({
-    required this.onCreated,
-    required this.onCancel,
-  });
+  const _CreatePostBody({required this.onCreated, required this.onCancel});
 
   @override
   State<_CreatePostBody> createState() => _CreatePostBodyState();
@@ -1198,7 +1188,8 @@ class _StagedPostMediaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
-    final thumbUrl = item.existingMedia?.previews.thumbnail?.url ??
+    final thumbUrl =
+        item.existingMedia?.previews.thumbnail?.url ??
         item.draftGroup?.files
             .where((f) => f.mimeType.startsWith('image/') && f.url.isNotEmpty)
             .firstOrNull
@@ -1255,11 +1246,7 @@ class _StagedPostMediaRow extends StatelessWidget {
           IconButton(
             onPressed: onRemove,
             visualDensity: VisualDensity.compact,
-            icon: Icon(
-              LucideIcons.trash2,
-              size: 15,
-              color: colorScheme.error,
-            ),
+            icon: Icon(LucideIcons.trash2, size: 15, color: colorScheme.error),
           ),
         ],
       ),
@@ -1330,8 +1317,8 @@ class _OrphanMediaPickerSheetState extends State<_OrphanMediaPickerSheet> {
     final filtered = query.isEmpty
         ? _orphans
         : _orphans
-            .where((m) => (m.title ?? '').toLowerCase().contains(query))
-            .toList();
+              .where((m) => (m.title ?? '').toLowerCase().contains(query))
+              .toList();
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.72,

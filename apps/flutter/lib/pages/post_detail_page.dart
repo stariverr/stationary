@@ -15,7 +15,9 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/create_sheets.dart';
+import '../widgets/media_card.dart';
 import '../widgets/media_inspector.dart';
+import '../widgets/page_header.dart';
 import '../widgets/post_detail_info.dart';
 import '../widgets/post_media_browser.dart';
 import '../widgets/premium_image.dart';
@@ -45,7 +47,6 @@ class PostDetailPage extends StatefulWidget {
 class _PostDetailPageState extends State<PostDetailPage> {
   final ApiService _api = ApiService();
   final FocusNode _focusNode = FocusNode();
-  final TransformationController _zoomController = TransformationController();
   late PageController _pageController;
 
   Post? _post;
@@ -68,11 +69,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   String _focus = 'post'; // 'post' | 'media'
   bool _isManagingMedia = false;
-  bool _isMediaOnly = false;
   bool _initialOpenFiles = false;
 
-  double _zoomLevel = 1.0;
-  int _quarterTurns = 0;
   bool _isDownloading = false;
 
   @override
@@ -101,7 +99,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
   @override
   void dispose() {
     _focusNode.dispose();
-    _zoomController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -193,7 +190,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
       setState(() {
         _mediaList = list;
         _mediaTotal = pageResult.total;
-        _mediaTotalPages = pageResult.totalPages > 0 ? pageResult.totalPages : 1;
+        _mediaTotalPages = pageResult.totalPages > 0
+            ? pageResult.totalPages
+            : 1;
         _currentIndex = nextIndex;
         _activeMediaId = nextActiveId;
         _isLoadingMedia = false;
@@ -222,19 +221,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return _mediaList.first;
   }
 
-  void _resetZoomRotate() {
-    _zoomController.value = Matrix4.identity();
-    _zoomLevel = 1.0;
-    _quarterTurns = 0;
-  }
-
   void _selectMedia(String mediaId) {
     final idx = _mediaList.indexWhere((m) => m.id == mediaId);
     if (idx < 0) return;
     setState(() {
       _activeMediaId = mediaId;
       _currentIndex = idx;
-      _resetZoomRotate();
     });
     if (_pageController.hasClients) {
       _pageController.animateToPage(
@@ -298,19 +290,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
     });
   }
 
-  void _applyZoom(double targetZoom) {
-    final clamped = targetZoom.clamp(0.5, 5.0);
-    setState(() {
-      _zoomLevel = clamped;
-      _zoomController.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
-    });
-  }
-
   Future<void> _downloadCurrentMedia() async {
     final media = _currentMedia;
     if (media == null || _isDownloading) return;
 
-    final original = media.originals
+    final original =
+        media.originals
             .where((o) => o.url != null && o.url == media.url)
             .firstOrNull ??
         media.originals.where((o) => o.url != null).firstOrNull;
@@ -345,17 +330,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
       if (mounted) AppToast.error(context, e.toString());
     } finally {
       if (mounted) setState(() => _isDownloading = false);
-    }
-  }
-
-  Future<void> _openOriginal() async {
-    final media = _currentMedia;
-    if (media == null) return;
-    final url = media.url ?? media.originals.firstOrNull?.url;
-    if (url == null || url.isEmpty) return;
-    final uri = Uri.tryParse(_api.resolveUrl(url));
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -424,9 +398,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
-      if (_isMediaOnly) {
-        setState(() => _isMediaOnly = false);
-      } else if (_focus == 'media') {
+      if (_focus == 'media') {
         setState(() => _focus = 'post');
       } else if (_isManagingMedia) {
         setState(() => _isManagingMedia = false);
@@ -446,7 +418,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       return KeyEventResult.handled;
     }
 
-    if (key == LogicalKeyboardKey.keyI && !_isMediaOnly && _currentMedia != null) {
+    if (key == LogicalKeyboardKey.keyI && _currentMedia != null) {
       setState(() {
         _focus = _focus == 'media' ? 'post' : 'media';
       });
@@ -463,7 +435,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     };
     if (digitMap.containsKey(key)) {
       final rating = digitMap[key];
-      if (_isMediaOnly || _focus == 'media') {
+      if (_focus == 'media') {
         _rateCurrentMedia(rating);
       } else {
         _ratePost(rating);
@@ -478,7 +450,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
     await Clipboard.setData(
       ClipboardData(text: '${_api.baseUrl}/posts/${widget.postId}'),
     );
-    if (mounted) AppToast.success(context, context.l10n.t('common.link_copied'));
+    if (mounted) {
+      AppToast.success(context, context.l10n.t('common.link_copied'));
+    }
   }
 
   Future<void> _trashPost() async {
@@ -527,26 +501,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
         ),
         if (_currentMedia != null)
           MenuItemButton(
-            leadingIcon: Icon(
-              _isMediaOnly ? LucideIcons.minimize2 : LucideIcons.maximize2,
-              size: 16,
-            ),
-            onPressed: () => setState(() => _isMediaOnly = !_isMediaOnly),
-            child: Text(
-              _isMediaOnly
-                  ? trFallback(
-                      context,
-                      'post_detail.exit_fullscreen',
-                      'Exit Fullscreen',
-                      '退出全屏',
-                    )
-                  : trFallback(
-                      context,
-                      'post_detail.fullscreen',
-                      'Fullscreen Stage',
-                      '全屏查看媒体',
-                    ),
-            ),
+            leadingIcon: const Icon(LucideIcons.download, size: 16),
+            onPressed: _isDownloading ? null : _downloadCurrentMedia,
+            child: Text(_saveMediaLabel(context)),
           ),
         const Divider(height: 1),
         MenuItemButton(
@@ -571,7 +528,46 @@ class _PostDetailPageState extends State<PostDetailPage> {
             controller.open();
           }
         },
+        tooltip: l10n.t('common.more'),
         icon: const Icon(LucideIcons.ellipsis, size: 18),
+      ),
+    );
+  }
+
+  /// Saving an image on a phone puts it in the photo library; anything
+  /// else downloads the original file.
+  String _saveMediaLabel(BuildContext context) {
+    final l10n = context.l10n;
+    final savesToGallery =
+        _currentMedia?.type == 'IMAGE' && AppLayout.isTouch(context);
+    return savesToGallery
+        ? l10n.t('media.save_to_gallery')
+        : l10n.t('media.download_original');
+  }
+
+  void _showStageActions() {
+    if (_currentMedia == null) return;
+    showCardActionsSheet(
+      context: context,
+      actions: [
+        CardMenuAction(
+          label: _saveMediaLabel(context),
+          icon: LucideIcons.download,
+          onSelected: _downloadCurrentMedia,
+        ),
+      ],
+    );
+  }
+
+  void _openLightbox(int index) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MediaLightbox(
+          mediaList: _mediaList,
+          initialIndex: index,
+          stackedMode: true,
+          postId: widget.postId,
+        ),
       ),
     );
   }
@@ -779,63 +775,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
       onKeyEvent: _handleKeyEvent,
       child: Scaffold(
         backgroundColor: AppColors.background(context),
-        appBar: (_isMediaOnly || isWide)
-            ? null
-            : AppBar(
-                leading: const BackButton(),
-                title: _post != null
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _post!.title.isNotEmpty
-                                ? _post!.title
-                                : l10n.t('post.untitled'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (_post!.authorName != null)
-                            Text(
-                              '${_post!.authorName} · ${l10n.platform(_post!.source)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.normal,
-                                color: AppColors.secondaryLabel(context),
-                              ),
-                            ),
-                        ],
-                      )
-                    : Text(l10n.t('common.post_collections')),
-                actions: [
-                  if (hasMedia)
-                    IconButton(
-                      onPressed: () => setState(() => _isMediaOnly = true),
-                      icon: const Icon(LucideIcons.maximize2, size: 17),
-                    ),
-                  _buildHeaderMenuButton(context),
-                ],
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(1),
-                  child: Container(
-                    height: 0.5,
-                    color: AppColors.separator(context).withValues(alpha: 0.6),
-                  ),
-                ),
-              ),
         body: SafeArea(
-          top: _isMediaOnly || isWide,
+          top: false,
           bottom: false,
           child: Column(
             children: [
-              if (isWide && !_isMediaOnly)
-                _buildDesktopTopBar(context, hasMedia),
+              _buildTopBar(context),
               Expanded(
                 child: _isLoadingPost && _post == null
                     ? const Center(
@@ -846,36 +791,36 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         ),
                       )
                     : _errorMessage != null && _post == null
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.circleAlert,
-                                    size: 40,
-                                    color: AppColors.destructive(context),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    _errorMessage!,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.label(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  FilledButton(
-                                    onPressed: _refreshAll,
-                                    child: Text(l10n.t('common.retry')),
-                                  ),
-                                ],
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.circleAlert,
+                                size: 40,
+                                color: AppColors.destructive(context),
                               ),
-                            ),
-                          )
-                        : _buildBody(context, isWide, hasMedia),
+                              const SizedBox(height: 12),
+                              Text(
+                                _errorMessage!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.label(context),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                onPressed: _refreshAll,
+                                child: Text(l10n.t('common.retry')),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : _buildBody(context, isWide, hasMedia),
               ),
             ],
           ),
@@ -884,108 +829,94 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  Widget _buildDesktopTopBar(BuildContext context, bool hasMedia) {
+  Widget _buildTopBar(BuildContext context) {
     final l10n = context.l10n;
-    final separator = AppColors.separator(context).withValues(alpha: 0.6);
     final secondary = AppColors.secondaryLabel(context);
     final post = _post;
+    final byline = post == null
+        ? ''
+        : [
+            if (post.authorName?.trim().isNotEmpty == true) post.authorName!,
+            if (post.source?.isNotEmpty == true && post.source != 'UNKNOWN')
+              l10n.platform(post.source),
+          ].join(' · ');
 
-    return Container(
-      height: AppLayout.topBarHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(bottom: BorderSide(color: separator, width: 0.5)),
-      ),
-      child: Row(
-        children: [
-          const BackButton(),
-          const SizedBox(width: 4),
-          if (post != null) ...[
-            ClipOval(
-              child: Container(
-                width: 28,
-                height: 28,
-                color: AppColors.fill(context),
-                child: (post.authorAvatarUrl != null &&
-                        post.authorAvatarUrl!.isNotEmpty)
-                    ? Image.network(
-                        _api.resolveUrl(post.authorAvatarUrl!),
-                        headers: _api.authHeaders,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Icon(
-                          LucideIcons.user,
-                          size: 13,
-                          color: secondary,
+    return PageHeader(
+      leading: const BackButton(),
+      titleWidget: post == null
+          ? Text(
+              l10n.t('common.post_collections'),
+              style: AppText.pageTitle(context),
+            )
+          : Row(
+              children: [
+                ClipOval(
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    color: AppColors.fill(context),
+                    child:
+                        (post.authorAvatarUrl != null &&
+                            post.authorAvatarUrl!.isNotEmpty)
+                        ? Image.network(
+                            _api.resolveUrl(post.authorAvatarUrl!),
+                            headers: _api.authHeaders,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Icon(
+                              LucideIcons.user,
+                              size: 13,
+                              color: secondary,
+                            ),
+                          )
+                        : Icon(LucideIcons.user, size: 13, color: secondary),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: IgnorePointer(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          post.title.isNotEmpty
+                              ? post.title
+                              : l10n.t('post.untitled'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.pageTitle(
+                            context,
+                          ).copyWith(fontSize: 14),
                         ),
-                      )
-                    : Icon(LucideIcons.user, size: 13, color: secondary),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    post.title.isNotEmpty
-                        ? post.title
-                        : l10n.t('post.untitled'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.label(context),
+                        if (byline.isNotEmpty)
+                          Text(
+                            byline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.meta(
+                              context,
+                            ).copyWith(fontSize: 11.5),
+                          ),
+                      ],
                     ),
                   ),
-                  if (post.authorName != null || post.source != null)
-                    Text(
-                      [
-                        if (post.authorName != null) post.authorName!,
-                        l10n.platform(post.source),
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: secondary),
-                    ),
-                ],
-              ),
-            ),
-          ] else
-            Expanded(
-              child: Text(
-                l10n.t('common.post_collections'),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.label(context),
                 ),
-              ),
+              ],
             ),
-          IconButton(
-            onPressed: _copyLink,
+      actions: [
+        if (!AppLayout.isCompact(context))
+          ToolbarIconButton(
+            icon: LucideIcons.link,
             tooltip: l10n.t('common.copy_link'),
-            icon: Icon(LucideIcons.link, size: 16, color: secondary),
+            onPressed: _copyLink,
           ),
-          if (hasMedia)
-            IconButton(
-              onPressed: () => setState(() => _isMediaOnly = true),
-              icon: Icon(LucideIcons.maximize2, size: 16, color: secondary),
-            ),
-          _buildHeaderMenuButton(context),
-        ],
-      ),
+        _buildHeaderMenuButton(context),
+      ],
     );
   }
 
   Widget _buildBody(BuildContext context, bool isWide, bool hasMedia) {
     final post = _post!;
-
-    if (_isMediaOnly && hasMedia) {
-      return _buildMediaStage(context, isWide: isWide);
-    }
 
     if (isWide) {
       if (!hasMedia) {
@@ -1002,41 +933,59 @@ class _PostDetailPageState extends State<PostDetailPage> {
         children: [
           Expanded(child: _buildMediaStage(context, isWide: true)),
           const VerticalDivider(width: 1),
-          SizedBox(
-            width: 410,
-            child: _buildInspectorPanel(context, post),
-          ),
+          SizedBox(width: 410, child: _buildInspectorPanel(context, post)),
         ],
       );
     }
 
-    // Mobile stacked view
-    final stageHeight =
-        (MediaQuery.sizeOf(context).height * 0.40).clamp(240.0, 380.0);
-    return Column(
-      children: [
-        if (hasMedia) ...[
-          SizedBox(
-            height: stageHeight,
-            child: _buildMediaStage(context, isWide: false),
+    // On a phone the stage takes the first item's shape, from a 3:4
+    // portrait to a 1.91:1 landscape, so a wide image gets no black bars
+    // above and below it; a tall one is capped at half the screen.
+    final screen = MediaQuery.sizeOf(context);
+    final first = _mediaList.firstOrNull;
+    final ratio =
+        (first?.width != null && first?.height != null && first!.height! > 0)
+        ? (first.width! / first.height!).clamp(0.75, 1.91)
+        : 4 / 3;
+    final stageHeight = (screen.width / ratio).clamp(
+      200.0,
+      screen.height * 0.5,
+    );
+    // The stage scrolls away with the content so a phone gets the whole
+    // screen for reading; the post/media switcher stays pinned at the top.
+    final currentMedia = _currentMedia;
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        if (hasMedia)
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: stageHeight,
+                  child: _buildMediaStage(context, isWide: false),
+                ),
+                Container(
+                  height: 0.5,
+                  color: AppColors.separator(context).withValues(alpha: 0.6),
+                ),
+              ],
+            ),
           ),
-          Container(
-            height: 0.5,
-            color: AppColors.separator(context).withValues(alpha: 0.6),
+        if (currentMedia != null)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _PinnedBarDelegate(
+              height: _focusSwitcherHeight,
+              child: _buildFocusSwitcher(context, currentMedia),
+            ),
           ),
-        ],
-        Expanded(child: _buildInspectorPanel(context, post)),
       ],
+      body: _buildFocusBody(context, post),
     );
   }
 
   Widget _buildMediaStage(BuildContext context, {required bool isWide}) {
-    final l10n = context.l10n;
     final media = _currentMedia;
-    final isZoomable =
-        media != null && (media.type == 'IMAGE' || media.type == 'LIVE_PHOTO');
-    final hasOriginalUrl =
-        media?.url != null || (media?.originals.isNotEmpty ?? false);
 
     return ColoredBox(
       color: const Color(0xFF0B0B0D),
@@ -1062,7 +1011,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 setState(() {
                   _currentIndex = idx;
                   _activeMediaId = _mediaList[idx].id;
-                  _resetZoomRotate();
                 });
               },
               itemBuilder: (context, idx) {
@@ -1071,135 +1019,36 @@ class _PostDetailPageState extends State<PostDetailPage> {
               },
             ),
 
-          // Top bar inside stage
-          Positioned(
-            top: 10,
-            left: 12,
-            right: 12,
-            child: Row(
-              children: [
-                if (_isMediaOnly) ...[
-                  _StagePillButton(
-                    icon: LucideIcons.minimize2,
-                    onPressed: () => setState(() => _isMediaOnly = false),
+          if (_mediaTotal > 1)
+            Positioned(
+              top: 10,
+              right: 12,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
                   ),
-                  const SizedBox(width: 8),
-                  if (media != null)
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${media.title.isNotEmpty ? media.title : l10n.t('post_detail.media_item', {'number': media.position + 1})} · ${l10n.mediaType(media.type)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-                const Spacer(),
-                if (_mediaTotal > 1 || hasOriginalUrl)
-                  ClipRRect(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(999),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_mediaTotal > 1)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                child: Text(
-                                  '${(media?.position ?? _currentIndex) + 1} / $_mediaTotal',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                              ),
-                            if (hasOriginalUrl) ...[
-                              IconButton(
-                                padding: const EdgeInsets.all(6),
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 28,
-                                  height: 28,
-                                ),
-                                onPressed: _openOriginal,
-                                icon: const Icon(
-                                  LucideIcons.externalLink,
-                                  color: Colors.white,
-                                  size: 15,
-                                ),
-                              ),
-                              _isDownloading
-                                  ? const Padding(
-                                      padding: EdgeInsets.all(6),
-                                      child: SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    )
-                                  : IconButton(
-                                      padding: const EdgeInsets.all(6),
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                        width: 28,
-                                        height: 28,
-                                      ),
-                                      onPressed: _downloadCurrentMedia,
-                                      icon: const Icon(
-                                        LucideIcons.download,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                    ),
-                            ],
-                          ],
-                        ),
-                      ),
+                  ),
+                  child: Text(
+                    '${(media?.position ?? _currentIndex) + 1} / $_mediaTotal',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                      decoration: TextDecoration.none,
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
 
-          // Left / Right nav arrows
-          if (_mediaTotal > 1) ...[
+          // Arrows on desktop; a phone swipes.
+          if (_mediaTotal > 1 && !AppLayout.isTouch(context)) ...[
             Positioned(
               left: 12,
               top: 0,
@@ -1223,108 +1072,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ),
             ),
           ],
-
-          // Bottom Zoom & Rotate toolbar for zoomable media
-          if (isZoomable)
-            Positioned(
-              bottom: 14,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.62),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.14),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            padding: const EdgeInsets.all(6),
-                            constraints: const BoxConstraints.tightFor(
-                              width: 30,
-                              height: 30,
-                            ),
-                            onPressed: () => _applyZoom(_zoomLevel / 1.25),
-                            icon: const Icon(
-                              LucideIcons.zoomOut,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 30),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () => _applyZoom(1.0),
-                            child: Text(
-                              '${(_zoomLevel * 100).round()}%',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            padding: const EdgeInsets.all(6),
-                            constraints: const BoxConstraints.tightFor(
-                              width: 30,
-                              height: 30,
-                            ),
-                            onPressed: () => _applyZoom(_zoomLevel * 1.25),
-                            icon: const Icon(
-                              LucideIcons.zoomIn,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 16,
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            color: Colors.white.withValues(alpha: 0.2),
-                          ),
-                          IconButton(
-                            padding: const EdgeInsets.all(6),
-                            constraints: const BoxConstraints.tightFor(
-                              width: 30,
-                              height: 30,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _quarterTurns = (_quarterTurns + 1) % 4;
-                              });
-                            },
-                            icon: const Icon(
-                              LucideIcons.rotateCw,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -1332,10 +1079,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   Widget _buildStageSlide(BuildContext context, Media item, int idx) {
     final posterUrl = item.previews.poster?.url;
-    final placeholderUrl =
-        (idx == 0 && widget.initialPreviewUrl != null)
-            ? widget.initialPreviewUrl
-            : posterUrl;
+    final placeholderUrl = (idx == 0 && widget.initialPreviewUrl != null)
+        ? widget.initialPreviewUrl
+        : posterUrl;
 
     if (item.type == 'VIDEO' && item.playback != null) {
       return PremiumVideoPlayer(
@@ -1343,7 +1089,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         autoPlay: idx == _currentIndex,
         playback: item.playback!,
         borderRadius: BorderRadius.zero,
-        onFullscreen: () => setState(() => _isMediaOnly = !_isMediaOnly),
+        onFullscreen: () => _openLightbox(idx),
       );
     }
 
@@ -1363,9 +1109,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           decoration: BoxDecoration(
             color: const Color(0xFF18181B),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.12),
-            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1374,7 +1118,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.error.withValues(alpha: 0.18),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.error.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -1425,72 +1171,31 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final imageSource = item.url ?? placeholderUrl;
     if (item.type == 'LIVE_PHOTO' && imageSource != null) {
       return GestureDetector(
-        onDoubleTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => MediaLightbox(
-                mediaList: _mediaList,
-                initialIndex: idx,
-                stackedMode: true,
-                postId: widget.postId,
-              ),
-            ),
-          );
-        },
-        child: InteractiveViewer(
-          transformationController:
-              idx == _currentIndex ? _zoomController : null,
-          minScale: 0.5,
-          maxScale: 5.0,
-          child: RotatedBox(
-            quarterTurns: idx == _currentIndex ? _quarterTurns : 0,
-            child: PremiumLivePhotoPlayer(
-              imageUrl: imageSource,
-              videoUrl: item.playback?.directUrl,
-              fit: BoxFit.contain,
-            ),
-          ),
+        onDoubleTap: () => _openLightbox(idx),
+        onLongPress: _showStageActions,
+        child: PremiumLivePhotoPlayer(
+          imageUrl: imageSource,
+          videoUrl: item.playback?.directUrl,
+          fit: BoxFit.contain,
         ),
       );
     }
 
     if (imageSource != null) {
-      final image = InteractiveViewer(
-        transformationController: idx == _currentIndex ? _zoomController : null,
-        minScale: 0.5,
-        maxScale: 5.0,
-        child: RotatedBox(
-          quarterTurns: idx == _currentIndex ? _quarterTurns : 0,
-          child: PremiumImage(
-            imageUrl: imageSource,
-            placeholderUrl: placeholderUrl,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.high,
-          ),
+      // Zooming happens in the lightbox a tap opens.
+      final wrapped = GestureDetector(
+        onTap: () => _openLightbox(idx),
+        onLongPress: _showStageActions,
+        child: PremiumImage(
+          imageUrl: imageSource,
+          placeholderUrl: placeholderUrl,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
         ),
       );
 
-      final wrapped = GestureDetector(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => MediaLightbox(
-                mediaList: _mediaList,
-                initialIndex: idx,
-                stackedMode: true,
-                postId: widget.postId,
-              ),
-            ),
-          );
-        },
-        child: image,
-      );
-
       if (idx == 0) {
-        return Hero(
-          tag: 'post_media_${widget.postId}_0',
-          child: wrapped,
-        );
+        return Hero(tag: 'post_media_${widget.postId}_0', child: wrapped);
       }
       return wrapped;
     }
@@ -1505,103 +1210,109 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Widget _buildInspectorPanel(BuildContext context, Post post) {
-    final l10n = context.l10n;
     final currentMedia = _currentMedia;
-    final separator = AppColors.separator(context).withValues(alpha: 0.45);
-
     return Column(
       children: [
-        if (currentMedia != null)
-          Container(
-            height: 48.0,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.background(context),
-              border: Border(bottom: BorderSide(color: separator, width: 0.5)),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                selected: {_focus},
-                style: ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                segments: [
-                  ButtonSegment<String>(
-                    value: 'post',
-                    label: Text(
-                      l10n.t('post_detail.focus_post'),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                  ButtonSegment<String>(
-                    value: 'media',
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${l10n.t('post_detail.focus_media')} '
-                          '${_mediaTotal > 0 ? '${currentMedia.position + 1}/$_mediaTotal' : ''}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        if (currentMedia.errorKind != null) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: AppColors.destructive(context),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-                onSelectionChanged: (next) {
-                  if (next.isNotEmpty) {
-                    setState(() {
-                      _initialOpenFiles = false;
-                      _focus = next.first;
-                    });
-                  }
-                },
-              ),
-            ),
-          ),
-
-        Expanded(
-          child: (_focus == 'media' && currentMedia != null)
-              ? MediaInspector(
-                  mediaId: currentMedia.id,
-                  initialOpenFiles: _initialOpenFiles,
-                  onChanged: () {
-                    _refreshAll();
-                    AppScope.maybeOf(context)?.notifyDataChanged();
-                  },
-                  onTrashed: () async {
-                    final appState = AppScope.maybeOf(context);
-                    _activeMediaId = null;
-                    setState(() => _focus = 'post');
-                    await _refreshAll();
-                    appState?.notifyDataChanged();
-                  },
-                  onSearch: (term) {
-                    Navigator.of(context).pop();
-                    AppScope.maybeOf(context)?.openMediaSearch(keyword: term);
-                  },
-                )
-              : _buildPostFocusBody(context, post),
-        ),
+        if (currentMedia != null) _buildFocusSwitcher(context, currentMedia),
+        Expanded(child: _buildFocusBody(context, post)),
       ],
     );
+  }
+
+  static const double _focusSwitcherHeight = 48;
+
+  Widget _buildFocusSwitcher(BuildContext context, Media currentMedia) {
+    final l10n = context.l10n;
+    final separator = AppColors.separator(context).withValues(alpha: 0.45);
+    return Container(
+      height: _focusSwitcherHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.background(context),
+        border: Border(bottom: BorderSide(color: separator, width: 0.5)),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<String>(
+          showSelectedIcon: false,
+          selected: {_focus},
+          style: ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          segments: [
+            ButtonSegment<String>(
+              value: 'post',
+              label: Text(
+                l10n.t('post_detail.focus_post'),
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+            ButtonSegment<String>(
+              value: 'media',
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${l10n.t('post_detail.focus_media')} '
+                    '${_mediaTotal > 0 ? '${currentMedia.position + 1}/$_mediaTotal' : ''}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (currentMedia.errorKind != null) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: AppColors.destructive(context),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          onSelectionChanged: (next) {
+            if (next.isNotEmpty) {
+              setState(() {
+                _initialOpenFiles = false;
+                _focus = next.first;
+              });
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFocusBody(BuildContext context, Post post) {
+    final currentMedia = _currentMedia;
+    return (_focus == 'media' && currentMedia != null)
+        ? MediaInspector(
+            mediaId: currentMedia.id,
+            initialOpenFiles: _initialOpenFiles,
+            onChanged: () {
+              _refreshAll();
+              AppScope.maybeOf(context)?.notifyDataChanged();
+            },
+            onTrashed: () async {
+              final appState = AppScope.maybeOf(context);
+              _activeMediaId = null;
+              setState(() => _focus = 'post');
+              await _refreshAll();
+              appState?.notifyDataChanged();
+            },
+            onSearch: (term) {
+              Navigator.of(context).pop();
+              AppScope.maybeOf(context)?.openMediaSearch(keyword: term);
+            },
+          )
+        : _buildPostFocusBody(context, post);
   }
 
   Widget _buildPostFocusBody(BuildContext context, Post post) {
@@ -1731,7 +1442,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               Icon(LucideIcons.layers, size: 14, color: secondary),
               const SizedBox(width: 6),
               Text(
-                l10n.t('common.media_assets'),
+                l10n.t('common.media'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1839,8 +1550,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                                 item.type == 'VIDEO'
                                                     ? LucideIcons.film
                                                     : item.type == 'AUDIO'
-                                                        ? LucideIcons.music
-                                                        : LucideIcons.image,
+                                                    ? LucideIcons.music
+                                                    : LucideIcons.image,
                                                 size: 16,
                                                 color: secondary,
                                               ),
@@ -1976,6 +1687,30 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 }
 
+/// Pins a fixed-height bar at the top of a [NestedScrollView].
+class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
+  final double height;
+  final Widget child;
+
+  const _PinnedBarDelegate({required this.height, required this.child});
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => child;
+
+  @override
+  bool shouldRebuild(_PinnedBarDelegate oldDelegate) => true;
+}
+
 class _StagePillButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onPressed;
@@ -1993,9 +1728,7 @@ class _StagePillButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.5),
             shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
-            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
           ),
           child: IconButton(
             padding: EdgeInsets.zero,
@@ -2075,7 +1808,9 @@ class _OrphanMediaPickerSheetState extends State<_OrphanMediaPickerSheet> {
           child: Row(
             children: [
               TextButton(
-                onPressed: _isAttaching ? null : () => Navigator.of(context).pop(),
+                onPressed: _isAttaching
+                    ? null
+                    : () => Navigator.of(context).pop(),
                 child: Text(l10n.t('common.cancel')),
               ),
               Expanded(
@@ -2088,8 +1823,9 @@ class _OrphanMediaPickerSheetState extends State<_OrphanMediaPickerSheet> {
                 ),
               ),
               FilledButton(
-                onPressed:
-                    (_selectedIds.isEmpty || _isAttaching) ? null : _attach,
+                onPressed: (_selectedIds.isEmpty || _isAttaching)
+                    ? null
+                    : _attach,
                 child: _isAttaching
                     ? SizedBox(
                         width: 15,
@@ -2115,119 +1851,119 @@ class _OrphanMediaPickerSheetState extends State<_OrphanMediaPickerSheet> {
                   ),
                 )
               : _orphans.isEmpty
-                  ? Center(
-                      child: Text(
-                        trFallback(
-                          context,
-                          'post_detail.no_orphan',
-                          'No unattached media found.',
-                          '暂无未关联帖子的媒体。',
-                        ),
-                        style: TextStyle(fontSize: 13.5, color: secondary),
-                      ),
-                    )
-                  : ListView.builder(
-                      controller: widget.scrollController,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _orphans.length,
-                      itemBuilder: (context, idx) {
-                        final item = _orphans[idx];
-                        final checked = _selectedIds.contains(item.id);
-                        final thumb = item.previews.thumbnail?.url;
-                        return Card.outlined(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(
-                              color: checked
-                                  ? AppColors.primary(context)
-                                  : AppColors.separator(context)
-                                      .withValues(alpha: 0.6),
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (checked) {
-                                  _selectedIds.remove(item.id);
-                                } else {
-                                  _selectedIds.add(item.id);
-                                }
-                              });
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Row(
-                                children: [
-                                  Checkbox(
-                                    value: checked,
-                                    onChanged: (val) {
-                                      setState(() {
-                                        if (val == true) {
-                                          _selectedIds.add(item.id);
-                                        } else {
-                                          _selectedIds.remove(item.id);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                  const SizedBox(width: 8),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: Container(
-                                      width: 44,
-                                      height: 44,
-                                      color: AppColors.fill(context),
-                                      child: thumb != null
-                                          ? Image.network(
-                                              _api.resolveUrl(thumb),
-                                              headers: _api.authHeaders,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, _, _) => Icon(
-                                                LucideIcons.image,
-                                                size: 16,
-                                                color: secondary,
-                                              ),
-                                            )
-                                          : Icon(
-                                              LucideIcons.image,
-                                              size: 16,
-                                              color: secondary,
-                                            ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      (item.title != null &&
-                                              item.title!.isNotEmpty)
-                                          ? item.title!
-                                          : l10n.t('media.untitled'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.label(context),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    l10n.mediaType(item.type),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: secondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+              ? Center(
+                  child: Text(
+                    trFallback(
+                      context,
+                      'post_detail.no_orphan',
+                      'No unattached media found.',
+                      '暂无未关联帖子的媒体。',
                     ),
+                    style: TextStyle(fontSize: 13.5, color: secondary),
+                  ),
+                )
+              : ListView.builder(
+                  controller: widget.scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _orphans.length,
+                  itemBuilder: (context, idx) {
+                    final item = _orphans[idx];
+                    final checked = _selectedIds.contains(item.id);
+                    final thumb = item.previews.thumbnail?.url;
+                    return Card.outlined(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: checked
+                              ? AppColors.primary(context)
+                              : AppColors.separator(
+                                  context,
+                                ).withValues(alpha: 0.6),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          setState(() {
+                            if (checked) {
+                              _selectedIds.remove(item.id);
+                            } else {
+                              _selectedIds.add(item.id);
+                            }
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                value: checked,
+                                onChanged: (val) {
+                                  setState(() {
+                                    if (val == true) {
+                                      _selectedIds.add(item.id);
+                                    } else {
+                                      _selectedIds.remove(item.id);
+                                    }
+                                  });
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  color: AppColors.fill(context),
+                                  child: thumb != null
+                                      ? Image.network(
+                                          _api.resolveUrl(thumb),
+                                          headers: _api.authHeaders,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Icon(
+                                            LucideIcons.image,
+                                            size: 16,
+                                            color: secondary,
+                                          ),
+                                        )
+                                      : Icon(
+                                          LucideIcons.image,
+                                          size: 16,
+                                          color: secondary,
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  (item.title != null && item.title!.isNotEmpty)
+                                      ? item.title!
+                                      : l10n.t('media.untitled'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.label(context),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                l10n.mediaType(item.type),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: secondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );

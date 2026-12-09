@@ -13,6 +13,8 @@ import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/page_header.dart';
+import '../widgets/selection.dart';
 import '../widgets/premium_image.dart';
 
 enum _DraftCategory { all, image, video, audio, subtitle }
@@ -200,14 +202,45 @@ class _DraftsPageState extends State<DraftsPage> {
         filtered.every((f) => _selectedIds.contains(f.id));
   }
 
+  /// Selecting on a phone, started from the header's menu or, on Android,
+  /// a long-press. On desktop the checks show whenever something is checked.
+  bool _selecting = false;
+
+  bool get _showsChecks => _selecting || _selectedIds.isNotEmpty;
+
+  void _stopSelecting() => setState(() {
+    _selecting = false;
+    _selectedIds.clear();
+  });
+
   void _toggleSelect(String id) {
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
+        if (_selectedIds.isEmpty && !SelectionGestures.staysInSelectMode) {
+          _selecting = false;
+        }
       } else {
         _selectedIds.add(id);
       }
     });
+  }
+
+  void _onItemTap(DraftFileItem file) {
+    if (_showsChecks || SelectionGestures.isModifierClick) {
+      _toggleSelect(file.id);
+    } else {
+      _openPreview(file);
+    }
+  }
+
+  void _onItemLongPress(DraftFileItem file) {
+    if (SelectionGestures.longPressSelects) {
+      setState(() => _selecting = true);
+      if (!_selectedIds.contains(file.id)) _toggleSelect(file.id);
+    } else {
+      _showDraftActionSheet(file);
+    }
   }
 
   void _toggleSelectAll() {
@@ -521,221 +554,98 @@ class _DraftsPageState extends State<DraftsPage> {
     final filtered = _filteredFiles;
     final counts = _categoryCounts;
 
-    return Scaffold(
-      backgroundColor: AppColors.background(context),
-      body: SafeArea(
-        top: isWide,
-        bottom: false,
-        child: Column(
-          children: [
-            _buildHeader(context, appState, isWide),
-            _buildToolbar(context, counts, filtered, isWide),
-            Expanded(
-              child: _buildBody(context, appState, filtered, isWide),
-            ),
-          ],
+    return SelectionShortcuts(
+      hasSelection: _selectedIds.isNotEmpty,
+      onSelectAll: () {
+        if (!_isAllFilteredSelected) _toggleSelectAll();
+      },
+      onClear: _stopSelecting,
+      child: Scaffold(
+        backgroundColor: AppColors.background(context),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              _buildHeader(context, isWide),
+              _buildToolbar(context, counts, filtered, isWide),
+              Expanded(child: _buildBody(context, appState, filtered, isWide)),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSearchField(BuildContext context) {
-    return SizedBox(
-      height: 36,
-      child: TextField(
-        controller: _searchController,
-        onChanged: (v) => setState(() => _searchQuery = v),
-        style: TextStyle(fontSize: 13.5, color: AppColors.label(context)),
-        decoration: InputDecoration(
-          hintText: context.l10n.t('common.search'),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
-          ),
-          prefixIcon: Icon(
-            LucideIcons.search,
-            size: 15,
-            color: AppColors.secondaryLabel(context),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 34,
-            minHeight: 34,
-          ),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                  icon: Icon(
-                    LucideIcons.x,
-                    size: 14,
-                    color: AppColors.secondaryLabel(context),
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 28,
-                    height: 28,
-                  ),
-                )
-              : null,
-        ),
-      ),
+    return ToolbarSearchField(
+      controller: _searchController,
+      hintText: context.l10n.t('common.search'),
+      onChanged: (v) => setState(() => _searchQuery = v),
+      onClear: () {
+        _searchController.clear();
+        setState(() => _searchQuery = '');
+      },
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    AppState appState,
-    bool isWide,
-  ) {
-    final subtitleParts = <String>[
-      if (appState.activeLibrary != null) appState.activeLibrary!.name,
-      if (_files.isNotEmpty)
-        '${_files.length} · ${formatBytes(_totalStorageBytes)}',
-    ];
+  Widget _buildRefreshButton(BuildContext context) {
+    return ToolbarIconButton(
+      icon: LucideIcons.rotateCw,
+      tooltip: _tr('Refresh', '刷新'),
+      onPressed: _isRefreshing ? null : () => _loadDrafts(),
+    );
+  }
 
-    if (!isWide) {
-      return Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.background(context),
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.separator(context).withValues(alpha: 0.45),
-              width: 0.5,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _buildSearchField(context)),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: _tr('Refresh', '刷新'),
-              onPressed: _isRefreshing ? null : () => _loadDrafts(),
-              visualDensity: VisualDensity.compact,
-              icon: _isRefreshing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      LucideIcons.rotateCcw,
-                      size: 16,
-                      color: AppColors.secondaryLabel(context),
-                    ),
-            ),
-            IconButton(
-              tooltip: context.l10n.t('draft_box.upload'),
-              onPressed: _pickAndUploadFiles,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                LucideIcons.upload,
-                size: 17,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ],
-        ),
+  Widget _buildHeader(BuildContext context, bool isWide) {
+    final l10n = context.l10n;
+    if (!isWide && _selecting) {
+      return SelectionHeader(
+        count: _selectedIds.length,
+        onDone: _stopSelecting,
       );
     }
-
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.45),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    context.l10n.t('draft_box.title'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.label(context),
-                      letterSpacing: -0.2,
-                    ),
+    return PageHeader(
+      title: l10n.t('draft_box.title'),
+      count: _files.isNotEmpty ? _files.length : null,
+      subtitle: _files.isNotEmpty ? formatBytes(_totalStorageBytes) : null,
+      actions: isWide
+          ? [
+              _buildRefreshButton(context),
+              const SizedBox(width: 4),
+              FilledButton.icon(
+                onPressed: _pickAndUploadFiles,
+                icon: const Icon(LucideIcons.upload, size: 15),
+                label: Text(l10n.t('draft_box.upload')),
+              ),
+            ]
+          : [
+              IconButton(
+                tooltip: l10n.t('draft_box.upload'),
+                onPressed: _pickAndUploadFiles,
+                icon: const Icon(LucideIcons.plus, size: 22),
+              ),
+              HeaderMenuButton(
+                tooltip: l10n.t('common.more'),
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(LucideIcons.circleCheck, size: 16),
+                    onPressed: () => setState(() => _selecting = true),
+                    child: Text(l10n.t('common.select')),
                   ),
-                ),
-                if (subtitleParts.isNotEmpty) ...[
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      subtitleParts.join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryLabel(context),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                  const Divider(height: 8),
+                  for (final (mode, label) in [
+                    (_DraftViewMode.grid, _tr('Grid', '网格')),
+                    (_DraftViewMode.list, _tr('List', '列表')),
+                  ])
+                    CheckedMenuItem(
+                      label: label,
+                      checked: _viewMode == mode,
+                      onPressed: () => setState(() => _viewMode = mode),
                     ),
-                  ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: _buildSearchField(context),
               ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          IconButton(
-            tooltip: _tr('Refresh', '刷新'),
-            onPressed: _isRefreshing ? null : () => _loadDrafts(),
-            visualDensity: VisualDensity.compact,
-            icon: _isRefreshing
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    LucideIcons.rotateCcw,
-                    size: 16,
-                    color: AppColors.secondaryLabel(context),
-                  ),
-          ),
-          const SizedBox(width: 6),
-          FilledButton.icon(
-            onPressed: _pickAndUploadFiles,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: const Size(0, 34),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            icon: const Icon(LucideIcons.upload, size: 14),
-            label: Text(context.l10n.t('draft_box.upload')),
-          ),
-        ],
-      ),
+            ],
     );
   }
 
@@ -749,112 +659,59 @@ class _DraftsPageState extends State<DraftsPage> {
       return _buildSelectionBar(context, filtered);
     }
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: 46),
-      padding: EdgeInsets.symmetric(
-        horizontal: isWide ? 24 : 12,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.4),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<_DraftCategory>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              selected: {_category},
-              onSelectionChanged: (sel) {
-                if (sel.isNotEmpty) setState(() => _category = sel.first);
-              },
-              segments: [
-                ButtonSegment(
-                  value: _DraftCategory.all,
-                  label: _SegmentLabel(
-                    label: context.l10n.t('draft_box.cat_all'),
-                    count: counts[_DraftCategory.all] ?? 0,
-                  ),
-                ),
-                ButtonSegment(
-                  value: _DraftCategory.image,
-                  label: _SegmentLabel(
-                    label: context.l10n.t('draft_box.cat_image'),
-                    count: counts[_DraftCategory.image] ?? 0,
-                  ),
-                ),
-                ButtonSegment(
-                  value: _DraftCategory.video,
-                  label: _SegmentLabel(
-                    label: context.l10n.t('draft_box.cat_video'),
-                    count: counts[_DraftCategory.video] ?? 0,
-                  ),
-                ),
-                ButtonSegment(
-                  value: _DraftCategory.audio,
-                  label: _SegmentLabel(
-                    label: context.l10n.t('draft_box.cat_audio'),
-                    count: counts[_DraftCategory.audio] ?? 0,
-                  ),
-                ),
-                ButtonSegment(
-                  value: _DraftCategory.subtitle,
-                  label: _SegmentLabel(
-                    label: context.l10n.t('draft_box.cat_subtitle'),
-                    count: counts[_DraftCategory.subtitle] ?? 0,
-                  ),
-                ),
-              ],
+    final categories = SegmentedButton<_DraftCategory>(
+      showSelectedIcon: false,
+      selected: {_category},
+      onSelectionChanged: (sel) {
+        if (sel.isNotEmpty) setState(() => _category = sel.first);
+      },
+      segments: [
+        for (final (category, key) in const [
+          (_DraftCategory.all, 'draft_box.cat_all'),
+          (_DraftCategory.image, 'draft_box.cat_image'),
+          (_DraftCategory.video, 'draft_box.cat_video'),
+          (_DraftCategory.audio, 'draft_box.cat_audio'),
+          (_DraftCategory.subtitle, 'draft_box.cat_subtitle'),
+        ])
+          ButtonSegment(
+            value: category,
+            label: _SegmentLabel(
+              label: context.l10n.t(key),
+              count: counts[category] ?? 0,
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (filtered.isNotEmpty) ...[
-                TextButton.icon(
-                  onPressed: _toggleSelectAll,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  icon: Icon(
-                    LucideIcons.checkSquare,
-                    size: 14,
-                    color: AppColors.secondaryLabel(context),
-                  ),
-                  label: Text(
-                    context.l10n.t('common.select_all'),
-                    style: TextStyle(color: AppColors.label(context)),
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              _ViewModeToggle(
-                viewMode: _viewMode,
-                onChanged: (mode) => setState(() => _viewMode = mode),
-              ),
-            ],
+      ],
+    );
+    if (isWide) {
+      return PageToolbar(
+        search: _buildSearchField(context),
+        leading: [categories],
+        trailing: [
+          _ViewModeToggle(
+            viewMode: _viewMode,
+            onChanged: (mode) => setState(() => _viewMode = mode),
+          ),
+        ],
+      );
+    }
+    // On a phone the categories get the full width under the search.
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Column(
+        children: [
+          _buildSearchField(context),
+          const SizedBox(height: 8),
+          SegmentedButton<_DraftCategory>(
+            showSelectedIcon: false,
+            expandedInsets: EdgeInsets.zero,
+            selected: categories.selected,
+            onSelectionChanged: categories.onSelectionChanged,
+            segments: categories.segments,
           ),
         ],
       ),
@@ -997,7 +854,9 @@ class _DraftsPageState extends State<DraftsPage> {
                 ),
               ],
               OutlinedButton.icon(
-                onPressed: _isSubmitting ? null : () => _confirmDelete(selected),
+                onPressed: _isSubmitting
+                    ? null
+                    : () => _confirmDelete(selected),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: cs.error,
                   side: BorderSide(color: cs.error.withValues(alpha: 0.4)),
@@ -1141,9 +1000,9 @@ class _DraftsPageState extends State<DraftsPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
               decoration: BoxDecoration(
-                color: AppColors.secondaryBackground(context).withValues(
-                  alpha: 0.55,
-                ),
+                color: AppColors.secondaryBackground(
+                  context,
+                ).withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: AppColors.separator(context).withValues(alpha: 0.35),
@@ -1160,9 +1019,9 @@ class _DraftsPageState extends State<DraftsPage> {
                       color: AppColors.background(context),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: AppColors.separator(context).withValues(
-                          alpha: 0.3,
-                        ),
+                        color: AppColors.separator(
+                          context,
+                        ).withValues(alpha: 0.3),
                         width: 0.5,
                       ),
                     ),
@@ -1175,10 +1034,7 @@ class _DraftsPageState extends State<DraftsPage> {
                   const SizedBox(height: 14),
                   Text(
                     _searchQuery.trim().isNotEmpty
-                        ? _tr(
-                            'No matching draft files.',
-                            '没有匹配的草稿文件。',
-                          )
+                        ? _tr('No matching draft files.', '没有匹配的草稿文件。')
                         : context.l10n.t('draft_box.empty'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -1215,7 +1071,10 @@ class _DraftsPageState extends State<DraftsPage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final avail = (constraints.maxWidth - horizPad * 2).clamp(200.0, 4000.0);
+        final avail = (constraints.maxWidth - horizPad * 2).clamp(
+          200.0,
+          4000.0,
+        );
         final cols = isWide
             ? (avail / 210).floor().clamp(2, 6)
             : (avail / 165).floor().clamp(2, 3);
@@ -1239,7 +1098,8 @@ class _DraftsPageState extends State<DraftsPage> {
                       mainAxisExtent: tileHeight,
                     ),
                     delegate: SliverChildBuilderDelegate(
-                      (context, index) => _buildGridCard(context, filtered[index]),
+                      (context, index) =>
+                          _buildGridCard(context, filtered[index]),
                       childCount: filtered.length,
                     ),
                   ),
@@ -1249,7 +1109,8 @@ class _DraftsPageState extends State<DraftsPage> {
                   padding: EdgeInsets.fromLTRB(horizPad, 8, horizPad, 24),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
-                      (context, index) => _buildListRow(context, filtered[index]),
+                      (context, index) =>
+                          _buildListRow(context, filtered[index]),
                       childCount: filtered.length,
                     ),
                   ),
@@ -1264,7 +1125,7 @@ class _DraftsPageState extends State<DraftsPage> {
   Widget _buildGridCard(BuildContext context, DraftFileItem file) {
     final isSelected = _selectedIds.contains(file.id);
     final isHovered = _hoveredId == file.id;
-    final showCheck = isSelected || _selectedIds.isNotEmpty || isHovered;
+    final showCheck = isSelected || _showsChecks || isHovered;
     final category = _classifyFile(file);
     final ext = DraftMediaRules.getFileExtension(file.name).toUpperCase();
 
@@ -1276,21 +1137,15 @@ class _DraftsPageState extends State<DraftsPage> {
       },
       child: Material(
         color: isSelected
-            ? AppColors.primary(context).withValues(alpha: 0.08)
+            ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08)
             : (isHovered
                   ? AppColors.fill(context).withValues(alpha: 0.45)
                   : Colors.transparent),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () {
-            if (_selectedIds.isNotEmpty) {
-              _toggleSelect(file.id);
-            } else {
-              _openPreview(file);
-            }
-          },
-          onLongPress: () => _showDraftActionSheet(file),
+          onTap: () => _onItemTap(file),
+          onLongPress: () => _onItemLongPress(file),
           onSecondaryTapUp: (_) => _showDraftActionSheet(file),
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -1306,38 +1161,28 @@ class _DraftsPageState extends State<DraftsPage> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: isSelected
-                                ? AppColors.primary(context)
-                                : AppColors.separator(context).withValues(
-                                    alpha: 0.35,
-                                  ),
+                                ? Theme.of(context).colorScheme.tertiary
+                                : AppColors.separator(
+                                    context,
+                                  ).withValues(alpha: 0.35),
                             width: isSelected ? 2 : 0.6,
                           ),
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(9.5),
-                          child: _DraftThumbnail(file: file, category: category),
+                          child: _DraftThumbnail(
+                            file: file,
+                            category: category,
+                          ),
                         ),
                       ),
                       if (showCheck)
                         Positioned(
-                          top: 6,
-                          left: 6,
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: AppColors.background(context).withValues(
-                                alpha: 0.92,
-                              ),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Checkbox(
-                              value: isSelected,
-                              onChanged: (_) => _toggleSelect(file.id),
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          top: 2,
+                          left: 2,
+                          child: SelectionCheck(
+                            checked: isSelected,
+                            onTap: () => _toggleSelect(file.id),
                           ),
                         ),
                       if (ext.isNotEmpty)
@@ -1420,17 +1265,11 @@ class _DraftsPageState extends State<DraftsPage> {
 
     return Material(
       color: isSelected
-          ? AppColors.primary(context).withValues(alpha: 0.08)
+          ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08)
           : Colors.transparent,
       child: InkWell(
-        onTap: () {
-          if (_selectedIds.isNotEmpty) {
-            _toggleSelect(file.id);
-          } else {
-            _openPreview(file);
-          }
-        },
-        onLongPress: () => _showDraftActionSheet(file),
+        onTap: () => _onItemTap(file),
+        onLongPress: () => _onItemLongPress(file),
         onSecondaryTapUp: (_) => _showDraftActionSheet(file),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -1444,12 +1283,15 @@ class _DraftsPageState extends State<DraftsPage> {
           ),
           child: Row(
             children: [
-              Checkbox(
-                value: isSelected,
-                onChanged: (_) => _toggleSelect(file.id),
-                visualDensity: VisualDensity.compact,
-              ),
-              const SizedBox(width: 8),
+              if (_showsChecks) ...[
+                SelectionCheck(
+                  checked: isSelected,
+                  overMedia: false,
+                  size: 20,
+                  onTap: () => _toggleSelect(file.id),
+                ),
+                const SizedBox(width: 6),
+              ],
               SizedBox(
                 width: 36,
                 height: 36,
@@ -1499,8 +1341,7 @@ class _DraftsPageState extends State<DraftsPage> {
               ),
               IconButton(
                 tooltip: context.l10n.t('common.delete'),
-                onPressed:
-                    _isSubmitting ? null : () => _confirmDelete([file]),
+                onPressed: _isSubmitting ? null : () => _confirmDelete([file]),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   LucideIcons.trash2,
@@ -1615,9 +1456,7 @@ class _DraftThumbnail extends StatelessWidget {
 
     return Container(
       color: tint.withValues(alpha: 0.1),
-      child: Center(
-        child: Icon(icon, size: 28, color: tint),
-      ),
+      child: Center(child: Icon(icon, size: 28, color: tint)),
     );
   }
 }
@@ -1811,9 +1650,11 @@ class _DraftMergeSheetState extends State<_DraftMergeSheet> {
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(
               onPressed:
-                  (_isSaving || compError != null || _titleController.text.trim().isEmpty)
-                      ? null
-                      : _submit,
+                  (_isSaving ||
+                      compError != null ||
+                      _titleController.text.trim().isEmpty)
+                  ? null
+                  : _submit,
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
               ),
@@ -1848,7 +1689,10 @@ class _DraftMergeSheetState extends State<_DraftMergeSheet> {
               margin: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: AppColors.separator(context), width: 0.5),
+                side: BorderSide(
+                  color: AppColors.separator(context),
+                  width: 0.5,
+                ),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -1916,7 +1760,9 @@ class _DraftMergeSheetState extends State<_DraftMergeSheet> {
                   color: AppColors.destructive(context).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.destructive(context).withValues(alpha: 0.35),
+                    color: AppColors.destructive(
+                      context,
+                    ).withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
@@ -1956,7 +1802,10 @@ class _DraftMergeSheetState extends State<_DraftMergeSheet> {
               margin: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: AppColors.separator(context), width: 0.5),
+                side: BorderSide(
+                  color: AppColors.separator(context),
+                  width: 0.5,
+                ),
               ),
               child: Column(
                 children: [
@@ -2015,10 +1864,7 @@ class _DraftMergeSheetState extends State<_DraftMergeSheet> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: role != null
                       ? AppColors.primary(context).withValues(alpha: 0.12)
@@ -2290,7 +2136,9 @@ class _DraftPreviewSheetState extends State<_DraftPreviewSheet> {
       final controller = _player!;
       final pos = controller.value.position;
       final dur = controller.value.duration;
-      final maxMs = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
+      final maxMs = dur.inMilliseconds > 0
+          ? dur.inMilliseconds.toDouble()
+          : 1.0;
 
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,

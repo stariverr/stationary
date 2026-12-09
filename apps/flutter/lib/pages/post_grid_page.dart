@@ -8,9 +8,13 @@ import '../models.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/batch_actions_bar.dart';
 import '../widgets/create_sheets.dart';
+import '../widgets/list_end_footer.dart';
+import '../widgets/page_header.dart';
 import '../widgets/post_card.dart';
+import '../widgets/selection.dart';
 import '../widgets/shared_components.dart';
 import 'post_detail_page.dart';
 
@@ -65,9 +69,13 @@ class _PostGridPageState extends State<PostGridPage> {
   String? _syncStatus;
   int? _minRating;
 
+  /// When scrolling, the number of pages loaded: a reload fetches all of
+  /// them again so the scroll position survives. When paged, the page on
+  /// screen. Resetting it to 1 starts from the top either way.
   int _page = 1;
-  int _pageSize = 20;
+  static const int _pageSize = 40;
   int _total = 0;
+  bool _loadingMore = false;
   List<PostListItem> _posts = const [];
   List<Author> _availableAuthors = const [];
   List<TagItem> _availableTags = const [];
@@ -82,6 +90,8 @@ class _PostGridPageState extends State<PostGridPage> {
   String? _lastSortBy;
   String? _lastSortOrder;
   int _lastDataVersion = -1;
+  ListBrowsing? _lastBrowsing;
+  bool get _paged => _lastBrowsing == ListBrowsing.pages;
   int _requestToken = 0;
   bool _openingCreateSheet = false;
 
@@ -114,6 +124,12 @@ class _PostGridPageState extends State<PostGridPage> {
         appState.postSortOrder != _lastSortOrder) {
       _lastSortBy = appState.postSortBy;
       _lastSortOrder = appState.postSortOrder;
+      _page = 1;
+      shouldFetchPosts = true;
+    }
+
+    if (appState.listBrowsing != _lastBrowsing) {
+      _lastBrowsing = appState.listBrowsing;
       _page = 1;
       shouldFetchPosts = true;
     }
@@ -185,8 +201,6 @@ class _PostGridPageState extends State<PostGridPage> {
       _syncStatus != null ||
       _minRating != null;
 
-  int get _totalPages => (_total / _pageSize).ceil().clamp(1, 999999);
-
   Future<void> _loadAuthorsAndTags() async {
     final libraryId = _lastLibraryId;
     if (libraryId == null) return;
@@ -203,6 +217,24 @@ class _PostGridPageState extends State<PostGridPage> {
     } catch (_) {}
   }
 
+  Future<PostListResult> _fetchPage(String libraryId, int page) {
+    final appState = AppScope.read(context);
+    return ApiService().fetchPosts(
+      libraryId,
+      keyword: _keyword.isNotEmpty ? _keyword : null,
+      source: _source,
+      sortBy: appState.postSortBy,
+      sortOrder: appState.postSortOrder,
+      page: page,
+      count: _pageSize,
+      authorIds: _selectedAuthorIds,
+      tagIds: _selectedTagIds,
+      mediaType: _mediaType,
+      syncStatus: _syncStatus,
+      minRating: _minRating,
+    );
+  }
+
   Future<void> _loadPosts() async {
     final libraryId = _lastLibraryId;
     if (libraryId == null) {
@@ -217,34 +249,34 @@ class _PostGridPageState extends State<PostGridPage> {
       return;
     }
 
-    final appState = AppScope.read(context);
     final reqId = ++_requestToken;
     setState(() {
       _isLoading = true;
+      _loadingMore = false;
       _error = null;
     });
 
     try {
-      final result = await ApiService().fetchPosts(
-        libraryId,
-        keyword: _keyword.isNotEmpty ? _keyword : null,
-        source: _source,
-        sortBy: appState.postSortBy,
-        sortOrder: appState.postSortOrder,
-        page: _page,
-        count: _pageSize,
-        authorIds: _selectedAuthorIds,
-        tagIds: _selectedTagIds,
-        mediaType: _mediaType,
-        syncStatus: _syncStatus,
-        minRating: _minRating,
-      );
+      final results = await Future.wait([
+        for (var p = _paged ? _page : 1; p <= _page; p++)
+          _fetchPage(libraryId, p),
+      ]);
       if (!mounted || reqId != _requestToken) return;
+      final lastPage = (results.last.total / _pageSize).ceil();
+      if (_paged &&
+          results.last.posts.isEmpty &&
+          _page > 1 &&
+          lastPage < _page) {
+        _page = lastPage < 1 ? 1 : lastPage;
+        _loadPosts();
+        return;
+      }
       setState(() {
-        _posts = result.posts;
-        _total = result.total;
+        _posts = _dedupe([for (final r in results) ...r.posts]);
+        _total = results.last.total;
         _isLoading = false;
       });
+      _loadMoreIfShort();
     } catch (e) {
       if (!mounted || reqId != _requestToken) return;
       setState(() {
@@ -252,6 +284,64 @@ class _PostGridPageState extends State<PostGridPage> {
         _isLoading = false;
       });
     }
+  }
+
+  bool get _reachedEnd => _posts.length >= _total;
+
+  Future<void> _loadMore() async {
+    final libraryId = _lastLibraryId;
+    if (libraryId == null ||
+        _paged ||
+        _isLoading ||
+        _loadingMore ||
+        _error != null ||
+        _reachedEnd) {
+      return;
+    }
+    final reqId = _requestToken;
+    setState(() => _loadingMore = true);
+    try {
+      final result = await _fetchPage(libraryId, _page + 1);
+      if (!mounted || reqId != _requestToken) return;
+      setState(() {
+        _page++;
+        _posts = _dedupe([..._posts, ...result.posts]);
+        // An empty page means the total went stale; stop asking for more.
+        _total = result.posts.isEmpty ? _posts.length : result.total;
+        _loadingMore = false;
+      });
+      _loadMoreIfShort();
+    } catch (_) {
+      if (mounted && reqId == _requestToken) {
+        setState(() => _loadingMore = false);
+      }
+    }
+  }
+
+  void _goToPage(int page) {
+    setState(() => _page = page);
+    _loadPosts();
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  /// Keeps loading while the loaded posts do not yet fill the viewport,
+  /// since no scroll will come to ask for the next page.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (_scrollController.position.extentAfter < loadMoreThreshold) {
+        _loadMore();
+      }
+    });
+  }
+
+  /// Pages can shift while new posts arrive, so drop repeats by id.
+  List<PostListItem> _dedupe(List<PostListItem> items) {
+    final seen = <String>{};
+    return [
+      for (final p in items)
+        if (seen.add(p.id)) p,
+    ];
   }
 
   void _exitSelection() {
@@ -271,8 +361,18 @@ class _PostGridPageState extends State<PostGridPage> {
         _selectionMode = true;
       } else {
         _selectedIds.remove(post.id);
-        if (_selectedIds.isEmpty) _selectionMode = false;
+        if (_selectedIds.isEmpty && !SelectionGestures.staysInSelectMode) {
+          _selectionMode = false;
+        }
       }
+    });
+  }
+
+  void _selectAllVisible() {
+    if (_posts.isEmpty) return;
+    setState(() {
+      _selectedIds.addAll(_visibleIds);
+      _selectionMode = true;
     });
   }
 
@@ -291,7 +391,9 @@ class _PostGridPageState extends State<PostGridPage> {
   }
 
   void _openPost(PostListItem post) {
-    if (_selectionMode) {
+    if (_selectionMode ||
+        _selectedIds.isNotEmpty ||
+        SelectionGestures.isModifierClick) {
       _togglePostChecked(post, !_selectedIds.contains(post.id));
       return;
     }
@@ -314,48 +416,6 @@ class _PostGridPageState extends State<PostGridPage> {
         ),
       ),
     );
-  }
-
-  void _changePage(int nextPage) {
-    if (nextPage < 1 || nextPage > _totalPages || nextPage == _page) return;
-    setState(() => _page = nextPage);
-    if (_scrollController.hasClients) {
-      _scrollController.jumpTo(0);
-    }
-    _loadPosts();
-  }
-
-  Future<void> _showPageJumpDialog() async {
-    final ctrl = TextEditingController(text: '$_page');
-    final target = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.isZh ? '跳转到页码' : 'Jump to Page'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(context.l10n.t('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = int.tryParse(ctrl.text.trim());
-              Navigator.pop(ctx, parsed);
-            },
-            child: Text(context.l10n.t('common.confirm')),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (target != null) {
-      _changePage(target.clamp(1, _totalPages));
-    }
   }
 
   Future<void> _showDisplayOptionsSheet(double contentWidth) async {
@@ -486,7 +546,6 @@ class _PostGridPageState extends State<PostGridPage> {
     String? draftMediaType = _mediaType;
     String? draftSyncStatus = _syncStatus;
     int? draftMinRating = _minRating;
-    int draftPageSize = _pageSize;
     String draftSortBy = appState.postSortBy;
     String draftSortOrder = appState.postSortOrder;
     var authorQuery = '';
@@ -541,7 +600,6 @@ class _PostGridPageState extends State<PostGridPage> {
                             draftMediaType = null;
                             draftSyncStatus = null;
                             draftMinRating = null;
-                            draftPageSize = 20;
                             draftSortBy = 'import_time';
                             draftSortOrder = 'desc';
                           });
@@ -793,27 +851,13 @@ class _PostGridPageState extends State<PostGridPage> {
                             for (var r = 1; r <= 5; r++)
                               ChoiceChip(
                                 label: Text(
-                                  l10n.t('grid.rating_stars_plus', {'stars': r}),
+                                  l10n.t('grid.rating_stars_plus', {
+                                    'stars': r,
+                                  }),
                                 ),
                                 selected: draftMinRating == r,
                                 onSelected: (_) =>
                                     setModalState(() => draftMinRating = r),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _SectionLabel(l10n.t('grid.page_size')),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final sz in [20, 50, 100])
-                              ChoiceChip(
-                                label: Text('$sz'),
-                                selected: draftPageSize == sz,
-                                onSelected: (_) =>
-                                    setModalState(() => draftPageSize = sz),
                               ),
                           ],
                         ),
@@ -838,7 +882,6 @@ class _PostGridPageState extends State<PostGridPage> {
         _mediaType = draftMediaType;
         _syncStatus = draftSyncStatus;
         _minRating = draftMinRating;
-        _pageSize = draftPageSize;
         _page = 1;
         _lastSortBy = draftSortBy;
         _lastSortOrder = draftSortOrder;
@@ -868,9 +911,10 @@ class _PostGridPageState extends State<PostGridPage> {
     final minCols = width < 600 ? 1 : (width < 900 ? 2 : 3);
     final maxCols = width < 600 ? 3 : (width < 900 ? 4 : 6);
     if (pref <= 0) {
-      return ((width + 14) / (width < 600 ? 185 : 235))
-          .floor()
-          .clamp(minCols, maxCols);
+      return ((width + 14) / (width < 600 ? 185 : 235)).floor().clamp(
+        minCols,
+        maxCols,
+      );
     }
     return pref.clamp(minCols, maxCols);
   }
@@ -887,6 +931,74 @@ class _PostGridPageState extends State<PostGridPage> {
         : l10n.t('grid.sort_import_desc');
   }
 
+  Future<void> _openCreatePost() async {
+    final appState = AppScope.read(context);
+    if (appState.activeLibrary == null) {
+      AppToast.warning(context, context.l10n.t('common.no_library'));
+      return;
+    }
+    await CreatePostSheet.show(
+      context,
+      onCreated: () => appState.notifyDataChanged(),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, bool isWide, double width) {
+    final l10n = context.l10n;
+    if (!isWide && _selectionMode) {
+      return SelectionHeader(
+        count: _selectedIds.length,
+        onDone: () => setState(_exitSelection),
+      );
+    }
+    return PageHeader(
+      title: l10n.t('common.post_collections'),
+      count: _total > 0 ? _total : null,
+      actions: isWide
+          ? [
+              ToolbarIconButton(
+                icon: LucideIcons.slidersHorizontal,
+                tooltip: l10n.t('grid.view_options'),
+                onPressed: () => _showDisplayOptionsSheet(width),
+              ),
+            ]
+          : [
+              IconButton(
+                tooltip: l10n.t('post.create_btn'),
+                onPressed: _openCreatePost,
+                icon: const Icon(LucideIcons.plus, size: 22),
+              ),
+              HeaderMenuButton(
+                tooltip: l10n.t('common.more'),
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(LucideIcons.circleCheck, size: 16),
+                    onPressed: () => setState(() => _selectionMode = true),
+                    child: Text(l10n.t('common.select')),
+                  ),
+                  MenuItemButton(
+                    leadingIcon: const Icon(
+                      LucideIcons.slidersHorizontal,
+                      size: 16,
+                    ),
+                    onPressed: () => _showDisplayOptionsSheet(width),
+                    child: Text(l10n.t('grid.view_options')),
+                  ),
+                ],
+              ),
+            ],
+    );
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() {
+      _keyword = '';
+      _page = 1;
+    });
+    _loadPosts();
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = AppScope.of(context);
@@ -897,550 +1009,373 @@ class _PostGridPageState extends State<PostGridPage> {
     final showBatchBar = _selectionMode || _selectedIds.isNotEmpty;
     final effectiveAspectRatio = appState.postAspectRatio;
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              if (isWide) ...[
-                Container(
-                  height: AppLayout.topBarHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  color: colorScheme.surface,
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          l10n.t('common.post_collections'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      if (_total > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '$_total',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
-                      IconButton(
-                        onPressed: () => _showDisplayOptionsSheet(screenWidth),
-                        tooltip: l10n.t('grid.view_options'),
-                        icon: const Icon(
-                          LucideIcons.slidersHorizontal,
-                          size: 17,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _showFiltersSheet,
-                        tooltip: l10n.t('grid.filters'),
-                        icon: Badge(
-                          isLabelVisible: _hasActiveFilters,
-                          smallSize: 7,
-                          child: const Icon(LucideIcons.filter, size: 17),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      FilterChip(
-                        avatar: const Icon(LucideIcons.squareCheck, size: 15),
-                        label: Text(
-                          _selectionMode
-                              ? l10n.t('common.done')
-                              : l10n.t('common.select'),
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        selected: _selectionMode,
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) {
-                          setState(() {
-                            if (_selectionMode) {
-                              _exitSelection();
-                            } else {
-                              _selectionMode = true;
-                            }
-                          });
-                        },
-                      ),
-                    ],
+    return SelectionShortcuts(
+      hasSelection: _selectedIds.isNotEmpty,
+      onSelectAll: _selectAllVisible,
+      onClear: () => setState(_exitSelection),
+      child: Scaffold(
+        backgroundColor: colorScheme.surface,
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                _buildHeader(context, isWide, screenWidth),
+                PageToolbar(
+                  search: ToolbarSearchField(
+                    controller: _searchController,
+                    hintText: l10n.t('grid.search_posts'),
+                    onClear: _clearSearch,
                   ),
-                ),
-                const Divider(height: 1),
-                Container(
-                  height: AppLayout.subBarHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  color: colorScheme.surface,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 340),
-                            child: _PostSearchField(
-                              controller: _searchController,
-                              placeholder: l10n.t('grid.search_posts'),
-                              onClear: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _keyword = '';
-                                  _page = 1;
-                                });
-                                _loadPosts();
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
+                  trailing: [
+                    ToolbarIconButton(
+                      icon: LucideIcons.listFilter,
+                      tooltip: l10n.t('grid.filters'),
+                      showDot: _hasActiveFilters,
+                      selected: _hasActiveFilters,
+                      onPressed: _showFiltersSheet,
+                    ),
+                    // On a phone, sorting lives in the filters sheet.
+                    if (isWide)
                       MenuAnchor(
                         menuChildren: [
                           for (final opt in [
-                            ('import_time', 'desc', l10n.t('grid.sort_import_desc')),
-                            ('import_time', 'asc', l10n.t('grid.sort_import_asc')),
-                            ('published_time', 'desc', l10n.t('grid.sort_published_desc')),
-                            ('published_time', 'asc', l10n.t('grid.sort_published_asc')),
+                            (
+                              'import_time',
+                              'desc',
+                              l10n.t('grid.sort_import_desc'),
+                            ),
+                            (
+                              'import_time',
+                              'asc',
+                              l10n.t('grid.sort_import_asc'),
+                            ),
+                            (
+                              'published_time',
+                              'desc',
+                              l10n.t('grid.sort_published_desc'),
+                            ),
+                            (
+                              'published_time',
+                              'asc',
+                              l10n.t('grid.sort_published_asc'),
+                            ),
                             ('rating', 'desc', l10n.t('grid.sort_rating_desc')),
                           ])
-                            MenuItemButton(
-                              leadingIcon: Icon(
-                                (appState.postSortBy == opt.$1 &&
-                                        appState.postSortOrder == opt.$2)
-                                    ? LucideIcons.check
-                                    : LucideIcons.arrowUpDown,
-                                size: 15,
-                              ),
-                              onPressed: () {
-                                appState.setPostSort(opt.$1, opt.$2);
-                              },
-                              child: Text(opt.$3),
+                            CheckedMenuItem(
+                              label: opt.$3,
+                              checked:
+                                  appState.postSortBy == opt.$1 &&
+                                  appState.postSortOrder == opt.$2,
+                              onPressed: () =>
+                                  appState.setPostSort(opt.$1, opt.$2),
                             ),
                         ],
-                        builder: (ctx, ctrl, child) => TextButton.icon(
-                          onPressed: () =>
-                              ctrl.isOpen ? ctrl.close() : ctrl.open(),
-                          icon: const Icon(LucideIcons.arrowUpDown, size: 14),
-                          label: Text(
-                            _sortLabel(
-                              l10n,
-                              appState.postSortBy,
-                              appState.postSortOrder,
+                        builder: (ctx, ctrl, child) {
+                          final label = _sortLabel(
+                            l10n,
+                            appState.postSortBy,
+                            appState.postSortOrder,
+                          );
+                          void toggle() =>
+                              ctrl.isOpen ? ctrl.close() : ctrl.open();
+                          return TextButton.icon(
+                            onPressed: toggle,
+                            style: TextButton.styleFrom(
+                              foregroundColor: colorScheme.onSurfaceVariant,
                             ),
-                            style: const TextStyle(fontSize: 12.5),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-              ] else ...[
-                Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  color: colorScheme.surface,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _PostSearchField(
-                          controller: _searchController,
-                          placeholder: l10n.t('grid.search_posts'),
-                          onClear: () {
-                            _searchController.clear();
-                            setState(() {
-                              _keyword = '';
-                              _page = 1;
-                            });
-                            _loadPosts();
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        onPressed: () => _showDisplayOptionsSheet(screenWidth),
-                        tooltip: l10n.t('grid.view_options'),
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(
-                          LucideIcons.slidersHorizontal,
-                          size: 18,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _showFiltersSheet,
-                        tooltip: l10n.t('grid.filters'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Badge(
-                          isLabelVisible: _hasActiveFilters,
-                          smallSize: 7,
-                          child: const Icon(LucideIcons.filter, size: 18),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            if (_selectionMode) {
-                              _exitSelection();
-                            } else {
-                              _selectionMode = true;
-                            }
-                          });
+                            icon: const Icon(LucideIcons.arrowUpDown, size: 14),
+                            label: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 180),
+                              child: Text(
+                                label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          );
                         },
-                        tooltip: l10n.t('common.select'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          LucideIcons.squareCheck,
-                          size: 18,
-                          color: _selectionMode
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
-                        ),
                       ),
-                    ],
+                  ],
+                ),
+                if (_hasActiveFilters)
+                  _ActiveFiltersStrip(
+                    source: _source,
+                    authorIds: _selectedAuthorIds,
+                    tagIds: _selectedTagIds,
+                    mediaType: _mediaType,
+                    syncStatus: _syncStatus,
+                    minRating: _minRating,
+                    availableAuthors: _availableAuthors,
+                    availableTags: _availableTags,
+                    onRemoveSource: () {
+                      setState(() {
+                        _source = null;
+                        _page = 1;
+                      });
+                      _loadPosts();
+                    },
+                    onRemoveAuthor: (id) {
+                      setState(() {
+                        _selectedAuthorIds.remove(id);
+                        _page = 1;
+                      });
+                      _loadPosts();
+                    },
+                    onRemoveTag: (id) {
+                      setState(() {
+                        _selectedTagIds.remove(id);
+                        _page = 1;
+                      });
+                      _loadPosts();
+                    },
+                    onRemoveMediaType: () {
+                      setState(() {
+                        _mediaType = null;
+                        _page = 1;
+                      });
+                      _loadPosts();
+                    },
+                    onRemoveSyncStatus: () {
+                      setState(() {
+                        _syncStatus = null;
+                        _page = 1;
+                      });
+                      _loadPosts();
+                    },
+                    onRemoveMinRating: () {
+                      setState(() {
+                        _minRating = null;
+                        _page = 1;
+                      });
+                      _loadPosts();
+                    },
+                    onClearAll: _clearAllFilters,
                   ),
-                ),
-                const Divider(height: 1),
-              ],
-              if (_hasActiveFilters)
-                _ActiveFiltersStrip(
-                  source: _source,
-                  authorIds: _selectedAuthorIds,
-                  tagIds: _selectedTagIds,
-                  mediaType: _mediaType,
-                  syncStatus: _syncStatus,
-                  minRating: _minRating,
-                  availableAuthors: _availableAuthors,
-                  availableTags: _availableTags,
-                  onRemoveSource: () {
-                    setState(() {
-                      _source = null;
-                      _page = 1;
-                    });
-                    _loadPosts();
-                  },
-                  onRemoveAuthor: (id) {
-                    setState(() {
-                      _selectedAuthorIds.remove(id);
-                      _page = 1;
-                    });
-                    _loadPosts();
-                  },
-                  onRemoveTag: (id) {
-                    setState(() {
-                      _selectedTagIds.remove(id);
-                      _page = 1;
-                    });
-                    _loadPosts();
-                  },
-                  onRemoveMediaType: () {
-                    setState(() {
-                      _mediaType = null;
-                      _page = 1;
-                    });
-                    _loadPosts();
-                  },
-                  onRemoveSyncStatus: () {
-                    setState(() {
-                      _syncStatus = null;
-                      _page = 1;
-                    });
-                    _loadPosts();
-                  },
-                  onRemoveMinRating: () {
-                    setState(() {
-                      _minRating = null;
-                      _page = 1;
-                    });
-                    _loadPosts();
-                  },
-                  onClearAll: _clearAllFilters,
-                ),
-              if (_isLoading && _posts.isNotEmpty)
-                const LinearProgressIndicator(minHeight: 2),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final padding = isWide ? 20.0 : 12.0;
-                    final spacing = isWide ? 14.0 : 10.0;
-                    final usable = (width - padding * 2).clamp(160.0, 3000.0);
-                    final cols = _resolveGridColumns(
-                      usable,
-                      appState.postColumns,
-                    );
-                    final isList = appState.postLayoutMode == 'list';
+                if (_isLoading && _posts.isNotEmpty)
+                  const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth;
+                      final padding = isWide ? 20.0 : 12.0;
+                      final spacing = isWide ? 14.0 : 10.0;
+                      final usable = (width - padding * 2).clamp(160.0, 3000.0);
+                      final cols = _resolveGridColumns(
+                        usable,
+                        appState.postColumns,
+                      );
+                      final isList = appState.postLayoutMode == 'list';
 
-                    final tileWidth = (usable - (cols - 1) * spacing) / cols;
-                    final thumbWidth = (tileWidth - 12.0).clamp(60.0, 2000.0);
-                    final thumbHeight =
-                        thumbWidth /
-                        PostCard.aspectRatioForKey(effectiveAspectRatio);
-                    final hasAnySync = _posts.any(
-                      (p) =>
-                          p.errorKind != null ||
-                          (p.syncStatus != null && p.syncStatus != 'COMPLETED'),
-                    );
-                    final hasAnyTags = _posts.any((p) => p.tags.isNotEmpty);
-                    final metaHeight =
-                        36.0 +
-                        22.0 +
-                        (hasAnySync ? 20.0 : 0.0) +
-                        (hasAnyTags ? 26.0 : 0.0);
-                    final mainAxisExtent =
-                        12.0 + thumbHeight + 6.0 + metaHeight;
+                      final tileWidth = (usable - (cols - 1) * spacing) / cols;
+                      final thumbWidth = (tileWidth - 12.0).clamp(60.0, 2000.0);
+                      final thumbHeight =
+                          thumbWidth /
+                          PostCard.aspectRatioForKey(effectiveAspectRatio);
+                      final hasAnySync = _posts.any(
+                        (p) =>
+                            p.errorKind != null ||
+                            (p.syncStatus != null &&
+                                p.syncStatus != 'COMPLETED'),
+                      );
+                      final hasAnyTags = _posts.any((p) => p.tags.isNotEmpty);
+                      final metaHeight =
+                          36.0 +
+                          22.0 +
+                          (hasAnySync ? 20.0 : 0.0) +
+                          (hasAnyTags ? 26.0 : 0.0);
+                      final mainAxisExtent =
+                          12.0 + thumbHeight + 6.0 + metaHeight;
 
-                    return RefreshIndicator(
-                      onRefresh: _loadPosts,
-                      child: CustomScrollView(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          if (_isLoading && _posts.isEmpty)
-                            const SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Center(
-                                child: CircularProgressIndicator.adaptive(),
-                              ),
-                            )
-                          else if (_error != null && _posts.isEmpty)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: _ErrorEmptyState(
-                                icon: LucideIcons.circleAlert,
-                                message: _error!,
-                                actionLabel: l10n.t('common.retry'),
-                                onAction: _loadPosts,
-                              ),
-                            )
-                          else if (_posts.isEmpty)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: _ErrorEmptyState(
-                                icon: LucideIcons.fileText,
-                                message: l10n.t('grid.empty_posts'),
-                                actionLabel:
-                                    (_keyword.isNotEmpty || _hasActiveFilters)
-                                    ? l10n.t('common.clear_all')
-                                    : l10n.t('post.create_btn'),
-                                onAction:
-                                    (_keyword.isNotEmpty || _hasActiveFilters)
-                                    ? _clearAllFilters
-                                    : () => CreatePostSheet.show(
-                                        context,
-                                        onCreated: _loadPosts,
-                                      ),
-                              ),
-                            )
-                          else ...[
-                            SliverPadding(
-                              padding: EdgeInsets.fromLTRB(
-                                padding,
-                                padding,
-                                padding,
-                                12,
-                              ),
-                              sliver: isList
-                                  ? SliverList(
-                                      delegate: SliverChildBuilderDelegate(
-                                        (ctx, index) {
-                                          final post = _posts[index];
-                                          return Padding(
-                                            padding: EdgeInsets.only(
-                                              bottom: index == _posts.length - 1
-                                                  ? 0
-                                                  : 10,
-                                            ),
-                                            child: PostCard(
+                      return RefreshIndicator(
+                        onRefresh: _loadPosts,
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: (n) {
+                            if (isNearListEnd(n)) _loadMore();
+                            return false;
+                          },
+                          child: CustomScrollView(
+                            controller: _scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              if (_isLoading && _posts.isEmpty)
+                                const SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Center(
+                                    child: CircularProgressIndicator.adaptive(),
+                                  ),
+                                )
+                              else if (_error != null && _posts.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: _ErrorEmptyState(
+                                    icon: LucideIcons.circleAlert,
+                                    message: _error!,
+                                    actionLabel: l10n.t('common.retry'),
+                                    onAction: _loadPosts,
+                                  ),
+                                )
+                              else if (_posts.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: _ErrorEmptyState(
+                                    icon: LucideIcons.fileText,
+                                    message: l10n.t('grid.empty_posts'),
+                                    actionLabel:
+                                        (_keyword.isNotEmpty ||
+                                            _hasActiveFilters)
+                                        ? l10n.t('common.clear_all')
+                                        : l10n.t('post.create_btn'),
+                                    onAction:
+                                        (_keyword.isNotEmpty ||
+                                            _hasActiveFilters)
+                                        ? _clearAllFilters
+                                        : () => CreatePostSheet.show(
+                                            context,
+                                            onCreated: _loadPosts,
+                                          ),
+                                  ),
+                                )
+                              else ...[
+                                SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    padding,
+                                    padding,
+                                    padding,
+                                    12,
+                                  ),
+                                  sliver: isList
+                                      ? SliverList(
+                                          delegate: SliverChildBuilderDelegate((
+                                            ctx,
+                                            index,
+                                          ) {
+                                            final post = _posts[index];
+                                            return Padding(
+                                              padding: EdgeInsets.only(
+                                                bottom:
+                                                    index == _posts.length - 1
+                                                    ? 0
+                                                    : 10,
+                                              ),
+                                              child: PostCard(
+                                                post: post,
+                                                layoutMode: 'list',
+                                                aspectRatioKey:
+                                                    effectiveAspectRatio,
+                                                isChecked: _selectedIds
+                                                    .contains(post.id),
+                                                showCheckbox:
+                                                    _selectionMode ||
+                                                    _selectedIds.isNotEmpty,
+                                                onToggleChecked: (val) =>
+                                                    _togglePostChecked(
+                                                      post,
+                                                      val,
+                                                    ),
+                                                onTap: () => _openPost(post),
+                                                onLongPress:
+                                                    SelectionGestures
+                                                        .longPressSelects
+                                                    ? () => _togglePostChecked(
+                                                        post,
+                                                        true,
+                                                      )
+                                                    : null,
+                                                onMutated: _loadPosts,
+                                              ),
+                                            );
+                                          }, childCount: _posts.length),
+                                        )
+                                      : SliverGrid(
+                                          gridDelegate:
+                                              SliverGridDelegateWithFixedCrossAxisCount(
+                                                crossAxisCount: cols,
+                                                crossAxisSpacing: spacing,
+                                                mainAxisSpacing: spacing,
+                                                mainAxisExtent: mainAxisExtent,
+                                              ),
+                                          delegate: SliverChildBuilderDelegate((
+                                            ctx,
+                                            index,
+                                          ) {
+                                            final post = _posts[index];
+                                            return PostCard(
                                               post: post,
-                                              layoutMode: 'list',
+                                              layoutMode: 'grid',
                                               aspectRatioKey:
                                                   effectiveAspectRatio,
                                               isChecked: _selectedIds.contains(
                                                 post.id,
                                               ),
-                                              showCheckbox: _selectionMode,
+                                              showCheckbox:
+                                                  _selectionMode ||
+                                                  _selectedIds.isNotEmpty,
                                               onToggleChecked: (val) =>
                                                   _togglePostChecked(post, val),
                                               onTap: () => _openPost(post),
+                                              onLongPress:
+                                                  SelectionGestures
+                                                      .longPressSelects
+                                                  ? () => _togglePostChecked(
+                                                      post,
+                                                      true,
+                                                    )
+                                                  : null,
                                               onMutated: _loadPosts,
-                                            ),
-                                          );
-                                        },
-                                        childCount: _posts.length,
-                                      ),
-                                    )
-                                  : SliverGrid(
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: cols,
-                                            crossAxisSpacing: spacing,
-                                            mainAxisSpacing: spacing,
-                                            mainAxisExtent: mainAxisExtent,
-                                          ),
-                                      delegate: SliverChildBuilderDelegate(
-                                        (ctx, index) {
-                                          final post = _posts[index];
-                                          return PostCard(
-                                            post: post,
-                                            layoutMode: 'grid',
-                                            aspectRatioKey:
-                                                effectiveAspectRatio,
-                                            isChecked: _selectedIds.contains(
-                                              post.id,
-                                            ),
-                                            showCheckbox: _selectionMode,
-                                            onToggleChecked: (val) =>
-                                                _togglePostChecked(post, val),
-                                            onTap: () => _openPost(post),
-                                            onMutated: _loadPosts,
-                                          );
-                                        },
-                                        childCount: _posts.length,
-                                      ),
+                                            );
+                                          }, childCount: _posts.length),
+                                        ),
+                                ),
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: showBatchBar ? 132 : 16,
                                     ),
-                            ),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: showBatchBar ? 132 : 16,
+                                    child: _paged
+                                        ? ListPager(
+                                            page: _page,
+                                            pageCount: (_total / _pageSize)
+                                                .ceil(),
+                                            total: _total,
+                                            onPageChanged: _goToPage,
+                                          )
+                                        : ListEndFooter(
+                                            loadingMore: _loadingMore,
+                                            reachedEnd: _reachedEnd,
+                                            total: _total,
+                                          ),
+                                  ),
                                 ),
-                                child: _PaginationFooter(
-                                  page: _page,
-                                  totalPages: _totalPages,
-                                  total: _total,
-                                  isLoading: _isLoading,
-                                  onPrev: () => _changePage(_page - 1),
-                                  onNext: () => _changePage(_page + 1),
-                                  onJumpTap: _showPageJumpDialog,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-          if (showBatchBar)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: BatchActionsBar(
-                postIds: _selectedIds.toList(),
-                posts: _posts
-                    .where((p) => _selectedIds.contains(p.id))
-                    .toList(),
-                allVisibleSelected: _allVisibleSelected,
-                canSelectVisible: _visibleIds.isNotEmpty,
-                onToggleVisible: _toggleVisibleSelected,
-                onMoved: () {
-                  setState(_exitSelection);
-                  _loadPosts();
-                },
-                onCancel: () => setState(_exitSelection),
-              ),
+              ],
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PostSearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final String placeholder;
-  final VoidCallback onClear;
-
-  const _PostSearchField({
-    required this.controller,
-    required this.placeholder,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 36,
-      child: TextField(
-        controller: controller,
-        style: TextStyle(fontSize: 13.5, color: colorScheme.onSurface),
-        decoration: InputDecoration(
-          hintText: placeholder,
-          hintStyle: TextStyle(
-            fontSize: 13,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          filled: true,
-          fillColor: colorScheme.surfaceContainerLow,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
-          ),
-          prefixIcon: Icon(
-            LucideIcons.search,
-            size: 15,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 34,
-            minHeight: 34,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colorScheme.outlineVariant, width: 0.7),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colorScheme.outlineVariant, width: 0.7),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colorScheme.primary, width: 1.2),
-          ),
-          suffixIcon: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (ctx, val, _) {
-              if (val.text.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                onPressed: onClear,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  LucideIcons.x,
-                  size: 14,
-                  color: colorScheme.onSurfaceVariant,
+            if (showBatchBar)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: BatchActionsBar(
+                  postIds: _selectedIds.toList(),
+                  posts: _posts
+                      .where((p) => _selectedIds.contains(p.id))
+                      .toList(),
+                  allVisibleSelected: _allVisibleSelected,
+                  canSelectVisible: _visibleIds.isNotEmpty,
+                  onToggleVisible: _toggleVisibleSelected,
+                  onMoved: () {
+                    setState(_exitSelection);
+                    _loadPosts();
+                  },
+                  onCancel: () => setState(_exitSelection),
                 ),
-              );
-            },
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -1568,76 +1503,6 @@ class _SectionLabel extends StatelessWidget {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _PaginationFooter extends StatelessWidget {
-  final int page;
-  final int totalPages;
-  final int total;
-  final bool isLoading;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-  final VoidCallback onJumpTap;
-
-  const _PaginationFooter({
-    required this.page,
-    required this.totalPages,
-    required this.total,
-    required this.isLoading,
-    required this.onPrev,
-    required this.onNext,
-    required this.onJumpTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            l10n.t('common.total_items', {'count': total}),
-            style: TextStyle(
-              fontSize: 12,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: 12),
-          IconButton.outlined(
-            onPressed: (page > 1 && !isLoading) ? onPrev : null,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(LucideIcons.chevronLeft, size: 15),
-          ),
-          const SizedBox(width: 6),
-          OutlinedButton(
-            onPressed: onJumpTap,
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            ),
-            child: Text(
-              l10n.t('common.page_of', {'page': page, 'total': totalPages}),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          IconButton.outlined(
-            onPressed: (page < totalPages && !isLoading) ? onNext : null,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(LucideIcons.chevronRight, size: 15),
-          ),
-        ],
       ),
     );
   }

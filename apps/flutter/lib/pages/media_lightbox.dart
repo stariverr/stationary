@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'package:flutter/gestures.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +12,7 @@ import '../models.dart';
 import '../services/api_service.dart';
 import '../services/media_decoder.dart';
 import '../state/app_state.dart';
+import '../platform/window_chrome.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/media_inspector.dart';
@@ -45,14 +46,16 @@ class _MediaLightboxState extends State<MediaLightbox> {
   final ApiService _api = ApiService();
   final FocusNode _focusNode = FocusNode();
   late PageController _pageController;
+  final ScrollController _filmstripController = ScrollController();
   late List<Media> _items;
   late int _currentIndex;
   bool _isSaving = false;
   bool _showOverlays = true;
   bool _isSidebarOpen = false;
   bool _loadingSiblings = false;
+  final Set<String> _fetchingMediaIds = {};
+  final Set<String> _failedMediaIds = {};
   final Map<int, PhotoViewController> _photoViewControllers = {};
-  final Map<int, int> _quarterTurns = {};
 
   @override
   void initState() {
@@ -64,10 +67,51 @@ class _MediaLightboxState extends State<MediaLightbox> {
     _pageController = PageController(initialPage: _currentIndex);
     _updateSystemUI();
 
+    if (_items.isNotEmpty) {
+      _ensureMediaDetail(_currentIndex);
+    }
+
     if (widget.stackedMode &&
         widget.postId != null &&
         widget.postId!.isNotEmpty) {
       _loadPostSiblings();
+    }
+  }
+
+  bool _needsMediaDetail(Media item) =>
+      (item.type == 'VIDEO' ||
+          item.type == 'LIVE_PHOTO' ||
+          item.type == 'AUDIO') &&
+      item.playback == null;
+
+  Future<void> _ensureMediaDetail(int index, {bool forceRetry = false}) async {
+    if (index < 0 || index >= _items.length) return;
+    final item = _items[index];
+    if (!_needsMediaDetail(item)) return;
+    if (_fetchingMediaIds.contains(item.id)) return;
+    if (!forceRetry && _failedMediaIds.contains(item.id)) return;
+
+    _failedMediaIds.remove(item.id);
+    _fetchingMediaIds.add(item.id);
+    try {
+      final detail = await _api.fetchMediaDetail(item.id);
+      if (!mounted) return;
+      setState(() {
+        _fetchingMediaIds.remove(item.id);
+        final matchIdx = _items.indexWhere((m) => m.id == item.id);
+        if (matchIdx >= 0) {
+          _items[matchIdx] = detail;
+        }
+        if (detail.playback == null && detail.type == 'VIDEO') {
+          _failedMediaIds.add(item.id);
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _fetchingMediaIds.remove(item.id);
+        _failedMediaIds.add(item.id);
+      });
     }
   }
 
@@ -89,6 +133,10 @@ class _MediaLightboxState extends State<MediaLightbox> {
       if (_pageController.hasClients) {
         _pageController.jumpToPage(resolvedIndex);
       }
+      _ensureMediaDetail(resolvedIndex);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _revealThumbnail(resolvedIndex),
+      );
     } catch (_) {
       if (mounted) setState(() => _loadingSiblings = false);
     }
@@ -112,10 +160,35 @@ class _MediaLightboxState extends State<MediaLightbox> {
     }
   }
 
+  /// Keeps the current thumbnail centred in the filmstrip, as Photos does.
+  void _revealThumbnail(int index) {
+    if (!_filmstripController.hasClients) return;
+    final position = _filmstripController.position;
+    final target = index * 36.0 - (position.viewportDimension - 44) / 2;
+    _filmstripController.animateTo(
+      target.clamp(0.0, position.maxScrollExtent),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _toggleOverlays() {
+    setState(() => _showOverlays = !_showOverlays);
+    _updateSystemUI();
+  }
+
+  void _zoomBy(double factor) {
+    final c = _getControllerForIndex(_currentIndex);
+    final scale = c.scale;
+    if (scale == null) return;
+    c.scale = (scale * factor).clamp(0.05, 20.0);
+  }
+
   @override
   void dispose() {
     _focusNode.dispose();
     _pageController.dispose();
+    _filmstripController.dispose();
     for (final controller in _photoViewControllers.values) {
       controller.dispose();
     }
@@ -129,8 +202,8 @@ class _MediaLightboxState extends State<MediaLightbox> {
 
   Media? get _currentMedia =>
       (_currentIndex >= 0 && _currentIndex < _items.length)
-          ? _items[_currentIndex]
-          : null;
+      ? _items[_currentIndex]
+      : null;
 
   void _goToPage(int index) {
     if (index < 0 || index >= _items.length) return;
@@ -225,6 +298,14 @@ class _MediaLightboxState extends State<MediaLightbox> {
     }
     if (key == LogicalKeyboardKey.arrowRight) {
       if (_currentIndex < _items.length - 1) _goToPage(_currentIndex + 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.equal || key == LogicalKeyboardKey.add) {
+      _zoomBy(1.25);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.minus) {
+      _zoomBy(0.8);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyI) {
@@ -329,528 +410,79 @@ class _MediaLightboxState extends State<MediaLightbox> {
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 768;
+    final compact = AppLayout.isCompact(context);
     final media = _currentMedia;
-    final isZoomableImage =
-        media != null && media.type != 'VIDEO' && media.type != 'AUDIO' && media.type != 'PDF';
-    final hasBottomFilmstrip = widget.stackedMode && _items.length > 1;
-
     final darkTheme = buildMaterialTheme(AppThemeMode.dark, Brightness.dark);
-    final accentBlue = darkTheme.colorScheme.tertiary;
+
+    final stage = Stack(
+      children: [
+        Positioned.fill(
+          child: _items.isEmpty
+              ? const SizedBox.shrink()
+              : PageView.builder(
+                  controller: _pageController,
+                  itemCount: _items.length,
+                  onPageChanged: (index) {
+                    // A new page starts with the chrome shown, so a video
+                    // that never loads still leaves a way out.
+                    setState(() {
+                      _currentIndex = index;
+                      _showOverlays = true;
+                    });
+                    _ensureMediaDetail(index);
+                    _updateSystemUI();
+                    _revealThumbnail(index);
+                  },
+                  itemBuilder: (context, index) =>
+                      _buildStageItem(context, _items[index], index, compact),
+                ),
+        ),
+        _buildTopBar(context, media, compact, isWide),
+        if (_hasFilmstrip) _buildBottomBar(context),
+        if (!compact && _showOverlays && _items.length > 1) ...[
+          if (_currentIndex > 0)
+            Positioned(
+              left: 16,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: _NavArrowButton(
+                  icon: LucideIcons.chevronLeft,
+                  onPressed: () => _goToPage(_currentIndex - 1),
+                ),
+              ),
+            ),
+          if (_currentIndex < _items.length - 1)
+            Positioned(
+              right: 16,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: _NavArrowButton(
+                  icon: LucideIcons.chevronRight,
+                  onPressed: () => _goToPage(_currentIndex + 1),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
 
     return Theme(
       data: darkTheme,
-      child: Focus(
-        focusNode: _focusNode,
-        autofocus: true,
-        onKeyEvent: _handleKeyEvent,
-        child: Scaffold(
-          backgroundColor: const Color(0xFF0B0B0D),
-          body: SafeArea(
-            child: Row(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Focus(
+          focusNode: _focusNode,
+          autofocus: true,
+          onKeyEvent: _handleKeyEvent,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            body: Row(
               children: [
-                // Stage Area
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: _items.isEmpty
-                            ? const Center(
-                                child: Text(
-                                  'No media',
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              )
-                            : PageView.builder(
-                                controller: _pageController,
-                                itemCount: _items.length,
-                                onPageChanged: (index) {
-                                  setState(() {
-                                    _currentIndex = index;
-                                    _showOverlays = true;
-                                  });
-                                  _updateSystemUI();
-                                },
-                                itemBuilder: (context, index) {
-                                  final item = _items[index];
-                                  return _buildStageItem(context, item, index);
-                                },
-                              ),
-                      ),
-
-                      // Top Action Bar (Frosted HUD)
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 240),
-                        curve: Curves.easeOut,
-                        top: _showOverlays ? 10 : -80,
-                        left: 12,
-                        right: 12,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 240),
-                          opacity: _showOverlays ? 1.0 : 0.0,
-                          child: IgnorePointer(
-                            ignoring: !_showOverlays,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: 14,
-                                  sigmaY: 14,
-                                ),
-                                child: Container(
-                                  height: 46,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0x99141418),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      width: 0.5,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      IconButton(
-                                        padding: const EdgeInsets.all(6),
-                                        constraints: const BoxConstraints.tightFor(
-                                          width: 34,
-                                          height: 34,
-                                        ),
-                                        onPressed: () =>
-                                            Navigator.of(context).pop(),
-                                        icon: const Icon(
-                                          LucideIcons.x,
-                                          color: Colors.white,
-                                          size: 18,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      if (_items.length > 1)
-                                        Text(
-                                          '${_currentIndex + 1} / ${_items.length}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                            fontFeatures: [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                            decoration: TextDecoration.none,
-                                          ),
-                                        ),
-                                      if (_loadingSiblings) ...[
-                                        const SizedBox(width: 10),
-                                        const SizedBox(
-                                          width: 15,
-                                          height: 15,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
-                                      const Spacer(),
-                                      if (isZoomableImage)
-                                        IconButton(
-                                          padding: const EdgeInsets.all(6),
-                                          constraints:
-                                              const BoxConstraints.tightFor(
-                                            width: 34,
-                                            height: 34,
-                                          ),
-                                          onPressed: () {
-                                            setState(() {
-                                              _quarterTurns[_currentIndex] =
-                                                  ((_quarterTurns[
-                                                                  _currentIndex] ??
-                                                              0) +
-                                                          1) %
-                                                      4;
-                                            });
-                                          },
-                                          icon: const Icon(
-                                            LucideIcons.rotateCw,
-                                            color: Colors.white,
-                                            size: 17,
-                                          ),
-                                        ),
-                                      if (media != null &&
-                                          (media.url != null ||
-                                              media.previews.largest != null))
-                                        _isSaving
-                                            ? const Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                  horizontal: 10,
-                                                ),
-                                                child: SizedBox(
-                                                  width: 16,
-                                                  height: 16,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                    strokeWidth: 2,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              )
-                                            : IconButton(
-                                                padding:
-                                                    const EdgeInsets.all(6),
-                                                constraints:
-                                                    const BoxConstraints.tightFor(
-                                                  width: 34,
-                                                  height: 34,
-                                                ),
-                                                onPressed: _saveCurrentMedia,
-                                                icon: const Icon(
-                                                  LucideIcons.download,
-                                                  color: Colors.white,
-                                                  size: 17,
-                                                ),
-                                              ),
-                                      IconButton(
-                                        padding: const EdgeInsets.all(6),
-                                        constraints:
-                                            const BoxConstraints.tightFor(
-                                          width: 34,
-                                          height: 34,
-                                        ),
-                                        onPressed: _toggleInspector,
-                                        icon: Icon(
-                                          LucideIcons.info,
-                                          color: (isWide && _isSidebarOpen)
-                                              ? accentBlue
-                                              : Colors.white,
-                                          size: 18,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Left / Right Arrows
-                      if (_showOverlays &&
-                          _items.length > 1 &&
-                          _currentIndex > 0)
-                        Positioned(
-                          left: 14,
-                          top: 0,
-                          bottom: 0,
-                          child: Center(
-                            child: _NavArrowButton(
-                              icon: LucideIcons.chevronLeft,
-                              onPressed: () => _goToPage(_currentIndex - 1),
-                            ),
-                          ),
-                        ),
-                      if (_showOverlays &&
-                          _items.length > 1 &&
-                          _currentIndex < _items.length - 1)
-                        Positioned(
-                          right: 14,
-                          top: 0,
-                          bottom: 0,
-                          child: Center(
-                            child: _NavArrowButton(
-                              icon: LucideIcons.chevronRight,
-                              onPressed: () => _goToPage(_currentIndex + 1),
-                            ),
-                          ),
-                        ),
-
-                      // Image Zoom Toolbar (Bottom Right when zoomable)
-                      if (isZoomableImage && _showOverlays)
-                        Positioned(
-                          right: 14,
-                          bottom: hasBottomFilmstrip ? 90 : 28,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 6,
-                                  horizontal: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0x99141418),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.15),
-                                    width: 0.5,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      padding: const EdgeInsets.all(6),
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                        width: 32,
-                                        height: 32,
-                                      ),
-                                      onPressed: () {
-                                        final c = _getControllerForIndex(
-                                          _currentIndex,
-                                        );
-                                        final cur = c.scale ?? 1.0;
-                                        c.scale = (cur * 1.4).clamp(0.2, 8.0);
-                                      },
-                                      icon: const Icon(
-                                        LucideIcons.zoomIn,
-                                        color: Colors.white,
-                                        size: 18,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      padding: const EdgeInsets.all(6),
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                        width: 32,
-                                        height: 32,
-                                      ),
-                                      onPressed: () {
-                                        final c = _getControllerForIndex(
-                                          _currentIndex,
-                                        );
-                                        final cur = c.scale ?? 1.0;
-                                        c.scale = (cur / 1.4).clamp(0.2, 8.0);
-                                      },
-                                      icon: const Icon(
-                                        LucideIcons.zoomOut,
-                                        color: Colors.white,
-                                        size: 18,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      padding: const EdgeInsets.all(6),
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                        width: 32,
-                                        height: 32,
-                                      ),
-                                      onPressed: () {
-                                        final c = _getControllerForIndex(
-                                          _currentIndex,
-                                        );
-                                        c.scale = null;
-                                        c.position = Offset.zero;
-                                        setState(() {
-                                          _quarterTurns[_currentIndex] = 0;
-                                        });
-                                      },
-                                      icon: const Icon(
-                                        LucideIcons.refreshCw,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                      // Stacked Mode Bottom Filmstrip
-                      if (hasBottomFilmstrip && _showOverlays)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 16,
-                          child: Center(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: 12,
-                                  sigmaY: 12,
-                                ),
-                                child: Container(
-                                  constraints: BoxConstraints(
-                                    maxWidth:
-                                        MediaQuery.sizeOf(context).width * 0.78,
-                                  ),
-                                  height: 64,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0x99141418),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.15,
-                                      ),
-                                      width: 0.5,
-                                    ),
-                                  ),
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    shrinkWrap: true,
-                                    itemCount: _items.length,
-                                    separatorBuilder: (_, _) =>
-                                        const SizedBox(width: 8),
-                                    itemBuilder: (context, idx) {
-                                      final item = _items[idx];
-                                      final selected = idx == _currentIndex;
-                                      final thumb =
-                                          item.previews.thumbnail?.url;
-                                      return GestureDetector(
-                                        onTap: () => _goToPage(idx),
-                                        child: Container(
-                                          width: 48,
-                                          height: 48,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(7),
-                                            border: Border.all(
-                                              color: selected
-                                                  ? Colors.white
-                                                  : Colors.transparent,
-                                              width: 2,
-                                            ),
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(5),
-                                            child: Opacity(
-                                              opacity: selected ? 1.0 : 0.45,
-                                              child: thumb != null
-                                                  ? Image.network(
-                                                      _api.resolveUrl(thumb),
-                                                      headers: _api.authHeaders,
-                                                      fit: BoxFit.cover,
-                                                      errorBuilder:
-                                                          (_, _, _) =>
-                                                              const Icon(
-                                                                LucideIcons
-                                                                    .image,
-                                                                size: 16,
-                                                                color: Colors
-                                                                    .white,
-                                                              ),
-                                                    )
-                                                  : const Icon(
-                                                      LucideIcons.image,
-                                                      size: 16,
-                                                      color: Colors.white,
-                                                    ),
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // Desktop Right Inspector Sidebar
+                Expanded(child: stage),
                 if (isWide && _isSidebarOpen && media != null)
-                  Container(
-                    width: 380,
-                    decoration: BoxDecoration(
-                      color: darkTheme.colorScheme.surface,
-                      border: Border(
-                        left: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          width: 0.5,
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          height: AppLayout.topBarHeight,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: darkTheme.colorScheme.surfaceContainerLow,
-                            border: Border(
-                              bottom: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.14),
-                                width: 0.5,
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                LucideIcons.info,
-                                size: 16,
-                                color: accentBlue,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                context.l10n.t('media.details'),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const Spacer(),
-                              IconButton(
-                                padding: const EdgeInsets.all(6),
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 30,
-                                  height: 30,
-                                ),
-                                onPressed: () =>
-                                    setState(() => _isSidebarOpen = false),
-                                icon: Icon(
-                                  LucideIcons.x,
-                                  size: 16,
-                                  color: darkTheme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: MediaInspector(
-                            mediaId: media.id,
-                            matchedDetails:
-                                widget.matchedDetailsById?[media.id],
-                            showPost: true,
-                            onChanged: () {
-                              AppScope.maybeOf(context)?.notifyDataChanged();
-                              if (widget.stackedMode && widget.postId != null) {
-                                _loadPostSiblings();
-                              }
-                            },
-                            onTrashed: () {
-                              AppScope.maybeOf(context)?.notifyDataChanged();
-                              if (mounted) Navigator.of(context).pop();
-                            },
-                            onSearch: (term) {
-                              Navigator.of(context).pop();
-                              if (widget.onSearchTerm != null) {
-                                widget.onSearchTerm!(term);
-                              } else {
-                                AppScope.maybeOf(context)
-                                    ?.openMediaSearch(keyword: term);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildSidebar(context, media, darkTheme),
               ],
             ),
           ),
@@ -859,33 +491,410 @@ class _MediaLightboxState extends State<MediaLightbox> {
     );
   }
 
-  Widget _buildStageItem(BuildContext context, Media item, int index) {
+  /// Fades chrome in and out with the overlay toggle.
+  Widget _fade(Widget child) {
+    return IgnorePointer(
+      ignoring: !_showOverlays,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: _showOverlays ? 1 : 0,
+        child: child,
+      ),
+    );
+  }
+
+  static const _scrimTop = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x99000000), Color(0x00000000)],
+  );
+
+  static const _scrimBottom = LinearGradient(
+    begin: Alignment.bottomCenter,
+    end: Alignment.topCenter,
+    colors: [Color(0xB3000000), Color(0x00000000)],
+  );
+
+  Widget _chromeIcon({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+    Color color = Colors.white,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 22, color: color),
+    );
+  }
+
+  Widget _buildTopBar(
+    BuildContext context,
+    Media? media,
+    bool compact,
+    bool isWide,
+  ) {
+    final l10n = context.l10n;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final counter = _items.length > 1
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${_currentIndex + 1} / ${_items.length}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (_loadingSiblings) ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.6,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ],
+          )
+        : const SizedBox.shrink();
+
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: _fade(
+        Container(
+          decoration: const BoxDecoration(gradient: _scrimTop),
+          padding: EdgeInsets.fromLTRB(
+            // Clears the macOS traffic lights at the window edge.
+            4 + WindowEdge.leadingInsetOf(context),
+            topInset + 4,
+            4,
+            compact ? 20 : 28,
+          ),
+          child: SizedBox(
+            height: 48,
+            child: NavigationToolbar(
+              centerMiddle: true,
+              leading: _chromeIcon(
+                icon: LucideIcons.x,
+                tooltip: l10n.t('common.close'),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              middle: counter,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_canSave(media)) _saveButton(context, media!),
+                  _chromeIcon(
+                    icon: LucideIcons.info,
+                    tooltip: l10n.t('media.details'),
+                    onPressed: _toggleInspector,
+                    color: isWide && _isSidebarOpen
+                        ? Theme.of(context).colorScheme.tertiary
+                        : Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool get _hasFilmstrip => widget.stackedMode && _items.length > 1;
+
+  static const double _filmstripHeight = 44;
+
+  /// Space under the filmstrip: the home indicator on phones, a margin on
+  /// desktop.
+  double _filmstripBottom(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return bottomInset > 0 ? bottomInset : 16;
+  }
+
+  /// Actions live in the top bar, so the bottom holds only the post's other
+  /// media, and a video's own controls sit above it rather than under it.
+  Widget _buildBottomBar(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: _fade(
+        Container(
+          decoration: const BoxDecoration(gradient: _scrimBottom),
+          padding: EdgeInsets.fromLTRB(12, 24, 12, _filmstripBottom(context)),
+          child: _buildFilmstrip(context),
+        ),
+      ),
+    );
+  }
+
+  bool _canSave(Media? media) =>
+      media != null && (media.url != null || media.previews.largest != null);
+
+  Widget _saveButton(BuildContext context, Media media) {
+    if (_isSaving) {
+      return const SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+    }
+    final toGallery =
+        AppLayout.isTouch(context) &&
+        (media.type == 'IMAGE' || media.type == 'LIVE_PHOTO');
+    return _chromeIcon(
+      icon: LucideIcons.download,
+      tooltip: context.l10n.t(
+        toGallery ? 'media.save_to_gallery' : 'media.download_original',
+      ),
+      onPressed: _saveCurrentMedia,
+    );
+  }
+
+  Widget _buildFilmstrip(BuildContext context) {
+    return Center(
+      child: SizedBox(
+        height: _filmstripHeight,
+        child: ListView.separated(
+          controller: _filmstripController,
+          scrollDirection: Axis.horizontal,
+          shrinkWrap: true,
+          itemCount: _items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 4),
+          itemBuilder: (context, idx) {
+            final selected = idx == _currentIndex;
+            final thumb = _items[idx].previews.thumbnail?.url;
+            return GestureDetector(
+              onTap: () => _goToPage(idx),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: selected ? 44 : 32,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: Colors.white.withValues(alpha: 0.08),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Opacity(
+                  opacity: selected ? 1 : 0.6,
+                  child: thumb != null
+                      ? Image.network(
+                          _api.resolveUrl(thumb),
+                          headers: _api.authHeaders,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        )
+                      : const Icon(
+                          LucideIcons.image,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebar(BuildContext context, Media media, ThemeData darkTheme) {
+    final divider = BorderSide(
+      color: Colors.white.withValues(alpha: 0.14),
+      width: 0.5,
+    );
+    return Container(
+      width: 380,
+      decoration: BoxDecoration(
+        color: darkTheme.colorScheme.surface,
+        border: Border(left: divider),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: AppLayout.topBarHeight,
+            padding: const EdgeInsets.only(left: 16, right: 6),
+            decoration: BoxDecoration(border: Border(bottom: divider)),
+            child: Row(
+              children: [
+                Text(
+                  context.l10n.t('media.details'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: context.l10n.t('common.close'),
+                  onPressed: () => setState(() => _isSidebarOpen = false),
+                  icon: Icon(
+                    LucideIcons.x,
+                    size: 16,
+                    color: darkTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: MediaInspector(
+              mediaId: media.id,
+              matchedDetails: widget.matchedDetailsById?[media.id],
+              showPost: true,
+              onChanged: () {
+                AppScope.maybeOf(context)?.notifyDataChanged();
+                if (widget.stackedMode && widget.postId != null) {
+                  _loadPostSiblings();
+                }
+              },
+              onTrashed: () {
+                AppScope.maybeOf(context)?.notifyDataChanged();
+                if (mounted) Navigator.of(context).pop();
+              },
+              onSearch: (term) {
+                Navigator.of(context).pop();
+                if (widget.onSearchTerm != null) {
+                  widget.onSearchTerm!(term);
+                } else {
+                  AppScope.maybeOf(context)?.openMediaSearch(keyword: term);
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStageItem(
+    BuildContext context,
+    Media item,
+    int index,
+    bool compact,
+  ) {
     final posterUrl = item.previews.poster?.url;
     final imageUrl = item.url ?? item.previews.largest?.url ?? posterUrl;
 
-    if (item.type == 'VIDEO' && item.playback != null) {
-      return Center(
-        child: PremiumVideoPlayer(
-          posterUrl: posterUrl,
-          autoPlay: index == _currentIndex,
-          playback: item.playback!,
-          borderRadius: BorderRadius.zero,
-          onFullscreen: () {
-            setState(() => _showOverlays = !_showOverlays);
-            _updateSystemUI();
-          },
-          onControlsVisibilityChanged: (visible) {
-            setState(() => _showOverlays = visible);
-            _updateSystemUI();
-          },
+    if (item.type == 'VIDEO') {
+      // Video keeps its own controls, so it sits between the bars instead of
+      // under them: below the top bar on phones, above the filmstrip always.
+      final insets = MediaQuery.paddingOf(context);
+      final bottom = _hasFilmstrip
+          ? _filmstripHeight + 8 + _filmstripBottom(context)
+          : (compact ? insets.bottom : 0.0);
+      if (item.playback != null) {
+        return Padding(
+          padding: EdgeInsets.only(
+            top: compact ? insets.top + 56 : 0,
+            bottom: bottom,
+          ),
+          child: Center(
+            child: PremiumVideoPlayer(
+              posterUrl: posterUrl,
+              autoPlay: index == _currentIndex,
+              playback: item.playback!,
+              showInfoButton: false,
+              borderRadius: BorderRadius.zero,
+              onFullscreen: () {
+                setState(() => _showOverlays = !_showOverlays);
+                _updateSystemUI();
+              },
+              onControlsVisibilityChanged: (visible) {
+                setState(() => _showOverlays = visible);
+                _updateSystemUI();
+              },
+            ),
+          ),
+        );
+      }
+
+      final isLoadingDetail =
+          _fetchingMediaIds.contains(item.id) ||
+          !_failedMediaIds.contains(item.id);
+      if (!_fetchingMediaIds.contains(item.id) &&
+          !_failedMediaIds.contains(item.id)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _ensureMediaDetail(index);
+        });
+      }
+
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleOverlays,
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: compact ? insets.top + 56 : 0,
+            bottom: bottom,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (posterUrl != null && posterUrl.isNotEmpty)
+                Center(
+                  child: Image.network(
+                    _api.resolveUrl(posterUrl),
+                    headers: _api.authHeaders,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              Center(
+                child: isLoadingDetail
+                    ? Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Colors.white,
+                          ),
+                        ),
+                      )
+                    : FilledButton.tonalIcon(
+                        onPressed: () {
+                          setState(() {});
+                          _ensureMediaDetail(index, forceRetry: true);
+                        },
+                        icon: const Icon(LucideIcons.rotateCcw, size: 16),
+                        label: Text(context.l10n.t('common.retry')),
+                      ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (item.type == 'LIVE_PHOTO' && imageUrl != null) {
-      return Center(
-        child: RotatedBox(
-          quarterTurns: _quarterTurns[index] ?? 0,
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleOverlays,
+        child: Center(
           child: PremiumLivePhotoPlayer(
             imageUrl: imageUrl,
             videoUrl: item.playback?.directUrl,
@@ -911,9 +920,7 @@ class _MediaLightboxState extends State<MediaLightbox> {
           decoration: BoxDecoration(
             color: const Color(0xFF18181B),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.12),
-            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -922,7 +929,9 @@ class _MediaLightboxState extends State<MediaLightbox> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.error.withValues(alpha: 0.18),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.error.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -971,16 +980,10 @@ class _MediaLightboxState extends State<MediaLightbox> {
     }
 
     if (imageUrl != null) {
-      return RotatedBox(
-        quarterTurns: _quarterTurns[index] ?? 0,
-        child: LightboxImage(
-          url: imageUrl,
-          controller: _getControllerForIndex(index),
-          onTap: () {
-            setState(() => _showOverlays = !_showOverlays);
-            _updateSystemUI();
-          },
-        ),
+      return LightboxImage(
+        url: imageUrl,
+        controller: _getControllerForIndex(index),
+        onTap: _toggleOverlays,
       );
     }
 
@@ -1016,26 +1019,14 @@ class _NavArrowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.45),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
-            ),
-          ),
-          child: IconButton(
-            padding: EdgeInsets.zero,
-            onPressed: onPressed,
-            icon: Icon(icon, color: Colors.white, size: 22),
-          ),
-        ),
+    return IconButton(
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.12),
+        hoverColor: Colors.white.withValues(alpha: 0.22),
+        fixedSize: const Size(40, 40),
       ),
+      icon: Icon(icon, color: Colors.white, size: 22),
     );
   }
 }
@@ -1127,9 +1118,7 @@ class _LightboxImageState extends State<LightboxImage> {
               minScale: PhotoViewComputedScale.contained,
               maxScale: PhotoViewComputedScale.covered * 4.0,
               filterQuality: FilterQuality.high,
-              backgroundDecoration: const BoxDecoration(
-                color: Color(0xFF0B0B0D),
-              ),
+              backgroundDecoration: const BoxDecoration(color: Colors.black),
               onTapUp: (_, _, _) => widget.onTap?.call(),
             ),
             const Center(
@@ -1185,22 +1174,33 @@ class _LightboxImageState extends State<LightboxImage> {
       );
     }
 
-    return PhotoView(
-      controller: widget.controller,
-      imageProvider: MemoryImage(_bytes!),
-      initialScale: PhotoViewComputedScale.contained,
-      minScale: PhotoViewComputedScale.contained,
-      maxScale: PhotoViewComputedScale.covered * 4.0,
-      filterQuality: FilterQuality.high,
-      backgroundDecoration: const BoxDecoration(color: Color(0xFF0B0B0D)),
-      onTapUp: (_, _, _) => widget.onTap?.call(),
-      loadingBuilder: (_, _) => const Center(
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: Colors.white,
+    // A mouse wheel zooms, as in Preview; trackpad pinch reaches PhotoView
+    // as a scale gesture.
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is! PointerScrollEvent) return;
+        final scale = widget.controller.scale;
+        if (scale == null) return;
+        final factor = event.scrollDelta.dy < 0 ? 1.1 : 1 / 1.1;
+        widget.controller.scale = (scale * factor).clamp(0.05, 20.0);
+      },
+      child: PhotoView(
+        controller: widget.controller,
+        imageProvider: MemoryImage(_bytes!),
+        initialScale: PhotoViewComputedScale.contained,
+        minScale: PhotoViewComputedScale.contained,
+        maxScale: PhotoViewComputedScale.covered * 4.0,
+        filterQuality: FilterQuality.high,
+        backgroundDecoration: const BoxDecoration(color: Colors.black),
+        onTapUp: (_, _, _) => widget.onTap?.call(),
+        loadingBuilder: (_, _) => const Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: Colors.white,
+            ),
           ),
         ),
       ),

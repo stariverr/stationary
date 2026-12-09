@@ -9,6 +9,8 @@ import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/page_header.dart';
+import '../widgets/selection.dart';
 import '../widgets/shared_components.dart';
 
 enum _TagStatusTab { active, candidate, ignored }
@@ -166,6 +168,26 @@ class _TagsPageState extends State<TagsPage> {
     return list.isNotEmpty && list.every((t) => _checkedIds.contains(t.id));
   }
 
+  /// Selecting on a phone, started from the header's menu or, on Android,
+  /// a long-press. On desktop the checks show whenever something is checked.
+  bool _selecting = false;
+
+  bool get _showsChecks => _selecting || _checkedIds.isNotEmpty;
+
+  void _stopSelecting() => setState(() {
+    _selecting = false;
+    _checkedIds.clear();
+    _showBatchInspector = false;
+  });
+
+  void _onRowTap(TagItem tag) {
+    if (_showsChecks || SelectionGestures.isModifierClick) {
+      _toggleCheck(tag.id);
+    } else {
+      _openTagInspector(tag);
+    }
+  }
+
   void _toggleSelectAll() {
     final list = _currentFilteredTags;
     setState(() {
@@ -195,6 +217,7 @@ class _TagsPageState extends State<TagsPage> {
         _inspectedTag = null;
       } else if (_checkedIds.isEmpty) {
         _showBatchInspector = false;
+        if (!SelectionGestures.staysInSelectMode) _selecting = false;
       }
     });
   }
@@ -218,7 +241,9 @@ class _TagsPageState extends State<TagsPage> {
       groups.putIfAbsent(letter, () => []).add(tag);
     }
     for (final group in groups.values) {
-      group.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      group.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
     }
     final keys = groups.keys.toList()
       ..sort((a, b) {
@@ -326,48 +351,48 @@ class _TagsPageState extends State<TagsPage> {
                     },
                     onApprove: () async {
                       Navigator.of(ctx).pop();
-                    await _batchSetStatus('ACTIVE');
-                  },
-                  onIgnore: () async {
-                    Navigator.of(ctx).pop();
-                    await _confirmBatchIgnore();
-                  },
-                  onRestore: () async {
-                    Navigator.of(ctx).pop();
-                    await _batchSetStatus('ACTIVE');
-                  },
-                  onDelete: () async {
-                    Navigator.of(ctx).pop();
-                    await _confirmBatchDelete();
-                  },
-                )
-              : _SingleTagInspector(
-                  tag: tag!,
-                  activeTags: _activeTags,
-                  onSaved: (updated) async {
-                    appState.notifyDataChanged();
-                    await _loadTags(silent: true);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  onStatusChanged: () async {
-                    appState.notifyDataChanged();
-                    await _loadTags(silent: true);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  onDeleted: () async {
-                    appState.notifyDataChanged();
-                    await _loadTags(silent: true);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  onOpenPosts: (tagId) {
-                    Navigator.of(ctx).pop();
-                    appState.openPostsWithTag(tagId);
-                  },
-                ),
+                      await _batchSetStatus('ACTIVE');
+                    },
+                    onIgnore: () async {
+                      Navigator.of(ctx).pop();
+                      await _confirmBatchIgnore();
+                    },
+                    onRestore: () async {
+                      Navigator.of(ctx).pop();
+                      await _batchSetStatus('ACTIVE');
+                    },
+                    onDelete: () async {
+                      Navigator.of(ctx).pop();
+                      await _confirmBatchDelete();
+                    },
+                  )
+                : _SingleTagInspector(
+                    tag: tag!,
+                    activeTags: _activeTags,
+                    onSaved: (updated) async {
+                      appState.notifyDataChanged();
+                      await _loadTags(silent: true);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    onStatusChanged: () async {
+                      appState.notifyDataChanged();
+                      await _loadTags(silent: true);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    onDeleted: () async {
+                      appState.notifyDataChanged();
+                      await _loadTags(silent: true);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    onOpenPosts: (tagId) {
+                      Navigator.of(ctx).pop();
+                      appState.openPostsWithTag(tagId);
+                    },
+                  ),
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 
   Future<void> _batchApplyColor(String? color) async {
@@ -377,17 +402,16 @@ class _TagsPageState extends State<TagsPage> {
     try {
       await Future.wait(
         ids.map(
-          (id) => _api.updateTag(
-            id,
-            color: color,
-            clearColor: color == null,
-          ),
+          (id) => _api.updateTag(id, color: color, clearColor: color == null),
         ),
       );
       if (!mounted) return;
       AppToast.success(
         context,
-        _tr('Updated color for ${ids.length} tag(s).', '已更新 ${ids.length} 个标签颜色。'),
+        _tr(
+          'Updated color for ${ids.length} tag(s).',
+          '已更新 ${ids.length} 个标签颜色。',
+        ),
       );
       AppScope.read(context).notifyDataChanged();
       await _loadTags(silent: true);
@@ -526,112 +550,123 @@ class _TagsPageState extends State<TagsPage> {
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 960;
     final hasRightPane =
-        isWide && (_inspectedTag != null || (_showBatchInspector && _checkedIds.isNotEmpty));
+        isWide &&
+        (_inspectedTag != null ||
+            (_showBatchInspector && _checkedIds.isNotEmpty));
 
-    return Scaffold(
-      backgroundColor: AppColors.background(context),
-      body: SafeArea(
-        top: width >= 768,
-        bottom: false,
-        child: Column(
-          children: [
-            _buildHeader(context, appState, width >= 768),
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _buildToolbar(context, width >= 768),
-                        if (_checkedIds.isNotEmpty)
-                          _buildInlineBatchBar(context, isWide),
-                        Expanded(
-                          child: _buildTagContent(context, appState),
-                        ),
-                      ],
+    return SelectionShortcuts(
+      hasSelection: _checkedIds.isNotEmpty,
+      onSelectAll: () {
+        if (!_isAllSelected) _toggleSelectAll();
+      },
+      onClear: _stopSelecting,
+      child: Scaffold(
+        backgroundColor: AppColors.background(context),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              _buildHeader(context, width >= AppLayout.wideBreakpoint),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _buildToolbar(context, width >= 768),
+                          if (_checkedIds.isNotEmpty)
+                            _buildInlineBatchBar(context, isWide),
+                          Expanded(child: _buildTagContent(context, appState)),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (hasRightPane)
-                    Container(
-                      width: 360,
-                      decoration: BoxDecoration(
-                        color: AppColors.background(context),
-                        border: Border(
-                          left: BorderSide(
-                            color: AppColors.separator(context).withValues(
-                              alpha: 0.4,
+                    if (hasRightPane)
+                      Container(
+                        width: 360,
+                        decoration: BoxDecoration(
+                          color: AppColors.background(context),
+                          border: Border(
+                            left: BorderSide(
+                              color: AppColors.separator(
+                                context,
+                              ).withValues(alpha: 0.4),
+                              width: 0.5,
                             ),
-                            width: 0.5,
                           ),
                         ),
+                        child: _showBatchInspector && _checkedIds.isNotEmpty
+                            ? Column(
+                                children: [
+                                  _buildInspectorPaneHeader(
+                                    context,
+                                    title: _tr(
+                                      'Batch Edit (${_checkedIds.length})',
+                                      '批量编辑 (${_checkedIds.length})',
+                                    ),
+                                    onClose: () => setState(() {
+                                      _checkedIds.clear();
+                                      _showBatchInspector = false;
+                                    }),
+                                  ),
+                                  Expanded(
+                                    child: _BatchTagInspector(
+                                      selectedTags: _tags
+                                          .where(
+                                            (t) => _checkedIds.contains(t.id),
+                                          )
+                                          .toList(),
+                                      activeTab: _activeTab,
+                                      isBusy: _isBusy,
+                                      onApplyColor: _batchApplyColor,
+                                      onApprove: () =>
+                                          _batchSetStatus('ACTIVE'),
+                                      onIgnore: _confirmBatchIgnore,
+                                      onRestore: () =>
+                                          _batchSetStatus('ACTIVE'),
+                                      onDelete: _confirmBatchDelete,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  _buildInspectorPaneHeader(
+                                    context,
+                                    title: _inspectedTag!.status,
+                                    onClose: () =>
+                                        setState(() => _inspectedTag = null),
+                                  ),
+                                  Expanded(
+                                    child: _SingleTagInspector(
+                                      key: ValueKey(_inspectedTag!.id),
+                                      tag: _inspectedTag!,
+                                      activeTags: _activeTags,
+                                      onSaved: (updated) async {
+                                        appState.notifyDataChanged();
+                                        await _loadTags(silent: true);
+                                      },
+                                      onStatusChanged: () async {
+                                        setState(() => _inspectedTag = null);
+                                        appState.notifyDataChanged();
+                                        await _loadTags(silent: true);
+                                      },
+                                      onDeleted: () async {
+                                        setState(() => _inspectedTag = null);
+                                        appState.notifyDataChanged();
+                                        await _loadTags(silent: true);
+                                      },
+                                      onOpenPosts: appState.openPostsWithTag,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-                      child: _showBatchInspector && _checkedIds.isNotEmpty
-                          ? Column(
-                              children: [
-                                _buildInspectorPaneHeader(
-                                  context,
-                                  title: _tr(
-                                    'Batch Edit (${_checkedIds.length})',
-                                    '批量编辑 (${_checkedIds.length})',
-                                  ),
-                                  onClose: () => setState(() {
-                                    _checkedIds.clear();
-                                    _showBatchInspector = false;
-                                  }),
-                                ),
-                                Expanded(
-                                  child: _BatchTagInspector(
-                                    selectedTags: _tags
-                                        .where((t) => _checkedIds.contains(t.id))
-                                        .toList(),
-                                    activeTab: _activeTab,
-                                    isBusy: _isBusy,
-                                    onApplyColor: _batchApplyColor,
-                                    onApprove: () => _batchSetStatus('ACTIVE'),
-                                    onIgnore: _confirmBatchIgnore,
-                                    onRestore: () => _batchSetStatus('ACTIVE'),
-                                    onDelete: _confirmBatchDelete,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Column(
-                              children: [
-                                _buildInspectorPaneHeader(
-                                  context,
-                                  title: _inspectedTag!.status,
-                                  onClose: () =>
-                                      setState(() => _inspectedTag = null),
-                                ),
-                                Expanded(
-                                  child: _SingleTagInspector(
-                                    key: ValueKey(_inspectedTag!.id),
-                                    tag: _inspectedTag!,
-                                    activeTags: _activeTags,
-                                    onSaved: (updated) async {
-                                      appState.notifyDataChanged();
-                                      await _loadTags(silent: true);
-                                    },
-                                    onStatusChanged: () async {
-                                      setState(() => _inspectedTag = null);
-                                      appState.notifyDataChanged();
-                                      await _loadTags(silent: true);
-                                    },
-                                    onDeleted: () async {
-                                      setState(() => _inspectedTag = null);
-                                      appState.notifyDataChanged();
-                                      await _loadTags(silent: true);
-                                    },
-                                    onOpenPosts: appState.openPostsWithTag,
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -680,303 +715,146 @@ class _TagsPageState extends State<TagsPage> {
   }
 
   Widget _buildSearchField(BuildContext context) {
-    return SizedBox(
-      height: 36,
-      child: TextField(
-        controller: _searchController,
-        onChanged: (v) => setState(() => _searchQuery = v),
-        style: TextStyle(fontSize: 13.5, color: AppColors.label(context)),
-        decoration: InputDecoration(
-          hintText: context.l10n.t('common.search'),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
-          ),
-          prefixIcon: Icon(
-            LucideIcons.search,
-            size: 15,
-            color: AppColors.secondaryLabel(context),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 34,
-            minHeight: 34,
-          ),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                  icon: Icon(
-                    LucideIcons.x,
-                    size: 14,
-                    color: AppColors.secondaryLabel(context),
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 28,
-                    height: 28,
-                  ),
-                )
-              : null,
-        ),
-      ),
+    return ToolbarSearchField(
+      controller: _searchController,
+      hintText: context.l10n.t('common.search'),
+      onChanged: (v) => setState(() => _searchQuery = v),
+      onClear: () {
+        _searchController.clear();
+        setState(() => _searchQuery = '');
+      },
     );
   }
 
-  Widget _buildHeader(BuildContext context, AppState appState, bool isWide) {
-    if (!isWide) {
-      return Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.background(context),
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.separator(context).withValues(alpha: 0.4),
-              width: 0.5,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _buildSearchField(context)),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: context.l10n.t('tags.create_tag'),
-              onPressed: _openCreateModal,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                LucideIcons.plus,
-                size: 18,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ],
-        ),
-      );
+  Widget _buildHeader(BuildContext context, bool isWide) {
+    final l10n = context.l10n;
+    if (!isWide && _selecting) {
+      return SelectionHeader(count: _checkedIds.length, onDone: _stopSelecting);
     }
-
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.4),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    context.l10n.t('common.tags'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.label(context),
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-                if (appState.activeLibrary != null) ...[
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      '${appState.activeLibrary!.name} · ${_tags.length}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryLabel(context),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: _buildSearchField(context),
+    return PageHeader(
+      title: l10n.t('common.tags'),
+      count: _tags.isNotEmpty ? _tags.length : null,
+      actions: isWide
+          ? [
+              FilledButton.icon(
+                onPressed: _openCreateModal,
+                icon: const Icon(LucideIcons.plus, size: 15),
+                label: Text(l10n.t('tags.create_tag')),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton.icon(
-            onPressed: _openCreateModal,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: const Size(0, 34),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+            ]
+          : [
+              IconButton(
+                tooltip: l10n.t('tags.create_tag'),
+                onPressed: _openCreateModal,
+                icon: const Icon(LucideIcons.plus, size: 22),
               ),
-            ),
-            icon: const Icon(LucideIcons.plus, size: 14),
-            label: Text(context.l10n.t('tags.create_tag')),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolbar(BuildContext context, bool isWide) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 46),
-      padding: EdgeInsets.symmetric(
-        horizontal: isWide ? 24 : 12,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.background(context),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator(context).withValues(alpha: 0.4),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          SegmentedButton<_TagStatusTab>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            selected: {_activeTab},
-            onSelectionChanged: (sel) {
-              if (sel.isEmpty) return;
-              setState(() {
-                _activeTab = sel.first;
-                _inspectedTag = null;
-                _checkedIds.clear();
-                _showBatchInspector = false;
-              });
-            },
-            segments: [
-              ButtonSegment(
-                value: _TagStatusTab.active,
-                label: _TabLabel(
-                  label: context.l10n.t('tags.tab_active'),
-                  count: _activeTags.length,
-                ),
-              ),
-              ButtonSegment(
-                value: _TagStatusTab.candidate,
-                label: _TabLabel(
-                  label: context.l10n.t('tags.tab_candidate'),
-                  count: _candidateTags.length,
-                ),
-              ),
-              ButtonSegment(
-                value: _TagStatusTab.ignored,
-                label: _TabLabel(
-                  label: context.l10n.t('tags.tab_ignored'),
-                  count: _ignoredTags.length,
-                ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: _currentFilteredTags.isEmpty ? null : _toggleSelectAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: _isAllSelected,
-                        onChanged: _currentFilteredTags.isEmpty
-                            ? null
-                            : (_) => _toggleSelectAll(),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        context.l10n.t('common.select_all'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.label(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              MenuAnchor(
-                builder: (ctx, controller, _) => FilledButton.tonalIcon(
-                  onPressed: () {
-                    if (controller.isOpen) {
-                      controller.close();
-                    } else {
-                      controller.open();
-                    }
-                  },
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(fontSize: 12.5),
-                  ),
-                  icon: const Icon(LucideIcons.arrowUpDown, size: 14),
-                  label: Text(_sortLabel()),
-                ),
+              HeaderMenuButton(
+                tooltip: l10n.t('common.more'),
                 menuChildren: [
                   MenuItemButton(
-                    leadingIcon: _sortBy == _TagSortBy.name
-                        ? const Icon(LucideIcons.check, size: 15)
-                        : const SizedBox(width: 15),
-                    onPressed: () => setState(() => _sortBy = _TagSortBy.name),
-                    child: Text(context.l10n.t('tags.sort_name')),
+                    leadingIcon: const Icon(LucideIcons.circleCheck, size: 16),
+                    onPressed: () => setState(() => _selecting = true),
+                    child: Text(l10n.t('common.select')),
                   ),
-                  MenuItemButton(
-                    leadingIcon: _sortBy == _TagSortBy.postCount
-                        ? const Icon(LucideIcons.check, size: 15)
-                        : const SizedBox(width: 15),
-                    onPressed: () =>
-                        setState(() => _sortBy = _TagSortBy.postCount),
-                    child: Text(context.l10n.t('tags.sort_posts')),
-                  ),
-                  MenuItemButton(
-                    leadingIcon: _sortBy == _TagSortBy.mediaCount
-                        ? const Icon(LucideIcons.check, size: 15)
-                        : const SizedBox(width: 15),
-                    onPressed: () =>
-                        setState(() => _sortBy = _TagSortBy.mediaCount),
-                    child: Text(context.l10n.t('tags.sort_media')),
-                  ),
+                  const Divider(height: 8),
+                  ..._sortMenuItems(context),
                 ],
               ),
             ],
+    );
+  }
+
+  List<Widget> _sortMenuItems(BuildContext context) => [
+    for (final (sortBy, key) in const [
+      (_TagSortBy.name, 'tags.sort_name'),
+      (_TagSortBy.postCount, 'tags.sort_posts'),
+      (_TagSortBy.mediaCount, 'tags.sort_media'),
+    ])
+      CheckedMenuItem(
+        label: context.l10n.t(key),
+        checked: _sortBy == sortBy,
+        onPressed: () => setState(() => _sortBy = sortBy),
+      ),
+  ];
+
+  Widget _buildToolbar(BuildContext context, bool isWide) {
+    final tabs = SegmentedButton<_TagStatusTab>(
+      showSelectedIcon: false,
+      selected: {_activeTab},
+      onSelectionChanged: (sel) {
+        if (sel.isEmpty) return;
+        setState(() {
+          _activeTab = sel.first;
+          _inspectedTag = null;
+          _checkedIds.clear();
+          _showBatchInspector = false;
+        });
+      },
+      segments: [
+        ButtonSegment(
+          value: _TagStatusTab.active,
+          label: _TabLabel(
+            label: context.l10n.t('tags.tab_active'),
+            count: _activeTags.length,
+          ),
+        ),
+        ButtonSegment(
+          value: _TagStatusTab.candidate,
+          label: _TabLabel(
+            label: context.l10n.t('tags.tab_candidate'),
+            count: _candidateTags.length,
+          ),
+        ),
+        ButtonSegment(
+          value: _TagStatusTab.ignored,
+          label: _TabLabel(
+            label: context.l10n.t('tags.tab_ignored'),
+            count: _ignoredTags.length,
+          ),
+        ),
+      ],
+    );
+    if (isWide) {
+      final sort = MenuAnchor(
+        builder: (ctx, controller, _) => TextButton.icon(
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          icon: const Icon(LucideIcons.arrowUpDown, size: 14),
+          label: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Text(_sortLabel(), overflow: TextOverflow.ellipsis),
+          ),
+        ),
+        menuChildren: _sortMenuItems(context),
+      );
+      return PageToolbar(
+        search: _buildSearchField(context),
+        leading: [tabs],
+        trailing: [sort],
+      );
+    }
+    // On a phone the status tabs get the full width, so all three labels
+    // and counts stay readable.
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Column(
+        children: [
+          _buildSearchField(context),
+          const SizedBox(height: 8),
+          SegmentedButton<_TagStatusTab>(
+            showSelectedIcon: false,
+            expandedInsets: EdgeInsets.zero,
+            selected: tabs.selected,
+            onSelectionChanged: tabs.onSelectionChanged,
+            segments: tabs.segments,
           ),
         ],
       ),
@@ -1026,6 +904,14 @@ class _TagsPageState extends State<TagsPage> {
                 ),
                 child: Text(context.l10n.t('common.clear_all')),
               ),
+              if (!_isAllSelected)
+                TextButton(
+                  onPressed: _toggleSelectAll,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(context.l10n.t('common.select_all')),
+                ),
             ],
           ),
           Wrap(
@@ -1200,7 +1086,13 @@ class _TagsPageState extends State<TagsPage> {
           ? AppColors.fill(context).withValues(alpha: 0.6)
           : Colors.transparent,
       child: InkWell(
-        onTap: () => _openTagInspector(tag),
+        onTap: () => _onRowTap(tag),
+        onLongPress: SelectionGestures.longPressSelects
+            ? () {
+                setState(() => _selecting = true);
+                if (!checked) _toggleCheck(tag.id);
+              }
+            : null,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           decoration: BoxDecoration(
@@ -1213,12 +1105,16 @@ class _TagsPageState extends State<TagsPage> {
           ),
           child: Row(
             children: [
-              Checkbox(
-                value: checked,
-                onChanged: (_) => _toggleCheck(tag.id),
-                visualDensity: VisualDensity.compact,
-              ),
-              const SizedBox(width: 4),
+              if (_showsChecks) ...[
+                SelectionCheck(
+                  checked: checked,
+                  overMedia: false,
+                  size: 20,
+                  onTap: () => _toggleCheck(tag.id),
+                ),
+                const SizedBox(width: 6),
+              ] else
+                const SizedBox(width: 6),
               Container(
                 width: 9,
                 height: 9,
@@ -1244,7 +1140,9 @@ class _TagsPageState extends State<TagsPage> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                         color: AppColors.label(context),
                       ),
                     ),
@@ -1263,7 +1161,10 @@ class _TagsPageState extends State<TagsPage> {
               ),
               const SizedBox(width: 12),
               Text(
-                '${tag.postCount}P · ${tag.mediaCount}M',
+                context.l10n.t('tags.usage_counts', {
+                  'posts': tag.postCount,
+                  'media': tag.mediaCount,
+                }),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -1302,7 +1203,10 @@ class _TabLabel extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             const SizedBox(width: 4),
             Text(
@@ -1352,7 +1256,8 @@ class _ColorPalettePicker extends StatelessWidget {
                   height: 30,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: TagColorUtils.parseCssColor(preset.value) ??
+                    color:
+                        TagColorUtils.parseCssColor(preset.value) ??
                         AppColors.secondaryBackground(context),
                     border: Border.all(
                       color: color == preset.value
@@ -1372,14 +1277,14 @@ class _ColorPalettePicker extends StatelessWidget {
                           ),
                         )
                       : (color == preset.value
-                          ? const Center(
-                              child: Icon(
-                                LucideIcons.check,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                            )
-                          : null),
+                            ? const Center(
+                                child: Icon(
+                                  LucideIcons.check,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : null),
                 ),
               ),
           ],
@@ -1463,7 +1368,9 @@ class _CreateTagSheetState extends State<_CreateTagSheet> {
       if (!mounted) return;
       AppToast.success(
         context,
-        context.l10n.isZh ? '标签“${created.name}”已创建。' : 'Tag "${created.name}" created.',
+        context.l10n.isZh
+            ? '标签“${created.name}”已创建。'
+            : 'Tag "${created.name}" created.',
       );
       Navigator.of(context).pop(created);
     } catch (e) {
@@ -1515,7 +1422,10 @@ class _CreateTagSheetState extends State<_CreateTagSheet> {
               margin: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: AppColors.separator(context), width: 0.5),
+                side: BorderSide(
+                  color: AppColors.separator(context),
+                  width: 0.5,
+                ),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -1559,7 +1469,10 @@ class _CreateTagSheetState extends State<_CreateTagSheet> {
               margin: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: AppColors.separator(context), width: 0.5),
+                side: BorderSide(
+                  color: AppColors.separator(context),
+                  width: 0.5,
+                ),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -1668,10 +1581,9 @@ class _BatchTagInspectorState extends State<_BatchTagInspector> {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed:
-                (!_hasPickedColor || widget.isBusy)
-                    ? null
-                    : () => widget.onApplyColor(_batchColor),
+            onPressed: (!_hasPickedColor || widget.isBusy)
+                ? null
+                : () => widget.onApplyColor(_batchColor),
             child: Text(_tr('Apply Color', '应用颜色')),
           ),
         ),
@@ -1712,9 +1624,9 @@ class _BatchTagInspectorState extends State<_BatchTagInspector> {
             style: OutlinedButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
               side: BorderSide(
-                color: Theme.of(context).colorScheme.error.withValues(
-                  alpha: 0.45,
-                ),
+                color: Theme.of(
+                  context,
+                ).colorScheme.error.withValues(alpha: 0.45),
               ),
             ),
             onPressed: widget.isBusy ? null : widget.onDelete,
@@ -1812,10 +1724,7 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
         aliases: aliases,
       );
       if (!mounted) return;
-      AppToast.success(
-        context,
-        _tr('Tag updated.', '标签已更新。'),
-      );
+      AppToast.success(context, _tr('Tag updated.', '标签已更新。'));
       await widget.onSaved(updated);
     } catch (e) {
       if (mounted) {
@@ -1924,10 +1833,10 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
   }
 
   Future<void> _pickMergeTarget() async {
-    final candidates = widget.activeTags
-        .where((t) => t.id != widget.tag.id)
-        .toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final candidates =
+        widget.activeTags.where((t) => t.id != widget.tag.id).toList()..sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
 
     if (candidates.isEmpty) {
       AppToast.warning(
@@ -2044,7 +1953,9 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
                     color: AppColors.secondaryBackground(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: AppColors.separator(context).withValues(alpha: 0.35),
+                      color: AppColors.separator(
+                        context,
+                      ).withValues(alpha: 0.35),
                     ),
                   ),
                   child: Column(
@@ -2072,7 +1983,9 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppColors.primary(context),
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -2097,7 +2010,7 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.l10n.t('common.media_assets'),
+                      context.l10n.t('common.media'),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: AppColors.secondaryLabel(context),
@@ -2180,10 +2093,9 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed:
-                (_isSaving || _nameController.text.trim().isEmpty)
-                    ? null
-                    : _saveChanges,
+            onPressed: (_isSaving || _nameController.text.trim().isEmpty)
+                ? null
+                : _saveChanges,
             child: _isSaving
                 ? const SizedBox(
                     width: 16,
@@ -2308,17 +2220,21 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
                           )
                         : OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor:
-                                  Theme.of(context).colorScheme.error,
+                              foregroundColor: Theme.of(
+                                context,
+                              ).colorScheme.error,
                               side: BorderSide(
-                                color: Theme.of(context).colorScheme.error
-                                    .withValues(alpha: 0.45),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.error.withValues(alpha: 0.45),
                               ),
                             ),
                             onPressed: (_mergeTarget == null || _isSaving)
                                 ? null
                                 : _executeMerge,
-                            child: Text(_tr('Merge & Delete Source', '合并并删除源标签')),
+                            child: Text(
+                              _tr('Merge & Delete Source', '合并并删除源标签'),
+                            ),
                           ),
                   ),
                 ],
@@ -2363,9 +2279,9 @@ class _SingleTagInspectorState extends State<_SingleTagInspector> {
             style: OutlinedButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
               side: BorderSide(
-                color: Theme.of(context).colorScheme.error.withValues(
-                  alpha: 0.45,
-                ),
+                color: Theme.of(
+                  context,
+                ).colorScheme.error.withValues(alpha: 0.45),
               ),
             ),
             onPressed: _isSaving ? null : _deleteTag,
@@ -2394,8 +2310,11 @@ class _TagTargetPickerSheetState extends State<_TagTargetPickerSheet> {
     final filtered = _query.trim().isEmpty
         ? widget.tags
         : widget.tags
-            .where((t) => t.name.toLowerCase().contains(_query.trim().toLowerCase()))
-            .toList();
+              .where(
+                (t) =>
+                    t.name.toLowerCase().contains(_query.trim().toLowerCase()),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: AppColors.groupedBackground(context),

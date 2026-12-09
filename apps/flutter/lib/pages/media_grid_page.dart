@@ -11,7 +11,10 @@ import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/batch_actions_bar.dart';
 import '../widgets/create_sheets.dart';
+import '../widgets/list_end_footer.dart';
 import '../widgets/media_card.dart';
+import '../widgets/page_header.dart';
+import '../widgets/selection.dart';
 import '../widgets/media_inspector.dart';
 import 'media_lightbox.dart';
 
@@ -47,9 +50,13 @@ class _MediaGridPageState extends State<MediaGridPage> {
   int? _minRating;
   String? _aiCoverage;
 
+  /// When scrolling, the number of pages loaded: a reload fetches all of
+  /// them again so the scroll position survives. When paged, the page on
+  /// screen. Resetting it to 1 starts from the top either way.
   int _page = 1;
-  int _pageSize = 20;
+  static const int _pageSize = 40;
   int _total = 0;
+  bool _loadingMore = false;
   List<MediaListItem> _media = const [];
   List<SearchDegradation> _degraded = const [];
 
@@ -64,6 +71,8 @@ class _MediaGridPageState extends State<MediaGridPage> {
   String? _lastSortBy;
   String? _lastSortOrder;
   int _lastDataVersion = -1;
+  ListBrowsing? _lastBrowsing;
+  bool get _paged => _lastBrowsing == ListBrowsing.pages;
   int _requestToken = 0;
   bool _openingCreateSheet = false;
 
@@ -97,6 +106,12 @@ class _MediaGridPageState extends State<MediaGridPage> {
         appState.mediaSortOrder != _lastSortOrder) {
       _lastSortBy = appState.mediaSortBy;
       _lastSortOrder = appState.mediaSortOrder;
+      _page = 1;
+      shouldFetch = true;
+    }
+
+    if (appState.listBrowsing != _lastBrowsing) {
+      _lastBrowsing = appState.listBrowsing;
       _page = 1;
       shouldFetch = true;
     }
@@ -178,7 +193,39 @@ class _MediaGridPageState extends State<MediaGridPage> {
       _syncStatus != null ||
       _minRating != null;
 
-  int get _totalPages => (_total / _pageSize).ceil().clamp(1, 999999);
+  Future<MediaListResult> _fetchPage(String libraryId, int page) {
+    final appState = AppScope.read(context);
+    final canUseAiSearch =
+        _keyword.isNotEmpty &&
+        _useAiSearch &&
+        _aiCoverage == null &&
+        _syncStatus == null &&
+        _minRating == null;
+    if (canUseAiSearch) {
+      return ApiService().searchMedia(
+        libraryId,
+        keyword: _keyword,
+        source: _source,
+        mediaType: _mediaType,
+        page: page,
+        count: _pageSize,
+      );
+    }
+    return ApiService().fetchMediaList(
+      libraryId,
+      page: page,
+      count: _pageSize,
+      keyword: _keyword.isNotEmpty ? _keyword : null,
+      source: _source,
+      sortBy: appState.mediaSortBy,
+      sortOrder: appState.mediaSortOrder,
+      type: _mediaType,
+      displayMode: appState.mediaDisplayMode,
+      aiCoverage: _aiCoverage,
+      syncStatus: _syncStatus,
+      minRating: _minRating,
+    );
+  }
 
   Future<void> _loadMedia() async {
     final libraryId = _lastLibraryId;
@@ -195,52 +242,35 @@ class _MediaGridPageState extends State<MediaGridPage> {
       return;
     }
 
-    final appState = AppScope.read(context);
     final reqId = ++_requestToken;
     setState(() {
       _isLoading = true;
+      _loadingMore = false;
       _error = null;
     });
 
     try {
-      final canUseAiSearch =
-          _keyword.isNotEmpty &&
-          _useAiSearch &&
-          _aiCoverage == null &&
-          _syncStatus == null &&
-          _minRating == null;
-
-      final result = canUseAiSearch
-          ? await ApiService().searchMedia(
-              libraryId,
-              keyword: _keyword,
-              source: _source,
-              mediaType: _mediaType,
-              page: _page,
-              count: _pageSize,
-            )
-          : await ApiService().fetchMediaList(
-              libraryId,
-              page: _page,
-              count: _pageSize,
-              keyword: _keyword.isNotEmpty ? _keyword : null,
-              source: _source,
-              sortBy: appState.mediaSortBy,
-              sortOrder: appState.mediaSortOrder,
-              type: _mediaType,
-              displayMode: appState.mediaDisplayMode,
-              aiCoverage: _aiCoverage,
-              syncStatus: _syncStatus,
-              minRating: _minRating,
-            );
-
+      final results = await Future.wait([
+        for (var p = _paged ? _page : 1; p <= _page; p++)
+          _fetchPage(libraryId, p),
+      ]);
       if (!mounted || reqId != _requestToken) return;
+      final lastPage = (results.last.total / _pageSize).ceil();
+      if (_paged &&
+          results.last.list.isEmpty &&
+          _page > 1 &&
+          lastPage < _page) {
+        _page = lastPage < 1 ? 1 : lastPage;
+        _loadMedia();
+        return;
+      }
       setState(() {
-        _media = result.list;
-        _total = result.total;
-        _degraded = result.degraded;
+        _media = _dedupe([for (final r in results) ...r.list]);
+        _total = results.last.total;
+        _degraded = results.first.degraded;
         _isLoading = false;
       });
+      _loadMoreIfShort();
     } catch (e) {
       if (!mounted || reqId != _requestToken) return;
       setState(() {
@@ -248,6 +278,64 @@ class _MediaGridPageState extends State<MediaGridPage> {
         _isLoading = false;
       });
     }
+  }
+
+  bool get _reachedEnd => _media.length >= _total;
+
+  Future<void> _loadMore() async {
+    final libraryId = _lastLibraryId;
+    if (libraryId == null ||
+        _paged ||
+        _isLoading ||
+        _loadingMore ||
+        _error != null ||
+        _reachedEnd) {
+      return;
+    }
+    final reqId = _requestToken;
+    setState(() => _loadingMore = true);
+    try {
+      final result = await _fetchPage(libraryId, _page + 1);
+      if (!mounted || reqId != _requestToken) return;
+      setState(() {
+        _page++;
+        _media = _dedupe([..._media, ...result.list]);
+        // An empty page means the total went stale; stop asking for more.
+        _total = result.list.isEmpty ? _media.length : result.total;
+        _loadingMore = false;
+      });
+      _loadMoreIfShort();
+    } catch (_) {
+      if (mounted && reqId == _requestToken) {
+        setState(() => _loadingMore = false);
+      }
+    }
+  }
+
+  void _goToPage(int page) {
+    setState(() => _page = page);
+    _loadMedia();
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  /// Keeps loading while the loaded items do not yet fill the viewport,
+  /// since no scroll will come to ask for the next page.
+  void _loadMoreIfShort() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (_scrollController.position.extentAfter < loadMoreThreshold) {
+        _loadMore();
+      }
+    });
+  }
+
+  /// Pages can shift while new items arrive, so drop repeats by id.
+  List<MediaListItem> _dedupe(List<MediaListItem> items) {
+    final seen = <String>{};
+    return [
+      for (final m in items)
+        if (seen.add(m.id)) m,
+    ];
   }
 
   void _exitSelection() {
@@ -277,10 +365,19 @@ class _MediaGridPageState extends State<MediaGridPage> {
         _selectionMode = true;
       } else {
         _selectedIds.remove(item.id);
-        if (_selectedIds.isEmpty) {
+        if (_selectedIds.isEmpty && !SelectionGestures.staysInSelectMode) {
           _selectionMode = false;
         }
       }
+    });
+  }
+
+  void _selectAllVisible() {
+    final movable = _movableVisibleIds;
+    if (movable.isEmpty) return;
+    setState(() {
+      _selectedIds.addAll(movable);
+      _selectionMode = true;
     });
   }
 
@@ -300,7 +397,9 @@ class _MediaGridPageState extends State<MediaGridPage> {
 
   void _openLightbox(int index) {
     final item = _media[index];
-    if (_selectionMode) {
+    if (_selectionMode ||
+        _selectedIds.isNotEmpty ||
+        SelectionGestures.isModifierClick) {
       if (item.postId != null) {
         AppToast.warning(
           context,
@@ -339,55 +438,12 @@ class _MediaGridPageState extends State<MediaGridPage> {
     );
   }
 
-  void _changePage(int nextPage) {
-    if (nextPage < 1 || nextPage > _totalPages || nextPage == _page) return;
-    setState(() => _page = nextPage);
-    if (_scrollController.hasClients) {
-      _scrollController.jumpTo(0);
-    }
-    _loadMedia();
-  }
-
-  Future<void> _showPageJumpDialog() async {
-    final ctrl = TextEditingController(text: '$_page');
-    final target = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.isZh ? '跳转到页码' : 'Jump to Page'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(context.l10n.t('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = int.tryParse(ctrl.text.trim());
-              Navigator.pop(ctx, parsed);
-            },
-            child: Text(context.l10n.t('common.confirm')),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (target != null) {
-      _changePage(target.clamp(1, _totalPages));
-    }
-  }
-
   Future<void> _showFiltersSheet() async {
     final appState = AppScope.read(context);
     String? draftSource = _source;
     String? draftMediaType = _mediaType;
     String? draftSyncStatus = _syncStatus;
     int? draftMinRating = _minRating;
-    int draftPageSize = _pageSize;
     String draftSortBy = appState.mediaSortBy;
     String draftSortOrder = appState.mediaSortOrder;
 
@@ -418,7 +474,6 @@ class _MediaGridPageState extends State<MediaGridPage> {
                             draftMediaType = null;
                             draftSyncStatus = null;
                             draftMinRating = null;
-                            draftPageSize = 20;
                             draftSortBy = 'create_time';
                             draftSortOrder = 'desc';
                           });
@@ -581,27 +636,13 @@ class _MediaGridPageState extends State<MediaGridPage> {
                             for (var r = 1; r <= 5; r++)
                               ChoiceChip(
                                 label: Text(
-                                  l10n.t('grid.rating_stars_plus', {'stars': r}),
+                                  l10n.t('grid.rating_stars_plus', {
+                                    'stars': r,
+                                  }),
                                 ),
                                 selected: draftMinRating == r,
                                 onSelected: (_) =>
                                     setModalState(() => draftMinRating = r),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _SectionLabel(l10n.t('grid.page_size')),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final sz in [20, 50, 100])
-                              ChoiceChip(
-                                label: Text('$sz'),
-                                selected: draftPageSize == sz,
-                                onSelected: (_) =>
-                                    setModalState(() => draftPageSize = sz),
                               ),
                           ],
                         ),
@@ -624,7 +665,6 @@ class _MediaGridPageState extends State<MediaGridPage> {
         _mediaType = draftMediaType;
         _syncStatus = draftSyncStatus;
         _minRating = draftMinRating;
-        _pageSize = draftPageSize;
         _page = 1;
         _lastSortBy = draftSortBy;
         _lastSortOrder = draftSortOrder;
@@ -663,6 +703,97 @@ class _MediaGridPageState extends State<MediaGridPage> {
         : l10n.t('grid.sort_create_desc');
   }
 
+  void _startSelecting() => setState(() => _selectionMode = true);
+
+  Future<void> _openUpload() async {
+    final appState = AppScope.read(context);
+    final lib = appState.activeLibrary;
+    if (lib == null) {
+      AppToast.warning(context, context.l10n.t('common.no_library'));
+      return;
+    }
+    await CreateMediaSheet.show(
+      context,
+      libraryId: lib.id,
+      onCreated: (_) => appState.notifyDataChanged(),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, AppState appState, bool isWide) {
+    final l10n = context.l10n;
+    if (!isWide && _selectionMode) {
+      return SelectionHeader(
+        count: _selectedIds.length,
+        onDone: () => setState(_exitSelection),
+      );
+    }
+    final modes = [
+      ('flat', l10n.t('grid.mode_flat')),
+      ('stacked', l10n.t('grid.mode_stacked')),
+    ];
+    return PageHeader(
+      title: l10n.t('common.media_assets'),
+      count: _total > 0 ? _total : null,
+      actions: isWide
+          ? [
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final (value, label) in modes)
+                    ButtonSegment<String>(value: value, label: Text(label)),
+                ],
+                selected: {appState.mediaDisplayMode},
+                onSelectionChanged: (selection) {
+                  if (selection.isNotEmpty) {
+                    appState.setMediaDisplayMode(selection.first);
+                  }
+                },
+              ),
+            ]
+          : [
+              IconButton(
+                tooltip: l10n.t('media.create_btn'),
+                onPressed: _openUpload,
+                icon: const Icon(LucideIcons.plus, size: 22),
+              ),
+              HeaderMenuButton(
+                tooltip: l10n.t('common.more'),
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(LucideIcons.circleCheck, size: 16),
+                    onPressed: _startSelecting,
+                    child: Text(l10n.t('common.select')),
+                  ),
+                  const Divider(height: 8),
+                  for (final (value, label) in modes)
+                    CheckedMenuItem(
+                      label: label,
+                      checked: appState.mediaDisplayMode == value,
+                      onPressed: () => appState.setMediaDisplayMode(value),
+                    ),
+                ],
+              ),
+            ],
+    );
+  }
+
+  void _toggleAiSearch() {
+    setState(() {
+      _useAiSearch = !_useAiSearch;
+      _page = 1;
+    });
+    if (_keyword.isNotEmpty) _loadMedia();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() {
+      _keyword = '';
+      _page = 1;
+    });
+    _loadMedia();
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = AppScope.of(context);
@@ -671,675 +802,409 @@ class _MediaGridPageState extends State<MediaGridPage> {
     final isWide = MediaQuery.sizeOf(context).width >= AppLayout.wideBreakpoint;
     final showBatchBar = _selectionMode || _selectedIds.isNotEmpty;
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              if (isWide) ...[
-                Container(
-                  height: AppLayout.topBarHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  color: colorScheme.surface,
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          l10n.t('common.media_assets'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      if (_total > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '$_total',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
-                      SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          textStyle: const TextStyle(fontSize: 12.5),
-                        ),
-                        segments: [
-                          ButtonSegment<String>(
-                            value: 'flat',
-                            label: Text(l10n.t('grid.mode_flat')),
-                          ),
-                          ButtonSegment<String>(
-                            value: 'stacked',
-                            label: Text(l10n.t('grid.mode_stacked')),
-                          ),
-                        ],
-                        selected: {appState.mediaDisplayMode},
-                        onSelectionChanged: (selection) {
-                          if (selection.isNotEmpty) {
-                            appState.setMediaDisplayMode(selection.first);
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: _showFiltersSheet,
-                        tooltip: l10n.t('grid.filters'),
-                        icon: Badge(
-                          isLabelVisible: _hasActiveFilters,
-                          smallSize: 7,
-                          child: const Icon(LucideIcons.filter, size: 17),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      FilterChip(
-                        avatar: const Icon(LucideIcons.squareCheck, size: 15),
-                        label: Text(
-                          _selectionMode
-                              ? l10n.t('common.done')
-                              : l10n.t('common.select'),
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        selected: _selectionMode,
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) {
-                          setState(() {
-                            if (_selectionMode) {
-                              _exitSelection();
-                            } else {
-                              _selectionMode = true;
-                            }
-                          });
-                        },
-                      ),
-                    ],
+    return SelectionShortcuts(
+      hasSelection: _selectedIds.isNotEmpty,
+      onSelectAll: _selectAllVisible,
+      onClear: () => setState(_exitSelection),
+      child: Scaffold(
+        backgroundColor: colorScheme.surface,
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                _buildHeader(context, appState, isWide),
+                PageToolbar(
+                  search: ToolbarSearchField(
+                    controller: _searchController,
+                    hintText: l10n.t('grid.search_media'),
+                    onClear: _clearSearch,
+                    trailing: SearchModeToggle(
+                      icon: LucideIcons.sparkles,
+                      label: 'AI',
+                      tooltip: _useAiSearch
+                          ? l10n.t('grid.ai_search_on')
+                          : l10n.t('grid.ai_search_off'),
+                      selected: _useAiSearch,
+                      onPressed: _toggleAiSearch,
+                    ),
                   ),
-                ),
-                const Divider(height: 1),
-                Container(
-                  height: AppLayout.subBarHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  color: colorScheme.surface,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            child: _MediaSearchField(
-                              controller: _searchController,
-                              placeholder: l10n.t('grid.search_media'),
-                              useAiSearch: _useAiSearch,
-                              onToggleAi: () {
-                                setState(() {
-                                  _useAiSearch = !_useAiSearch;
-                                  _page = 1;
-                                });
-                                if (_keyword.isNotEmpty) _loadMedia();
-                              },
-                              onClear: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _keyword = '';
-                                  _page = 1;
-                                });
-                                _loadMedia();
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
+                  trailing: [
+                    ToolbarIconButton(
+                      icon: LucideIcons.listFilter,
+                      tooltip: l10n.t('grid.filters'),
+                      showDot: _hasActiveFilters,
+                      selected: _hasActiveFilters,
+                      onPressed: _showFiltersSheet,
+                    ),
+                    // On a phone, sorting lives in the filters sheet.
+                    if (isWide)
                       MenuAnchor(
                         menuChildren: [
                           for (final opt in [
-                            ('create_time', 'desc', l10n.t('grid.sort_create_desc')),
-                            ('create_time', 'asc', l10n.t('grid.sort_create_asc')),
-                            ('published_time', 'desc', l10n.t('grid.sort_published_desc')),
-                            ('published_time', 'asc', l10n.t('grid.sort_published_asc')),
+                            (
+                              'create_time',
+                              'desc',
+                              l10n.t('grid.sort_create_desc'),
+                            ),
+                            (
+                              'create_time',
+                              'asc',
+                              l10n.t('grid.sort_create_asc'),
+                            ),
+                            (
+                              'published_time',
+                              'desc',
+                              l10n.t('grid.sort_published_desc'),
+                            ),
+                            (
+                              'published_time',
+                              'asc',
+                              l10n.t('grid.sort_published_asc'),
+                            ),
                             ('rating', 'desc', l10n.t('grid.sort_rating_desc')),
                           ])
-                            MenuItemButton(
-                              leadingIcon: Icon(
-                                (appState.mediaSortBy == opt.$1 &&
-                                        appState.mediaSortOrder == opt.$2)
-                                    ? LucideIcons.check
-                                    : LucideIcons.arrowUpDown,
-                                size: 15,
-                              ),
-                              onPressed: () {
-                                appState.setMediaSort(opt.$1, opt.$2);
-                              },
-                              child: Text(opt.$3),
+                            CheckedMenuItem(
+                              label: opt.$3,
+                              checked:
+                                  appState.mediaSortBy == opt.$1 &&
+                                  appState.mediaSortOrder == opt.$2,
+                              onPressed: () =>
+                                  appState.setMediaSort(opt.$1, opt.$2),
                             ),
                         ],
                         builder: (ctx, ctrl, child) => TextButton.icon(
                           onPressed: () =>
                               ctrl.isOpen ? ctrl.close() : ctrl.open(),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colorScheme.onSurfaceVariant,
+                          ),
                           icon: const Icon(LucideIcons.arrowUpDown, size: 14),
-                          label: Text(
-                            _sortLabel(
-                              l10n,
-                              appState.mediaSortBy,
-                              appState.mediaSortOrder,
+                          label: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: Text(
+                              _sortLabel(
+                                l10n,
+                                appState.mediaSortBy,
+                                appState.mediaSortOrder,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            style: const TextStyle(fontSize: 12.5),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-                const Divider(height: 1),
-              ] else ...[
-                Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  color: colorScheme.surface,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _MediaSearchField(
-                          controller: _searchController,
-                          placeholder: l10n.t('grid.search_media'),
-                          useAiSearch: _useAiSearch,
-                          onToggleAi: () {
-                            setState(() {
-                              _useAiSearch = !_useAiSearch;
-                              _page = 1;
-                            });
-                            if (_keyword.isNotEmpty) _loadMedia();
-                          },
-                          onClear: () {
-                            _searchController.clear();
-                            setState(() {
-                              _keyword = '';
-                              _page = 1;
-                            });
-                            _loadMedia();
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        onPressed: () {
-                          final next = appState.mediaDisplayMode == 'stacked'
-                              ? 'flat'
-                              : 'stacked';
-                          appState.setMediaDisplayMode(next);
-                        },
-                        tooltip: appState.mediaDisplayMode == 'stacked'
-                            ? l10n.t('grid.mode_stacked')
-                            : l10n.t('grid.mode_flat'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          appState.mediaDisplayMode == 'stacked'
-                              ? LucideIcons.layers
-                              : LucideIcons.layoutGrid,
-                          size: 18,
-                          color: appState.mediaDisplayMode == 'stacked'
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _showFiltersSheet,
-                        tooltip: l10n.t('grid.filters'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Badge(
-                          isLabelVisible: _hasActiveFilters,
-                          smallSize: 7,
-                          child: const Icon(LucideIcons.filter, size: 18),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            if (_selectionMode) {
-                              _exitSelection();
-                            } else {
-                              _selectionMode = true;
-                            }
-                          });
-                        },
-                        tooltip: l10n.t('common.select'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          LucideIcons.squareCheck,
-                          size: 18,
-                          color: _selectionMode
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-              ],
-              if (_isLoading && _media.isNotEmpty)
-                const LinearProgressIndicator(minHeight: 2),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final padding = isWide ? 20.0 : 12.0;
-                    final spacing = isWide ? 14.0 : 10.0;
-                    final usable = (width - padding * 2).clamp(160.0, 3000.0);
-                    final cols =
-                        ((usable + spacing) / (isWide ? 225.0 : 178.0))
-                            .floor()
-                            .clamp(2, 6);
-                    final tileWidth = (usable - (cols - 1) * spacing) / cols;
-                    final thumbWidth = (tileWidth - 12.0).clamp(60.0, 2000.0);
-                    final thumbHeight = thumbWidth * 0.75;
+                if (_isLoading && _media.isNotEmpty)
+                  const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth;
+                      final padding = isWide ? 20.0 : 12.0;
+                      final spacing = isWide ? 14.0 : 10.0;
+                      final usable = (width - padding * 2).clamp(160.0, 3000.0);
+                      final cols =
+                          ((usable + spacing) / (isWide ? 225.0 : 178.0))
+                              .floor()
+                              .clamp(2, 6);
+                      final tileWidth = (usable - (cols - 1) * spacing) / cols;
+                      final thumbWidth = (tileWidth - 12.0).clamp(60.0, 2000.0);
+                      final thumbHeight = thumbWidth * 0.75;
 
-                    final hasAnyStatus = _media.any(
-                      (m) =>
-                          m.errorKind != null ||
-                          (m.syncStatus != null &&
-                              m.syncStatus != 'COMPLETED') ||
-                          m.aiStatus != null,
-                    );
-                    final hasAnyMatch = _media.any(
-                      (m) =>
-                          m.matchedDetails != null &&
-                          (m.matchedDetails!.hasKeyword ||
-                              m.matchedDetails!.hasTextSemantic ||
-                              m.matchedDetails!.hasVisualSemantic),
-                    );
-                    final metaHeight =
-                        36.0 +
-                        18.0 +
-                        (hasAnyStatus ? 20.0 : 0.0) +
-                        (hasAnyMatch ? 24.0 : 0.0);
-                    final mainAxisExtent =
-                        12.0 + thumbHeight + 6.0 + metaHeight;
+                      final hasAnyStatus = _media.any(
+                        (m) =>
+                            m.errorKind != null ||
+                            (m.syncStatus != null &&
+                                m.syncStatus != 'COMPLETED') ||
+                            (m.aiStatus != null &&
+                                m.aiStatus!.toUpperCase() != 'COMPLETED'),
+                      );
+                      final hasAnyMatch = _media.any(
+                        (m) =>
+                            m.matchedDetails != null &&
+                            (m.matchedDetails!.hasKeyword ||
+                                m.matchedDetails!.hasTextSemantic ||
+                                m.matchedDetails!.hasVisualSemantic),
+                      );
+                      // One title line, one metadata line.
+                      final metaHeight =
+                          20.0 +
+                          18.0 +
+                          (hasAnyStatus ? 20.0 : 0.0) +
+                          (hasAnyMatch ? 24.0 : 0.0);
+                      final mainAxisExtent =
+                          12.0 + thumbHeight + 6.0 + metaHeight;
 
-                    return RefreshIndicator(
-                      onRefresh: _loadMedia,
-                      child: CustomScrollView(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          if (_degraded.isNotEmpty)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  padding,
-                                  padding,
-                                  padding,
-                                  0,
-                                ),
-                                child: Card.filled(
-                                  color: AppColors.warning(
-                                    context,
-                                  ).withValues(alpha: 0.12),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () => appState.openSettings(
-                                      SettingsSection.ai,
+                      return RefreshIndicator(
+                        onRefresh: _loadMedia,
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: (n) {
+                            if (isNearListEnd(n)) _loadMore();
+                            return false;
+                          },
+                          child: CustomScrollView(
+                            controller: _scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              if (_degraded.isNotEmpty)
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      padding,
+                                      padding,
+                                      padding,
+                                      0,
                                     ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 10,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            LucideIcons.triangleAlert,
-                                            size: 16,
-                                            color: AppColors.warning(context),
+                                    child: Card.filled(
+                                      color: AppColors.warning(
+                                        context,
+                                      ).withValues(alpha: 0.12),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: () => appState.openSettings(
+                                          SettingsSection.ai,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 10,
                                           ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              l10n.t('grid.ai_degraded', {
-                                                'channels':
-                                                    _degradedSummary(l10n),
-                                              }),
-                                              style: TextStyle(
-                                                fontSize: 12.5,
-                                                color: colorScheme.onSurface,
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                LucideIcons.triangleAlert,
+                                                size: 16,
+                                                color: AppColors.warning(
+                                                  context,
+                                                ),
                                               ),
-                                            ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  l10n.t('grid.ai_degraded', {
+                                                    'channels':
+                                                        _degradedSummary(l10n),
+                                                  }),
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    color:
+                                                        colorScheme.onSurface,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                l10n.t('settings.ai_services'),
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colorScheme.tertiary,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            l10n.t('settings.ai_services'),
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (_aiCoverage != null)
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      padding,
+                                      12,
+                                      padding,
+                                      0,
+                                    ),
+                                    child: Card.filled(
+                                      color: colorScheme.surfaceContainerLow,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              LucideIcons.sparkles,
+                                              size: 15,
                                               color: colorScheme.tertiary,
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (_aiCoverage != null)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  padding,
-                                  12,
-                                  padding,
-                                  0,
-                                ),
-                                child: Card.filled(
-                                  color: colorScheme.surfaceContainerLow,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          LucideIcons.sparkles,
-                                          size: 15,
-                                          color: colorScheme.tertiary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            l10n.t('grid.ai_coverage_filter', {
-                                              'mode': _aiCoverage!,
-                                            }),
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              color: colorScheme.onSurface,
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                l10n.t(
+                                                  'grid.ai_coverage_filter',
+                                                  {'mode': _aiCoverage!},
+                                                ),
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: colorScheme.onSurface,
+                                                ),
+                                              ),
                                             ),
-                                          ),
+                                            TextButton(
+                                              onPressed: () {
+                                                setState(() {
+                                                  _aiCoverage = null;
+                                                  _page = 1;
+                                                });
+                                                _loadMedia();
+                                              },
+                                              child: Text(
+                                                l10n.t('common.clear_all'),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        TextButton(
-                                          onPressed: () {
-                                            setState(() {
-                                              _aiCoverage = null;
-                                              _page = 1;
-                                            });
-                                            _loadMedia();
-                                          },
-                                          child: Text(
-                                            l10n.t('common.clear_all'),
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          if (_isLoading && _media.isEmpty)
-                            const SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Center(
-                                child: CircularProgressIndicator.adaptive(),
-                              ),
-                            )
-                          else if (_error != null && _media.isEmpty)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: _ErrorEmptyState(
-                                icon: LucideIcons.circleAlert,
-                                message: _error!,
-                                actionLabel: l10n.t('common.retry'),
-                                onAction: _loadMedia,
-                              ),
-                            )
-                          else if (_media.isEmpty)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: _ErrorEmptyState(
-                                icon: LucideIcons.images,
-                                message: l10n.t('grid.empty_media'),
-                                actionLabel:
-                                    (_keyword.isNotEmpty ||
-                                        _hasActiveFilters ||
-                                        _aiCoverage != null)
-                                    ? l10n.t('common.clear_all')
-                                    : null,
-                                onAction: () {
-                                  _searchController.clear();
-                                  setState(() {
-                                    _keyword = '';
-                                    _source = null;
-                                    _mediaType = null;
-                                    _syncStatus = null;
-                                    _minRating = null;
-                                    _aiCoverage = null;
-                                    _page = 1;
-                                  });
-                                  _loadMedia();
-                                },
-                              ),
-                            )
-                          else ...[
-                            SliverPadding(
-                              padding: EdgeInsets.fromLTRB(
-                                padding,
-                                padding,
-                                padding,
-                                12,
-                              ),
-                              sliver: SliverGrid(
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: cols,
-                                      crossAxisSpacing: spacing,
-                                      mainAxisSpacing: spacing,
-                                      mainAxisExtent: mainAxisExtent,
+                              if (_isLoading && _media.isEmpty)
+                                const SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Center(
+                                    child: CircularProgressIndicator.adaptive(),
+                                  ),
+                                )
+                              else if (_error != null && _media.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: _ErrorEmptyState(
+                                    icon: LucideIcons.circleAlert,
+                                    message: _error!,
+                                    actionLabel: l10n.t('common.retry'),
+                                    onAction: _loadMedia,
+                                  ),
+                                )
+                              else if (_media.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: _ErrorEmptyState(
+                                    icon: LucideIcons.images,
+                                    message: l10n.t('grid.empty_media'),
+                                    actionLabel:
+                                        (_keyword.isNotEmpty ||
+                                            _hasActiveFilters ||
+                                            _aiCoverage != null)
+                                        ? l10n.t('common.clear_all')
+                                        : null,
+                                    onAction: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _keyword = '';
+                                        _source = null;
+                                        _mediaType = null;
+                                        _syncStatus = null;
+                                        _minRating = null;
+                                        _aiCoverage = null;
+                                        _page = 1;
+                                      });
+                                      _loadMedia();
+                                    },
+                                  ),
+                                )
+                              else ...[
+                                SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    padding,
+                                    padding,
+                                    padding,
+                                    12,
+                                  ),
+                                  sliver: SliverGrid(
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: cols,
+                                          crossAxisSpacing: spacing,
+                                          mainAxisSpacing: spacing,
+                                          mainAxisExtent: mainAxisExtent,
+                                        ),
+                                    delegate: SliverChildBuilderDelegate((
+                                      ctx,
+                                      index,
+                                    ) {
+                                      final item = _media[index];
+                                      return MediaCard(
+                                        media: item,
+                                        isChecked: _selectedIds.contains(
+                                          item.id,
+                                        ),
+                                        canMove: item.postId == null,
+                                        showCheckbox:
+                                            _selectionMode ||
+                                            _selectedIds.isNotEmpty,
+                                        onToggleChecked: (val) =>
+                                            _toggleItemChecked(item, val),
+                                        onTap: () => _openLightbox(index),
+                                        onLongPress:
+                                            SelectionGestures.longPressSelects
+                                            ? () =>
+                                                  _toggleItemChecked(item, true)
+                                            : null,
+                                        onEdit: () => MediaEditorSheet.show(
+                                          context,
+                                          mediaId: item.id,
+                                          onChanged: _loadMedia,
+                                        ),
+                                        onMutated: _loadMedia,
+                                      );
+                                    }, childCount: _media.length),
+                                  ),
+                                ),
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: showBatchBar ? 132 : 16,
                                     ),
-                                delegate: SliverChildBuilderDelegate(
-                                  (ctx, index) {
-                                    final item = _media[index];
-                                    return MediaCard(
-                                      media: item,
-                                      isChecked: _selectedIds.contains(item.id),
-                                      canMove: item.postId == null,
-                                      showCheckbox: _selectionMode,
-                                      onToggleChecked: (val) =>
-                                          _toggleItemChecked(item, val),
-                                      onTap: () => _openLightbox(index),
-                                      onEdit: () => MediaEditorSheet.show(
-                                        context,
-                                        mediaId: item.id,
-                                        onChanged: _loadMedia,
-                                      ),
-                                      onMutated: _loadMedia,
-                                    );
-                                  },
-                                  childCount: _media.length,
+                                    child: _paged
+                                        ? ListPager(
+                                            page: _page,
+                                            pageCount: (_total / _pageSize)
+                                                .ceil(),
+                                            total: _total,
+                                            onPageChanged: _goToPage,
+                                          )
+                                        : ListEndFooter(
+                                            loadingMore: _loadingMore,
+                                            reachedEnd: _reachedEnd,
+                                            total: _total,
+                                          ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: showBatchBar ? 132 : 16,
-                                ),
-                                child: _PaginationFooter(
-                                  page: _page,
-                                  totalPages: _totalPages,
-                                  total: _total,
-                                  isLoading: _isLoading,
-                                  onPrev: () => _changePage(_page - 1),
-                                  onNext: () => _changePage(_page + 1),
-                                  onJumpTap: _showPageJumpDialog,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-          if (showBatchBar)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: BatchActionsBar(
-                mediaIds: _selectedIds.toList(),
-                media: _media
-                    .where((m) => _selectedIds.contains(m.id))
-                    .toList(),
-                allVisibleSelected: _allMovableVisibleSelected,
-                canSelectVisible: _movableVisibleIds.isNotEmpty,
-                onToggleVisible: _toggleVisibleSelected,
-                onMoved: () {
-                  setState(_exitSelection);
-                  _loadMedia();
-                },
-                onCancel: () => setState(_exitSelection),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MediaSearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final String placeholder;
-  final bool useAiSearch;
-  final VoidCallback onToggleAi;
-  final VoidCallback onClear;
-
-  const _MediaSearchField({
-    required this.controller,
-    required this.placeholder,
-    required this.useAiSearch,
-    required this.onToggleAi,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 36,
-      child: TextField(
-        controller: controller,
-        style: TextStyle(fontSize: 13.5, color: colorScheme.onSurface),
-        decoration: InputDecoration(
-          hintText: placeholder,
-          hintStyle: TextStyle(
-            fontSize: 13,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          filled: true,
-          fillColor: colorScheme.surfaceContainerLow,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
-          ),
-          prefixIcon: Icon(
-            LucideIcons.search,
-            size: 15,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 34,
-            minHeight: 34,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colorScheme.outlineVariant, width: 0.7),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colorScheme.outlineVariant, width: 0.7),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colorScheme.primary, width: 1.2),
-          ),
-          suffixIconConstraints: const BoxConstraints(minHeight: 32),
-          suffixIcon: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller,
-                  builder: (ctx, val, _) {
-                    if (val.text.isEmpty) return const SizedBox.shrink();
-                    return IconButton(
-                      onPressed: onClear,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 26,
-                        minHeight: 26,
-                      ),
-                      icon: Icon(
-                        LucideIcons.x,
-                        size: 14,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    );
-                  },
-                ),
-                FilterChip(
-                  avatar: Icon(
-                    LucideIcons.sparkles,
-                    size: 13,
-                    color: useAiSearch
-                        ? colorScheme.onSecondaryContainer
-                        : colorScheme.onSurfaceVariant,
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  label: const Text(
-                    'AI',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
-                  selected: useAiSearch,
-                  showCheckmark: false,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  side: BorderSide.none,
-                  onSelected: (_) => onToggleAi(),
                 ),
               ],
             ),
-          ),
+            if (showBatchBar)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: BatchActionsBar(
+                  mediaIds: _selectedIds.toList(),
+                  media: _media
+                      .where((m) => _selectedIds.contains(m.id))
+                      .toList(),
+                  allVisibleSelected: _allMovableVisibleSelected,
+                  canSelectVisible: _movableVisibleIds.isNotEmpty,
+                  onToggleVisible: _toggleVisibleSelected,
+                  onMoved: () {
+                    setState(_exitSelection);
+                    _loadMedia();
+                  },
+                  onCancel: () => setState(_exitSelection),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -1358,76 +1223,6 @@ class _SectionLabel extends StatelessWidget {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _PaginationFooter extends StatelessWidget {
-  final int page;
-  final int totalPages;
-  final int total;
-  final bool isLoading;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-  final VoidCallback onJumpTap;
-
-  const _PaginationFooter({
-    required this.page,
-    required this.totalPages,
-    required this.total,
-    required this.isLoading,
-    required this.onPrev,
-    required this.onNext,
-    required this.onJumpTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            l10n.t('common.total_items', {'count': total}),
-            style: TextStyle(
-              fontSize: 12,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: 12),
-          IconButton.outlined(
-            onPressed: (page > 1 && !isLoading) ? onPrev : null,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(LucideIcons.chevronLeft, size: 15),
-          ),
-          const SizedBox(width: 6),
-          OutlinedButton(
-            onPressed: onJumpTap,
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            ),
-            child: Text(
-              l10n.t('common.page_of', {'page': page, 'total': totalPages}),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          IconButton.outlined(
-            onPressed: (page < totalPages && !isLoading) ? onNext : null,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(LucideIcons.chevronRight, size: 15),
-          ),
-        ],
       ),
     );
   }

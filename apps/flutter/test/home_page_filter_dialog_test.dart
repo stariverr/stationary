@@ -97,7 +97,7 @@ void main() {
       await tester.tap(find.byIcon(LucideIcons.panelLeftClose));
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.panelLeftOpen), findsOneWidget);
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.text('Post Collections'), findsNothing);
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.keyB);
@@ -126,8 +126,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
 
-      // Open More sheet on mobile
-      await tester.tap(find.byIcon(LucideIcons.ellipsis));
+      // Trash and jobs sit in the account menu behind the avatar.
+      expect(find.text('更多'), findsNothing);
+      await tester.tap(find.byTooltip('账号信息'));
       await tester.pumpAndSettle();
       expect(find.text('回收站'), findsOneWidget);
       expect(find.text('后台任务'), findsOneWidget);
@@ -165,11 +166,11 @@ void main() {
       expect(appState.mediaDisplayMode, 'flat');
 
       // Toggle AI button
-      await tester.tap(find.byType(FilterChip).first);
+      await tester.tap(find.text('AI'));
       await tester.pumpAndSettle();
 
       // Open Filters & Sort sheet
-      await tester.tap(find.byIcon(LucideIcons.filter));
+      await tester.tap(find.byIcon(LucideIcons.listFilter));
       await tester.pumpAndSettle();
       expect(find.text('Filters & Sort'), findsOneWidget);
       expect(find.text('Platform'), findsOneWidget);
@@ -220,7 +221,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Filters & Sort sheet
-      await tester.tap(find.byIcon(LucideIcons.filter));
+      await tester.tap(find.byIcon(LucideIcons.listFilter));
       await tester.pumpAndSettle();
       expect(find.text('Filters & Sort'), findsOneWidget);
 
@@ -318,7 +319,7 @@ void main() {
 
       appState.setActiveTab(WorkspaceTab.jobs);
       await tester.pumpAndSettle();
-      expect(find.text('Jobs'), findsOneWidget);
+      expect(find.text('Jobs & Pipelines'), findsOneWidget);
 
       appState.setActiveTab(WorkspaceTab.media);
       await tester.pumpAndSettle();

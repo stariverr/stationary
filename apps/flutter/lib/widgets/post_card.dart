@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import 'app_toast.dart';
 import 'media_card.dart';
 import 'premium_image.dart';
+import 'selection.dart';
 import 'shared_components.dart';
 
 class PostCard extends StatefulWidget {
@@ -21,6 +22,9 @@ class PostCard extends StatefulWidget {
   final bool showCheckbox;
   final ValueChanged<bool> onToggleChecked;
   final VoidCallback onTap;
+
+  /// Replaces the long-press actions sheet, where long-press selects.
+  final VoidCallback? onLongPress;
   final VoidCallback? onMutated;
 
   const PostCard({
@@ -33,6 +37,7 @@ class PostCard extends StatefulWidget {
     this.showCheckbox = false,
     required this.onToggleChecked,
     required this.onTap,
+    this.onLongPress,
     this.onMutated,
   });
 
@@ -193,14 +198,16 @@ class _PostCardState extends State<PostCard> {
     final isLivePhoto = upperType == 'LIVE_PHOTO';
     final isText = post.type == 'TEXT';
     final isList = widget.layoutMode == 'list';
+    final showCheck = widget.showCheckbox || widget.isChecked || _hovered;
     final durationText = isVideo ? _formatDuration(first?.duration) : '';
 
     final Widget content;
     if (isText) {
-      final quoteBody = (post.description?.isNotEmpty == true
-              ? post.description!
-              : post.title)
-          .trim();
+      final quoteBody =
+          (post.description?.isNotEmpty == true
+                  ? post.description!
+                  : post.title)
+              .trim();
       content = Container(
         color: colorScheme.surfaceContainerLow,
         padding: EdgeInsets.all(isList ? 8 : 14),
@@ -298,30 +305,17 @@ class _PostCardState extends State<PostCard> {
                   ),
                 ),
               ),
-            if (widget.showCheckbox || widget.isChecked || _hovered)
+            if (showCheck)
               Positioned(
-                top: 6,
-                left: 6,
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Checkbox(
-                      value: widget.isChecked,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                      side: const BorderSide(color: Colors.white, width: 1.5),
-                      onChanged: (val) =>
-                          widget.onToggleChecked(val ?? false),
-                    ),
-                  ),
+                top: 2,
+                left: 2,
+                child: SelectionCheck(
+                  checked: widget.isChecked,
+                  size: isList ? 20 : 22,
+                  onTap: () => widget.onToggleChecked(!widget.isChecked),
                 ),
               ),
-            if (!isText &&
-                isLivePhoto &&
-                !(widget.showCheckbox || widget.isChecked || _hovered))
+            if (!isText && isLivePhoto && !showCheck)
               const Positioned(
                 top: 6,
                 left: 6,
@@ -370,10 +364,12 @@ class _PostCardState extends State<PostCard> {
     final colorScheme = Theme.of(context).colorScheme;
     final post = widget.post;
     final first = _firstMedia;
-    final author = (post.authorName != null && post.authorName!.isNotEmpty)
-        ? post.authorName!
-        : l10n.t('common.unknown');
-    final platform = post.source;
+    // Unknown author or platform says nothing on a card, so it is left out.
+    final author = post.authorName?.trim() ?? '';
+    final source = post.source?.trim().toUpperCase();
+    final platform = (source == null || source.isEmpty || source == 'UNKNOWN')
+        ? null
+        : post.source;
     final pColor = AppColors.platformColor(platform, context);
     final dims =
         (post.type != 'TEXT' && first?.width != null && first?.height != null)
@@ -402,11 +398,13 @@ class _PostCardState extends State<PostCard> {
         const SizedBox(height: 4),
         Row(
           children: [
-            _AuthorAvatar(url: post.authorAvatarUrl, name: author),
-            const SizedBox(width: 5),
+            if (author.isNotEmpty) ...[
+              _AuthorAvatar(url: post.authorAvatarUrl, name: author),
+              const SizedBox(width: 5),
+            ],
             Expanded(
               child: Text(
-                dims.isNotEmpty ? '$author · $dims' : author,
+                [author, dims].where((s) => s.isNotEmpty).join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -416,7 +414,7 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
             ),
-            if (platform != null && platform.isNotEmpty) ...[
+            if (platform != null) ...[
               const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -456,9 +454,7 @@ class _PostCardState extends State<PostCard> {
               for (final tag in post.tags.take(isList ? 4 : 2))
                 _SoftTagChip(label: tag),
               if (post.tags.length > (isList ? 4 : 2))
-                _SoftTagChip(
-                  label: '+${post.tags.length - (isList ? 4 : 2)}',
-                ),
+                _SoftTagChip(label: '+${post.tags.length - (isList ? 4 : 2)}'),
             ],
           ),
         ],
@@ -478,7 +474,7 @@ class _PostCardState extends State<PostCard> {
 
     final Color bgColor;
     if (isHighlighted) {
-      bgColor = colorScheme.primary.withValues(alpha: 0.07);
+      bgColor = colorScheme.tertiary.withValues(alpha: 0.08);
     } else if (isList) {
       bgColor = colorScheme.surfaceContainerLowest;
     } else {
@@ -499,7 +495,7 @@ class _PostCardState extends State<PostCard> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: isHighlighted
-                  ? BorderSide(color: colorScheme.primary, width: 1.5)
+                  ? BorderSide(color: colorScheme.tertiary, width: 2)
                   : (isList
                         ? BorderSide(
                             color: colorScheme.outlineVariant,
@@ -512,11 +508,13 @@ class _PostCardState extends State<PostCard> {
               borderRadius: BorderRadius.circular(12),
               hoverColor: colorScheme.surfaceContainerLow,
               onTap: widget.onTap,
-              onLongPress: () => showCardActionsSheet(
-                context: context,
-                actions: actions,
-                title: titleText,
-              ),
+              onLongPress:
+                  widget.onLongPress ??
+                  () => showCardActionsSheet(
+                    context: context,
+                    actions: actions,
+                    title: titleText,
+                  ),
               child: Padding(
                 padding: EdgeInsets.all(isList ? 10 : 6),
                 child: isList
@@ -541,8 +539,9 @@ class _PostCardState extends State<PostCard> {
                           );
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize:
-                                bounded ? MainAxisSize.max : MainAxisSize.min,
+                            mainAxisSize: bounded
+                                ? MainAxisSize.max
+                                : MainAxisSize.min,
                             children: [
                               if (bounded)
                                 Expanded(child: preview)

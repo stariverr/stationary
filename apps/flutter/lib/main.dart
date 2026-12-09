@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
 import 'pages/home_shell.dart';
 import 'pages/login_page.dart';
+import 'platform/window_chrome.dart';
 import 'services/api_service.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
@@ -14,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final appState = AppState();
-  await appState.init();
+  await Future.wait([appState.init(), WindowChrome.instance.init()]);
 
   runApp(MainApp(appState: appState));
 }
@@ -86,8 +88,10 @@ class _MainAppState extends State<MainApp> {
             debugShowCheckedModeBanner: false,
             title: 'Stationary',
             theme: buildMaterialTheme(AppThemeMode.light, platformBrightness),
-            darkTheme:
-                buildMaterialTheme(AppThemeMode.dark, platformBrightness),
+            darkTheme: buildMaterialTheme(
+              AppThemeMode.dark,
+              platformBrightness,
+            ),
             themeMode: themeMode,
             locale: widget.appState.resolvedLocale,
             localizationsDelegates: const [
@@ -95,13 +99,21 @@ class _MainAppState extends State<MainApp> {
               AppLocalizations.delegate,
             ],
             supportedLocales: const [Locale('en'), Locale('zh')],
+            // Status bar icons follow the theme; full-screen media sets its
+            // own over this.
+            builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: Theme.of(context).brightness == Brightness.dark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              child: WindowChromeScope(child: child ?? const SizedBox.shrink()),
+            ),
             home: widget.appState.isInitializing
                 ? const Scaffold(
                     body: Center(child: CircularProgressIndicator()),
                   )
                 : widget.appState.isAuthenticated
-                    ? const HomeShell()
-                    : const LoginPage(),
+                ? const HomeShell()
+                : const LoginPage(),
           );
         },
       ),

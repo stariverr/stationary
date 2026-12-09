@@ -221,10 +221,7 @@ class _BatchActionsBarState extends State<BatchActionsBar> {
               color: colorScheme.surfaceContainerHigh,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
-                side: BorderSide(
-                  color: colorScheme.outlineVariant,
-                  width: 0.8,
-                ),
+                side: BorderSide(color: colorScheme.outlineVariant, width: 0.8),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -344,7 +341,8 @@ class _BatchActionsBarState extends State<BatchActionsBar> {
                           ],
                           builder: (ctx, ctrl, child) => _PillActionButton(
                             icon: LucideIcons.folderInput,
-                            label: resolvedTarget?.name ??
+                            label:
+                                resolvedTarget?.name ??
                                 l10n.t('common.no_target_library'),
                             trailingIcon: targets.isNotEmpty
                                 ? LucideIcons.chevronDown
@@ -523,12 +521,12 @@ class _PostPickerSheetState extends State<_PostPickerSheet> {
     final filtered = query.isEmpty
         ? _posts
         : _posts
-            .where(
-              (p) =>
-                  p.title.toLowerCase().contains(query) ||
-                  (p.authorName ?? '').toLowerCase().contains(query),
-            )
-            .toList();
+              .where(
+                (p) =>
+                    p.title.toLowerCase().contains(query) ||
+                    (p.authorName ?? '').toLowerCase().contains(query),
+              )
+              .toList();
     final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
 
     return SizedBox(

@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'media_inspector.dart';
 import 'premium_image.dart';
+import 'selection.dart';
 import 'shared_components.dart';
 
 class CardMenuAction {
@@ -114,6 +115,9 @@ class MediaCard extends StatefulWidget {
   final bool showCheckbox;
   final ValueChanged<bool> onToggleChecked;
   final VoidCallback onTap;
+
+  /// Replaces the long-press actions sheet, where long-press selects.
+  final VoidCallback? onLongPress;
   final VoidCallback? onEdit;
   final VoidCallback? onMutated;
 
@@ -126,6 +130,7 @@ class MediaCard extends StatefulWidget {
     this.showCheckbox = false,
     required this.onToggleChecked,
     required this.onTap,
+    this.onLongPress,
     this.onEdit,
     this.onMutated,
   });
@@ -260,11 +265,18 @@ class _MediaCardState extends State<MediaCard> {
     ];
   }
 
+  /// Only states that need attention get a row; a finished sync or AI
+  /// analysis is the normal state and stays quiet.
+  bool get _showsAiStatus {
+    final status = widget.media.aiStatus?.toUpperCase();
+    return status != null && status != 'COMPLETED';
+  }
+
   bool get _hasStatusRow =>
       widget.media.errorKind != null ||
       (widget.media.syncStatus != null &&
           widget.media.syncStatus != 'COMPLETED') ||
-      widget.media.aiStatus != null;
+      _showsAiStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -286,6 +298,8 @@ class _MediaCardState extends State<MediaCard> {
         ? media.title!
         : l10n.t('media.untitled');
     final isHighlighted = widget.isSelected || widget.isChecked;
+    final showCheck =
+        widget.canMove && (widget.showCheckbox || widget.isChecked || _hovered);
     final actions = _buildActions(context);
 
     return MenuAnchor(
@@ -299,12 +313,12 @@ class _MediaCardState extends State<MediaCard> {
               _menuController.open(position: details.localPosition),
           child: Material(
             color: isHighlighted
-                ? colorScheme.primary.withValues(alpha: 0.07)
+                ? colorScheme.tertiary.withValues(alpha: 0.08)
                 : Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: isHighlighted
-                  ? BorderSide(color: colorScheme.primary, width: 1.5)
+                  ? BorderSide(color: colorScheme.tertiary, width: 2)
                   : BorderSide.none,
             ),
             clipBehavior: Clip.antiAlias,
@@ -312,11 +326,13 @@ class _MediaCardState extends State<MediaCard> {
               borderRadius: BorderRadius.circular(12),
               hoverColor: colorScheme.surfaceContainerLow,
               onTap: widget.onTap,
-              onLongPress: () => showCardActionsSheet(
-                context: context,
-                actions: actions,
-                title: titleText,
-              ),
+              onLongPress:
+                  widget.onLongPress ??
+                  () => showCardActionsSheet(
+                    context: context,
+                    actions: actions,
+                    title: titleText,
+                  ),
               child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: LayoutBuilder(
@@ -371,39 +387,17 @@ class _MediaCardState extends State<MediaCard> {
                                   ),
                                 ),
                               ),
-                            if (widget.canMove &&
-                                (widget.showCheckbox ||
-                                    widget.isChecked ||
-                                    _hovered))
+                            if (showCheck)
                               Positioned(
-                                top: 6,
-                                left: 6,
-                                child: Material(
-                                  color: Colors.black.withValues(alpha: 0.35),
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: Checkbox(
-                                      value: widget.isChecked,
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      visualDensity: VisualDensity.compact,
-                                      side: const BorderSide(
-                                        color: Colors.white,
-                                        width: 1.5,
-                                      ),
-                                      onChanged: (val) => widget
-                                          .onToggleChecked(val ?? false),
-                                    ),
-                                  ),
+                                top: 2,
+                                left: 2,
+                                child: SelectionCheck(
+                                  checked: widget.isChecked,
+                                  onTap: () =>
+                                      widget.onToggleChecked(!widget.isChecked),
                                 ),
                               ),
-                            if (isLivePhoto &&
-                                !(widget.canMove &&
-                                    (widget.showCheckbox ||
-                                        widget.isChecked ||
-                                        _hovered)))
+                            if (isLivePhoto && !showCheck)
                               const Positioned(
                                 top: 6,
                                 left: 6,
@@ -443,7 +437,7 @@ class _MediaCardState extends State<MediaCard> {
                         children: [
                           Text(
                             titleText,
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13.5,
@@ -482,7 +476,7 @@ class _MediaCardState extends State<MediaCard> {
                                       ? _openEditor
                                       : null,
                                 ),
-                                if (media.aiStatus != null)
+                                if (_showsAiStatus)
                                   _AiStatusLabel(status: media.aiStatus!),
                               ],
                             ),
@@ -520,8 +514,9 @@ class _MediaCardState extends State<MediaCard> {
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize:
-                          bounded ? MainAxisSize.max : MainAxisSize.min,
+                      mainAxisSize: bounded
+                          ? MainAxisSize.max
+                          : MainAxisSize.min,
                       children: [
                         if (bounded)
                           Expanded(child: SizedBox.expand(child: previewClip))
@@ -616,26 +611,6 @@ class _AiStatusLabel extends StatelessWidget {
     final isZh = context.l10n.isZh;
     final colorScheme = Theme.of(context).colorScheme;
     switch (status.toUpperCase()) {
-      case 'COMPLETED':
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              LucideIcons.sparkles,
-              size: 11,
-              color: colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 3),
-            Text(
-              isZh ? 'AI 就绪' : 'AI Ready',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        );
       case 'PENDING':
         return Row(
           mainAxisSize: MainAxisSize.min,

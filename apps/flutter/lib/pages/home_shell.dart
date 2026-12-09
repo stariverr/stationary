@@ -1,13 +1,17 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models.dart';
+import '../platform/window_chrome.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/create_sheets.dart';
+import '../widgets/page_header.dart';
 import 'drafts_page.dart';
 import 'jobs_page.dart';
 import 'media_grid_page.dart';
@@ -96,8 +100,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
               actions: [
                 TextButton(
-                  onPressed:
-                      submitting ? null : () => Navigator.pop(dialogCtx),
+                  onPressed: submitting ? null : () => Navigator.pop(dialogCtx),
                   child: Text(l10n.t('common.cancel')),
                 ),
                 FilledButton(
@@ -223,9 +226,7 @@ class _HomeShellState extends State<HomeShell> {
                         ),
                       ),
                       if (appState.libraries.isEmpty)
-                        ListTile(
-                          title: Text(l10n.t('common.no_library')),
-                        )
+                        ListTile(title: Text(l10n.t('common.no_library')))
                       else
                         for (final lib in appState.libraries)
                           ListTile(
@@ -275,6 +276,49 @@ class _HomeShellState extends State<HomeShell> {
                         },
                       ),
                       const Divider(height: 1),
+                      // On a phone the bottom bar holds only the four main
+                      // tabs; the rest of the workspace is reached from here.
+                      if (AppLayout.isCompact(context)) ...[
+                        ListTile(
+                          leading: Icon(
+                            LucideIcons.trash2,
+                            size: 18,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          title: Text(l10n.t('common.trash')),
+                          trailing: Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            appState.setActiveTab(WorkspaceTab.trash);
+                          },
+                        ),
+                        ListTile(
+                          leading: Badge(
+                            isLabelVisible: appState.isPipelineBlocked,
+                            smallSize: 7,
+                            backgroundColor: AppColors.warning(sheetCtx),
+                            child: Icon(
+                              LucideIcons.activity,
+                              size: 18,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          title: Text(l10n.t('common.jobs')),
+                          trailing: Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            appState.setActiveTab(WorkspaceTab.jobs);
+                          },
+                        ),
+                      ],
                       ListTile(
                         leading: Icon(
                           LucideIcons.settings,
@@ -321,89 +365,6 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _showMobileMoreSheet(
-    BuildContext context,
-    AppState appState,
-  ) async {
-    final l10n = context.l10n;
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(LucideIcons.plus, size: 18),
-              title: Text(l10n.t('post.create_btn')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openCreatePost(context, appState);
-              },
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.upload, size: 18),
-              title: Text(l10n.t('media.create_btn')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openCreateMedia(context, appState);
-              },
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(LucideIcons.trash2, size: 18),
-              title: Text(l10n.t('common.trash')),
-              onTap: () {
-                Navigator.pop(ctx);
-                appState.setActiveTab(WorkspaceTab.trash);
-              },
-            ),
-            ListTile(
-              leading: Badge(
-                isLabelVisible: appState.isPipelineBlocked,
-                backgroundColor: AppColors.warning(ctx),
-                child: const Icon(LucideIcons.activity, size: 18),
-              ),
-              title: Text(l10n.t('common.jobs')),
-              onTap: () {
-                Navigator.pop(ctx);
-                appState.setActiveTab(WorkspaceTab.jobs);
-              },
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.settings, size: 18),
-              title: Text(l10n.t('common.settings')),
-              onTap: () {
-                Navigator.pop(ctx);
-                appState.openSettings();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _tabTitle(AppLocalizations l10n, WorkspaceTab tab) {
-    switch (tab) {
-      case WorkspaceTab.media:
-        return l10n.t('common.media_assets');
-      case WorkspaceTab.posts:
-        return l10n.t('common.post_collections');
-      case WorkspaceTab.drafts:
-        return l10n.t('common.drafts');
-      case WorkspaceTab.tags:
-        return l10n.t('common.tags');
-      case WorkspaceTab.trash:
-        return l10n.t('common.trash');
-      case WorkspaceTab.jobs:
-        return l10n.t('common.jobs');
-      case WorkspaceTab.settings:
-        return l10n.t('common.settings');
-    }
-  }
-
   Widget _buildActivePage(WorkspaceTab tab) {
     switch (tab) {
       case WorkspaceTab.media:
@@ -446,63 +407,69 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildWideLayout(BuildContext context, AppState appState) {
-    final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
+    final chrome = WindowChrome.instance;
+    // On macOS the collapsed rail also holds the traffic lights.
+    final railWidth = chrome.leadingInset > AppLayout.collapsedSidebarWidth
+        ? chrome.leadingInset
+        : AppLayout.collapsedSidebarWidth;
     final sidebarWidth = _isSidebarCollapsed
-        ? AppLayout.collapsedSidebarWidth
+        ? railWidth
         : AppLayout.sidebarWidth;
+    final showBlockedBanner =
+        appState.isPipelineBlocked &&
+        !appState.blockedBannerDismissed &&
+        appState.activeTab != WorkspaceTab.jobs;
 
     return Scaffold(
       backgroundColor: cs.surface,
       body: Row(
         children: [
           AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
             width: sidebarWidth,
-            color: cs.surfaceContainerLow,
-            child: SafeArea(
-              right: false,
-              child: ClipRect(
-                child: LayoutBuilder(
-                  builder: (ctx, constraints) {
-                    if (constraints.maxWidth < 180) {
-                      return _buildCollapsedRail(ctx, appState, l10n);
-                    }
-                    return OverflowBox(
-                      minWidth: AppLayout.sidebarWidth,
-                      maxWidth: AppLayout.sidebarWidth,
-                      minHeight: 0,
-                      maxHeight: constraints.maxHeight,
-                      alignment: Alignment.topLeft,
-                      child: _buildExpandedSidebar(ctx, appState, l10n),
-                    );
-                  },
-                ),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              border: Border(right: BorderSide(color: cs.outlineVariant)),
+            ),
+            child: ClipRect(
+              child: LayoutBuilder(
+                builder: (ctx, constraints) {
+                  if (constraints.maxWidth < AppLayout.sidebarWidth - 40) {
+                    return _buildCollapsedRail(ctx, appState);
+                  }
+                  return OverflowBox(
+                    minWidth: AppLayout.sidebarWidth - 1,
+                    maxWidth: AppLayout.sidebarWidth - 1,
+                    alignment: Alignment.topLeft,
+                    child: _buildExpandedSidebar(ctx, appState),
+                  );
+                },
               ),
             ),
           ),
-          const VerticalDivider(width: 1),
           Expanded(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    if (appState.isPipelineBlocked &&
-                        !appState.blockedBannerDismissed &&
-                        appState.activeTab != WorkspaceTab.jobs)
-                      _BlockedProviderBanner(appState: appState),
-                    Expanded(child: _buildActivePage(appState.activeTab)),
-                  ],
-                ),
-                if (appState.uploadQueue.isNotEmpty &&
-                    appState.isUploadTrayOpen)
-                  Positioned(
-                    right: 18,
-                    bottom: 18,
-                    child: _UploadProgressTracker(appState: appState),
+            child: WindowEdge(
+              touchesLeadingEdge: false,
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      Expanded(child: _buildActivePage(appState.activeTab)),
+                      if (showBlockedBanner)
+                        _BlockedProviderBanner(appState: appState),
+                    ],
                   ),
-              ],
+                  if (appState.uploadQueue.isNotEmpty &&
+                      appState.isUploadTrayOpen)
+                    Positioned(
+                      right: 16,
+                      bottom: showBlockedBanner ? 56 : 16,
+                      child: _UploadProgressTracker(appState: appState),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
@@ -510,499 +477,549 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _buildExpandedSidebar(
-    BuildContext context,
-    AppState appState,
-    AppLocalizations l10n,
-  ) {
-    final cs = Theme.of(context).colorScheme;
-    final user = appState.currentUser;
-    final activeLib = appState.activeLibrary;
+  /// The sidebar's top band, level with the page headers. On macOS it holds
+  /// the traffic lights and drags the window.
+  Widget _buildSidebarBand(BuildContext context, {required Widget child}) {
+    return SizedBox(
+      height: AppLayout.topBarHeight,
+      child: WindowDragArea(child: child),
+    );
+  }
+
+  Widget _buildExpandedSidebar(BuildContext context, AppState appState) {
+    final l10n = context.l10n;
+    final chrome = WindowChrome.instance;
+    final toggle = ToolbarIconButton(
+      icon: LucideIcons.panelLeftClose,
+      tooltip: '${l10n.t('common.collapse_sidebar')}  ⌘B',
+      onPressed: _toggleSidebar,
+    );
+    final librarySwitcher = _LibrarySwitcherButton(
+      appState: appState,
+      onTap: () => _showLibrarySwitcherSheet(context, appState),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Exact 56.0px top header aligned with desktop page headers
-        SizedBox(
-          height: AppLayout.topBarHeight,
+        _buildSidebarBand(
+          context,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+            padding: EdgeInsetsDirectional.only(
+              start: chrome.drawsTitleBar ? chrome.leadingInset : 8,
+              end: 8,
+            ),
             child: Row(
               children: [
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => _showLibrarySwitcherSheet(context, appState),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          _UserAvatar(user: user, size: 24),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              activeLib?.name ?? l10n.t('common.no_library'),
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            LucideIcons.chevronsUpDown,
-                            size: 13,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                if (chrome.drawsTitleBar)
+                  const Spacer()
+                else
+                  Expanded(child: librarySwitcher),
                 const SizedBox(width: 4),
-                IconButton(
-                  onPressed: _toggleSidebar,
-                  icon: Icon(
-                    LucideIcons.panelLeftClose,
-                    size: 17,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  tooltip: '⌘B',
-                ),
+                toggle,
               ],
             ),
           ),
         ),
-        const Divider(height: 1),
-
-        // Vertical CTA stack
+        if (chrome.drawsTitleBar)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+            child: librarySwitcher,
+          ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+          child: Row(
             children: [
-              FilledButton.icon(
-                onPressed: () => _openCreatePost(context, appState),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(38),
-                ),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: Text(
-                  l10n.t('post.create_btn'),
-                  overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _openCreatePost(context, appState),
+                  icon: const Icon(LucideIcons.plus, size: 16),
+                  label: Text(
+                    l10n.t('post.create_btn'),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              FilledButton.tonalIcon(
+              const SizedBox(width: 6),
+              IconButton.outlined(
                 onPressed: () => _openCreateMedia(context, appState),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(38),
+                tooltip: l10n.t('media.create_btn'),
+                style: IconButton.styleFrom(
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
                 ),
-                icon: const Icon(LucideIcons.upload, size: 15),
-                label: Text(
-                  l10n.t('media.create_btn'),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                icon: const Icon(LucideIcons.upload, size: 16),
               ),
             ],
           ),
         ),
-
-        // M3 pill-highlighted navigation items
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            children: [
+              for (final item in _navItems(appState, l10n)) ...[
+                if (item.tab == WorkspaceTab.trash) const SizedBox(height: 12),
                 _SidebarNavItem(
-                  icon: LucideIcons.images,
-                  label: l10n.t('common.media_assets'),
-                  selected: appState.activeTab == WorkspaceTab.media,
-                  onTap: () => appState.setActiveTab(WorkspaceTab.media),
-                ),
-                _SidebarNavItem(
-                  icon: LucideIcons.layoutGrid,
-                  label: l10n.t('common.post_collections'),
-                  selected: appState.activeTab == WorkspaceTab.posts,
-                  onTap: () => appState.setActiveTab(WorkspaceTab.posts),
-                ),
-                _SidebarNavItem(
-                  icon: LucideIcons.inbox,
-                  label: l10n.t('common.drafts'),
-                  badgeCount: appState.draftCount,
-                  selected: appState.activeTab == WorkspaceTab.drafts,
-                  onTap: () => appState.setActiveTab(WorkspaceTab.drafts),
-                ),
-                _SidebarNavItem(
-                  icon: LucideIcons.tags,
-                  label: l10n.t('common.tags'),
-                  selected: appState.activeTab == WorkspaceTab.tags,
-                  onTap: () => appState.setActiveTab(WorkspaceTab.tags),
-                ),
-                _SidebarNavItem(
-                  icon: LucideIcons.trash2,
-                  label: l10n.t('common.trash'),
-                  selected: appState.activeTab == WorkspaceTab.trash,
-                  onTap: () => appState.setActiveTab(WorkspaceTab.trash),
-                ),
-                _SidebarNavItem(
-                  icon: LucideIcons.activity,
-                  label: l10n.t('common.jobs'),
-                  showWarningDot: appState.isPipelineBlocked,
-                  selected: appState.activeTab == WorkspaceTab.jobs,
-                  onTap: () => appState.setActiveTab(WorkspaceTab.jobs),
+                  icon: item.icon,
+                  label: item.label,
+                  badgeCount: item.badgeCount,
+                  showWarningDot: item.showWarningDot,
+                  selected: appState.activeTab == item.tab,
+                  onTap: () => appState.setActiveTab(item.tab),
                 ),
               ],
-            ),
+            ],
           ),
         ),
-
-        const Divider(height: 1),
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
           child: _SidebarNavItem(
             icon: LucideIcons.settings,
             label: l10n.t('common.settings'),
             selected: appState.activeTab == WorkspaceTab.settings,
-            onTap: () => appState.openSettings(),
+            onTap: appState.openSettings,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCollapsedRail(
-    BuildContext context,
-    AppState appState,
-    AppLocalizations l10n,
-  ) {
+  Widget _buildCollapsedRail(BuildContext context, AppState appState) {
+    final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    const tabs = WorkspaceTab.values;
-    final selectedIdx = tabs.indexOf(appState.activeTab);
+    final chrome = WindowChrome.instance;
+    final expand = ToolbarIconButton(
+      icon: LucideIcons.panelLeftOpen,
+      tooltip: '${l10n.t('common.expand_sidebar')}  ⌘B',
+      onPressed: _toggleSidebar,
+    );
 
     return Column(
       children: [
-        SizedBox(
-          height: AppLayout.topBarHeight,
-          child: Center(
-            child: IconButton(
-              onPressed: _toggleSidebar,
-              icon: Icon(
-                LucideIcons.panelLeftOpen,
-                size: 18,
-                color: cs.onSurfaceVariant,
-              ),
-              tooltip: '⌘B',
-            ),
-          ),
+        _buildSidebarBand(
+          context,
+          child: chrome.drawsTitleBar
+              ? const SizedBox.expand()
+              : Center(child: expand),
         ),
-        const Divider(height: 1),
-        const SizedBox(height: 10),
+        if (chrome.drawsTitleBar) ...[expand, const SizedBox(height: 6)],
         Tooltip(
           message:
               appState.activeLibrary?.name ?? l10n.t('common.library_switch'),
           child: InkWell(
-            borderRadius: BorderRadius.circular(999),
+            customBorder: const CircleBorder(),
             onTap: () => _showLibrarySwitcherSheet(context, appState),
-            child: _UserAvatar(user: appState.currentUser, size: 32),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: _UserAvatar(user: appState.currentUser, size: 28),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         IconButton.filled(
           onPressed: () => _openCreatePost(context, appState),
           icon: const Icon(LucideIcons.plus, size: 17),
           tooltip: l10n.t('post.create_btn'),
+          style: IconButton.styleFrom(
+            backgroundColor: cs.primary,
+            foregroundColor: cs.onPrimary,
+          ),
         ),
         const SizedBox(height: 6),
-        IconButton.filledTonal(
-          onPressed: () => _openCreateMedia(context, appState),
-          icon: const Icon(LucideIcons.upload, size: 16),
+        ToolbarIconButton(
+          icon: LucideIcons.upload,
           tooltip: l10n.t('media.create_btn'),
+          onPressed: () => _openCreateMedia(context, appState),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         Expanded(
-          child: LayoutBuilder(
-            builder: (ctx, constraints) {
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: IntrinsicHeight(
-                    child: NavigationRail(
-                      minWidth: AppLayout.collapsedSidebarWidth,
-                      selectedIndex: selectedIdx >= 0 ? selectedIdx : 0,
-                      labelType: NavigationRailLabelType.none,
-                      onDestinationSelected: (idx) {
-                        final target = tabs[idx];
-                        if (target == WorkspaceTab.settings) {
-                          appState.openSettings();
-                        } else {
-                          appState.setActiveTab(target);
-                        }
-                      },
-                      destinations: [
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.media_assets'),
-                            child: const Icon(LucideIcons.images, size: 19),
-                          ),
-                          label: Text(l10n.t('common.media_assets')),
-                        ),
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.post_collections'),
-                            child: const Icon(LucideIcons.layoutGrid, size: 19),
-                          ),
-                          label: Text(l10n.t('common.post_collections')),
-                        ),
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.drafts'),
-                            child: Badge.count(
-                              count: appState.draftCount,
-                              isLabelVisible: appState.draftCount > 0,
-                              child: const Icon(LucideIcons.inbox, size: 19),
-                            ),
-                          ),
-                          label: Text(l10n.t('common.drafts')),
-                        ),
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.tags'),
-                            child: const Icon(LucideIcons.tags, size: 19),
-                          ),
-                          label: Text(l10n.t('common.tags')),
-                        ),
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.trash'),
-                            child: const Icon(LucideIcons.trash2, size: 19),
-                          ),
-                          label: Text(l10n.t('common.trash')),
-                        ),
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.jobs'),
-                            child: Badge(
-                              isLabelVisible: appState.isPipelineBlocked,
-                              backgroundColor: AppColors.warning(ctx),
-                              child: const Icon(LucideIcons.activity, size: 19),
-                            ),
-                          ),
-                          label: Text(l10n.t('common.jobs')),
-                        ),
-                        NavigationRailDestination(
-                          icon: Tooltip(
-                            message: l10n.t('common.settings'),
-                            child: const Icon(LucideIcons.settings, size: 19),
-                          ),
-                          label: Text(l10n.t('common.settings')),
-                        ),
-                      ],
-                    ),
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            children: [
+              for (final item in _navItems(appState, l10n)) ...[
+                if (item.tab == WorkspaceTab.trash) const SizedBox(height: 12),
+                Center(
+                  child: _RailNavItem(
+                    item: item,
+                    selected: appState.activeTab == item.tab,
+                    onTap: () => appState.setActiveTab(item.tab),
                   ),
                 ),
-              );
-            },
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _RailNavItem(
+            item: _NavItem(
+              tab: WorkspaceTab.settings,
+              icon: LucideIcons.settings,
+              label: l10n.t('common.settings'),
+            ),
+            selected: appState.activeTab == WorkspaceTab.settings,
+            onTap: appState.openSettings,
           ),
         ),
       ],
     );
   }
 
+  List<_NavItem> _navItems(AppState appState, AppLocalizations l10n) => [
+    _NavItem(
+      tab: WorkspaceTab.media,
+      icon: LucideIcons.images,
+      label: l10n.t('common.media_assets'),
+    ),
+    _NavItem(
+      tab: WorkspaceTab.posts,
+      icon: LucideIcons.layoutGrid,
+      label: l10n.t('common.post_collections'),
+    ),
+    _NavItem(
+      tab: WorkspaceTab.drafts,
+      icon: LucideIcons.inbox,
+      label: l10n.t('common.drafts'),
+      badgeCount: appState.draftCount,
+    ),
+    _NavItem(
+      tab: WorkspaceTab.tags,
+      icon: LucideIcons.tags,
+      label: l10n.t('common.tags'),
+    ),
+    _NavItem(
+      tab: WorkspaceTab.trash,
+      icon: LucideIcons.trash2,
+      label: l10n.t('common.trash'),
+    ),
+    _NavItem(
+      tab: WorkspaceTab.jobs,
+      icon: LucideIcons.activity,
+      label: l10n.t('common.jobs'),
+      showWarningDot: appState.isPipelineBlocked,
+    ),
+  ];
+
+  /// The tab the phone's back button returns to from trash, jobs or
+  /// settings.
+  WorkspaceTab _lastPrimaryTab = WorkspaceTab.media;
+
   Widget _buildMobileLayout(BuildContext context, AppState appState) {
     final l10n = context.l10n;
     final cs = Theme.of(context).colorScheme;
-    final activeLib = appState.activeLibrary;
     final tab = appState.activeTab;
+    final isApple = Theme.of(context).platform == TargetPlatform.iOS;
 
-    final int bottomIndex;
-    switch (tab) {
-      case WorkspaceTab.media:
-        bottomIndex = 0;
-      case WorkspaceTab.posts:
-        bottomIndex = 1;
-      case WorkspaceTab.drafts:
-        bottomIndex = 2;
-      case WorkspaceTab.tags:
-        bottomIndex = 3;
-      case WorkspaceTab.trash:
-      case WorkspaceTab.jobs:
-      case WorkspaceTab.settings:
-        bottomIndex = 4;
-    }
+    const primaryTabs = [
+      WorkspaceTab.media,
+      WorkspaceTab.posts,
+      WorkspaceTab.drafts,
+      WorkspaceTab.tags,
+    ];
+    final isPrimary = primaryTabs.contains(tab);
+    if (isPrimary) _lastPrimaryTab = tab;
+    void back() => appState.setActiveTab(_lastPrimaryTab);
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        toolbarHeight: AppLayout.mobileTopBarHeight,
-        automaticallyImplyLeading: false,
-        titleSpacing: 10,
-        backgroundColor: cs.surfaceContainerLow,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
-        title: Row(
+    final destinations = [
+      (LucideIcons.images, l10n.t('common.media_assets'), 0),
+      (LucideIcons.layoutGrid, l10n.t('common.post_collections'), 0),
+      (LucideIcons.inbox, l10n.t('common.drafts'), appState.draftCount),
+      (LucideIcons.tags, l10n.t('common.tags'), 0),
+    ];
+
+    Widget icon((IconData, String, int) d) => Badge(
+      isLabelVisible: d.$3 > 0,
+      label: Text(d.$3 > 99 ? '99+' : '${d.$3}'),
+      child: Icon(d.$1, size: isApple ? 23 : 21),
+    );
+
+    final selectedIndex = isPrimary ? primaryTabs.indexOf(tab) : 0;
+    void onDestination(int index) => appState.setActiveTab(primaryTabs[index]);
+
+    return PopScope(
+      canPop: isPrimary,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: Scaffold(
+        backgroundColor: cs.surface,
+        body: Stack(
           children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => _showLibrarySwitcherSheet(context, appState),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainer,
-                  borderRadius: BorderRadius.circular(999),
+            Column(
+              children: [
+                Expanded(
+                  child: PageHeaderScope(
+                    leading: isPrimary
+                        ? _AccountButton(
+                            appState: appState,
+                            onTap: () =>
+                                _showLibrarySwitcherSheet(context, appState),
+                          )
+                        : BackButton(onPressed: back),
+                    caption: isPrimary ? appState.activeLibrary?.name : null,
+                    child: _buildActivePage(tab),
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _UserAvatar(user: appState.currentUser, size: 18),
-                    const SizedBox(width: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 96),
-                      child: Text(
-                        activeLib?.name ?? l10n.t('common.no_library'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    Icon(
-                      LucideIcons.chevronDown,
-                      size: 13,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
+                if (appState.isPipelineBlocked &&
+                    !appState.blockedBannerDismissed &&
+                    tab != WorkspaceTab.jobs)
+                  _BlockedProviderBanner(appState: appState),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _tabTitle(l10n, tab),
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
-                ),
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
+            if (appState.uploadQueue.isNotEmpty && appState.isUploadTrayOpen)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 10,
+                child: _UploadProgressTracker(appState: appState),
               ),
-            ),
           ],
         ),
-        actions: [
-          MenuAnchor(
-            menuChildren: [
-              MenuItemButton(
-                leadingIcon: const Icon(LucideIcons.plus, size: 16),
-                onPressed: () => _openCreatePost(context, appState),
-                child: Text(l10n.t('post.create_btn')),
+        bottomNavigationBar: !isPrimary
+            ? null
+            : isApple
+            ? _CupertinoStyleTabBar(
+                selectedIndex: selectedIndex,
+                onSelected: onDestination,
+                items: [for (final d in destinations) (icon(d), d.$2)],
+              )
+            : NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onDestination,
+                destinations: [
+                  for (final d in destinations)
+                    NavigationDestination(icon: icon(d), label: d.$2),
+                ],
               ),
-              MenuItemButton(
-                leadingIcon: const Icon(LucideIcons.upload, size: 16),
-                onPressed: () => _openCreateMedia(context, appState),
-                child: Text(l10n.t('media.create_btn')),
-              ),
-            ],
-            builder: (ctx, controller, child) => IconButton(
-              onPressed: () {
-                if (controller.isOpen) {
-                  controller.close();
-                } else {
-                  controller.open();
-                }
-              },
-              icon: Icon(LucideIcons.plus, size: 20, color: cs.onSurface),
-              tooltip: l10n.t('common.create'),
+      ),
+    );
+  }
+}
+
+/// The user's avatar at the start of a phone's header, opening the account
+/// menu: libraries, trash, jobs, settings. A dot flags a blocked pipeline,
+/// whose page is in that menu.
+class _AccountButton extends StatelessWidget {
+  final AppState appState;
+  final VoidCallback onTap;
+
+  const _AccountButton({required this.appState, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: context.l10n.t('settings.account'),
+      onPressed: onTap,
+      icon: Badge(
+        isLabelVisible: appState.isPipelineBlocked,
+        smallSize: 8,
+        backgroundColor: AppColors.warning(context),
+        child: _UserAvatar(user: appState.currentUser, size: 28),
+      ),
+    );
+  }
+}
+
+class _NavItem {
+  final WorkspaceTab tab;
+  final IconData icon;
+  final String label;
+  final int badgeCount;
+  final bool showWarningDot;
+
+  const _NavItem({
+    required this.tab,
+    required this.icon,
+    required this.label,
+    this.badgeCount = 0,
+    this.showWarningDot = false,
+  });
+}
+
+/// The active library and its owner, opening the library switcher.
+class _LibrarySwitcherButton extends StatelessWidget {
+  final AppState appState;
+  final VoidCallback onTap;
+
+  const _LibrarySwitcherButton({required this.appState, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                _UserAvatar(user: appState.currentUser, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    appState.activeLibrary?.name ??
+                        context.l10n.t('common.no_library'),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Icon(
+                  LucideIcons.chevronsUpDown,
+                  size: 14,
+                  color: cs.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 2),
-        ],
+        ),
       ),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              if (appState.isPipelineBlocked &&
-                  !appState.blockedBannerDismissed &&
-                  tab != WorkspaceTab.jobs)
-                _BlockedProviderBanner(appState: appState),
-              Expanded(child: _buildActivePage(tab)),
-            ],
-          ),
-          if (appState.uploadQueue.isNotEmpty && appState.isUploadTrayOpen)
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 10,
-              child: _UploadProgressTracker(appState: appState),
+    );
+  }
+}
+
+/// iOS-style tab bar: no selection pill, tinted icon and label, translucent
+/// background over the content.
+class _CupertinoStyleTabBar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<(Widget, String)> items;
+
+  const _CupertinoStyleTabBar({
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow.withValues(alpha: 0.88),
+            border: Border(
+              top: BorderSide(color: cs.outlineVariant, width: 0.5),
             ),
-        ],
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Divider(height: 1),
-          NavigationBar(
-            selectedIndex: bottomIndex,
-            onDestinationSelected: (index) {
-              switch (index) {
-                case 0:
-                  appState.setActiveTab(WorkspaceTab.media);
-                case 1:
-                  appState.setActiveTab(WorkspaceTab.posts);
-                case 2:
-                  appState.setActiveTab(WorkspaceTab.drafts);
-                case 3:
-                  appState.setActiveTab(WorkspaceTab.tags);
-                case 4:
-                  _showMobileMoreSheet(context, appState);
-              }
-            },
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(LucideIcons.images, size: 19),
-                label: l10n.t('common.media_assets'),
-              ),
-              NavigationDestination(
-                icon: const Icon(LucideIcons.layoutGrid, size: 19),
-                label: l10n.t('common.post_collections'),
-              ),
-              NavigationDestination(
-                icon: Badge.count(
-                  count: appState.draftCount,
-                  isLabelVisible: appState.draftCount > 0,
-                  child: const Icon(LucideIcons.inbox, size: 19),
-                ),
-                label: l10n.t('common.drafts'),
-              ),
-              NavigationDestination(
-                icon: const Icon(LucideIcons.tags, size: 19),
-                label: l10n.t('common.tags'),
-              ),
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: appState.isPipelineBlocked,
-                  backgroundColor: AppColors.warning(context),
-                  child: const Icon(LucideIcons.ellipsis, size: 19),
-                ),
-                label: l10n.t('common.more'),
-              ),
-            ],
           ),
-        ],
+          child: SizedBox(
+            height: 50,
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: i == selectedIndex,
+                      button: true,
+                      label: items[i].$2,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onSelected(i),
+                        child: IconTheme.merge(
+                          data: IconThemeData(
+                            color: i == selectedIndex
+                                ? cs.tertiary
+                                : cs.onSurfaceVariant,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              items[i].$1,
+                              const SizedBox(height: 3),
+                              ExcludeSemantics(
+                                child: Text(
+                                  items[i].$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                    color: i == selectedIndex
+                                        ? cs.tertiary
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailNavItem extends StatelessWidget {
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RailNavItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Tooltip(
+        message: item.label,
+        preferBelow: false,
+        child: Material(
+          color: selected
+              ? AppColors.selectedNavFill(context)
+              : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: selected ? cs.outlineVariant : Colors.transparent,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: 38,
+              child: Center(
+                child: Badge(
+                  isLabelVisible: item.badgeCount > 0 || item.showWarningDot,
+                  smallSize: 7,
+                  backgroundColor: item.showWarningDot
+                      ? AppColors.warning(context)
+                      : cs.tertiary,
+                  child: Icon(
+                    item.icon,
+                    size: 18,
+                    color: selected ? cs.onSurface : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1077,32 +1094,44 @@ class _SidebarNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final fg = selected ? cs.onSurface : cs.onSurfaceVariant;
+    final height = AppLayout.isTouch(context) ? 40.0 : 34.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
-        color: selected ? cs.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
+        color: selected
+            ? AppColors.selectedNavFill(context)
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: selected ? cs.outlineVariant : Colors.transparent,
+          ),
+        ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: SizedBox(
-            height: 38,
+            height: height,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 children: [
-                  Icon(icon, size: 17, color: fg),
+                  Icon(
+                    icon,
+                    size: 17,
+                    color: selected ? cs.onSurface : cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       label,
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w500,
-                        color: fg,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: cs.onSurface,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1118,26 +1147,7 @@ class _SidebarNavItem extends StatelessWidget {
                       ),
                     ),
                   if (badgeCount > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? cs.primary : cs.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        badgeCount > 99 ? '99+' : '$badgeCount',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color:
-                              selected ? cs.onPrimary : cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                    CountPill(count: badgeCount, emphasized: selected),
                 ],
               ),
             ),
@@ -1162,8 +1172,8 @@ class _BlockedProviderBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
         color: warning.withValues(alpha: 0.10),
-        border: Border(
-          bottom: BorderSide(color: warning.withValues(alpha: 0.25)),
+        border: Border.symmetric(
+          horizontal: BorderSide(color: warning.withValues(alpha: 0.25)),
         ),
       ),
       child: Row(
@@ -1370,8 +1380,8 @@ class _UploadProgressTracker extends StatelessWidget {
                                   child: LinearProgressIndicator(
                                     value:
                                         item.status == UploadTaskStatus.success
-                                            ? 1.0
-                                            : item.progress.clamp(0.0, 1.0),
+                                        ? 1.0
+                                        : item.progress.clamp(0.0, 1.0),
                                     minHeight: 4,
                                     backgroundColor: cs.surfaceContainerHigh,
                                     valueColor: AlwaysStoppedAnimation<Color>(

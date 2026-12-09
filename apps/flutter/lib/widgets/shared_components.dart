@@ -92,11 +92,7 @@ class RatingBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.star_rounded,
-              size: 12,
-              color: Color(0xFFFBBF24),
-            ),
+            const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFBBF24)),
             const SizedBox(width: 3),
             Text(
               '$value',
@@ -423,18 +419,19 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
     final isAlreadySelected = _isSelected(q);
     final showCreate = q.isNotEmpty && !hasExactMatch && !isAlreadySelected;
 
-    final filtered = active
-        .where((t) => q.isEmpty || t.name.toLowerCase().contains(qLower))
-        .toList()
-      ..sort((a, b) {
-        if (q.isNotEmpty) {
-          final aStarts = a.name.toLowerCase().startsWith(qLower);
-          final bStarts = b.name.toLowerCase().startsWith(qLower);
-          if (aStarts && !bStarts) return -1;
-          if (!aStarts && bStarts) return 1;
-        }
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
+    final filtered =
+        active
+            .where((t) => q.isEmpty || t.name.toLowerCase().contains(qLower))
+            .toList()
+          ..sort((a, b) {
+            if (q.isNotEmpty) {
+              final aStarts = a.name.toLowerCase().startsWith(qLower);
+              final bStarts = b.name.toLowerCase().startsWith(qLower);
+              if (aStarts && !bStarts) return -1;
+              if (!aStarts && bStarts) return 1;
+            }
+            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          });
 
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -504,7 +501,9 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
                       name: tag,
                       selected: true,
                       color: widget.availableTags
-                          .where((t) => t.name.toLowerCase() == tag.toLowerCase())
+                          .where(
+                            (t) => t.name.toLowerCase() == tag.toLowerCase(),
+                          )
                           .firstOrNull
                           ?.color,
                       onRemove: () => _toggleTag(tag),
@@ -572,7 +571,8 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
                           leading: Icon(
                             LucideIcons.tag,
                             size: 16,
-                            color: TagColorUtils.parseCssColor(
+                            color:
+                                TagColorUtils.parseCssColor(
                                   filtered[i].color,
                                 ) ??
                                 AppColors.secondaryLabel(context),
@@ -972,14 +972,20 @@ class _NotesPanelState extends State<NotesPanel> {
               if (!isEditing) ...[
                 IconButton(
                   padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: isDeleting ? null : () => _startEdit(note),
                   icon: Icon(LucideIcons.pencil, size: 14, color: secondary),
                 ),
                 IconButton(
                   padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: isDeleting ? null : () => _confirmDelete(note),
                   icon: isDeleting
@@ -1042,8 +1048,8 @@ class _NotesPanelState extends State<NotesPanel> {
                   ),
                   onPressed:
                       (_isUpdating || _editController.text.trim().isEmpty)
-                          ? null
-                          : () => _saveEdit(note),
+                      ? null
+                      : () => _saveEdit(note),
                   child: _isUpdating
                       ? SizedBox(
                           width: 14,
@@ -1364,10 +1370,12 @@ class _AudioStageCardState extends State<AudioStageCard> {
     final l10n = context.l10n;
     final ctrl = _controller;
     final initialized = ctrl != null && ctrl.value.isInitialized;
-    final durationSec =
-        initialized ? ctrl.value.duration.inMilliseconds / 1000.0 : 0.0;
-    final positionSec =
-        initialized ? ctrl.value.position.inMilliseconds / 1000.0 : 0.0;
+    final durationSec = initialized
+        ? ctrl.value.duration.inMilliseconds / 1000.0
+        : 0.0;
+    final positionSec = initialized
+        ? ctrl.value.position.inMilliseconds / 1000.0
+        : 0.0;
 
     return Center(
       child: Container(
@@ -1377,9 +1385,7 @@ class _AudioStageCardState extends State<AudioStageCard> {
         decoration: BoxDecoration(
           color: const Color(0xFF18181B),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.12),
-          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1468,7 +1474,9 @@ class _AudioStageCardState extends State<AudioStageCard> {
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
                         activeTrackColor: Colors.white,
-                        inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
+                        inactiveTrackColor: Colors.white.withValues(
+                          alpha: 0.24,
+                        ),
                         thumbColor: Colors.white,
                       ),
                       child: Slider(
