@@ -11,6 +11,7 @@ const mimeTypesByExtension: Record<string, string> = {
     ass: "text/x-ssa",
     avi: "video/x-msvideo",
     avif: "image/avif",
+    bmp: "image/bmp",
     flac: "audio/flac",
     flv: "video/x-flv",
     gif: "image/gif",
@@ -47,6 +48,55 @@ const mimeTypesByExtension: Record<string, string> = {
     wma: "audio/x-ms-wma",
     wmv: "video/x-ms-wmv",
 };
+
+const preferredExtensionOverrides: Record<string, string> = {
+    "application/mp4": "mp4",
+    "audio/mp3": "mp3",
+    "audio/mp4": "m4a",
+    "audio/ogg": "ogg",
+    "audio/webm": "webm",
+    "audio/x-flac": "flac",
+    "audio/x-m4a": "m4a",
+    "audio/x-wav": "wav",
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/tiff": "tiff",
+    "image/vvic": "vvic",
+    "text/x-ssa": "ass",
+    "video/x-quicktime": "mov",
+};
+
+const extensionsByMimeType: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(mimeTypesByExtension).map(([ext, mime]) => [mime, ext])),
+    ...preferredExtensionOverrides,
+};
+
+const GENERIC_MIME_TYPES = new Set([
+    "",
+    "application/octet-stream",
+    "binary/octet-stream",
+    "application/download",
+    "application/force-download",
+    "application/x-msdownload",
+    "application/unknown",
+]);
+
+export function normalizeMimeType(contentType: string | null | undefined): string {
+    return contentType?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+}
+
+export function isGenericMimeType(mimeType: string | null | undefined): boolean {
+    return GENERIC_MIME_TYPES.has(normalizeMimeType(mimeType));
+}
+
+export function getExtensionByMimeType(mimeType: string | null | undefined): string | null {
+    const normalized = normalizeMimeType(mimeType);
+    if (isGenericMimeType(normalized) || normalized === "text/plain") return null;
+    const mapped = extensionsByMimeType[normalized];
+    if (mapped) return mapped;
+    const subtype = normalized.split("/")[1];
+    return subtype && /^[a-z0-9]{2,10}$/.test(subtype) ? subtype : null;
+}
 
 export function normalizeFileExtension(extension: string): string {
     return extension.trim().replace(/^\./, "").toLowerCase();

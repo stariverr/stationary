@@ -1,6 +1,8 @@
+import { fileTypeStream } from "file-type";
 import ky from "ky";
 import { s3 } from "@/global/s3";
 import { guardedRedirectFetch } from "@/infra/url-fetch-guard";
+import { getExtensionByMimeType, getMimeTypeByExt, isGenericMimeType, normalizeMimeType } from "@/lib/utils/file";
 import { v7 as createUuidV7 } from "uuid";
 
 const uuidv7 = { generate: createUuidV7 };
@@ -350,34 +352,7 @@ export function obfuscateId(id: number | string): string {
  * Gets a file extension from a mime type.
  */
 export function getExtensionFromContentType(contentType: string | null, url?: string): string {
-    if (!contentType) return getExtensionFromUrl(url) || "bin";
-    const mimeMap: Record<string, string> = {
-        "image/jpeg": "jpg",
-        "image/png": "png",
-        "image/avif": "avif",
-        "image/jxl": "jxl",
-        "image/heic": "heic",
-        "image/heif": "heif",
-        "image/gif": "gif",
-        "image/webp": "webp",
-        "video/mp4": "mp4",
-        "video/quicktime": "mov",
-        "video/x-matroska": "mkv",
-        "video/webm": "webm",
-        "audio/mpeg": "mp3",
-        "application/octet-stream": "bin",
-    };
-
-    const type = contentType.split(";")[0].toLowerCase().trim();
-    let ext = mimeMap[type] || type.split("/")[1] || "bin";
-
-    if ((ext === "plain" || ext === "bin") && url) {
-        const urlExt = getExtensionFromUrl(url);
-        if (urlExt) {
-            ext = urlExt;
-        }
-    }
-    return ext;
+    return getExtensionByMimeType(contentType) || getExtensionFromUrl(url) || "bin";
 }
 
 function getExtensionFromUrl(url?: string): string | null {
@@ -394,6 +369,54 @@ function getExtensionFromUrl(url?: string): string | null {
         }
     } catch {}
     return null;
+}
+
+/**
+ * Resolves the MIME type and extension for a downloaded HTTP response. When the response header
+ * omits Content-Type or uses a generic binary type (e.g. `application/octet-stream`), uses
+ * `fileTypeStream` to sniff the stream's leading bytes before falling back to the URL extension.
+ */
+export async function resolveResponseFileType(
+    response: Response,
+    sourceUrl?: string,
+    streamOverride?: ReadableStream<Uint8Array>,
+    signal?: AbortSignal,
+): Promise<{ mimeType: string; extension: string; body: ReadableStream<Uint8Array> }> {
+    const stream = streamOverride ?? response.body!;
+    const headerMime = normalizeMimeType(response.headers.get("Content-Type"));
+    if (!isGenericMimeType(headerMime)) {
+        return {
+            mimeType: headerMime,
+            extension: getExtensionFromContentType(headerMime, sourceUrl),
+            body: stream,
+        };
+    }
+
+    const detectedStream = await fileTypeStream(stream, { signal });
+    const body = detectedStream as ReadableStream<Uint8Array>;
+    if (detectedStream.fileType) {
+        const mimeType = normalizeMimeType(detectedStream.fileType.mime);
+        return {
+            mimeType,
+            extension: getExtensionByMimeType(mimeType) ?? detectedStream.fileType.ext,
+            body,
+        };
+    }
+
+    const urlExt = getExtensionFromUrl(sourceUrl);
+    if (urlExt) {
+        return {
+            mimeType: getMimeTypeByExt(urlExt),
+            extension: urlExt,
+            body,
+        };
+    }
+
+    return {
+        mimeType: "application/octet-stream",
+        extension: "bin",
+        body,
+    };
 }
 
 /**

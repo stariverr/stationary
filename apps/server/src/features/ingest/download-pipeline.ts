@@ -14,7 +14,7 @@ import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { ReconcileContext, ReconcileResult, SubjectPipelineHandler } from "@/infra/queue/types";
 import { BlockedUrlError } from "@/infra/url-fetch-guard";
-import { DownloadStatusError, downloadStream, getBodyLength, getExtensionFromContentType, uploadToS3 } from "@/lib/utils/media";
+import { DownloadStatusError, downloadStream, getBodyLength, resolveResponseFileType, uploadToS3 } from "@/lib/utils/media";
 import { classifySourceError, KindMismatchError, SourceTransferError, type SourceError } from "./source-errors";
 
 type MediaRow = typeof Media.$inferSelect;
@@ -92,18 +92,23 @@ async function fetchUrl(ctx: ReconcileContext, sourceUrl: string) {
     }
     if (!response?.body) throw new SourceTransferError(new Error(`Download of ${sourceUrl} returned no body`));
 
-    const contentType = response.headers.get("Content-Type") || "application/octet-stream";
     const size = getBodyLength(response) ?? null;
-    const ext = getExtensionFromContentType(contentType, sourceUrl);
+    const body = watchSource(response.body);
+    let resolved: { mimeType: string; extension: string; body: ReadableStream<Uint8Array> };
+    try {
+        resolved = await resolveResponseFileType(response, sourceUrl, body.stream, ctx.signal);
+    } catch (error) {
+        if (!ctx.signal.aborted && body.error !== undefined) throw new SourceTransferError(body.error);
+        throw error;
+    }
     const pending = await createPendingFile(db, {
         bucket: env.S3_BUCKET,
-        mimeType: contentType,
-        extension: ext,
+        mimeType: resolved.mimeType,
+        extension: resolved.extension,
         size,
     });
-    const body = watchSource(response.body);
     try {
-        await uploadToS3(pending.path, body.stream, contentType, env.S3_BUCKET, size ?? undefined, ctx.signal);
+        await uploadToS3(pending.path, resolved.body, resolved.mimeType, env.S3_BUCKET, size ?? undefined, ctx.signal);
     } catch (error) {
         if (!ctx.signal.aborted && body.error !== undefined) throw new SourceTransferError(body.error);
         throw error;

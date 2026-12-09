@@ -52,12 +52,18 @@ export async function createPendingFile(
 }
 
 /** Marks a PENDING File row as UPLOADED once the S3 object is confirmed to exist. Returns null if not PENDING. */
-export async function markFileUploaded(client: DbClient, fileId: string, patch?: { size?: number | null }): Promise<FileRow | null> {
+export async function markFileUploaded(
+    client: DbClient,
+    fileId: string,
+    patch?: { size?: number | null; mimeType?: string; extension?: string },
+): Promise<FileRow | null> {
     const [file] = await client
         .update(DbFile)
         .set({
             status: FileStatus.UPLOADED,
             ...(patch?.size !== undefined ? { size: patch.size } : {}),
+            ...(patch?.mimeType !== undefined ? { mime_type: patch.mimeType } : {}),
+            ...(patch?.extension !== undefined ? { extension: normalizeFileExtension(patch.extension) || "bin" } : {}),
         })
         .where(and(eq(DbFile.id, fileId), eq(DbFile.status, FileStatus.PENDING)))
         .returning();

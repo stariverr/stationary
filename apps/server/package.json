@@ -24,6 +24,7 @@
         "better-auth": "^1.7.4",
         "better-result": "^3.0.1",
         "drizzle-orm": "^1.0.0-rc.5-ab785fc",
+        "file-type": "^22.3.0",
         "hono": "^5.0.0",
         "ky": "^2.1.0",
         "mp4box": "2.5.0",

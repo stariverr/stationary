@@ -5,7 +5,7 @@ import { db } from "@/global/db";
 import { env } from "@/global/env";
 import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
-import { DownloadStatusError, downloadStream, getBodyLength, getExtensionFromContentType } from "@/lib/utils/media";
+import { DownloadStatusError, downloadStream, getBodyLength, resolveResponseFileType } from "@/lib/utils/media";
 
 type AvatarSource = Pick<typeof Author.$inferSelect, "avatar_source_url" | "avatar_source_file_id">;
 
@@ -72,14 +72,13 @@ export const avatarPipeline: SubjectPipelineHandler = {
                 throw error;
             }
             if (!response?.body) throw new Error(`Download of ${url} returned no body`);
-            const mimeType = response.headers.get("Content-Type") || "application/octet-stream";
+            const resolved = await resolveResponseFileType(response, url, undefined, ctx.signal);
             const size = getBodyLength(response) ?? null;
-            const extension = getExtensionFromContentType(mimeType, url);
             uploaded = await uploadNewFile({
-                data: response.body,
+                data: resolved.body,
                 bucket: env.S3_BUCKET,
-                mimeType,
-                extension,
+                mimeType: resolved.mimeType,
+                extension: resolved.extension,
                 size,
                 signal: ctx.signal,
             });

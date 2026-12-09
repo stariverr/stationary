@@ -1,12 +1,13 @@
 import crypto from "crypto";
 import { and, desc, eq } from "drizzle-orm";
+import { fileTypeFromBuffer } from "file-type";
 import { DraftFile, DraftFileStatus, File as DbFile, FileStatus, Library } from "@/db/schema";
 import { activateFile, createPendingFile, FileActivationError, markFileUploaded } from "@/features/media/storage";
 import { db } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
 import { buildCdnUrl } from "@/lib/utils/cdn";
-import { getFileExtension, getMimeTypeByExt } from "@/lib/utils/file";
+import { getExtensionByMimeType, getFileExtension, getMimeTypeByExt, isGenericMimeType, normalizeMimeType } from "@/lib/utils/file";
 import { deleteDraftFile as deleteDraftFileTx } from "./draft-file";
 import { reachableLibraryFilter, type LibraryAuth } from "@/features/library/access";
 import { assertLibraryAccess } from "./access";
@@ -109,7 +110,25 @@ export async function confirmDraftUpload(input: ConfirmDraftInput, auth: Library
         throw new ImportError("INVALID_PARAMETER", "Uploaded object does not exist in storage");
     }
 
-    const uploadedFile = await markFileUploaded(db, fileRow.id, { size: stat.size });
+    let detected: { mimeType: string; extension: string } | null = null;
+    if (isGenericMimeType(fileRow.mime_type) && stat.size > 0) {
+        const headerBytes = 4100;
+        const header = await s3.read(fileRow.path, {
+            bucket: fileRow.bucket,
+            maxBytes: headerBytes,
+            range: { start: 0, end: Math.min(stat.size - 1, headerBytes - 1) },
+        });
+        const detectedType = await fileTypeFromBuffer(header);
+        if (detectedType) {
+            const mimeType = normalizeMimeType(detectedType.mime);
+            detected = { mimeType, extension: getExtensionByMimeType(mimeType) ?? detectedType.ext };
+        }
+    }
+
+    const uploadedFile = await markFileUploaded(db, fileRow.id, {
+        size: stat.size,
+        ...(detected ? { mimeType: detected.mimeType, extension: detected.extension } : {}),
+    });
     if (!uploadedFile) {
         throw new ImportError("CONFLICT", "Draft upload is already confirmed or expired");
     }
