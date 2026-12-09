@@ -10,7 +10,7 @@ import { db } from "@/global/db";
 import { deleteSessions, sessionToken } from "./session";
 
 /**
- * Ratings (docs/content_model.zh-Hans.md, 5.4): each user's own 1–5 stars on a post or media item, behind the same
+ * Ratings (docs/content_model.zh-Hans.md "5.4 评分"): each user's own 1–5 stars on a post or media item, behind the same
  * access check as every read, kept in the trash and cleared on permanent delete. Run with RUN_DB_TESTS=1 and DB_URL
  * pointing at a disposable instance.
  */

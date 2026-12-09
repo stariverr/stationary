@@ -6,7 +6,7 @@
 
 ## 1. 背景与要解决的问题
 
-Stationary 数据库不声明物理外键（见 [system_design.zh-Hans.md §1.2](./system_design.zh-Hans.md)），实体间的关联与级联清理完全由应用层保证。现有删除逻辑分散在各个模块中：
+Stationary 数据库不声明物理外键（见 [architecture.zh-Hans.md](./architecture.zh-Hans.md) "数据库规则"），实体间的关联与级联清理完全由应用层保证。现有删除逻辑分散在各个模块中：
 
 - **媒体库删除**（`features/library/delete-library.ts`）：在单个 HTTP 请求事务中直接删除标签、授权、向量与元数据等关联表，缺乏集中式依赖元数据，新增表时容易遗漏清理（如曾遗漏 `draft_file`、`external_api_token`、`asset_search_document`、`asset_ai_metadata`）。
 - **帖子与媒体永久删除**（`features/post/lifecycle.ts`、`features/media/lifecycle.ts`）：在请求内同步循环多个分块事务，若回收站积压大量条目，单次清空请求会长时间阻塞甚至超时。

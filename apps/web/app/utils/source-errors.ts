@@ -1,7 +1,7 @@
 import type { SourceErrorKind } from "@/types/post";
 
 /**
- * How the views show a download failure (docs/failure_handling.zh-Hans.md, 9.2). The failure lives on the source rows;
+ * How the views show a download failure (docs/ingest.md "Repairs and views"). The failure lives on the source rows;
  * a media or post carries the main `error_kind` of its sources, which the server picks so that a retryable main kind
  * means every failure under it is retryable. Views word a failure by its kind only, never by parsing `last_error`.
  */

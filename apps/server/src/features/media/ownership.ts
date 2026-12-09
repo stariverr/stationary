@@ -1,6 +1,6 @@
 /**
  * What the user owns of an imported media or post, so a later import does not undo it
- * (docs/failure_handling.zh-Hans.md, 8): the sources they deleted or replaced, and the fields they edited.
+ * (docs/ingest.md "The sync never undoes the user's fixes"): the sources they deleted or replaced, and the fields they edited.
  */
 import { eq, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { Media } from "@/db/schema";

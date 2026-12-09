@@ -1,99 +1,51 @@
-# Stationary Backend (Server)
+# Server
 
-> [简体中文](./docs/README.zh-Hans.md)
+> [简体中文](./README.zh-Hans.md)
 
-The backend is built on the **Bun** runtime, the **Hono** framework, and **Drizzle ORM**. It is responsible for metadata management, interfacing with S3-compatible object storage, handling user authentication via Better Auth, and scheduling distributed media downloads using Upstash Workflow.
+The HTTP API and the background worker, on Bun, Hono and Drizzle. It stores metadata in PostgreSQL, files in S3-compatible storage, and runs downloads, previews and AI work on a job queue in PostgreSQL. How the parts fit together is in [architecture.md](../../docs/architecture.md); this file covers working on the server locally.
 
----
+## Layout
 
-## 🛠️ Local Development
+| Path            | Contents                                                                               |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `src/api`       | Routes, request schemas (`src/api/schemas`) and middleware; internal API and `/api/v1` |
+| `src/features`  | Domain logic, one folder per area (`ingest`, `media`, `playback`, `ai`, `post`, …)     |
+| `src/infra`     | The job queue (`infra/queue`) and other infrastructure                                 |
+| `src/db/schema` | Drizzle tables (`index.ts`) and relations (`relations.ts`)                             |
+| `src/index.ts`  | HTTP server; with `SERVER_ROLE=all` (the default) it also runs the worker              |
+| `src/worker.ts` | The worker on its own, for deployments that run it separately                          |
 
-### 1. Install Dependencies
+## Commands
 
-Ensure dependencies are installed at the monorepo root:
-
-```bash
-bun install
-```
-
-### 2. Run Development Server
-
-```bash
-# In the apps/server directory
-bun run dev
-```
-
-The development server will run with hot-reloading at `http://localhost:9400`.
-
-### 3. Type Checking & Building
-
-- **Type Check**: `bun run typecheck`
-- **Build**: `bun run build` (outputs to `./dist`)
-
----
-
-## 🗄️ Database Operations (Drizzle ORM)
-
-The project uses PostgreSQL. Database schemas are defined in `src/db/schema/index.ts` and logical relations in `src/db/schema/relations.ts`.
-
-#### 1. Schema Syncing
-
-After making changes to schemas, sync them to the database by running:
+Run from `apps/server`. The repository root's `bun run dev` starts the server and the web client together.
 
 ```bash
-bun run db:migrate
+bun run dev           # http://localhost:9400, reloads on change
+bun run typecheck
+bun run test:unit
+bun run test:db       # needs a disposable PostgreSQL and Redis (DB_URL, REDIS_URL)
+bun run db:migrate    # generate a migration from the schema and apply it
+bun run build         # server, worker and migrator into ./dist
 ```
 
-This triggers `drizzle-kit generate` and `drizzle-kit push` under the hood to automatically sync changes.
+Settings come from `apps/server/.env`; copy [.env.example](./.env.example) to start and [deployment.md](../../docs/deployment.md) explains the ones that need a decision.
 
-#### 2. Drizzle Configuration
+## Database changes
 
-The config resides in `drizzle.config.ts`.
+Edit `src/db/schema/index.ts`, then run `bun run db:migrate`. It runs `drizzle-kit generate` and applies the new migration. Migrations compare indexes by name only, so rename an index whenever you change its definition. The rules for tables (no foreign keys, a deletion policy for each table) are in [AGENTS.md](../../AGENTS.md) "Database" and [architecture.md](../../docs/architecture.md) "Database rules".
 
----
+## Background work
 
-## 🔄 Background Job Queue
+Downloads, avatars, previews and AI run on the reconcile queue in `src/infra/queue`: writers call `markChanged` in their transaction, and each pipeline brings its outputs up to date with the subject's current state. Read [job_queue.md](../../docs/job_queue.md) before you change a pipeline or add one.
 
-Downloads, covers, avatars and AI work run on a reconcile queue kept in PostgreSQL (`job_queue`) and an in-process `QueueWorker` (`src/infra/queue`).
+## Object storage
 
-### 1. Key Principles
+Every stored file has a row in `file` and an immutable key derived from that row's id: `v3/f/{id.slice(-2)}/{id}.{ext}` (`fileKey` in `src/features/media/storage.ts`). Keys never change after a write; replacing a file creates a new row.
 
-- **Reconcile, not replay**: writers report which aspect of a subject changed (`markChanged`) in the same transaction; each pipeline reads the subject's current state and brings its outputs up to date. One row per queue and subject, so repeated changes merge.
-- **Leases and fencing**: claims use `FOR NO KEY UPDATE SKIP LOCKED` with database-clock leases renewed by a heartbeat. Results are written before the queue row is fenced, so a worker that lost its lease cannot commit.
-- **At-least-once execution**: a run can repeat after a crash, so handlers must be idempotent.
-- **Self-healing**: expired leases are reclaimed by the next claim, and an hourly patrol scans every library for work no writer reported.
+## Authentication
 
-> 📖 **Specification**: see [System Design, section 6](../../docs/system_design.md#6-background-job-queue) for the queue and cover rules, and [job_queue.zh-Hans.md](../../docs/job_queue.zh-Hans.md) for the full design.
+Better Auth serves `/api/auth/*`: email and password (8 to 20 characters), email codes, and GitHub and Google sign-in. A hook in `src/lib/auth/index.ts` creates the matching `user` row when an account is created. `authMiddleware` attaches the session and the user to the request when present; `requireAuth` answers `1004` (UNAUTHORIZED) without one.
 
----
+## API reference
 
-## 📦 Object Storage Paths (S3)
-
-All files are stored in an S3-compatible bucket specified by `S3_BUCKET` in the `.env` file.
-Physical files follow a collision-resistant path convention (S3 Keys):
-
-- **Media Assets**:
-  `v2/p/{postId.slice(-2)}/{postId}/{media_index}_{role}.{ext}`
-    - _Example_: `v2/p/a3/550e8400-e29b-41d4-a716-4466554400a3/0_PRIMARY.jpg`
-    - Valid roles include: `file` (PRIMARY), `alt` (ALTERNATIVE), `live` (LIVE_PHOTO_VIDEO), and `cover` (COVER).
-- **Author Avatars**:
-  `v2/a/{authorId.slice(-2)}/{authorId}/original.{ext}`
-
----
-
-## 🔑 Authentication & User Lifecycles
-
-The system uses **Better Auth** for session authentication (supporting credentials and OAuth providers like GitHub and Google). The API endpoints catch all routes under `/api/auth/*`.
-
-1. **User Profile Sync Hook**:
-   Under `src/lib/auth/index.ts` in `databaseHooks`, a `user.create.after` hook automatically inserts a corresponding profile into the business `User` table whenever a new user registers via Better Auth.
-2. **Auth Middlewares**:
-    - `authMiddleware`: Non-blocking. Parses cookies/headers and attaches `authUser` (Better Auth session) and the business `user` record to the Hono context (`c.get("user")`).
-    - `requireAuth`: Blocking. Rejects requests with a `1004` (UNAUTHORIZED) response code if no active session is present.
-3. **Password length**: 8–20 characters (`minPasswordLength` / `maxPasswordLength` in `src/lib/auth/index.ts`). ⏸️ **Deferred**: raising the maximum to 32 is put off; to be reworked later. When it happens, the checks in the web app's `AuthCard.vue` and `forgot-password.vue` change in the same commit, or the web app and the server disagree on what is allowed.
-
----
-
-## 📄 API Documentation (deferred)
-
-⏸️ **Deferred** (decided 2026-11-25): there is no generated HTTP API document. The hand-written OpenAPI generator was removed and hono-openapi was not adopted; to be reworked later. Until then the routes in `src/api` and their valibot schemas (`validate` middleware) are the reference, and the sync client's contract is [external_api.contract.md](../../docs/external_api.contract.md).
+There is no generated API document. The routes in `src/api` and their Valibot schemas are the reference; callers outside this repository use [external_api.contract.md](../../docs/external_api.contract.md).

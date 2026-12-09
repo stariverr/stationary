@@ -3,7 +3,7 @@ import * as v from "valibot";
 import { DeleteStatus, EntityType, Media, Post, Rating } from "@/db/schema";
 import { db, type Transaction } from "@/global/db";
 
-/** A rating is a whole number of stars, 1 to 5 (docs/content_model.zh-Hans.md, 5.4). */
+/** A rating is a whole number of stars, 1 to 5 (docs/content_model.zh-Hans.md "5.4 评分"). */
 export const RatingValueSchema = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5));
 
 /** `min_rating` of a list query: keeps only items the caller rated at least this many stars. */

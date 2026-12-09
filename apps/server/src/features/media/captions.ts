@@ -1,5 +1,5 @@
 /**
- * Captions of audio and video media (docs/media_refactor.zh-Hans.md, 3.8). A FILE caption keeps the uploaded or
+ * Captions of audio and video media (docs/media.md "media_caption"). A FILE caption keeps the uploaded or
  * imported file and its WebVTT conversion; clients only ever get the WebVTT.
  */
 import { and, eq, inArray, ne, type SQL } from "drizzle-orm";

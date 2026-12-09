@@ -18,7 +18,7 @@ const failedPreviews = (libraryIds: readonly string[]) =>
     );
 
 /**
- * `preview`: renders the three preview sizes of a media from its cover or content (docs/media_refactor.zh-Hans.md, 5),
+ * `preview`: renders the three preview sizes of a media from its cover or content (docs/media.md "Previews"),
  * and removes the previews of a media that has nothing to render them from.
  *
  * It reports `media.preview` whenever a run ends, even with nothing to do or for good on a failure: AI work waits while
@@ -27,7 +27,7 @@ const failedPreviews = (libraryIds: readonly string[]) =>
 export const previewPipeline: SubjectPipelineHandler = {
     // With FFmpeg's threads capped, a render peaks at about 700 MiB (an 8K HEVC frame) and most stay under 400 MiB, so two
     // fit beside the server in the 2 GiB, 2-CPU container. Three 8K frames took 2 GiB, and a third run adds no throughput
-    // on 2 CPUs (docs/media_refactor.zh-Hans.md, 5).
+    // on 2 CPUs (docs/media.md "Previews").
     concurrency: 2,
     // Keep head-of-line blocking bounded for this low-concurrency pipeline; each step also has its own timeout.
     timeoutMs: 3 * 60_000,

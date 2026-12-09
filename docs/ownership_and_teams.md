@@ -1,5 +1,7 @@
 # Ownership, Sharing and Teams
 
+> [简体中文](./ownership_and_teams.zh-Hans.md)
+
 This document fixes how resources are owned, how they are shared, and how teams will fit in. It matters most for resources that cost money or hold credentials, such as AI providers.
 
 ## 1. Ownership vs. Access
@@ -9,7 +11,7 @@ Two different questions:
 - **Ownership**: who holds a resource, pays for it, manages its credentials, and keeps it when people come and go.
 - **Access**: who may use a resource that someone else owns.
 
-Ownership is a single column on the resource. Access is granted through separate tables (`LibraryUserAccess`, `LibraryGroupAccess`, see [system_design.md §5](system_design.md)). The two are never mixed: granting access never transfers ownership.
+Ownership is a single column on the resource. Access is granted through separate tables (`LibraryUserAccess`, `LibraryGroupAccess`, see [architecture.md](architecture.md) "Access"). The two are never mixed: granting access never transfers ownership.
 
 ## 2. Current Model
 
@@ -55,7 +57,7 @@ Sharing alone is not enough for teams because it cannot answer:
 - No account abstraction is built before teams exist. Ownership remains `owner_id`, with the same meaning on every owned table.
 - When teams are introduced, `library.owner_id` and `ai_provider.owner_id` are replaced by `account_id` together (existing rows point to the owner's personal account). Because both columns follow one rule, this is a mechanical migration.
 - A team library can never use a personal provider. Personal keys would break when the member leaves and could not be rotated by admins.
-- Moving a library to another account requires choosing models from the new owner's providers. Existing vectors stay valid when the new provider serves the same model, because embedding space IDs do not include the provider (see [ai_hybrid_search.md §2.1](ai_hybrid_search.md)).
+- Moving a library to another account requires choosing models from the new owner's providers. Existing vectors stay valid when the new provider serves the same model, because embedding space IDs do not include the provider (see [search.md](search.md) "Embedding spaces").
 
 ## 5. Library Visibility (planned, deferred)
 

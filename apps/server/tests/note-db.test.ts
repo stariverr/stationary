@@ -12,7 +12,7 @@ import { db } from "@/global/db";
 import { deleteSessions, sessionToken } from "./session";
 
 /**
- * Notes (docs/content_model.zh-Hans.md, 5.5): plain text on posts and media, behind the same access check as editing
+ * Notes (docs/content_model.zh-Hans.md "5.5 备注"): plain text on posts and media, behind the same access check as editing
  * descriptions, hidden with the trash, deleted on permanent delete and searched as their item's text. Run with
  * RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */

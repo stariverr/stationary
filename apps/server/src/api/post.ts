@@ -411,7 +411,7 @@ export const PostDetailResponseBodySchema = v.object({
     type: v.optional(v.picklist(["TEXT", "MULTI_MEDIA"])),
     url: v.optional(v.nullable(v.string())),
     sync_status: v.optional(v.string()),
-    /** The kind that sums up the errors of its media (docs/failure_handling.zh-Hans.md, 9.2). */
+    /** The kind that sums up the errors of its media (docs/ingest.md "Repairs and views"). */
     error_kind: v.nullable(v.enum(SourceErrorKind)),
     /** The caller's own rating, 1–5, or null when unrated. */
     rating: v.nullable(RatingValueSchema),

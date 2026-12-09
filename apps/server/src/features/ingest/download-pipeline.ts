@@ -34,7 +34,7 @@ type SourceRow = {
 
 /**
  * An imported source still waiting for its download. A FAILED one failed on its current URL and waits for a new URL
- * or a retry, which make it PENDING again (docs/failure_handling.zh-Hans.md, 4.3). Originals, captions and covers
+ * or a retry, which make it PENDING again (docs/ingest.md "Source row state"). Originals, captions and covers
  * share the shape.
  */
 function pendingSource(table: SourceTable): SQL {

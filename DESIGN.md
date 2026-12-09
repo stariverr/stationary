@@ -99,9 +99,9 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
 - **Tables**: header row `bg-muted/40 border-b` with header text per Typography; rows `py-3 border-b`; row icons `size-4 text-muted-foreground`, turning `text-foreground` on row hover; selection per Colors.
 - **Icons**: `@lucide/vue` at `size-4`. Icon-only controls carry a translated `aria-label`; a control with visible text keeps that text as its accessible name.
 - **Strings**: user-facing text goes through `t()` / `$t()`. Add each new key to `en-US.json` and `zh-Hans.json` in `apps/web/i18n/locales/`, the two complete locales.
-- **States**: every view that loads data renders a loading, an empty and an error state. A sync failure of a source, media or post renders `SourceErrorNote` (see `docs/failure_handling.zh-Hans.md`).
+- **States**: every view that loads data renders a loading, an empty and an error state. A sync failure of a source, media or post renders `SourceErrorNote` (see `docs/ingest.md` "Repairs and views").
 - **Media lightbox**: navigation in flat and stacked mode is specified in `apps/web/docs/media_lightbox.md`. Its inspector has one focus, the media it shows. Its tabs are details, notes and files. The "Part of Post" card only navigates to the post; the post's own actions are not shown there.
-- **Interactions** are a 1–5 rating, notes and annotations (see `docs/content_model.zh-Hans.md` §5). Comments are deferred (§5.1); their rules are written here when they are built.
+- **Interactions** are a 1–5 rating, notes and annotations (see `docs/content_model.zh-Hans.md` "5. 站内互动、合集与标签"). Comments are deferred ("5.1 ⏸️ 站内评论"); their rules are written here when they are built.
     - Notes and annotations are written by members who can edit the library. Everyone else sees them without add, edit or delete controls.
     - A notes tab lists its item's notes oldest first, each with its author and time, and its label shows the count. Posts and every media item have one, media outside a post included.
     - Annotations are listed in the details tab of an image or live photo, numbered in their order.
@@ -112,12 +112,16 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
     - The rating is the first row of the item's properties list, labeled "Rating", in the post inspector, the media inspector and the lightbox alike. The stars never sit on the media.
     - The number keys `1`–`5` rate the item in focus, and `0` clears its rating.
     - Cards show a rating badge only once it is set. A card never shows a five-star control.
-- **Post detail** has two layouts. The post's content decides which one it uses:
+- **Post detail** has two layouts. The post's own content decides which one it uses, never the context saved around it, so a post keeps its layout when its parent or root arrives later. Zhihu answers, questions and articles, same-author threads and posts without media use the reading layout; every other post uses the stage layout.
     - **Stage layout** is for posts whose media is the content. The dark media stage sits on the left and the inspector on the right.
         - The inspector shows one focus at a time, and one row of tabs. The post is its home page, with the tabs details, notes and media.
         - The media on the stage is a page under the post. The stage's info button and a "Current media" row in the post's details open it; its header names the media and its position in the post, and its back button or Escape returns to the post. The page has the same tabs as the media lightbox and follows the stage as the user moves between items.
         - The stage's top bar is shared by every media type on desktop and mobile. It carries no interactions beyond the annotation toggle on images and live photos; its info button only opens the media's page, and an "n / total" counter shows when the post has more than one media. The stage has no zoom, rotate, open or download controls: images zoom by gesture, and "Download original" sits in the post header's ⋯ menu.
         - The thumbnail strip marks rated media with a small badge.
-    - **Reading layout** is for posts whose text is the content: text-only posts, X threads, and Zhihu answers and articles. The post reads in a centered column (`max-w-3xl mx-auto`), with the inspector docked to the right.
-        - The post's notes follow the body. Its rating sits in the inspector's properties.
-        - Media opens in the lightbox, and all media interactions live there.
+        - A reply or a quote shows its context at the top of the details tab as one-line cards (root, gap, parent; the quoted post), each opening that post.
+    - **Reading layout** is for posts whose text is the content. The post reads in a centered column (`max-w-3xl mx-auto`), with the inspector docked to the right.
+        - The inspector and the `1`–`5` keys act on the opened post only, however many posts the column shows.
+        - Every post in the column can be opened on its own, context posts included. Its media opens in the lightbox, which moves through that post's media only; all media interactions live there.
+        - **Conversations**: the root and parent chain sit above the opened post in a muted style, joined by a rail. A gap is a dashed stretch of the rail with "Earlier replies not saved", linking to the platform. The opened post is a card (`bg-card border rounded-lg shadow-xs`); its same-author thread continues on the rail below it. "Other saved replies in this conversation" follow at the end as cards without a rail, oldest first.
+        - **Questions and answers**: an answer opens under its question's title, with the question's description clamped to three lines. A question shows in full, followed by its saved answers as cards; long answers are clamped with "Show more".
+        - The opened post's notes follow its body and thread, before anything else in the column. Its rating sits in the inspector's properties.

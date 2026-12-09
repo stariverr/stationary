@@ -109,7 +109,7 @@ export const PostService = {
             if (!current) {
                 throw new PostServiceError("NOT_FOUND", "Post not found or is in recycle bin");
             }
-            // What the edit changes is the user's from now on: imports leave it (docs/failure_handling.zh-Hans.md, 8.2).
+            // What the edit changes is the user's from now on: imports leave it (docs/ingest.md "The sync never undoes the user's fixes").
             const edited = changedFields(current, fields, POST_EDITABLE_FIELDS);
             const [updated] = await tx
                 .update(Post)

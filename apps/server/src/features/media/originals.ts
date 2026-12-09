@@ -1,5 +1,5 @@
 /**
- * Originals of a media and the facts probed from them (docs/media_refactor.zh-Hans.md, 3.2, 3.3, 3.6, 3.7, 4, 10).
+ * Originals of a media and the facts probed from them (docs/media.md "media", "media_original", "av_file", "av_stream", "Composition", "Lifecycle").
  * Every write of an original goes through here, so the composition rules, the summary columns on `media` and the
  * single default audio track hold for uploads, imports and edits alike. Writes that report a change take the priority to
  * queue it at from their caller: `Priority.CHANGE` for a user's edit, the run's own for the download pipeline.
@@ -82,7 +82,7 @@ export function kindOfState(state: OriginalState): OriginalKind | null {
 
 /**
  * The kind an original stands for in the composition of its media: probed once it completed, declared by the import
- * until then (docs/failure_handling.zh-Hans.md, 6). Null only for a completed file of no known kind.
+ * until then (docs/media.md "Composition"). Null only for a completed file of no known kind.
  */
 export function kindOfOriginal(state: OriginalState): OriginalKind | null {
     return state.file ? kindOfState(state) : state.original.declared_kind;

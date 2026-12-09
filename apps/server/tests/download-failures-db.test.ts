@@ -13,7 +13,7 @@ import { listFailureGroups } from "@/infra/queue/status";
 import type { ReconcileContext } from "@/infra/queue/types";
 
 /**
- * Download failure handling (docs/failure_handling.zh-Hans.md, 4 and 5) against a local HTTP server that answers with
+ * Download failure handling (docs/ingest.md "Source row state", "Error kinds") against a local HTTP server that answers with
  * the status in its path. Run with RUN_DB_TESTS=1 and DB_URL pointing at a disposable instance.
  */
 const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;

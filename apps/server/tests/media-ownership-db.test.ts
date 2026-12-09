@@ -31,7 +31,7 @@ import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
 
 /**
- * Ownership of imported media and the editor's repairs (docs/failure_handling.zh-Hans.md, 8, 9.1): what the user
+ * Ownership of imported media and the editor's repairs (docs/ingest.md "The sync never undoes the user's fixes", "Repairs and views"): what the user
  * deletes, replaces or edits stays that way through later imports. Run with RUN_DB_TESTS=1 and DB_URL pointing
  * at a disposable instance.
  */

@@ -1,5 +1,5 @@
 /**
- * The declaration table (docs/job_queue.zh-Hans.md, section 5): which aspects of the source data each
+ * The declaration table (docs/job_queue.md "Pipelines"): which aspects of the source data each
  * pipeline reads and which it produces. Writers only report what changed through markChanged(); this table decides
  * which pipelines follow. Pipelines never enqueue each other.
  */

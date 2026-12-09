@@ -1,5 +1,5 @@
 /**
- * Classifies why the download of a source failed (docs/failure_handling.zh-Hans.md, 5). Only errors known to be about
+ * Classifies why the download of a source failed (docs/ingest.md "Error kinds"). Only errors known to be about
  * the input are final; anything uncertain is retried.
  */
 import { SourceErrorKind, type OriginalKind } from "@/db/schema";
@@ -19,7 +19,7 @@ export class SourceTransferError extends Error {
     }
 }
 
-/** The probed original is not the kind the import declared (docs/failure_handling.zh-Hans.md, 7). */
+/** The probed original is not the kind the import declared (docs/ingest.md "Error kinds"). */
 export class KindMismatchError extends Error {
     constructor(declared: OriginalKind, probed: OriginalKind) {
         super(`Declared as ${declared}, but the file holds ${probed}`);

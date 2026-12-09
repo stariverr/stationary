@@ -1,6 +1,6 @@
 /**
  * Shared state rules of the imported sources of a media: originals, captions and the cover
- * (docs/failure_handling.zh-Hans.md, 4). An error on a row belongs to the URLs it happened on.
+ * (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
  */
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, SourceErrorKind, SyncStatus } from "@/db/schema";

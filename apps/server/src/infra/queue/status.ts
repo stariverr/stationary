@@ -86,7 +86,7 @@ export interface FailureGroup {
 
 /**
  * The current failures of a pipeline in a library, grouped by kind, the largest group first, so the page can tell what
- * most failures are and act on each kind (docs/failure_handling.zh-Hans.md, 9.2). With `kind`, only that group, so the
+ * most failures are and act on each kind (docs/ingest.md "Repairs and views"). With `kind`, only that group, so the
  * page can load more of it from `offset`.
  */
 export async function listFailureGroups(

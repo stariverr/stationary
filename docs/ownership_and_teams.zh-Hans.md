@@ -1,5 +1,7 @@
 # 所有权、共享与团队
 
+> 本文译自英文原文 [ownership_and_teams.md](./ownership_and_teams.md)，内容以英文为准。
+
 本文确定资源由谁拥有、如何共享，以及以后团队如何接入。对会产生费用或持有凭据的资源（例如 AI 供应商）尤其关键。
 
 ## 1. 所有权与访问权
@@ -9,7 +11,7 @@
 - **所有权**：谁持有资源、为它付费、管理它的凭据，并在人员变动时保有它。
 - **访问权**：谁可以使用别人拥有的资源。
 
-所有权是资源上的单个字段。访问权通过独立的表授予（`LibraryUserAccess`、`LibraryGroupAccess`，见 [system_design.zh-Hans.md §5](system_design.zh-Hans.md)）。两者从不混用：授予访问权永远不会转移所有权。
+所有权是资源上的单个字段。访问权通过独立的表授予（`LibraryUserAccess`、`LibraryGroupAccess`，见 [architecture.zh-Hans.md](architecture.zh-Hans.md) "访问"）。两者从不混用：授予访问权永远不会转移所有权。
 
 ## 2. 当前模型
 
@@ -55,7 +57,7 @@
 - 团队落地前不提前建账户抽象。所有权保持为 `owner_id`，在每张有归属的表上含义相同。
 - 引入团队时，`library.owner_id` 与 `ai_provider.owner_id` 一起替换为 `account_id`（已有数据指向所有者的个人账户）。因为两者遵循同一条规则，这是一次机械性迁移。
 - 团队的媒体库永远不能使用个人供应商。个人 Key 会在成员离开时失效，管理员也无法轮换。
-- 媒体库转移到另一个账户时，需要从新所有者的供应商中重新选择模型。只要新供应商提供同一模型，已有向量依然有效，因为向量空间 ID 不包含供应商（见 [ai_hybrid_search.zh-Hans.md §2.1](ai_hybrid_search.zh-Hans.md)）。
+- 媒体库转移到另一个账户时，需要从新所有者的供应商中重新选择模型。只要新供应商提供同一模型，已有向量依然有效，因为向量空间 ID 不包含供应商（见 [search.zh-Hans.md](search.zh-Hans.md) "向量空间"）。
 
 ## 5. 媒体库可见性（规划，暂缓）
 

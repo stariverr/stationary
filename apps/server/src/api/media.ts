@@ -630,8 +630,7 @@ const PackagedParamSchema = v.object({
 });
 
 /**
- * An init segment (`init.mp4`) or media segment (`<n>.m4s`) packaged at request time (docs/media_refactor.zh-Hans.md,
- * 8.7). The bytes pass through the server; they never change for a stream, so clients may cache them.
+ * An init segment (`init.mp4`) or media segment (`<n>.m4s`) packaged at request time (docs/media.md "Just-in-time packaging"). The bytes pass through the server; they never change for a stream, so clients may cache them.
  */
 router.get("/:id/packaged/:streamId/:name", validate("param", PackagedParamSchema), async (c) => {
     const { id: mediaId, streamId, name } = c.req.valid("param");

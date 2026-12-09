@@ -32,7 +32,7 @@ const ORIGINAL_LIMITS: Record<MediaType, Partial<Record<OriginalKind, readonly [
 const countOf = (kinds: readonly OriginalKind[], kind: OriginalKind) => kinds.filter((k) => k === kind).length;
 
 /**
- * The composition rules (docs/media_refactor.zh-Hans.md, 4), over the kinds of all originals of a media: probed for
+ * The composition rules (docs/media.md "Composition"), over the kinds of all originals of a media: probed for
  * uploads and completed originals, declared for imported ones not downloaded yet.
  */
 export function compositionError(type: MediaType, kinds: readonly OriginalKind[]): string | null {
@@ -45,7 +45,7 @@ export function compositionError(type: MediaType, kinds: readonly OriginalKind[]
     return ok ? null : `${type} media takes ${ORIGINAL_COUNTS[type]}; got ${kinds.length === 0 ? "none" : kinds.join(", ")}`;
 }
 
-/** Whether a media of `type` whose originals are of `kinds` takes one more of `kind` (docs/failure_handling.zh-Hans.md, 8.3). */
+/** Whether a media of `type` whose originals are of `kinds` takes one more of `kind` (docs/ingest.md "The sync never undoes the user's fixes"). */
 export function hasRoomFor(type: MediaType, kinds: readonly OriginalKind[], kind: OriginalKind): boolean {
     const [, max] = ORIGINAL_LIMITS[type][kind] ?? [0, 0];
     return countOf(kinds, kind) < max;

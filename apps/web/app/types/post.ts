@@ -33,11 +33,11 @@ export const MediaTypeSchema = v.enum(MediaType);
 export const SyncStatusSchema = v.picklist(["PENDING", "IN_PROGRESS", "COMPLETED", "FAILED"]);
 export type SyncStatus = v.InferOutput<typeof SyncStatusSchema>;
 
-/** Why an imported source failed on its current URL (docs/failure_handling.zh-Hans.md, 5); only NETWORK and INTERNAL can be retried. */
+/** Why an imported source failed on its current URL (docs/ingest.md "Error kinds"); only NETWORK and INTERNAL can be retried. */
 export const SourceErrorKindSchema = v.picklist(["NETWORK", "SOURCE_UNAVAILABLE", "KIND_MISMATCH", "UNREADABLE", "INTERNAL"]);
 export type SourceErrorKind = v.InferOutput<typeof SourceErrorKindSchema>;
 
-/** The caller's own rating of a post or media item, 1–5 stars, or null when unrated (docs/content_model.zh-Hans.md, 5.4). */
+/** The caller's own rating of a post or media item, 1–5 stars, or null when unrated (docs/content_model.zh-Hans.md "5.4 评分"). */
 export const RatingSchema = v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)));
 export type Rating = v.InferOutput<typeof RatingSchema>;
 export const RATING_VALUES = [1, 2, 3, 4, 5] as const;

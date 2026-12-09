@@ -6,7 +6,7 @@ import { suggestedAction, syncDisplay } from "@/utils/source-errors";
 
 /**
  * The sync state of a source, media or post with the reason of its error and what to do about it
- * (docs/failure_handling.zh-Hans.md, 9.2). Compact: one line for cards. Otherwise the suggested fix follows on a
+ * (docs/ingest.md "Repairs and views"). Compact: one line for cards. Otherwise the suggested fix follows on a
  * second line. Shows nothing once completed.
  */
 const props = withDefaults(

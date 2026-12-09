@@ -1,5 +1,5 @@
 /**
- * Playback assembly (docs/media_refactor.zh-Hans.md, 7): the one place that reads originals, streams, captions and
+ * Playback assembly (docs/media.md "Playback assembly"): the one place that reads originals, streams, captions and
  * lyrics to decide how a media plays. The detail DTO, the HLS playlists and the DASH manifest all come from here.
  *
  * The server does not judge codec support: every stream carries its codec string and clients decide.

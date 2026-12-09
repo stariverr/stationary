@@ -1,79 +1,42 @@
-# Stationary Frontend (Web Client)
+# Web client
 
-> [简体中文](./docs/README.zh-Hans.md)
+> [简体中文](./README.zh-Hans.md)
 
-The frontend client is built on **Nuxt 4**, **Vue 3**, **Pinia**, **TanStack Vue Query**, and **Tailwind CSS v4**. It features built-in internationalization and supports both "Post Board" list views and a dedicated "All Pins" full-screen media asset preview manager.
+The web client, on Nuxt with server-side rendering, Vue 3, Tailwind CSS v4 and TanStack Vue Query, in 12 languages. Before you change anything users see, read [DESIGN.md](../../DESIGN.md).
 
----
+## Commands
 
-## 🛠️ Local Development
-
-### 1. Run Development Server
+Run from `apps/web`. The repository root's `bun run dev` starts the web client and the server together.
 
 ```bash
-# In the apps/web directory
-bun run dev
+bun run dev       # http://localhost:4000
+bun run test
+bun run build
+bun run preview   # serve the production build locally
 ```
 
-The server runs by default at `http://localhost:4000`.
+## Layout
 
-### 2. Production Build & Preview
+`srcDir` is `app/`:
 
-- **Build Bundle**: `bun run build`
-- **Preview Production Bundle Locally**: `bun run preview`
+| Path              | Contents                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `app/pages`       | Routes: media, posts, tags, trash, jobs, drafts, settings, sign-in pages                 |
+| `app/components`  | Components, including the shadcn-vue based UI kit                                        |
+| `app/queries`     | Vue Query queries and mutations per resource; cache keys in `keys.ts`                    |
+| `app/stores`      | Pinia stores for client state that is not server data (current library, layout, sorting) |
+| `app/composables` | Shared composition functions, including `useApi` and the URL filter helpers              |
+| `app/plugins`     | The API client, Better Auth, Vue Query and Temporal setup                                |
+| `i18n/locales`    | Translations; every string ships in all 12 locales                                       |
 
----
+## Talking to the server
 
-## 📂 Nuxt 4 Directory Layout
+The browser calls one origin: `/api` reaches the server through the Nuxt dev proxy locally and through Caddy or the ingress in production. Server-side rendering calls the server directly at `runtimeConfig.apiBaseUrl`.
 
-The project defines `srcDir: 'app'` in `nuxt.config.ts`, making the `app/` folder the root for all client-side code:
+- `plugins/api.ts` creates `$api`, which holds the HTTP policy: base URL, `credentials: 'include'`, cookie forwarding during server-side rendering, and sign-out with a redirect to `/login` on any 401. `useApi` is its typed accessor.
+- `plugins/auth.ts` creates the Better Auth client on the same `/api/auth/*` gateway. Change the API base only through `NUXT_PUBLIC_API_BASE_URL` and `NUXT_API_BASE_URL`.
+- Server data goes through Vue Query (`app/queries`), not Pinia. List filters live in the URL query, which is their only source of truth.
 
-```text
-apps/web/app/
-├── assets/         # CSS styles and images (Global stylesheet at assets/css/main.css)
-├── components/     # UI components (including components based on shadcn-vue)
-├── layouts/        # Layout templates (such as default.vue)
-├── middleware/     # Nuxt routing middleware (for auth redirection)
-├── pages/          # Routing pages (Home, Board, All Pins library, Settings)
-├── stores/         # Pinia stores (such as stores/posts.ts to handle aggregate post states)
-├── types/          # TypeScript type definitions
-└── app.vue         # Root Vue app component
-```
+## Styles
 
----
-
-## 🔗 API Architecture & Session Handling
-
-The browser always talks to a single origin: `/api` is served by the backend through the same-origin gateway (the Nuxt dev proxy locally, Caddy/ingress in production). Server-side rendering calls the backend directly through `runtimeConfig.apiBaseUrl`.
-
-### 1. API Client (`plugins/api.ts` + `composables/useApi.ts`)
-
-The `$api` client created in the plugin carries all HTTP policy, and `useApi` is the typed accessor used by stores and components:
-
-- Base URL from `runtimeConfig.public.apiBaseUrl` (browser) or `runtimeConfig.apiBaseUrl` (SSR).
-- Sets `credentials: 'include'` so session cookies are always sent.
-- In Nuxt SSR mode, forwards incoming client cookies to the backend via `useRequestHeaders(['cookie'])`.
-- On any `401`, signs the session out and redirects to `/login`.
-
-### 2. Authentication (`plugins/auth.ts`)
-
-The Better Auth client is created per app instance with the API base URL from runtime config:
-
-- Sign up, sign in, email OTP verification, and OAuth social flows use the same `/api/auth/*` gateway as the rest of the API.
-- Changes to the API base only need to be made in `NUXT_PUBLIC_API_BASE_URL` / `NUXT_API_BASE_URL`.
-
----
-
-## 🎨 Styles & Core Frameworks
-
-### 1. Tailwind CSS v4
-
-The project uses the latest **Tailwind CSS v4**, compiled via the Vite plugin `@tailwindcss/vite`. Configurations are defined directly in the main stylesheet (`main.css`) rather than a standalone `tailwind.config.js` file.
-
-### 2. Data Fetching & Caching (Vue Query)
-
-Data requests utilize `@tanstack/vue-query` to provide reactive caching, infinite scrolling pagination, and optimistic UI updates.
-
-### 3. Localization (`@nuxtjs/i18n`)
-
-The client supports 12 languages (including English, Simplified/Traditional Chinese, Japanese, Korean, French, German, and Spanish). Translations are organized inside `i18n/locales/` with `no_prefix` routing.
+Tailwind CSS v4 through `@tailwindcss/vite`; tokens and configuration live in `app/assets/css/main.css`, not in a `tailwind.config.js`. The tokens, components and layout rules are in [DESIGN.md](../../DESIGN.md).

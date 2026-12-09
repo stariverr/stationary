@@ -1,5 +1,5 @@
 /**
- * Just-in-time packaging (docs/media_refactor.zh-Hans.md, 8.7): turns one track of a non-fragmented ISO BMFF file
+ * Just-in-time packaging (docs/media.md "Just-in-time packaging"): turns one track of a non-fragmented ISO BMFF file
  * (MP4, MOV, M4A) into fMP4 segments at request time. The original is never rewritten and nothing is stored: the
  * moov is parsed into a compact index, the init segment is rebuilt from the track's `trak`, and each media segment
  * is a generated `moof` followed by an `mdat` whose bytes are read from the original by range.

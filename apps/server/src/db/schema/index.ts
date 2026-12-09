@@ -87,7 +87,7 @@ export enum SyncStatus {
 }
 export const SyncStatusEnum = pgEnum("sync_status", [SyncStatus.PENDING, SyncStatus.IN_PROGRESS, SyncStatus.COMPLETED, SyncStatus.FAILED]);
 
-/** Why a source of a media (an original, caption or cover) failed (docs/failure_handling.zh-Hans.md, 5). */
+/** Why a source of a media (an original, caption or cover) failed (docs/ingest.md "Error kinds"). */
 export enum SourceErrorKind {
     /** Timeouts, dropped connections, 5xx and other answers that may pass later; retried. */
     NETWORK = "NETWORK",
@@ -108,13 +108,13 @@ export const SourceErrorKindEnum = pgEnum("source_error_kind", [
     SourceErrorKind.KIND_MISMATCH,
 ]);
 
-/** What an original holds: an image, a PDF, audio with video, or audio alone (docs/media_refactor.zh-Hans.md, 4). */
+/** What an original holds: an image, a PDF, audio with video, or audio alone (docs/media.md "Composition"). */
 export const ORIGINAL_KINDS = ["IMAGE", "PDF", "VIDEO", "AUDIO"] as const;
 export type OriginalKind = (typeof ORIGINAL_KINDS)[number];
 export const OriginalKindEnum = pgEnum("original_kind", ORIGINAL_KINDS);
 
 /**
- * Fields of a media or post the user edited (docs/failure_handling.zh-Hans.md, 8.2): imports leave them as the user
+ * Fields of a media or post the user edited (docs/ingest.md "The sync never undoes the user's fixes"): imports leave them as the user
  * set them. Only a media has `type`.
  */
 export const MEDIA_EDITABLE_FIELDS = ["type", "title", "description", "published_time"] as const;
@@ -126,7 +126,7 @@ const editedFieldsCheck = (name: string, column: AnyPgColumn, fields: readonly s
     check(name, sql`${column} <@ ARRAY[${sql.raw(fields.map((field) => `'${field}'`).join(", "))}]::text[]`);
 
 /**
- * The error columns of a source row and their checks (docs/failure_handling.zh-Hans.md, 4): `last_error`,
+ * The error columns of a source row and their checks (docs/ingest.md "Source row state"): `last_error`,
  * `error_kind` and `error_source_urls` are the latest error on the row's current source, all set or all null. An error
  * of an imported source names the URLs it happened on, which must be the current ones, so new URLs cannot keep a stale
  * error; an error of a source without URLs (an embedded caption) names none. FAILED rows have an error, COMPLETED
@@ -363,7 +363,7 @@ export const Post = pgTable(
         /** Source Platform URL */
         url: text("url").default(""),
         sync_status: SyncStatusEnum("sync_status").default(SyncStatus.PENDING).notNull(),
-        /** What the user edited of the post; imports leave those fields alone (docs/failure_handling.zh-Hans.md, 8.2). */
+        /** What the user edited of the post; imports leave those fields alone (docs/ingest.md "The sync never undoes the user's fixes"). */
         user_edited_fields: text("user_edited_fields")
             .array()
             .$type<PostEditableField>()
@@ -468,8 +468,7 @@ export const Media = pgTable(
         description: text("description").notNull(),
         type: MediaTypeEnum("type").notNull(),
         /**
-         * Size as displayed (rotation applied) and length, probed from the originals (docs/media_refactor.zh-Hans.md,
-         * 3.2): IMAGE and LIVE_PHOTO take the size from the image original, VIDEO from its video stream; durations come
+         * Size as displayed (rotation applied) and length, probed from the originals (docs/media.md "media"): IMAGE and LIVE_PHOTO take the size from the image original, VIDEO from its video stream; durations come
          * from the longest audio or video original. Null where the type has none, or until the originals are probed.
          */
         display_width: integer("display_width"),
@@ -480,7 +479,7 @@ export const Media = pgTable(
         published_time: temporal("published_time"),
         sync_status: SyncStatusEnum("sync_status").default(SyncStatus.PENDING).notNull(),
         /**
-         * Imported sources the user deleted or replaced (docs/failure_handling.zh-Hans.md, 8.1), as `original:<key>`,
+         * Imported sources the user deleted or replaced (docs/ingest.md "The sync never undoes the user's fixes"), as `original:<key>`,
          * `caption:<key>` or `cover:<key>` (sourceKeyOf); imports skip them.
          */
         excluded_source_keys: text("excluded_source_keys")
@@ -525,7 +524,7 @@ export const Media = pgTable(
 );
 
 /**
- * The original cover of a media (docs/media_refactor.zh-Hans.md, 3.4): a user upload, or a platform cover that the
+ * The original cover of a media (docs/media.md "media_cover"): a user upload, or a platform cover that the
  * download pipeline fetches from `source_urls`. At most one per media, and only VIDEO, AUDIO and PDF media have one.
  * - [Hard Delete] The row goes when the cover is removed or replaced; its file is soft deleted.
  */
@@ -569,7 +568,7 @@ export enum PreviewSize {
 export const PreviewSizeEnum = pgEnum("preview_size", [PreviewSize.SMALL, PreviewSize.MEDIUM, PreviewSize.LARGE]);
 
 /**
- * A preview image the `preview` pipeline renders for a media (docs/media_refactor.zh-Hans.md, 3.5). A row is either
+ * A preview image the `preview` pipeline renders for a media (docs/media.md "media_preview"). A row is either
  * a result (file and size) or the final failure (`last_error`), both for `source_file_id` at `recipe_version`. It is
  * current while those match the media's current preview source and the current recipe.
  * - [Hard Delete] Replaced in place; a superseded file is soft deleted.
@@ -611,7 +610,7 @@ export const MediaPreview = pgTable(
 );
 
 /**
- * An original file of a media (docs/media_refactor.zh-Hans.md, 3.3): what the user uploaded or the import fetched,
+ * An original file of a media (docs/media.md "media_original"): what the user uploaded or the import fetched,
  * never modified. What it holds (an image, a video, audio only) is read from its probed content, not stored here.
  * Replacing an original deletes its row and inserts a new one, so a probe result never goes stale.
  * - [Hard Delete] With it go its `av_file` and `av_stream` rows and what was extracted from it; files are soft deleted.
@@ -1290,7 +1289,7 @@ export const DraftFile = pgTable("draft_file", {
 });
 
 /**
- * Reconcile queue (docs/job_queue.zh-Hans.md, section 4). A row only says "this subject may be out of
+ * Reconcile queue (docs/job_queue.md "Queue"). A row only says "this subject may be out of
  * date for this pipeline"; the pipeline reads current state and does the difference. One row and one lease per
  * (pipeline, subject), so a subject is never reconciled twice at once.
  */
@@ -1335,7 +1334,7 @@ export const JobQueue = pgTable(
 );
 
 /**
- * When the queue last rescanned every library (docs/job_queue.zh-Hans.md, 5.3). A single row: the process whose update
+ * When the queue last rescanned every library (docs/job_queue.md "Scans and the patrol"). A single row: the process whose update
  * finds it due runs the rescan, so restarts and other processes do not repeat it.
  */
 export const QueuePatrol = pgTable(
@@ -1348,7 +1347,7 @@ export const QueuePatrol = pgTable(
 );
 
 /**
- * A user's own 1–5 rating of a post or media item (docs/content_model.zh-Hans.md, 5.4). Each user sees and changes
+ * A user's own 1–5 rating of a post or media item (docs/content_model.zh-Hans.md "5.4 评分"). Each user sees and changes
  * only their own; nothing is averaged. Deleting the post or media for good deletes its ratings, the trash keeps them.
  * - [Hard Delete]
  */
@@ -1375,7 +1374,7 @@ export const Rating = pgTable(
 );
 
 /**
- * A note on a post or media item (docs/content_model.zh-Hans.md, 5.5): plain text written by members who can edit the
+ * A note on a post or media item (docs/content_model.zh-Hans.md "5.5 备注"): plain text written by members who can edit the
  * library, visible to everyone who can see the item. An item has any number, oldest first. Imports never touch them;
  * deleting the item for good deletes its notes, the trash keeps them. A deleted user's notes stay, with
  * `created_by` / `updated_by` cleared.

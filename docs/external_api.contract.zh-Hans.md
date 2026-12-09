@@ -1,6 +1,6 @@
-# 媒体元数据同步工作流设计与 API 规范 (简体中文)
+# 媒体元数据同步工作流设计与 API 规范
 
-> [English](./external_api.contract.md)
+> 本文译自英文原文 [external_api.contract.md](./external_api.contract.md)，内容以英文为准。
 
 本规范旨在界定外部数据同步端（如集成代理、同步客户端）与 Stationary 后端（`TaskService`）之间的数据通信格式、同步状态流转以及幂等性保证协议。
 
@@ -102,7 +102,7 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 - **Endpoint**: `POST /api/v1/post/sync`
 - **Content-Type**: `application/json`
 - **数量上限**：每次请求最多 100 个帖子，超过时返回 400，需要拆成多次请求。
-- 按 `external_id` 新建或更新帖子和媒体，请求内同步完成（[save_metadata_flow.zh-Hans.md](./save_metadata_flow.zh-Hans.md)）。Token 访问不到 `library_id` 指向的库时返回 404，什么都不写。
+- 按 `external_id` 新建或更新帖子和媒体，请求内同步完成（[ingest.zh-Hans.md](./ingest.zh-Hans.md)）。Token 访问不到 `library_id` 指向的库时返回 404，什么都不写。
 - 成功时 `data` 为 `{ "count": 同步的帖子数 }`。
 
 #### 请求体
@@ -161,7 +161,7 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 "originals": [{ "url": ["https://cdn-a.platform.com/v.mp4", "https://cdn-b.platform.com/v.mp4"], "source_key": "video", "kind": "VIDEO" }]
 ```
 
-`source_key`、`kind` 的含义和原件的组合规则见 [media_refactor.zh-Hans.md](./media_refactor.zh-Hans.md) 第 6.3 节。
+`source_key`、`kind` 的含义和原件的组合规则见 [media.zh-Hans.md](./media.zh-Hans.md) "media_original" 和 "组合规则"。
 
 ---
 

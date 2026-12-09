@@ -10,7 +10,7 @@ import { toIsoTimestamp } from "@/lib/utils/time";
 /** The most characters (UTF-16 code units, as the browser's `maxlength` counts) a note holds, surrounding whitespace aside. */
 export const NOTE_MAX_LENGTH = 2_000;
 
-/** A note is plain text; line breaks are kept, surrounding whitespace is not (docs/content_model.zh-Hans.md, 5.5). */
+/** A note is plain text; line breaks are kept, surrounding whitespace is not (docs/content_model.zh-Hans.md "5.5 备注"). */
 export const NoteBodySchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(NOTE_MAX_LENGTH));
 
 export class NoteTargetNotFoundError extends Error {

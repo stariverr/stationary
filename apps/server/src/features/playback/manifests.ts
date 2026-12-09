@@ -1,5 +1,5 @@
 /**
- * HLS and DASH manifests (docs/media_refactor.zh-Hans.md, 8.2), generated per request from the playback assembly.
+ * HLS and DASH manifests (docs/media.md "Two manifests"), generated per request from the playback assembly.
  * A stream comes either from byte ranges of a single-stream fMP4 original, or from segments packaged at request time
  * (8.7) whose URLs carry the same playback signature as the manifest.
  */

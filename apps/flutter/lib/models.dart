@@ -277,7 +277,7 @@ class PlaybackCaption {
 }
 
 /// Lyrics as LRC. [timing] is `NONE` (plain lines without timestamps),
-/// `LINE` or `WORD` (docs/media_refactor 3.9).
+/// `LINE` or `WORD` (docs/media.md "media_lyrics").
 class PlaybackLyrics {
   final String id;
   final String? language;
@@ -307,7 +307,7 @@ class PlaybackLyrics {
   }
 }
 
-/// How a VIDEO, AUDIO or LIVE_PHOTO media plays (docs/media_refactor §7–8).
+/// How a VIDEO, AUDIO or LIVE_PHOTO media plays (docs/media.md "Playback assembly", "Playback").
 ///
 /// [hlsUrl] and [dashUrl] are signed API paths, set only when the media needs
 /// a manifest (separate video and audio originals, or several audio tracks).
@@ -356,7 +356,7 @@ class MediaPlayback {
   /// Whether the player streams the HLS manifest (AVPlayer has no DASH):
   /// only when the original lacks an audio track, i.e. the media has another
   /// original. Several tracks inside the original play directly and switch in
-  /// the player (docs/media_refactor 8.1).
+  /// the player (docs/media.md "When to offer a manifest").
   bool get usesManifest =>
       hlsUrl != null && audioTracks.any((track) => !track.inDirect);
 
@@ -369,7 +369,7 @@ class MediaPlayback {
       .toList();
 
   /// Tracks the played source cannot carry, e.g. an external MP3 the
-  /// manifests cannot hold (docs/media_refactor 16).
+  /// manifests cannot hold (docs/media.md "Support boundaries").
   List<PlaybackAudioTrack> get unavailableAudioTracks => audioTracks
       .where((track) => !(usesManifest ? track.inManifest : track.inDirect))
       .toList();

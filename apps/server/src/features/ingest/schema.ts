@@ -82,8 +82,7 @@ const DeclaredTextSchema = v.pipe(
 
 /**
  * A file of the media as published: its video, separate audio or image. Its streams are probed after download.
- * When a platform offers one audio track in several formats, send the fMP4 / M4A one (docs/media_refactor.zh-Hans.md,
- * 6.1): manifests reference it directly or package it at request time, while WebM, MP3, FLAC, ADTS AAC or Ogg audio
+ * When a platform offers one audio track in several formats, send the fMP4 / M4A one (docs/media.md "Probing"): manifests reference it directly or package it at request time, while WebM, MP3, FLAC, ADTS AAC or Ogg audio
  * cannot go into a manifest and stays unavailable there (16). Send every language's audio track, each with its
  * `language`, and mark the platform's original audio `is_default`.
  */
@@ -168,7 +167,7 @@ export const PostItemSchema = v.pipe(
         create_time: v.optional(TimestampSchema),
         published_time: v.optional(TimestampSchema),
     }),
-    // The declared kinds have to make up each media (docs/failure_handling.zh-Hans.md, 6); the download checks each
+    // The declared kinds have to make up each media (docs/media.md "Composition"); the download checks each
     // original against its kind.
     v.rawCheck(({ dataset, addIssue }) => {
         if (!dataset.typed) return;

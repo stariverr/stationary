@@ -1,5 +1,5 @@
 /**
- * Just-in-time packaging of originals (docs/media_refactor.zh-Hans.md, 8.7): the segment index of a file is built
+ * Just-in-time packaging of originals (docs/media.md "Just-in-time packaging"): the segment index of a file is built
  * from its moov on first use, cached in Redis by file (an original's bytes never change, so the cache never goes
  * stale) and in memory in front of it; segments are generated per request from byte ranges of the original.
  */

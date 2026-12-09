@@ -14,7 +14,7 @@ function summarize(statuses: readonly SyncStatus[]): SyncStatus {
 }
 
 /**
- * Derives the sync status of media from their imported sources (docs/failure_handling.zh-Hans.md, 4.4), then of the
+ * Derives the sync status of media from their imported sources (docs/ingest.md "Source row state"), then of the
  * posts they belong to. The status is only a summary: the failure itself stays on the source row. The import declared
  * kinds that make up the media and each original was checked against its kind, so a media whose sources all completed
  * is complete. Uploads and embedded captions have no source URL and never hold a media back.

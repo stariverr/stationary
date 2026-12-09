@@ -56,7 +56,7 @@ export async function deleteMediaImages(client: DbClient, mediaIds: readonly str
 }
 
 /**
- * The original cover of a media (docs/media_refactor.zh-Hans.md, 3.4). Every write reports `media.cover` once the cover
+ * The original cover of a media (docs/media.md "media_cover"). Every write reports `media.cover` once the cover
  * it leaves behind is usable, so previews follow it, at the `priority` its caller gives.
  */
 export const CoverService = {
@@ -99,7 +99,7 @@ export const CoverService = {
      * download pipeline (the old file is released now); the same key only refreshes the URLs, which platforms re-sign
      * (see refreshSource).
      * Without one, a previously imported cover goes. A cover the user uploaded stays and keeps out the imported one
-     * (docs/failure_handling.zh-Hans.md, 8.3); so do media types that cannot have a cover. Returns whether a download is
+     * (docs/ingest.md "The sync never undoes the user's fixes"); so do media types that cannot have a cover. Returns whether a download is
      * needed.
      */
     async syncImported(
@@ -146,7 +146,7 @@ export const CoverService = {
         return true;
     },
 
-    /** The download state of each media's imported cover, for the editor (docs/failure_handling.zh-Hans.md, 9.2). */
+    /** The download state of each media's imported cover, for the editor (docs/ingest.md "Repairs and views"). */
     async loadSources(mediaIds: readonly string[]): Promise<Map<string, CoverSource>> {
         if (mediaIds.length === 0) return new Map();
         const rows = await db

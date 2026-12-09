@@ -21,7 +21,7 @@ const NoteBodyRequestSchema = v.object({ body: NoteBodySchema });
 
 /**
  * Checks that the caller can reach the item, the same check that guards editing its description and tags, and returns
- * the error response when they cannot. Notes add no permission check of their own (docs/content_model.zh-Hans.md, 5.5).
+ * the error response when they cannot. Notes add no permission check of their own (docs/content_model.zh-Hans.md "5.5 备注").
  */
 type CheckTarget = (c: Context<AuthEnv>, id: string) => Promise<Response | null>;
 

@@ -82,7 +82,7 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
 
     if (existingPost) {
         postId = existingPost.id;
-        // Fields the user edited stay as they set them (docs/failure_handling.zh-Hans.md, 8.2).
+        // Fields the user edited stay as they set them (docs/ingest.md "The sync never undoes the user's fixes").
         const postUpdateData: Partial<typeof Post.$inferInsert> = {
             ...unedited(
                 {
@@ -192,7 +192,7 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             target = { id: insertedMedia[0].id, type: mediaData.type, excluded_source_keys: [] };
         } else {
             // Fields the user edited stay as they set them, the type included, which then decides what sources the
-            // media takes (docs/failure_handling.zh-Hans.md, 8.2, 8.3).
+            // media takes (docs/ingest.md "The sync never undoes the user's fixes").
             const edited = media.user_edited_fields;
             const updateData: Partial<typeof Media.$inferInsert> = {
                 ...unedited(

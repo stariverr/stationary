@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 /**
  * The notes of one post or media item, oldest first, with their writer and time, and a box to add one
- * (docs/content_model.zh-Hans.md, 5.5; DESIGN.md, Interactions). Anyone who can edit the item edits or deletes any note.
+ * (docs/content_model.zh-Hans.md "5.5 备注"; DESIGN.md, Interactions). Anyone who can edit the item edits or deletes any note.
  */
 const props = defineProps<{ target: NoteTarget }>();
 const headingId = useId();
@@ -20,7 +20,7 @@ const editFieldId = useId();
 const editCountId = useId();
 const draftCountId = useId();
 
-/** The server's limit too (`NOTE_MAX_LENGTH`, docs/content_model.zh-Hans.md, 5.5). */
+/** The server's limit too (`NOTE_MAX_LENGTH`, docs/content_model.zh-Hans.md "5.5 备注"). */
 const MAX_LENGTH = 2_000;
 
 const { t, n } = useI18n();

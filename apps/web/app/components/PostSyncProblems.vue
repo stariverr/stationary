@@ -10,7 +10,7 @@ import { canRetry } from "@/utils/source-errors";
 
 /**
  * Whether a post is complete, and if not, which of its media failed and how to fix each
- * (docs/failure_handling.zh-Hans.md, 9.2): a link the platform refused needs the post shared again, the rest is fixed
+ * (docs/ingest.md "Repairs and views"): a link the platform refused needs the post shared again, the rest is fixed
  * in the editor of the media, and a network or server error can be retried.
  */
 const props = defineProps<{

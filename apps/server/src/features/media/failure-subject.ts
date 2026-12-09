@@ -1,6 +1,5 @@
 /**
- * How the pipelines whose subject is a media name a failed one on the jobs page (docs/failure_handling.zh-Hans.md,
- * 9.2): its title, and for one without a title its type, its place in its post and the post's title.
+ * How the pipelines whose subject is a media name a failed one on the jobs page (docs/ingest.md "Repairs and views"): its title, and for one without a title its type, its place in its post and the post's title.
  */
 import { sql } from "drizzle-orm";
 import { Media, Post, type MediaType } from "@/db/schema";

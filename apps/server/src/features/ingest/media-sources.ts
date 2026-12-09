@@ -1,9 +1,9 @@
 /**
- * Applies the sources an import offers for one media (docs/media_refactor.zh-Hans.md, 6.3): its originals, cover and
+ * Applies the sources an import offers for one media (docs/ingest.md "Flow"): its originals, cover and
  * captions, each matched to what the media has by `source_key` (originals also by their declared kind). A known
  * source only refreshes its URLs and declarations, a new one waits for the download pipeline, and one the import no
  * longer offers is deleted.
- * What the user owns stays (docs/failure_handling.zh-Hans.md, 8): uploads (no `source_key`) are left alone and keep
+ * What the user owns stays (docs/ingest.md "The sync never undoes the user's fixes"): uploads (no `source_key`) are left alone and keep
  * their place, sources the user deleted or replaced are not brought back, and sources are taken by the media's
  * effective type, which is the user's when they changed it.
  */

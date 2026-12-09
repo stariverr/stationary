@@ -22,7 +22,7 @@ export async function updateMediaInfo(id: string, fields: UpdateMediaInfoInput) 
         const active = and(eq(Media.id, id), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time));
         const [current] = await tx.select().from(Media).where(active).for("update");
         if (!current) return undefined;
-        // What the edit changes is the user's from now on: imports leave it (docs/failure_handling.zh-Hans.md, 8.2).
+        // What the edit changes is the user's from now on: imports leave it (docs/ingest.md "The sync never undoes the user's fixes").
         const edited = changedFields(current, fields, MEDIA_EDITABLE_FIELDS);
         const [updated] = await tx
             .update(Media)

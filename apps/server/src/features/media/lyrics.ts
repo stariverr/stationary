@@ -1,5 +1,5 @@
 /**
- * Lyrics of audio and video media (docs/media_refactor.zh-Hans.md, 3.9), served as LRC. Only EMBEDDED lyrics exist so
+ * Lyrics of audio and video media (docs/media.md "media_lyrics"), served as LRC. Only EMBEDDED lyrics exist so
  * far: the unsynced lyrics in an original's tags, written as LRC without timestamps.
  */
 import { and, eq, inArray } from "drizzle-orm";

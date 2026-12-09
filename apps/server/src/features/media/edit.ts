@@ -1,6 +1,6 @@
 /**
- * User edits of a media's type, originals, captions, cover and audio tracks (docs/media_refactor.zh-Hans.md, 3.7, 3.8,
- * 4, 10; docs/failure_handling.zh-Hans.md, 8, 9.1). New files come in as draft files of the library; they are probed
+ * User edits of a media's type, originals, captions, cover and audio tracks (docs/media.md "av_stream", "media_caption",
+ * 4, 10; docs/ingest.md "The sync never undoes the user's fixes", "Repairs and views"). New files come in as draft files of the library; they are probed
  * before anything is written, and every edit leaves a media that satisfies the composition rules, judged by the
  * probed kind of completed originals and the declared kind of the others.
  * An imported source the user deletes or replaces is excluded, so later imports do not bring it back. Each edit runs
@@ -86,7 +86,7 @@ async function loadDraftFile(libraryId: string, draftFileId: string) {
 
 /**
  * Runs an edit of one media: locks its post, then the media, hands the edit the media as it is now, and refreshes the
- * sync status of the media and its post from the sources the edit left (docs/failure_handling.zh-Hans.md, 4.4).
+ * sync status of the media and its post from the sources the edit left (docs/ingest.md "Source row state").
  */
 function editMedia<T>(mediaId: string, edit: (tx: Transaction, media: MediaRow) => Promise<T>): Promise<T> {
     return db.transaction(async (tx) => {
@@ -116,7 +116,7 @@ function compositionOf(type: MediaType, states: readonly OriginalState[], added:
 
 /**
  * Adds an original from a draft file, or replaces `replaces` with it; the media must stay well composed. A replaced
- * imported original is excluded, and the upload takes over its declarations (docs/failure_handling.zh-Hans.md, 8.1).
+ * imported original is excluded, and the upload takes over its declarations (docs/ingest.md "The sync never undoes the user's fixes").
  */
 export async function addOriginal(media: MediaRow, draftFileId: string, replaces?: string): Promise<string> {
     const { draft, file } = await loadDraftFile(media.library_id, draftFileId);
@@ -171,7 +171,7 @@ export async function deleteOriginal(media: MediaRow, originalId: string): Promi
 
 /**
  * Changes the type of a media and deletes the originals the new type does not take, checked as a whole
- * (docs/failure_handling.zh-Hans.md, 9.1): a LIVE_PHOTO whose video is broken becomes an IMAGE without it. Captions
+ * (docs/ingest.md "Repairs and views"): a LIVE_PHOTO whose video is broken becomes an IMAGE without it. Captions
  * and the cover go when the new type has none; the type is the user's from then on (8.2).
  */
 export async function changeType(media: MediaRow, type: MediaType, deleteOriginalIds: readonly string[]): Promise<void> {
@@ -230,7 +230,7 @@ async function loadCaptionFile(media: MediaRow, draftFileId: string) {
 /**
  * Adds a caption from a draft subtitle file, converted to WebVTT, or replaces `replaces` with it. A replacement keeps
  * the language, label and default of the caption it replaces unless given, and an imported one is excluded
- * (docs/failure_handling.zh-Hans.md, 8.1).
+ * (docs/ingest.md "The sync never undoes the user's fixes").
  */
 export async function addCaption(media: MediaRow, draftFileId: string, declared: CaptionDeclaration, replaces?: string): Promise<string> {
     if (!CAPTION_MEDIA_TYPES.has(media.type)) throw new MediaEditError(400, `${media.type} media cannot have captions`);
@@ -342,7 +342,7 @@ export async function removeCover(media: MediaRow): Promise<void> {
 const SOURCE_TABLES = { original: MediaOriginal, caption: MediaCaption, cover: MediaCover } as const;
 
 /**
- * Retries one imported source the user chose: it waits for the download again (docs/failure_handling.zh-Hans.md, 4.3,
+ * Retries one imported source the user chose: it waits for the download again (docs/ingest.md "Source row state",
  * 9.1). A file that could not be read or is not what the import declared needs a fix in the editor instead. A cover is
  * named by its media alone.
  */

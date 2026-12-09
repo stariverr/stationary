@@ -38,7 +38,7 @@ import { canManualRetry, canRetry } from "@/utils/source-errors";
  * Edits what a media is made of: its type, its originals (add, replace, delete, download), its captions (add, replace,
  * rename, set the default, delete), its audio tracks (rename, set the default) and its cover. New files go up as draft
  * files first; the server probes them and refuses a change that leaves the media incomplete. An imported file that
- * failed shows why and the fix for it (docs/failure_handling.zh-Hans.md, 9.2): a retry after a network or server
+ * failed shows why and the fix for it (docs/ingest.md "Repairs and views"): a retry after a network or server
  * error, a replacement for a file that cannot be read, a type change for a file that is not what the import declared.
  */
 const props = defineProps<{ mediaId: string }>();

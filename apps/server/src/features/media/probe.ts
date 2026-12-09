@@ -1,5 +1,5 @@
 /**
- * Probes an original (docs/media_refactor.zh-Hans.md, 6.2): the stream facts of an audio or video file, or the
+ * Probes an original (docs/media.md "Probing"): the stream facts of an audio or video file, or the
  * displayed size of an image. A file the tools cannot read is rejected, which ends the original FAILED.
  */
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
