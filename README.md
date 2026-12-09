@@ -52,6 +52,11 @@ Posts you save on social platforms disappear when an account is deleted, a link 
 
 ![A post with its media](./assets/screenshots/post_detail.avif)
 
+<p align="center">
+  <img src="./assets/screenshots/ios_post_list.avif" alt="The post list in the iOS app" width="300">
+  <img src="./assets/screenshots/ios_post_detail.avif" alt="A post in the iOS app" width="300">
+</p>
+
 ## Quick start
 
 Stationary runs as one container. It does not bundle its stores, so you need:

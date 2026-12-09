@@ -54,6 +54,11 @@
 
 ![一个帖子和它的媒体](./assets/screenshots/post_detail.avif)
 
+<p align="center">
+  <img src="./assets/screenshots/ios_post_list.avif" alt="iOS 应用里的帖子列表" width="300">
+  <img src="./assets/screenshots/ios_post_detail.avif" alt="iOS 应用里的一个帖子" width="300">
+</p>
+
 ## 快速开始
 
 Stationary 以一个容器运行。它不内置存储服务，所以你需要：
