@@ -119,7 +119,6 @@ const canPrevious = computed(() => mediaTotal.value > 1);
 const canNext = computed(() => mediaTotal.value > 1);
 const platformLabel = computed(() => t(`platforms.${selectedPost.value?.platform || "UNKNOWN"}`));
 const isZoomableMedia = computed(() => currentMedia.value?.type === MediaType.IMAGE || currentMedia.value?.type === MediaType.LIVE_PHOTO);
-const formatMediaType = (type?: MediaType | null) => getMediaTypeLabel(type, t);
 
 const postMediaListWithPreview = computed(() =>
     postMediaList.value.map((item) => ({
@@ -956,54 +955,63 @@ const confirmTrashMedia = async () => {
                             </div>
 
                             <!-- Horizontal media cards -->
-                            <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none select-none -mx-1 px-1">
+                            <!-- Filmstrip: overflow-x-auto also clips vertically, so the padding leaves room for the
+                                 selection ring (2px + 2px offset) and the focus ring; scroll-padding keeps that room when
+                                 scrollIntoView brings a card to the edge -->
+                            <div class="flex gap-3 overflow-x-auto scrollbar-none select-none -m-1.5 p-1.5 scroll-px-1.5">
                                 <button
                                     v-for="item in postMediaListWithPreview"
                                     :key="item.id"
                                     :ref="(el) => setMediaCardRef(item.id, el)"
                                     type="button"
-                                    class="w-36 shrink-0 text-left rounded-lg border p-1.5 flex flex-col gap-1.5 transition-[background-color,border-color,box-shadow,transform] duration-150 cursor-pointer active:scale-[0.98] relative group/media-card"
-                                    :class="[
-                                        activeMediaId === item.id
-                                            ? 'border-primary/70 bg-accent shadow-xs ring-1 ring-primary/20'
-                                            : 'border-border bg-card hover:bg-accent/70 hover:border-foreground/20',
-                                    ]"
+                                    class="group/media-card w-32 shrink-0 text-left flex flex-col gap-2 cursor-pointer outline-none"
+                                    :aria-current="activeMediaId === item.id ? 'true' : undefined"
+                                    :title="item.title || $t('post_detail.media_item', { number: item.position + 1 })"
+                                    :aria-label="item.title || $t('post_detail.media_item', { number: item.position + 1 })"
                                     @pointerenter="prefetchMediaDetail(item.id)"
                                     @focus="prefetchMediaDetail(item.id)"
                                     @pointerdown="prefetchMediaDetail(item.id)"
                                     @click="selectMedia(item.id)"
                                 >
-                                    <!-- Card Thumbnail -->
                                     <div
-                                        class="w-full aspect-video bg-muted rounded overflow-hidden relative outline-1 -outline-offset-1 outline-foreground/10"
+                                        class="relative w-full aspect-video overflow-hidden rounded-md bg-muted ring-offset-2 ring-offset-background transition-[opacity,box-shadow] duration-150 group-active/media-card:scale-[0.98] group-focus-visible/media-card:ring-3 group-focus-visible/media-card:ring-ring/50"
+                                        :class="
+                                            activeMediaId === item.id
+                                                ? 'ring-2 ring-primary'
+                                                : 'opacity-75 group-hover/media-card:opacity-100'
+                                        "
                                     >
-                                        <RatingBadge :rating="item.rating" class="absolute bottom-1 right-1 z-10" />
-                                        <img
-                                            v-if="item.previewUrl"
-                                            :src="item.previewUrl"
-                                            class="w-full h-full object-cover transition-transform duration-200 group-hover/media-card:scale-105"
-                                            loading="lazy"
-                                        />
-                                        <div v-else class="w-full h-full flex items-center justify-center text-muted-foreground bg-muted">
+                                        <img v-if="item.previewUrl" :src="item.previewUrl" class="size-full object-cover" loading="lazy" />
+                                        <div v-else class="size-full flex items-center justify-center text-muted-foreground">
                                             <component
                                                 :is="item.type === 'VIDEO' ? Film : item.type === 'AUDIO' ? Music : FileImage"
-                                                class="w-3.5 h-3.5"
+                                                class="size-4"
                                             />
                                         </div>
+                                        <!-- Time-based media show their length, styled like the rating badge; images need no marker -->
+                                        <span
+                                            v-if="
+                                                (item.type === MediaType.VIDEO || item.type === MediaType.AUDIO) &&
+                                                formatMediaDuration(item.duration)
+                                            "
+                                            class="absolute bottom-1 left-1 inline-flex h-5 items-center rounded-full bg-black/60 px-1.5 text-xs font-semibold tabular-nums text-white backdrop-blur-sm"
+                                        >
+                                            {{ formatMediaDuration(item.duration) }}
+                                        </span>
+                                        <RatingBadge :rating="item.rating" class="absolute bottom-1 right-1" />
                                     </div>
-
-                                    <!-- Card Metadata Text -->
-                                    <div class="min-w-0 space-y-1 pl-0.5">
-                                        <h5 class="text-xs font-semibold truncate leading-tight tracking-tight text-foreground">
-                                            {{ item.title || $t("post_detail.media_item", { number: item.position + 1 }) }}
-                                        </h5>
-                                        <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                            <span class="font-mono font-medium tabular-nums">#{{ item.position + 1 }}</span>
-                                            <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                                {{ formatMediaType(item.type) }}
-                                            </span>
-                                        </div>
-                                    </div>
+                                    <!-- The header already counts position (3 / 8), so a caption shows only a real title -->
+                                    <span
+                                        v-if="item.title"
+                                        class="truncate px-0.5 text-xs transition-colors"
+                                        :class="
+                                            activeMediaId === item.id
+                                                ? 'font-medium text-foreground'
+                                                : 'text-muted-foreground group-hover/media-card:text-foreground'
+                                        "
+                                    >
+                                        {{ item.title }}
+                                    </span>
                                 </button>
                             </div>
                         </section>
