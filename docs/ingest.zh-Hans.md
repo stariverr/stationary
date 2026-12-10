@@ -22,6 +22,8 @@
 
     残缺导入（`partial: true`）碰到已有的帖子时，第 3–6 步换一条路：只补空字段；标签、`is_context` 和回收站状态都不动；已有的媒体原样保留，只在后面追加新媒体，引用也只追加（[external_api.contract.zh-Hans.md](external_api.contract.zh-Hans.md) "残缺数据"）。
 
+    两次同步同时新建同一条帖子时，后一次插入会在前一次提交后撞上唯一索引；流水线把这条帖子的事务重跑一次，这次就变成更新。
+
 3. 在同一个事务里，对每个媒体报告 `media.source` 和 `media.meta`，排入 `download` 和搜索文档（[job_queue.md](job_queue.zh-Hans.md) "markChanged"）。
 4. `download` 流水线下载每个待处理的来源，探测，和声明的类型核对，然后标记 `COMPLETED` 或记下失败。
 

@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { app } from "@/app";
 import { DeleteStatus, JobQueue, Library, Media, MediaType, Post, PostRef, PostRefKind, PostSource, User } from "@/db/schema";
 import { IngestPipeline } from "@/features/ingest/pipeline";
+import { saveIngestMetadata } from "@/features/ingest/persistence";
 import { PostItemSchema } from "@/features/ingest/schema";
 import { batchDeletePost, trashPost } from "@/features/post/lifecycle";
 import { db } from "@/global/db";
@@ -139,6 +140,41 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             await send("p3", { refs: [] });
             expect(await refsOf(id)).toEqual([]);
         });
+    });
+
+    test("a sync that creates a post another sync is creating updates it instead", async () => {
+        const root = (author: string) =>
+            v.parse(PostItemSchema, {
+                title: "root",
+                external_id: "x-root",
+                author: { external_id: author, name: author },
+                platform: PostSource.X,
+                media: [],
+                is_context: true,
+            });
+        // The first sync inserts the post and holds its transaction open; the second starts meanwhile, cannot see the
+        // row yet, and inserts too, which waits on the unique index and fails once the first commits.
+        let inserted!: () => void;
+        let release!: () => void;
+        const insertedSignal = new Promise<void>((resolve) => (inserted = resolve));
+        const held = new Promise<void>((resolve) => (release = resolve));
+        const first = db.transaction(async (tx) => {
+            await saveIngestMetadata(root("bob"), libraryId, tx);
+            inserted();
+            await held;
+        });
+        await insertedSignal;
+        const second = IngestPipeline.processPostIngest({ postData: root("bob-renamed"), targetLibraryId: libraryId });
+        await Bun.sleep(200);
+        release();
+        await first;
+        const { postId } = await second;
+
+        const saved = await db
+            .select({ id: Post.id, author_name: Post.author_name })
+            .from(Post)
+            .where(and(eq(Post.library_id, libraryId), eq(Post.eid, "x-root"), eq(Post.delete_status, DeleteStatus.ACTIVE)));
+        expect(saved).toEqual([{ id: postId, author_name: "bob-renamed" }]);
     });
 
     test("is_context turns false on a full import of the post and never back to true", async () => {

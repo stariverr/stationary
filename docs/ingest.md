@@ -22,6 +22,8 @@ How a post sent by a sync program is saved, how its files are downloaded, how do
 
     A partial import (`partial: true`) of a post that exists takes another path in steps 3–6: it fills only empty fields, leaves tags, `is_context` and the recycle bin alone, keeps every media as it is, and only adds new media after them and new references ([external_api.contract.md](external_api.contract.md) "Partial data").
 
+    When two syncs create the same post at once, the later insert fails on the unique index once the earlier commits; the pipeline runs that post's transaction once more, and it updates the post instead.
+
 3. In the same transaction it reports `media.source` and `media.meta` for every media, which queues `download` and the search document ([job_queue.md](job_queue.md) "markChanged").
 4. The `download` pipeline fetches each pending source, probes it, checks it against its declared kind and marks it `COMPLETED` or records the failure.
 

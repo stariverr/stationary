@@ -190,9 +190,10 @@ A post the user saved can carry the posts it depends on: the tweet it quotes, th
 | `REPLY_ROOT` | The first post of the conversation; every reply carries it, the root itself does not |
 | `ANSWER_OF`  | The question this answer belongs to                                                  |
 
-- A reference names its target by `platform` and `external_id`. The target does not have to be in the request or in the library: the reference is kept, and joins the target whenever it is imported later.
+- A reference names its target by `platform` and `external_id`. The target does not have to be in the request or in the library: the reference is kept, and joins the target whenever it is imported later. When the target is deleted or cannot be fetched, send the reference without a context post for it.
+- `url` is the target's address on its platform. When the client knows only the target's id, send any address that opens it, such as `https://x.com/i/status/<id>`.
 - A post has at most one `REPLY`, one `REPLY_ROOT` and one `ANSWER_OF`. The same reference must not appear twice, and a post must not refer to itself.
-- Leaving `refs` out keeps the post's references as they are. Sending `refs` replaces them, so `[]` removes them all; in a partial import it only adds.
+- Leaving `refs` out keeps the post's references as they are. Sending `refs` replaces them, so `[]` removes them all; in a partial import it only adds. `null` is rejected: leave the field out instead.
 - `is_context` turns false once a full (`partial: false`) import sends the post with `is_context: false`. Nothing turns it back to true.
 
 #### Partial data
