@@ -170,8 +170,11 @@ export function usePostContextQuery(postId: MaybeRefOrGetter<string | null>) {
 
 const POST_MEDIA_PAGE_SIZE = 50;
 
+/** What a post summary knows of a media: enough to stand in for it until the full item loads. */
+export type SeedMedia = Pick<PostMedia, "id" | "type" | "previews" | "url"> & { title?: string | null };
+
 /** The post list only carries previews; they stand in for the first page until the full media items load. */
-const seedMediaPage = (postId: string, media: PostMedia[]): PostMediaPage => ({
+const seedMediaPage = (postId: string, media: SeedMedia[]): PostMediaPage => ({
     list: media.map((m, index) => ({
         id: m.id,
         post_id: postId,
@@ -203,7 +206,7 @@ const seedMediaPage = (postId: string, media: PostMedia[]): PostMediaPage => ({
  * A page of a post's media. `page`, `keyword` and `type` select it and reset when the post changes. While a page
  * loads, the post's previous page stays shown, and for the first page of a post the list's preview media do.
  */
-export function usePostMediaQuery(postId: MaybeRefOrGetter<string | null>, previewMedia: () => PostMedia[] | undefined) {
+export function usePostMediaQuery(postId: MaybeRefOrGetter<string | null>, previewMedia: () => SeedMedia[] | undefined) {
     const api = useApiClient();
     const page = ref(1);
     const keyword = ref("");

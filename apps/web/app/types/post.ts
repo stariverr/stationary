@@ -218,6 +218,8 @@ export const PostListItemSchema = v.object({
     library_id: v.string(),
     eid: v.optional(v.string()),
     title: v.string(),
+    /** The post's text in full. */
+    description: v.string(),
     source: v.string(),
     tags: v.nullish(v.array(v.string())),
     author_name: v.string(),

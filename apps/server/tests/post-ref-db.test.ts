@@ -81,7 +81,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         return body.data.list.map((item) => item.id);
     };
 
-    type Summary = { id: string; type: string; quote_cover: object | null };
+    type Summary = { id: string; type: string; description: string; quote_cover: object | null };
     type ContextNode = { source: string; eid: string; url: string | null; post: Summary | null };
     type Context = {
         quotes: ContextNode[];
@@ -400,12 +400,19 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         test("continues the thread with the author's own replies only", async () => {
             // t1 ← t2 ← t3 by alice; bob's comment on t1 and alice's answer to it are not the thread.
             const t1 = await send("th-1");
-            const t2 = await send("th-2", { is_context: true, refs: [{ kind: PostRefKind.REPLY, to: "th-1" }] });
+            const t2 = await send("th-2", {
+                is_context: true,
+                description: "the second part",
+                refs: [{ kind: PostRefKind.REPLY, to: "th-1" }],
+            });
             const t3 = await send("th-3", { is_context: true, refs: [{ kind: PostRefKind.REPLY, to: "th-2" }] });
             await send("th-bob", { author: "bob", refs: [{ kind: PostRefKind.REPLY, to: "th-1" }] });
             await send("th-answer", { refs: [{ kind: PostRefKind.REPLY, to: "th-bob" }] });
 
-            expect((await contextOf(t1)).thread.map((post) => post.id)).toEqual([t2, t3]);
+            const thread = (await contextOf(t1)).thread;
+            expect(thread.map((post) => post.id)).toEqual([t2, t3]);
+            // The reading layout shows each post of the thread in full.
+            expect(thread[0]!.description).toBe("the second part");
             expect((await contextOf(t3)).parents.map(shape)).toEqual([t2, t1]);
         });
     });

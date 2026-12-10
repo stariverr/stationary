@@ -140,6 +140,7 @@
 - 不能双向随意遍历。例如一条热帖被五条推文引用，打开其中一条时，会经由这条热帖把另外四条也带出来。
 - 接口是 `GET /api/internal/post/:id/context`，查询在 `apps/server/src/features/post/refs.ts`。返回 `quotes`、`question`（`ANSWER_OF`）、`root`、`parents`（由近及远，最后一个是第一个不在库里的目标）和 `thread`。每个节点带 `source`、`eid`、`url`（引用里的 `target_url`）和 `post`：目标在库里时是它的帖子摘要，不论是不是 context，否则为 null。"在库里"指同一个库里有一条未删除、不在回收站的帖子。
 - 缺口不由服务端算：`parents` 的最后一个不在库里、又不是 `root` 时，前端显示缺口。
+- 帖子摘要带完整正文 `description`：阅读布局（[DESIGN.md](../DESIGN.md) 的 Post detail）把根、父链和 thread 里的帖子完整显示出来，不再逐条请求详情。
 
 ### 4.2 锚帖与孤儿清理
 

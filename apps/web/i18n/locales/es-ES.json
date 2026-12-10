@@ -167,6 +167,14 @@
             "gap": "Respuestas anteriores no guardadas",
             "not_saved": "No guardada · abrir en {platform}",
             "load_error": "No se pudo cargar la conversación de esta publicación."
+        },
+        "reading": {
+            "open": "Abrir",
+            "open_post": "Abrir la publicación de {author}",
+            "unknown_author": "Autor desconocido",
+            "thread": "Hilo",
+            "lightbox_title": "Contenido multimedia de esta publicación",
+            "close_lightbox": "Cerrar contenido multimedia"
         }
     },
     "trash": {

@@ -167,6 +167,14 @@
             "gap": "Frühere Antworten nicht gespeichert",
             "not_saved": "Nicht gespeichert · auf {platform} öffnen",
             "load_error": "Die Unterhaltung dieses Beitrags konnte nicht geladen werden."
+        },
+        "reading": {
+            "open": "Öffnen",
+            "open_post": "Beitrag von {author} öffnen",
+            "unknown_author": "Unbekannter Autor",
+            "thread": "Thread",
+            "lightbox_title": "Medien dieses Beitrags",
+            "close_lightbox": "Medien schliessen"
         }
     },
     "trash": {

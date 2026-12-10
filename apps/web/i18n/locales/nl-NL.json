@@ -167,6 +167,14 @@
             "gap": "Eerdere antwoorden niet opgeslagen",
             "not_saved": "Niet opgeslagen · openen op {platform}",
             "load_error": "Kan het gesprek van dit bericht niet laden."
+        },
+        "reading": {
+            "open": "Openen",
+            "open_post": "Bericht van {author} openen",
+            "unknown_author": "Onbekende auteur",
+            "thread": "Thread",
+            "lightbox_title": "Media van dit bericht",
+            "close_lightbox": "Media sluiten"
         }
     },
     "trash": {

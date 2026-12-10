@@ -11,9 +11,14 @@ import { Button } from "@/components/ui/button";
 import { postKeys } from "@/queries/keys";
 import { apiErrorMessage } from "@/composables/useApi";
 
-const props = defineProps<{
-    post: Post;
-}>();
+const props = withDefaults(
+    defineProps<{
+        post: Post;
+        /** Off where the post's text already reads beside the inspector (the reading layout); editing still offers it. */
+        showDescription?: boolean;
+    }>(),
+    { showDescription: true },
+);
 const queryClient = useQueryClient();
 const { isLoading: isLoadingDetail } = usePostDetailQuery(() => props.post.id);
 const { mutateAsync: replacePostTags } = useReplacePostTags();
@@ -161,7 +166,8 @@ watch(
                 </Button>
             </div>
 
-            <div v-if="isLoadingDetail" class="space-y-2 py-1" aria-busy="true">
+            <template v-if="!showDescription && !isEditing" />
+            <div v-else-if="isLoadingDetail" class="space-y-2 py-1" aria-busy="true">
                 <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
                 <div class="h-3 w-4/5 animate-pulse rounded bg-muted"></div>
             </div>

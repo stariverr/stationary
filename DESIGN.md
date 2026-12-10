@@ -121,6 +121,7 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
         - A reply or a quote shows its context at the top of the details tab as one-line cards (root, gap, parent; the quoted post), each opening that post.
     - **Reading layout** is for posts whose text is the content. The post reads in a centered column (`max-w-3xl mx-auto`), with the inspector docked to the right.
         - The inspector and the `1`–`5` keys act on the opened post only, however many posts the column shows.
+        - The column carries the body, the context and the notes; the inspector carries the properties, tags and media management, and repeats none of the column.
         - Every post in the column can be opened on its own, context posts included. Its media opens in the lightbox, which moves through that post's media only; all media interactions live there.
         - **Conversations**: the root and parent chain sit above the opened post in a muted style, joined by a rail. A gap is a dashed stretch of the rail with "Earlier replies not saved", linking to the platform. The opened post is a card (`bg-card border rounded-lg shadow-xs`); its same-author thread continues on the rail below it. "Other saved replies in this conversation" follow at the end as cards without a rail, oldest first.
         - **Questions and answers**: an answer opens under its question's title, with the question's description clamped to three lines. A question shows in full, followed by its saved answers as cards; long answers are clamped with "Show more".

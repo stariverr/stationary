@@ -167,6 +167,14 @@
             "gap": "Respostas anteriores não guardadas",
             "not_saved": "Não guardada · abrir em {platform}",
             "load_error": "Não foi possível carregar a conversa desta publicação."
+        },
+        "reading": {
+            "open": "Abrir",
+            "open_post": "Abrir a publicação de {author}",
+            "unknown_author": "Autor desconhecido",
+            "thread": "Fio",
+            "lightbox_title": "Multimédia desta publicação",
+            "close_lightbox": "Fechar multimédia"
         }
     },
     "trash": {

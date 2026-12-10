@@ -167,6 +167,14 @@
             "gap": "途中の返信は保存されていません",
             "not_saved": "未保存 · {platform}で開く",
             "load_error": "この投稿の会話を読み込めませんでした。"
+        },
+        "reading": {
+            "open": "開く",
+            "open_post": "{author} の投稿を開く",
+            "unknown_author": "不明な作成者",
+            "thread": "スレッド",
+            "lightbox_title": "この投稿のメディア",
+            "close_lightbox": "メディアを閉じる"
         }
     },
     "trash": {

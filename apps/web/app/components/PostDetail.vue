@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
-import { usePostDetailQuery, usePostListQuery, usePostMediaQuery } from "@/queries/posts";
+import { usePostContextQuery, usePostDetailQuery, usePostListQuery, usePostMediaQuery, type SeedMedia } from "@/queries/posts";
 import { postKeys } from "@/queries/keys";
 import { usePostRoute } from "@/composables/usePostFilters";
 import { SWIPE_GAP_PX } from "@/composables/useSwipeNavigation";
@@ -47,6 +47,9 @@ import NotesPanel from "./note/NotesPanel.vue";
 import RatingBadge from "./rating/RatingBadge.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
 import PostContextCards from "./PostContextCards.vue";
+import PostReadingColumn from "./PostReadingColumn.vue";
+import PostMediaLightbox from "./PostMediaLightbox.vue";
+import { postLayout } from "@/utils/post-context";
 
 const { selectedPostId, closePost } = usePostRoute();
 const { t } = useI18n();
@@ -89,7 +92,44 @@ const filterMedia = (filter: { keyword?: string; type?: MediaType | "" }) => {
     if (filter.type !== undefined) mediaTypeFilter.value = filter.type || undefined;
     mediaPage.value = 1;
 };
-useServerPrefetch(detailQuery, mediaQuery);
+const contextQuery = usePostContextQuery(selectedPostId);
+useServerPrefetch(detailQuery, mediaQuery, contextQuery);
+
+/**
+ * The reading layout or the stage (DESIGN.md "Post detail"). A post with media waits for its context, since its
+ * author's thread can make it a reading post; a failed context load leaves it on the stage.
+ */
+const layout = computed(() => {
+    const detail = detailQuery.data.value;
+    const mediaCount = detail?.media_count ?? listPost.value?.media?.length;
+    if (mediaCount === undefined) return null;
+    const threadLength = contextQuery.data.value?.thread.length ?? (contextQuery.isError.value ? 0 : null);
+    return postLayout({ mediaCount, threadLength });
+});
+
+/** The post whose media the lightbox shows: the opened post or one in its context (reading layout only). */
+const lightbox = ref<{ postId: string; mediaId: string; previewMedia?: SeedMedia[] } | null>(null);
+const openLightbox = (postId: string, mediaId: string, previewMedia?: SeedMedia[]) => {
+    lightbox.value = { postId, mediaId, previewMedia };
+};
+/** An edit in the lightbox changes that post's media, and the previews the opened post's context shows of them. */
+const handleLightboxChanged = async (postId: string) => {
+    await Promise.all([
+        refreshPostData(postId),
+        selectedPostId.value ? queryClient.invalidateQueries({ queryKey: postKeys.context(selectedPostId.value) }) : null,
+    ]);
+};
+/**
+ * A panel that opens focuses its first control. In the reading layout that can be the note field, which would take the
+ * 1–5 keys meant for the post, so the panel itself takes focus there.
+ */
+const handleMountAutoFocus = (event: Event) => {
+    if (layout.value === "stage") return;
+    event.preventDefault();
+    panelRef.value?.focus();
+};
+/** The reading layout keeps the post's media in the column; the inspector switches to a media only when asked. */
+const showFocusToggle = computed(() => !!currentMedia.value && (layout.value === "stage" || focus.value === "media"));
 
 const refreshPostData = async (postId: string) => {
     await Promise.all([
@@ -200,6 +240,7 @@ const handleAiSearch = (term: string) => {
 };
 
 const resetViewState = () => {
+    lightbox.value = null;
     currentIndex.value = 0;
     activeMediaId.value = null;
     isManagingMedia.value = false;
@@ -330,17 +371,6 @@ const stripSlots = computed(() => {
     return slots;
 });
 
-watch(
-    [selectedPostId, stripSlots],
-    ([postId, slots]) => {
-        if (!postId) return;
-        for (const slot of slots) {
-            if (slot.media?.id) prefetchMediaDetail(slot.media.id);
-        }
-    },
-    { immediate: true },
-);
-
 const swipeAreaRef = ref<HTMLElement | null>(null);
 // The open panel: the post, or the loading / error state of a linked post.
 const panelRef = ref<HTMLElement | null>(null);
@@ -355,6 +385,18 @@ const {
     canNext: () => canNext.value,
     navigate: (direction) => (direction === "next" ? nextMedia() : previousMedia()),
 });
+
+// Below the swipe setup: the strip reads the swipe direction, and this runs at once.
+watch(
+    [selectedPostId, stripSlots],
+    ([postId, slots]) => {
+        if (!postId) return;
+        for (const slot of slots) {
+            if (slot.media?.id) prefetchMediaDetail(slot.media.id);
+        }
+    },
+    { immediate: true },
+);
 
 const closeDetail = () => {
     if (typeof document !== "undefined" && document.fullscreenElement) {
@@ -393,7 +435,7 @@ const handleResize = () => {
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value) return;
+    if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value || lightbox.value) return;
     const target = event.target;
     // Menus and dialogs opened from the panel are portaled outside it and handle their own keys.
     if (target instanceof Node && target !== document.body && !panelRef.value?.contains(target)) return;
@@ -412,11 +454,11 @@ const handleKeydown = (event: KeyboardEvent) => {
         if (focus.value === "media") focus.value = "post";
         else if (isManagingMedia.value) isManagingMedia.value = false;
         else closeDetail();
-    } else if (event.key === "ArrowLeft") {
+    } else if (event.key === "ArrowLeft" && layout.value === "stage") {
         previousMedia();
-    } else if (event.key === "ArrowRight") {
+    } else if (event.key === "ArrowRight" && layout.value === "stage") {
         nextMedia();
-    } else if ((event.key === "i" || event.key === "I") && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    } else if ((event.key === "i" || event.key === "I") && !event.metaKey && !event.ctrlKey && !event.altKey && layout.value === "stage") {
         if (!currentMedia.value) return;
         focus.value = focus.value === "media" ? "post" : "media";
     } else if (ratingForKey(event) !== undefined) {
@@ -612,11 +654,12 @@ const confirmTrashMedia = async () => {
 <template>
     <!-- Focus moves into the panel, stays there, and returns to what opened it on close.
          tabindex=-1 lets the panel itself hold focus when nothing inside has taken it yet. -->
-    <FocusScope v-if="selectedPost" as-child loop :trapped="isMounted">
+    <FocusScope v-if="selectedPost" as-child loop :trapped="isMounted" @mount-auto-focus="handleMountAutoFocus">
         <div
             ref="panelRef"
             tabindex="-1"
-            class="fixed inset-0 z-[150] flex flex-col overflow-y-auto md:flex-row md:overflow-hidden bg-black text-foreground pointer-events-auto outline-none"
+            class="fixed inset-0 z-[150] flex flex-col overflow-y-auto md:flex-row md:overflow-hidden text-foreground pointer-events-auto outline-none"
+            :class="layout === 'stage' ? 'bg-black' : 'bg-background'"
             role="dialog"
             aria-modal="true"
             :aria-label="$t('post_detail.title')"
@@ -687,8 +730,22 @@ const confirmTrashMedia = async () => {
                 </div>
             </header>
 
+            <!-- Reading layout: the post and its conversation in a column, beside the details inspector -->
+            <section v-if="layout === 'reading'" class="min-w-0 bg-background md:flex-1 md:overflow-y-auto scrollbar-thin">
+                <PostReadingColumn
+                    :post="selectedPost"
+                    :media="postMediaList"
+                    :media-total="mediaTotal"
+                    :context="contextQuery.data.value"
+                    :is-context-error="contextQuery.isError.value"
+                    @open-media="openLightbox"
+                    @retry-context="contextQuery.refetch()"
+                />
+            </section>
+
             <!-- Media stage beside the details inspector -->
             <section
+                v-else-if="layout === 'stage'"
                 class="dark relative isolate flex h-[42vh] min-w-0 flex-none flex-col overflow-hidden bg-black text-foreground select-none md:h-full md:flex-1"
             >
                 <!-- The swipe surface stays put while only the content inside it slides, so it keeps every event of a gesture -->
@@ -758,6 +815,9 @@ const confirmTrashMedia = async () => {
                 </div>
             </section>
 
+            <!-- A post with media while its context decides between the two layouts -->
+            <section v-else class="min-h-[42vh] min-w-0 md:flex-1" aria-busy="true" />
+
             <!-- Details inspector. It is the right rail in full-screen mode, or bottom panel on mobile. -->
             <section
                 class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-96 md:min-h-0 md:flex-none md:w-96 lg:w-[440px] xl:w-[480px]"
@@ -765,10 +825,10 @@ const confirmTrashMedia = async () => {
                 <!-- Inspector Header: switches focus directly between Post and Stage Media without an extra bar -->
                 <header
                     class="h-12 md:h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-4 md:px-5"
-                    :class="currentMedia ? 'flex' : 'hidden md:flex'"
+                    :class="showFocusToggle ? 'flex' : 'hidden md:flex'"
                 >
                     <div
-                        v-if="currentMedia"
+                        v-if="currentMedia && showFocusToggle"
                         role="group"
                         :aria-label="$t('post_detail.inspector_focus')"
                         class="inline-flex h-9 w-full md:w-auto items-center rounded-lg border border-border/60 bg-muted/80 p-1 text-muted-foreground select-none"
@@ -929,7 +989,8 @@ const confirmTrashMedia = async () => {
                         v-else
                         class="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto bg-background px-4 py-5 text-foreground md:px-5"
                     >
-                        <PostContextCards :post-id="selectedPost.id" />
+                        <!-- The reading layout shows the context and the notes in its column instead -->
+                        <PostContextCards v-if="layout !== 'reading'" :post-id="selectedPost.id" />
 
                         <PostSyncProblems
                             v-if="selectedPost"
@@ -947,7 +1008,13 @@ const confirmTrashMedia = async () => {
                                     <h3 id="post-media-heading" class="text-xs font-medium text-muted-foreground">
                                         {{ $t("common.media_assets") }}
                                     </h3>
-                                    <span class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
+                                    <span
+                                        v-if="layout === 'reading'"
+                                        class="font-mono text-xs tabular-nums font-semibold text-muted-foreground"
+                                    >
+                                        {{ mediaTotal }}
+                                    </span>
+                                    <span v-else class="font-mono text-xs tabular-nums font-semibold text-muted-foreground">
                                         {{ currentPosition + 1 }}<span class="mx-0.5 text-muted-foreground">/</span>{{ mediaTotal }}
                                     </span>
                                 </div>
@@ -961,7 +1028,10 @@ const confirmTrashMedia = async () => {
                             <!-- Filmstrip: overflow-x-auto also clips vertically, so the padding leaves room for the
                                  selection ring (2px + 2px offset) and the focus ring; scroll-padding keeps that room when
                                  scrollIntoView brings a card to the edge -->
-                            <div class="flex gap-3 overflow-x-auto scrollbar-none select-none -m-1.5 p-1.5 scroll-px-1.5">
+                            <div
+                                v-if="layout !== 'reading'"
+                                class="flex gap-3 overflow-x-auto scrollbar-none select-none -m-1.5 p-1.5 scroll-px-1.5"
+                            >
                                 <button
                                     v-for="item in postMediaListWithPreview"
                                     :key="item.id"
@@ -1036,9 +1106,13 @@ const confirmTrashMedia = async () => {
                         </div>
 
                         <!-- Post Info Cards -->
-                        <PostDetailInfo :post="selectedPost" />
+                        <PostDetailInfo :post="selectedPost" :show-description="layout !== 'reading'" />
 
-                        <NotesPanel :target="{ type: 'post', id: selectedPost.id }" class="border-t border-border pt-5" />
+                        <NotesPanel
+                            v-if="layout !== 'reading'"
+                            :target="{ type: 'post', id: selectedPost.id }"
+                            class="border-t border-border pt-5"
+                        />
                     </div>
                 </div>
 
@@ -1086,6 +1160,16 @@ const confirmTrashMedia = async () => {
             </div>
         </div>
     </FocusScope>
+
+    <PostMediaLightbox
+        v-if="lightbox"
+        :key="`${lightbox.postId}:${lightbox.mediaId}`"
+        :post-id="lightbox.postId"
+        :media-id="lightbox.mediaId"
+        :preview-media="lightbox.previewMedia"
+        @close="lightbox = null"
+        @changed="handleLightboxChanged(lightbox.postId)"
+    />
 
     <OrphanMediaPickerDialog
         :open="isOrphanPickerOpen"

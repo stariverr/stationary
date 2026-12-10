@@ -978,6 +978,14 @@
             "gap": "中間的回覆未儲存",
             "not_saved": "未儲存 · 在{platform}開啟",
             "load_error": "無法載入這則貼文的對話。"
+        },
+        "reading": {
+            "open": "開啟",
+            "open_post": "開啟 {author} 的貼文",
+            "unknown_author": "未知作者",
+            "thread": "作者的後續",
+            "lightbox_title": "這則貼文的媒體",
+            "close_lightbox": "關閉媒體"
         }
     },
     "trash": {

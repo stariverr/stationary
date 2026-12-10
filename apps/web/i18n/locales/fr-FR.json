@@ -167,6 +167,14 @@
             "gap": "Réponses précédentes non enregistrées",
             "not_saved": "Non enregistrée · ouvrir sur {platform}",
             "load_error": "Impossible de charger la conversation de cette publication."
+        },
+        "reading": {
+            "open": "Ouvrir",
+            "open_post": "Ouvrir la publication de {author}",
+            "unknown_author": "Auteur inconnu",
+            "thread": "Fil",
+            "lightbox_title": "Médias de cette publication",
+            "close_lightbox": "Fermer les médias"
         }
     },
     "trash": {

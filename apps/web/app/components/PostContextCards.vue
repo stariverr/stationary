@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { ExternalLink } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { usePostContextQuery } from "@/queries/posts";
-import type { PostContextNode } from "@/types/post";
+import { contextNodeKey as keyOf, conversationOf } from "@/utils/post-context";
 
 /**
  * The context of a reply or a quote at the top of the post's details: root, gap, parents, then the quoted posts, one
@@ -16,24 +16,7 @@ const contextQuery = usePostContextQuery(() => props.postId);
 const { data: context, isError, refetch } = contextQuery;
 useServerPrefetch(contextQuery);
 
-const keyOf = (node: PostContextNode) => `${node.source}:${node.eid}`;
-
-const conversation = computed(() => {
-    const value = context.value;
-    if (!value) return [];
-    const root = value.root;
-    const rootKey = root ? keyOf(root) : null;
-    // The chain climbs until the first post not saved. Unless that post is the root, the replies between the root
-    // and the saved parents are missing; how many is unknown, so the gap shows no count.
-    const top = value.parents.at(-1);
-    const gap = top && !top.post && keyOf(top) !== rootKey ? top : null;
-    const saved = value.parents.filter((node) => node.post && keyOf(node) !== rootKey).reverse();
-    return [
-        ...(root ? [{ kind: "post" as const, node: root }] : []),
-        ...(gap ? [{ kind: "gap" as const, node: gap }] : []),
-        ...saved.map((node) => ({ kind: "post" as const, node })),
-    ];
-});
+const conversation = computed(() => conversationOf(context.value));
 const groups = computed(() =>
     [
         { id: "conversation", rows: conversation.value },
