@@ -213,6 +213,13 @@ export const ApiPostListItemMediaSchema = v.object({
 });
 export type ApiPostListItemMedia = v.InferOutput<typeof ApiPostListItemMediaSchema>;
 
+/** What a reply replies to: the parent's author and the conversation's root, each when saved (docs/content_model.zh-Hans.md "4.4"). */
+export const PostReplyToSchema = v.object({
+    author_name: v.nullable(v.string()),
+    root_title: v.nullable(v.string()),
+});
+export type PostReplyTo = v.InferOutput<typeof PostReplyToSchema>;
+
 export const PostListItemSchema = v.object({
     id: v.string(),
     library_id: v.string(),
@@ -233,6 +240,8 @@ export const PostListItemSchema = v.object({
     rating: RatingSchema,
     /** For a post without media of its own, the previews of its first quoted post's cover (docs/content_model.zh-Hans.md "4.4"). */
     quote_cover: v.nullable(MediaPreviewsSchema),
+    /** For a post that replies to another; null otherwise. */
+    reply_to: v.nullable(PostReplyToSchema),
 });
 export type ApiPostListItem = v.InferOutput<typeof PostListItemSchema>;
 
@@ -324,6 +333,7 @@ export const PostSchema = v.object({
     error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
     rating: v.optional(RatingSchema),
     quote_cover: v.optional(v.nullable(MediaPreviewsSchema)),
+    reply_to: v.optional(v.nullable(PostReplyToSchema)),
 
     // Mapped fields for UI / Legacy compatibility
     platform: v.enum(Platform),

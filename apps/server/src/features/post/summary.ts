@@ -38,6 +38,19 @@ export interface PostSummary {
     media: PostSummaryMedia[];
     /** For a post without media of its own, the previews of its first quoted post's cover; null otherwise. */
     quote_cover: PreviewImages | null;
+    /** What the post replies to, for a post with a REPLY reference; null otherwise. */
+    reply_to: PostReplyTo | null;
+}
+
+/**
+ * The line a reply's card shows above its text (docs/content_model.zh-Hans.md "4.4 展示规则"). Each part is null
+ * when that post is not in the library.
+ */
+export interface PostReplyTo {
+    /** The display name of the author of the post it replies to, as the card's author row shows it. */
+    author_name: string | null;
+    /** The title of the conversation's root, unless the root is the post it replies to. */
+    root_title: string | null;
 }
 
 /** How many media a summary carries, for the card's cover and hover preview. */
@@ -77,7 +90,7 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
         loadSummaryMedia(ids),
         loadTagNames(ids),
     ]);
-    const quoteCovers = await loadQuoteCovers(ids.filter((id) => !mediaByPost.has(id)));
+    const [quoteCovers, replies] = await Promise.all([loadQuoteCovers(ids.filter((id) => !mediaByPost.has(id))), loadReplyTo(ids)]);
 
     const byId = new Map(
         rows.map((post): [string, PostSummary] => {
@@ -100,6 +113,7 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
                     rating: ratings.get(post.id) ?? null,
                     media,
                     quote_cover: quoteCovers.get(post.id) ?? null,
+                    reply_to: replies.get(post.id) ?? null,
                 },
             ];
         }),
@@ -186,6 +200,47 @@ async function loadQuoteCovers(postIds: string[]) {
     for (const row of rows.rows) {
         const cover = previews.get(row.media_id);
         if (cover) result.set(row.post_id, cover);
+    }
+    return result;
+}
+
+/**
+ * What each of the given posts replies to, in one query for the whole page: the author of its parent (the first REPLY
+ * the import sent) and the title of its root (the first REPLY_ROOT), each when that post is in the library. A target
+ * counts as in the library as the context of a post does: a live post outside the trash with its
+ * `(library_id, source, eid)`, context or not. The root is left out when it is the parent itself, which the author
+ * already names. Posts without a REPLY are left out: the first post of a thread names no parent, and neither does a
+ * post that only names its root, such as a quoted tweet.
+ */
+async function loadReplyTo(postIds: string[]) {
+    const result = new Map<string, PostReplyTo>();
+    const rows = await db.execute<{
+        post_id: string;
+        author_name: string | null;
+
+        root_title: string | null;
+    }>(sql`
+        SELECT DISTINCT ON (r.post_id) r.post_id, parent.author_name, root.title AS root_title
+        FROM post_ref r
+        LEFT JOIN post parent ON parent.library_id = r.library_id AND parent.source = r.target_source AND parent.eid = r.target_eid
+            AND parent.delete_status = 'ACTIVE' AND parent.recycle_time IS NULL
+        LEFT JOIN LATERAL (
+            SELECT rr.target_source, rr.target_eid FROM post_ref rr
+            WHERE rr.post_id = r.post_id AND rr.kind = 'REPLY_ROOT'
+            ORDER BY rr.id
+            LIMIT 1
+        ) rr ON (rr.target_source, rr.target_eid) <> (r.target_source, r.target_eid)
+        LEFT JOIN post root ON root.library_id = r.library_id AND root.source = rr.target_source AND root.eid = rr.target_eid
+            AND root.delete_status = 'ACTIVE' AND root.recycle_time IS NULL
+        WHERE r.post_id IN ${postIds} AND r.kind = 'REPLY'
+        ORDER BY r.post_id, r.id
+    `);
+    for (const row of rows.rows) {
+        // Both columns are NOT NULL in the table; an empty one says as little as a missing post.
+        result.set(row.post_id, {
+            author_name: row.author_name || null,
+            root_title: row.root_title || null,
+        });
     }
     return result;
 }

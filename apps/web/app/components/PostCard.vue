@@ -14,6 +14,7 @@ import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import RatingBadge from "@/components/rating/RatingBadge.vue";
 import { canRetry } from "@/utils/source-errors";
 import { previewSrcset, previewThumbnailUrl } from "@/utils/media";
+import { replyLine } from "@/utils/post-context";
 
 const { post, isSelected, isChecked, showCheckbox } = defineProps<{
     post: Post;
@@ -37,6 +38,7 @@ const { postItemAspectRatio, postLayoutMode } = useAppLayout();
 const { t } = useI18n();
 
 const quoteCoverUrl = computed(() => previewThumbnailUrl(post.quote_cover));
+const replyLabel = computed(() => replyLine(post.reply_to, t));
 
 const cardAspectRatioStyle = computed(() => {
     const ratio = postItemAspectRatio.value || "3:4";
@@ -316,6 +318,11 @@ const getPlatformBadgeClass = (platform: string) => {
                             {{ $t("platforms." + post.platform) }}
                         </span>
                     </div>
+
+                    <!-- What a reply answers, like the platform's "Replying to" (docs/content_model.zh-Hans.md "4.4") -->
+                    <p v-if="replyLabel" class="truncate text-xs text-muted-foreground" :title="replyLabel">
+                        {{ replyLabel }}
+                    </p>
 
                     <h2
                         class="text-sm font-medium text-foreground group-hover:text-foreground group-hover:underline transition-colors mt-0.5"

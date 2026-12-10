@@ -163,6 +163,8 @@
         "back_to_posts": "게시물 목록으로 돌아가기",
         "context": {
             "conversation": "대화",
+            "reply": "답글",
+            "reply_to": "{author}님에게 보내는 답글",
             "quoted": "인용한 게시물",
             "gap": "중간 답글이 저장되지 않음",
             "not_saved": "저장되지 않음 · {platform}에서 열기",

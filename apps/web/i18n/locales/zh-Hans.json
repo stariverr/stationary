@@ -1118,6 +1118,8 @@
         },
         "context": {
             "conversation": "对话",
+            "reply": "回复",
+            "reply_to": "回复 {author}",
             "quoted": "引用的帖子",
             "gap": "中间的回复未保存",
             "not_saved": "未保存 · 在{platform}打开",

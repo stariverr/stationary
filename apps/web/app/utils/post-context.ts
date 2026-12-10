@@ -1,4 +1,4 @@
-import type { PostContext, PostContextNode } from "@/types/post";
+import type { PostContext, PostContextNode, PostReplyTo } from "@/types/post";
 
 /**
  * A row above a reply: a post the conversation names (saved or not), or the gap of replies not saved, linking to the
@@ -45,4 +45,17 @@ export function postLayout(input: { mediaCount: number; threadLength: number | n
     if (input.mediaCount === 0) return "reading";
     if (input.threadLength === null) return null;
     return input.threadLength > 0 ? "reading" : "stage";
+}
+
+type Translate = (key: string, params?: Record<string, unknown>) => string;
+
+/**
+ * The line a reply's card shows above its text (docs/content_model.zh-Hans.md "4.4 展示规则"): who it replies to and
+ * the conversation's root, each only when saved. The author goes by display name, as the card's author row shows it,
+ * so it takes no @. A reply that knows neither still says it is a reply. Null for a post that replies to nothing.
+ */
+export function replyLine(replyTo: PostReplyTo | null | undefined, t: Translate): string | null {
+    if (!replyTo) return null;
+    const lead = replyTo.author_name ? t("post_detail.context.reply_to", { author: replyTo.author_name }) : t("post_detail.context.reply");
+    return replyTo.root_title ? `${lead} · ${replyTo.root_title}` : lead;
 }

@@ -163,6 +163,8 @@
         "back_to_posts": "Retour aux publications",
         "context": {
             "conversation": "Conversation",
+            "reply": "Réponse",
+            "reply_to": "En réponse à {author}",
             "quoted": "Publication citée",
             "gap": "Réponses précédentes non enregistrées",
             "not_saved": "Non enregistrée · ouvrir sur {platform}",

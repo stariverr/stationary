@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
 import * as v from "valibot";
 import { app } from "@/app";
@@ -7,7 +7,8 @@ import { IngestPipeline } from "@/features/ingest/pipeline";
 import { saveIngestMetadata } from "@/features/ingest/persistence";
 import { PostItemSchema } from "@/features/ingest/schema";
 import { batchDeletePost, trashPost } from "@/features/post/lifecycle";
-import { db } from "@/global/db";
+import { loadPostSummaries } from "@/features/post/summary";
+import { db, pool } from "@/global/db";
 import { deleteSessions, sessionToken } from "./session";
 
 /**
@@ -441,6 +442,101 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             // The reading layout shows each post of the thread in full.
             expect(thread[0]!.description).toBe("the second part");
             expect((await contextOf(t3)).parents.map(shape)).toEqual([t2, t1]);
+        });
+    });
+
+    describe("the reply line of a board card", () => {
+        const replyTo = async (id: string) => (await loadPostSummaries(userId, [id]))[0]!.reply_to;
+        const replyOf = (eid: string, parent: string, root?: string, author?: string) =>
+            send(eid, {
+                author,
+                refs: [{ kind: PostRefKind.REPLY, to: parent }, ...(root ? [{ kind: PostRefKind.REPLY_ROOT, to: root }] : [])],
+            });
+
+        test("names the saved parent's author and the saved root's title", async () => {
+            await send("rl-root", { author: "bob", title: "what the talk is about", is_context: true });
+            await send("rl-parent", {
+                author: "carol",
+                is_context: true,
+                refs: [
+                    { kind: PostRefKind.REPLY, to: "rl-root" },
+                    { kind: PostRefKind.REPLY_ROOT, to: "rl-root" },
+                ],
+            });
+            const reply = await replyOf("rl-reply", "rl-parent", "rl-root");
+
+            expect(await replyTo(reply)).toEqual({ author_name: "carol", root_title: "what the talk is about" });
+            const board = await getData<{ list: (Summary & { reply_to: unknown })[] }>(
+                `/api/internal/post/list?library_id=${libraryId}&count=100`,
+            );
+            expect(board.list.find((item) => item.id === reply)?.reply_to).toEqual({
+                author_name: "carol",
+
+                root_title: "what the talk is about",
+            });
+        });
+
+        test("leaves out the parent or the root that is not saved", async () => {
+            await send("rl2-root", { author: "bob", title: "saved root", is_context: true });
+            await send("rl2-parent", { author: "carol", is_context: true, refs: [{ kind: PostRefKind.REPLY, to: "rl2-missing-root" }] });
+
+            const parentMissing = await replyOf("rl2-a", "rl2-missing-parent", "rl2-root");
+            const rootMissing = await replyOf("rl2-b", "rl2-parent", "rl2-missing-root");
+            const bothMissing = await replyOf("rl2-c", "rl2-missing-parent", "rl2-missing-root");
+            const noRoot = await replyOf("rl2-d", "rl2-parent");
+
+            expect(await replyTo(parentMissing)).toEqual({ author_name: null, root_title: "saved root" });
+            expect(await replyTo(rootMissing)).toEqual({ author_name: "carol", root_title: null });
+            expect(await replyTo(bothMissing)).toEqual({ author_name: null, root_title: null });
+            expect(await replyTo(noRoot)).toEqual({ author_name: "carol", root_title: null });
+        });
+
+        test("leaves out the root when it is the parent itself", async () => {
+            await send("rl3-root", { author: "bob", title: "root and parent", is_context: true });
+            const reply = await replyOf("rl3-reply", "rl3-root", "rl3-root");
+
+            expect(await replyTo(reply)).toEqual({ author_name: "bob", root_title: null });
+        });
+
+        test("counts a parent in the trash as not saved", async () => {
+            const parent = await send("rl4-parent", { author: "carol" });
+            const reply = await replyOf("rl4-reply", "rl4-parent");
+            await trashPost(parent);
+
+            expect(await replyTo(reply)).toEqual({ author_name: null, root_title: null });
+        });
+
+        test("is null without a REPLY, and kept for a reply to the author's own post", async () => {
+            const first = await send("rl5-1", { title: "first of a thread" });
+            const own = await replyOf("rl5-2", "rl5-1", "rl5-1");
+            const quoted = await send("rl5-quoted", { author: "carol", refs: [{ kind: PostRefKind.REPLY_ROOT, to: "rl5-1" }] });
+
+            expect(await replyTo(first)).toBeNull();
+            expect(await replyTo(quoted)).toBeNull();
+            expect(await replyTo(own)).toEqual({ author_name: "alice", root_title: null });
+        });
+
+        test("loads a whole page with the same number of queries as one post", async () => {
+            await send("rl6-root", { author: "bob", title: "busy talk", is_context: true });
+            const replies = [];
+            for (let i = 0; i < 6; i++) {
+                await send(`rl6-parent-${i}`, { author: `user${i}`, is_context: true });
+                replies.push(await replyOf(`rl6-reply-${i}`, `rl6-parent-${i}`, "rl6-root"));
+            }
+
+            const queriesFor = async (ids: string[]) => {
+                const spy = spyOn(pool, "query");
+                try {
+                    const summaries = await loadPostSummaries(userId, ids);
+                    expect(summaries.map((summary) => summary.reply_to?.author_name)).toEqual(ids.map((_, i) => `user${i}`));
+                    return spy.mock.calls.length;
+                } finally {
+                    spy.mockRestore();
+                }
+            };
+            const one = await queriesFor(replies.slice(0, 1));
+            expect(one).toBeGreaterThan(0);
+            expect(await queriesFor(replies)).toBe(one);
         });
     });
 });

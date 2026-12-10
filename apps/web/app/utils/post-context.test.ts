@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { PostContext, PostContextNode, PostContextPost } from "@/types/post";
-import { conversationOf, postLayout } from "./post-context";
+import type { PostContext, PostContextNode, PostContextPost, PostReplyTo } from "@/types/post";
+import { conversationOf, postLayout, replyLine } from "./post-context";
 
 const saved = (eid: string): PostContextNode => ({ source: "X", eid, url: null, post: { id: eid } as PostContextPost });
 const missing = (eid: string): PostContextNode => ({ source: "X", eid, url: `https://x.com/i/status/${eid}`, post: null });
@@ -71,5 +71,32 @@ describe("postLayout", () => {
         expect(postLayout({ mediaCount: 2, threadLength: null })).toBeNull();
         expect(postLayout({ mediaCount: 2, threadLength: 3 })).toBe("reading");
         expect(postLayout({ mediaCount: 2, threadLength: 0 })).toBe("stage");
+    });
+});
+
+describe("replyLine", () => {
+    const strings: Record<string, (params: Record<string, unknown>) => string> = {
+        "post_detail.context.reply_to": (params) => `Replying to ${String(params.author)}`,
+        "post_detail.context.reply": () => "Reply",
+    };
+    const t = (key: string, params?: Record<string, unknown>) => strings[key]?.(params ?? {}) ?? key;
+    const reply = (input: Partial<PostReplyTo>): PostReplyTo => ({ author_name: null, root_title: null, ...input });
+
+    test("names the parent's author by display name, then the root's title", () => {
+        expect(replyLine(reply({ author_name: "道寿散人", root_title: "On Japan" }), t)).toBe("Replying to 道寿散人 · On Japan");
+    });
+
+    test("leaves out the part that is not saved", () => {
+        expect(replyLine(reply({ author_name: "Ruier" }), t)).toBe("Replying to Ruier");
+        expect(replyLine(reply({ root_title: "On Japan" }), t)).toBe("Reply · On Japan");
+    });
+
+    test("still says it is a reply when neither is saved", () => {
+        expect(replyLine(reply({}), t)).toBe("Reply");
+    });
+
+    test("is null for a post that replies to nothing", () => {
+        expect(replyLine(null, t)).toBeNull();
+        expect(replyLine(undefined, t)).toBeNull();
     });
 });

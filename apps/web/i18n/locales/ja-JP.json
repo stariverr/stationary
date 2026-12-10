@@ -163,6 +163,8 @@
         "back_to_posts": "投稿一覧に戻る",
         "context": {
             "conversation": "会話",
+            "reply": "返信",
+            "reply_to": "{author} への返信",
             "quoted": "引用された投稿",
             "gap": "途中の返信は保存されていません",
             "not_saved": "未保存 · {platform}で開く",

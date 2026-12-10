@@ -112,6 +112,7 @@ UI primitives are shadcn-vue components in `apps/web/app/components/ui/`: Vue SF
     - The rating is the first row of the item's properties list, labeled "Rating", in the post inspector, the media inspector and the lightbox alike. The stars never sit on the media.
     - The number keys `1`–`5` rate the item in focus, and `0` clears its rating.
     - Cards show a rating badge only once it is set. A card never shows a five-star control.
+- **Post cards** on the board show one post each. A reply's card names what it replies to in one `text-xs text-muted-foreground` line between the author row and the title, truncated to one line: "Replying to author · root title". The author is the display name the author row shows, without "@", which belongs to handles; a part that is not saved is left out, and a reply that knows neither says "Reply". The rule and the data behind it are in `docs/content_model.zh-Hans.md` "4.4 展示规则".
 - **Post detail** has two layouts. The post's own content decides which one it uses, never the context saved around it, so a post keeps its layout when its parent or root arrives later. Zhihu answers, questions and articles, same-author threads and posts without media use the reading layout; every other post uses the stage layout.
     - **Stage layout** is for posts whose media is the content. The dark media stage sits on the left and the inspector on the right.
         - The inspector shows one focus at a time, and one row of tabs. The post is its home page, with the tabs details, notes and media.

@@ -1118,6 +1118,8 @@
         },
         "context": {
             "conversation": "Conversation",
+            "reply": "Reply",
+            "reply_to": "Replying to {author}",
             "quoted": "Quoted post",
             "gap": "Earlier replies not saved",
             "not_saved": "Not saved · open on {platform}",

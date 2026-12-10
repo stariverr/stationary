@@ -163,6 +163,8 @@
         "back_to_posts": "Terug naar berichten",
         "context": {
             "conversation": "Gesprek",
+            "reply": "Reactie",
+            "reply_to": "Reactie op {author}",
             "quoted": "Geciteerd bericht",
             "gap": "Eerdere antwoorden niet opgeslagen",
             "not_saved": "Niet opgeslagen · openen op {platform}",

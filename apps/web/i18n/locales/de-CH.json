@@ -163,6 +163,8 @@
         "back_to_posts": "Zurück zu den Beiträgen",
         "context": {
             "conversation": "Unterhaltung",
+            "reply": "Antwort",
+            "reply_to": "Antwort an {author}",
             "quoted": "Zitierter Beitrag",
             "gap": "Frühere Antworten nicht gespeichert",
             "not_saved": "Nicht gespeichert · auf {platform} öffnen",
