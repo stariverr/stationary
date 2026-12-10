@@ -854,6 +854,22 @@ class MediaPreview {
   }
 }
 
+/// What a reply replies to: the parent's author and the conversation's root,
+/// each only when saved in the library (docs/content_model.zh-Hans.md "4.4").
+class PostReplyTo {
+  final String? authorName;
+  final String? rootTitle;
+
+  const PostReplyTo({this.authorName, this.rootTitle});
+
+  factory PostReplyTo.fromJson(Map<String, dynamic> json) {
+    return PostReplyTo(
+      authorName: json['author_name'] as String?,
+      rootTitle: json['root_title'] as String?,
+    );
+  }
+}
+
 class PostListItem {
   final String id;
   final String? libraryId;
@@ -873,6 +889,13 @@ class PostListItem {
   final List<String> tags;
   final List<MediaPreview> media;
 
+  /// For a post without media of its own, the previews of its first quoted
+  /// post's cover (docs/content_model.zh-Hans.md "4.4"); null otherwise.
+  final MediaPreviews? quoteCover;
+
+  /// What this post replies to; null when it replies to nothing.
+  final PostReplyTo? replyTo;
+
   PostListItem({
     required this.id,
     this.libraryId,
@@ -891,6 +914,8 @@ class PostListItem {
     this.rating,
     required this.tags,
     required this.media,
+    this.quoteCover,
+    this.replyTo,
   });
 
   factory PostListItem.fromJson(Map<String, dynamic> json) {
@@ -917,6 +942,14 @@ class PostListItem {
       rating: (json['rating'] as num?)?.toInt(),
       tags: tagsList,
       media: mediaList,
+      quoteCover: json['quote_cover'] is Map
+          ? MediaPreviews.fromJson(json['quote_cover'])
+          : null,
+      replyTo: json['reply_to'] is Map
+          ? PostReplyTo.fromJson(
+              Map<String, dynamic>.from(json['reply_to'] as Map),
+            )
+          : null,
     );
   }
 
@@ -939,6 +972,8 @@ class PostListItem {
       rating: clearRating ? null : (rating ?? this.rating),
       tags: tags,
       media: media,
+      quoteCover: quoteCover,
+      replyTo: replyTo,
     );
   }
 
@@ -964,6 +999,148 @@ class PostListItem {
       media: media.map((m) => m.toMedia()).toList(),
     );
   }
+}
+
+/// A post the context of another names: in the library ([post], the summary
+/// with its full text), or known only by the reference ([post] null).
+class PostContextNode {
+  final String source;
+  final String eid;
+  final String? url;
+  final PostListItem? post;
+
+  const PostContextNode({
+    required this.source,
+    required this.eid,
+    this.url,
+    this.post,
+  });
+
+  factory PostContextNode.fromJson(Map<String, dynamic> json) {
+    return PostContextNode(
+      source: (json['source'] as String?) ?? 'UNKNOWN',
+      eid: (json['eid'] as String?) ?? '',
+      url: json['url'] as String?,
+      post: json['post'] is Map
+          ? PostListItem.fromJson(
+              Map<String, dynamic>.from(json['post'] as Map),
+            )
+          : null,
+    );
+  }
+
+  String get key => '$source:$eid';
+}
+
+/// The posts a post depends on and its same-author thread
+/// (docs/content_model.zh-Hans.md "4.1").
+class PostContext {
+  final List<PostContextNode> quotes;
+  final PostContextNode? question;
+  final PostContextNode? root;
+
+  /// Nearest first, up to the first post not in the library or the first
+  /// without a parent.
+  final List<PostContextNode> parents;
+  final List<PostListItem> thread;
+
+  const PostContext({
+    this.quotes = const [],
+    this.question,
+    this.root,
+    this.parents = const [],
+    this.thread = const [],
+  });
+
+  factory PostContext.fromJson(Map<String, dynamic> json) {
+    PostContextNode? node(Object? value) => value is Map
+        ? PostContextNode.fromJson(Map<String, dynamic>.from(value))
+        : null;
+    return PostContext(
+      quotes: _list(json['quotes'], PostContextNode.fromJson),
+      question: node(json['question']),
+      root: node(json['root']),
+      parents: _list(json['parents'], PostContextNode.fromJson),
+      thread: _list(json['thread'], PostListItem.fromJson),
+    );
+  }
+}
+
+/// A row above a reply: a post the conversation names (saved or not), or the
+/// gap of replies not saved, linking to the one the chain stopped at when the
+/// import named it.
+sealed class ConversationRow {
+  const ConversationRow();
+}
+
+class ConversationPost extends ConversationRow {
+  final PostContextNode node;
+  const ConversationPost(this.node);
+}
+
+class ConversationGap extends ConversationRow {
+  final String? url;
+  const ConversationGap(this.url);
+}
+
+/// What sits above a reply, top down: the root, the gap, then the saved
+/// parents (docs/content_model.zh-Hans.md "4.1"). The parent chain climbs
+/// until the first post not saved, or the first saved post that names no
+/// parent, such as a quoted tweet that only knows its root. Unless the chain
+/// ends at the root, the replies between the root and the saved parents are
+/// missing: the gap links to the unsaved post the chain stopped at, and has
+/// no link when it stopped at a saved one. How many are missing is unknown,
+/// so the gap carries no count. Without a root nothing says the conversation
+/// goes on above a saved parent, so only an unsaved one leaves a gap.
+List<ConversationRow> conversationOf(PostContext? context) {
+  if (context == null) return const [];
+  final root = context.root;
+  final top = context.parents.lastOrNull;
+  final reachesRoot = top != null && root != null && top.key == root.key;
+  final hasGap = root != null
+      ? !reachesRoot
+      : (top != null && top.post == null);
+  final saved = context.parents
+      .where((node) => node.post != null && node.key != root?.key)
+      .toList()
+      .reversed;
+  return [
+    if (root != null) ConversationPost(root),
+    if (hasGap)
+      ConversationGap(top != null && top.post == null ? top.url : null),
+    for (final node in saved) ConversationPost(node),
+  ];
+}
+
+enum PostLayout { reading, stage }
+
+/// The layout of the post detail (DESIGN.md "Post detail"). The post's own
+/// content decides it, never the context saved around it: a post without
+/// media, or one its author continues as a thread, reads as text; every other
+/// post shows its media on the stage. [threadLength] is null until the
+/// context has loaded, and the answer is null while it decides.
+PostLayout? postLayout({required int mediaCount, required int? threadLength}) {
+  if (mediaCount == 0) return PostLayout.reading;
+  if (threadLength == null) return null;
+  return threadLength > 0 ? PostLayout.reading : PostLayout.stage;
+}
+
+/// Looks up a localized string, as `AppLocalizations.t` does.
+typedef Translate = String Function(String key, [Map<String, Object?> params]);
+
+/// The line a reply's card shows above its title
+/// (docs/content_model.zh-Hans.md "4.4 展示规则"): who it replies to and the
+/// conversation's root, each only when saved. The author goes by display name,
+/// as the card's author row shows it. A reply that knows neither still says it
+/// is a reply. Null for a post that replies to nothing.
+String? replyLine(PostReplyTo? replyTo, Translate t) {
+  if (replyTo == null) return null;
+  final name = replyTo.authorName;
+  final lead = name != null && name.isNotEmpty
+      ? t('post_detail.context.reply_to', {'author': name})
+      : t('post_detail.context.reply');
+  final root = replyTo.rootTitle;
+  return root != null && root.isNotEmpty ? '$lead · $root' : lead;
 }
 
 class PostListResult {

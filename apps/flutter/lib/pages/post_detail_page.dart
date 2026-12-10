@@ -20,6 +20,7 @@ import '../widgets/media_inspector.dart';
 import '../widgets/page_header.dart';
 import '../widgets/post_detail_info.dart';
 import '../widgets/post_media_browser.dart';
+import '../widgets/post_reading_column.dart';
 import '../widgets/premium_image.dart';
 import '../widgets/premium_live_photo_player.dart';
 import '../widgets/premium_video_player.dart';
@@ -73,6 +74,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   bool _isDownloading = false;
 
+  /// The posts this one depends on and its thread; null until loaded.
+  PostContext? _context;
+  bool _isContextError = false;
+
   @override
   void initState() {
     super.initState();
@@ -108,8 +113,54 @@ class _PostDetailPageState extends State<PostDetailPage> {
       _loadPostDetail(),
       _loadMediaPage(resetEdge: false),
       _loadTags(),
+      _loadContext(),
     ]);
   }
+
+  Future<void> _loadContext() async {
+    if (_isContextError) setState(() => _isContextError = false);
+    try {
+      final loaded = await _api.fetchPostContext(widget.postId);
+      if (mounted) setState(() => _context = loaded);
+    } catch (_) {
+      if (mounted) setState(() => _isContextError = true);
+    }
+  }
+
+  /// The reading layout or the stage (DESIGN.md "Post detail"). A post with
+  /// media waits for its context, since its author's thread can make it a
+  /// reading post; a failed context load leaves it on the stage.
+  PostLayout? get _layout {
+    final post = _post;
+    if (post == null) return null;
+    final mediaCount = post.mediaCount ?? post.media.length;
+    final threadLength =
+        _context?.thread.length ?? (_isContextError ? 0 : null);
+    return postLayout(mediaCount: mediaCount, threadLength: threadLength);
+  }
+
+  late final PostContextActions _contextActions = PostContextActions(
+    openPost: (item) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PostDetailPage(postId: item.id, initialPost: item.toPost()),
+      ),
+    ),
+    openUrl: (raw) {
+      final uri = Uri.tryParse(raw);
+      if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+    },
+    openMedia: (postId, seed, index) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MediaLightbox(
+          mediaList: seed,
+          initialIndex: index,
+          stackedMode: true,
+          postId: postId,
+        ),
+      ),
+    ),
+  );
 
   Future<void> _loadTags() async {
     final libraryId =
@@ -915,26 +966,72 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
+  Widget _buildReadingColumn(BuildContext context, Post post) {
+    return PostReadingColumn(
+      post: post,
+      media: _mediaList,
+      mediaTotal: _mediaTotal,
+      context: _context,
+      isContextError: _isContextError,
+      onRetryContext: _loadContext,
+      onOpenOwnMedia: _openLightbox,
+      actions: _contextActions,
+    );
+  }
+
   Widget _buildBody(BuildContext context, bool isWide, bool hasMedia) {
     final post = _post!;
+    final layout = _layout;
 
     if (isWide) {
-      if (!hasMedia) {
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700),
-            child: _buildInspectorPanel(context, post),
-          ),
-        );
-      }
-
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _buildMediaStage(context, isWide: true)),
+          Expanded(
+            child: switch (layout) {
+              PostLayout.reading => SingleChildScrollView(
+                child: _buildReadingColumn(context, post),
+              ),
+              PostLayout.stage => _buildMediaStage(context, isWide: true),
+              null => const _LayoutPending(),
+            },
+          ),
           const VerticalDivider(width: 1),
           SizedBox(width: 410, child: _buildInspectorPanel(context, post)),
         ],
+      );
+    }
+
+    // On a phone the reading column scrolls away above the details, as the
+    // stage does.
+    if (layout != PostLayout.stage) {
+      final currentMedia = _currentMedia;
+      return NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                if (layout == null)
+                  const SizedBox(height: 200, child: _LayoutPending())
+                else
+                  _buildReadingColumn(context, post),
+                Container(
+                  height: 0.5,
+                  color: AppColors.separator(context).withValues(alpha: 0.6),
+                ),
+              ],
+            ),
+          ),
+          if (currentMedia != null)
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedBarDelegate(
+                height: _focusSwitcherHeight,
+                child: _buildFocusSwitcher(context, currentMedia),
+              ),
+            ),
+        ],
+        body: _buildFocusBody(context, post),
       );
     }
 
@@ -1254,9 +1351,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
               label: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // The reading layout has no stage, so a position among the media means nothing there: show the count.
                   Text(
                     '${l10n.t('post_detail.focus_media')} '
-                    '${_mediaTotal > 0 ? '${currentMedia.position + 1}/$_mediaTotal' : ''}',
+                    '${_mediaTotal <= 0
+                        ? ''
+                        : _layout == PostLayout.reading
+                        ? '$_mediaTotal'
+                        : '${currentMedia.position + 1}/$_mediaTotal'}',
                     style: const TextStyle(
                       fontSize: 13,
                       fontFeatures: [FontFeature.tabularFigures()],
@@ -1423,9 +1525,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
       );
     }
 
+    // The reading layout shows the context, the body and the notes in its
+    // column, so the details repeat none of them.
+    final isReading = _layout == PostLayout.reading;
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       children: [
+        if (!isReading)
+          PostContextCards(
+            context: _context,
+            isError: _isContextError,
+            onRetry: _loadContext,
+            actions: _contextActions,
+          ),
         PostSyncProblems(
           post: post,
           media: _mediaList,
@@ -1451,7 +1563,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ),
               const SizedBox(width: 6),
               Text(
-                '${(_currentMedia?.position ?? _currentIndex) + 1}/$_mediaTotal',
+                isReading
+                    ? '$_mediaTotal'
+                    : '${(_currentMedia?.position ?? _currentIndex) + 1}/$_mediaTotal',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1477,138 +1591,146 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 112,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _mediaList.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, idx) {
-                final item = _mediaList[idx];
-                final isSelected = _activeMediaId == item.id;
-                final thumbUrl = item.previews.thumbnail?.url;
-                final itemTitle = item.title.isNotEmpty
-                    ? item.title
-                    : l10n.t('post_detail.media_item', {
-                        'number': item.position + 1,
-                      });
+          if (!isReading) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 112,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _mediaList.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, idx) {
+                  final item = _mediaList[idx];
+                  final isSelected = _activeMediaId == item.id;
+                  final thumbUrl = item.previews.thumbnail?.url;
+                  final itemTitle = item.title.isNotEmpty
+                      ? item.title
+                      : l10n.t('post_detail.media_item', {
+                          'number': item.position + 1,
+                        });
 
-                return Material(
-                  color: isSelected
-                      ? AppColors.primary(context).withValues(alpha: 0.1)
-                      : AppColors.fill(context).withValues(alpha: 0.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
-                    side: BorderSide(
-                      color: isSelected
-                          ? AppColors.primary(context)
-                          : Colors.transparent,
-                      width: isSelected ? 1.5 : 0.0,
+                  return Material(
+                    color: isSelected
+                        ? AppColors.primary(context).withValues(alpha: 0.1)
+                        : AppColors.fill(context).withValues(alpha: 0.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      side: BorderSide(
+                        color: isSelected
+                            ? AppColors.primary(context)
+                            : Colors.transparent,
+                        width: isSelected ? 1.5 : 0.0,
+                      ),
                     ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => _selectMedia(item.id),
-                    child: SizedBox(
-                      width: 132,
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(7),
-                                  border: Border.all(
-                                    color: AppColors.isDark(context)
-                                        ? Colors.white.withValues(alpha: 0.10)
-                                        : Colors.black.withValues(alpha: 0.08),
-                                    width: 0.5,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _selectMedia(item.id),
+                      child: SizedBox(
+                        width: 132,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(
+                                      color: AppColors.isDark(context)
+                                          ? Colors.white.withValues(alpha: 0.10)
+                                          : Colors.black.withValues(
+                                              alpha: 0.08,
+                                            ),
+                                      width: 0.5,
+                                    ),
                                   ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6.5),
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Container(
-                                        color: AppColors.fill(context),
-                                        child: thumbUrl != null
-                                            ? Image.network(
-                                                _api.resolveUrl(thumbUrl),
-                                                headers: _api.authHeaders,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) => Icon(
-                                                  LucideIcons.image,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(6.5),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Container(
+                                          color: AppColors.fill(context),
+                                          child: thumbUrl != null
+                                              ? Image.network(
+                                                  _api.resolveUrl(thumbUrl),
+                                                  headers: _api.authHeaders,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, _, _) =>
+                                                      Icon(
+                                                        LucideIcons.image,
+                                                        size: 16,
+                                                        color: secondary,
+                                                      ),
+                                                )
+                                              : Icon(
+                                                  item.type == 'VIDEO'
+                                                      ? LucideIcons.film
+                                                      : item.type == 'AUDIO'
+                                                      ? LucideIcons.music
+                                                      : LucideIcons.image,
                                                   size: 16,
                                                   color: secondary,
                                                 ),
-                                              )
-                                            : Icon(
-                                                item.type == 'VIDEO'
-                                                    ? LucideIcons.film
-                                                    : item.type == 'AUDIO'
-                                                    ? LucideIcons.music
-                                                    : LucideIcons.image,
-                                                size: 16,
-                                                color: secondary,
-                                              ),
-                                      ),
-                                      Positioned(
-                                        bottom: 4,
-                                        right: 4,
-                                        child: RatingBadge(rating: item.rating),
-                                      ),
-                                    ],
+                                        ),
+                                        Positioned(
+                                          bottom: 4,
+                                          right: 4,
+                                          child: RatingBadge(
+                                            rating: item.rating,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              itemTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.label(context),
+                              const SizedBox(height: 6),
+                              Text(
+                                itemTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.label(context),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '#${item.position + 1}',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                    color: secondary,
+                              const SizedBox(height: 2),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '#${item.position + 1}',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color: secondary,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  l10n.mediaType(item.type),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: secondary,
+                                  Text(
+                                    l10n.mediaType(item.type),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: secondary,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 20),
         ] else if (!_isLoadingMedia) ...[
           Container(
@@ -1669,6 +1791,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
         PostDetailInfo(
           post: post,
+          showDescription: !isReading,
           availableTags: _availableTags,
           onPostUpdated: (updated) {
             setState(() => _post = updated);
@@ -1677,12 +1800,30 @@ class _PostDetailPageState extends State<PostDetailPage> {
           },
         ),
 
-        const SizedBox(height: 20),
-        Container(height: 0.7, color: separator),
-        const SizedBox(height: 16),
-
-        NotesPanel(targetType: 'post', targetId: post.id),
+        if (!isReading) ...[
+          const SizedBox(height: 20),
+          Container(height: 0.7, color: separator),
+          const SizedBox(height: 16),
+          NotesPanel(targetType: 'post', targetId: post.id),
+        ],
       ],
+    );
+  }
+}
+
+/// The left pane while a post with media waits for its context to decide
+/// its layout.
+class _LayoutPending extends StatelessWidget {
+  const _LayoutPending();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: SizedBox(
+        width: 22,
+        height: 22,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
     );
   }
 }

@@ -257,9 +257,13 @@ class PostDetailInfo extends StatefulWidget {
   final List<TagItem> availableTags;
   final ValueChanged<Post> onPostUpdated;
 
+  /// False in the reading layout, whose column already shows the body.
+  final bool showDescription;
+
   const PostDetailInfo({
     super.key,
     required this.post,
+    this.showDescription = true,
     required this.availableTags,
     required this.onPostUpdated,
   });
@@ -531,10 +535,16 @@ class _PostDetailInfoState extends State<PostDetailInfo> {
                         ),
                       ],
                     )
+                  // Imported posts often carry their whole text as the title. Where that text already reads in full
+                  // beside this panel (the reading layout), two lines are enough to name the post; editing shows it all.
                   : Text(
                       post.title.isNotEmpty
                           ? post.title
                           : l10n.t('post.untitled'),
+                      maxLines: widget.showDescription ? null : 2,
+                      overflow: widget.showDescription
+                          ? null
+                          : TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
@@ -611,7 +621,7 @@ class _PostDetailInfoState extends State<PostDetailInfo> {
               ),
             ],
           ),
-        ] else
+        ] else if (widget.showDescription)
           Text(
             (post.description != null && post.description!.isNotEmpty)
                 ? post.description!

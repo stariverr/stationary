@@ -201,8 +201,17 @@ class _PostCardState extends State<PostCard> {
     final showCheck = widget.showCheckbox || widget.isChecked || _hovered;
     final durationText = isVideo ? _formatDuration(first?.duration) : '';
 
+    // A post without media of its own takes its quoted post's cover
+    // (docs/content_model.zh-Hans.md "4.4"); without one it shows its text.
+    final quoteCover = isText ? post.quoteCover?.thumbnail?.url : null;
+
     final Widget content;
-    if (isText) {
+    if (quoteCover != null) {
+      content = PremiumImage(
+        imageUrl: ApiService().resolveUrl(quoteCover),
+        fit: BoxFit.cover,
+      );
+    } else if (isText) {
       final quoteBody =
           (post.description?.isNotEmpty == true
                   ? post.description!
@@ -375,6 +384,12 @@ class _PostCardState extends State<PostCard> {
         (post.type != 'TEXT' && first?.width != null && first?.height != null)
         ? '${first!.width}×${first.height}'
         : '';
+    // A root's title is often its whole text: one line reads it with its line
+    // breaks as spaces, as the web's `truncate` does.
+    final reply = replyLine(
+      post.replyTo,
+      l10n.t,
+    )?.replaceAll(RegExp(r'\s+'), ' ');
     final isList = widget.layoutMode == 'list';
     final hasSyncNote =
         post.errorKind != null ||
@@ -384,6 +399,20 @@ class _PostCardState extends State<PostCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // What a reply answers, like the platform's "Replying to", directly
+        // above the text it introduces (docs/content_model.zh-Hans.md "4.4").
+        if (reply != null) ...[
+          Text(
+            reply,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+        ],
         Text(
           post.title.trim().isEmpty ? l10n.t('post.untitled') : post.title,
           maxLines: 2,

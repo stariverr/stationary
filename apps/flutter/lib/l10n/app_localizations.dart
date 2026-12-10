@@ -256,6 +256,15 @@ class AppLocalizations {
     'post_detail.open_original': 'Open Original',
     'post_detail.download': 'Download',
     'post_detail.sync_problems': 'Sync Issues',
+    'post_detail.context.conversation': 'Conversation',
+    'post_detail.context.reply': 'Reply',
+    'post_detail.context.reply_to': 'Replying to {author}',
+    'post_detail.context.quoted': 'Quoted post',
+    'post_detail.context.gap': 'Earlier replies not saved',
+    'post_detail.context.not_saved': 'Not saved · open on {platform}',
+    'post_detail.context.load_error': "Couldn't load this post's conversation.",
+    'post_detail.reading.open_post': 'Open the post by {author}',
+    'post_detail.reading.unknown_author': 'Unknown author',
 
     // Media Inspector & Editor
     'media.create_btn': 'Upload Media',
@@ -626,6 +635,15 @@ class AppLocalizations {
     'post_detail.open_original': '打开源文件',
     'post_detail.download': '下载原文件',
     'post_detail.sync_problems': '同步异常',
+    'post_detail.context.conversation': '对话',
+    'post_detail.context.reply': '回复',
+    'post_detail.context.reply_to': '回复 {author}',
+    'post_detail.context.quoted': '引用的帖子',
+    'post_detail.context.gap': '中间的回复未保存',
+    'post_detail.context.not_saved': '未保存 · 在{platform}打开',
+    'post_detail.context.load_error': '无法加载这条帖子的对话。',
+    'post_detail.reading.open_post': '打开 {author} 的帖子',
+    'post_detail.reading.unknown_author': '未知作者',
 
     // Media Inspector & Editor
     'media.create_btn': '上传媒体',

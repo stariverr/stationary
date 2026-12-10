@@ -565,6 +565,17 @@ class ApiService {
     return Post.fromJson(postJson);
   }
 
+  /// The posts this post depends on (quotes, root, parents) and its
+  /// same-author thread, with their full text.
+  Future<PostContext> fetchPostContext(String postId) async {
+    final response = await _client.get(
+      Uri.parse('$baseUrl/api/internal/post/$postId/context'),
+      headers: _headers,
+    );
+    final json = _handleEnvelopeResponse(response);
+    return PostContext.fromJson(Map<String, dynamic>.from(json['data'] as Map));
+  }
+
   Future<PostMediaPageResult> fetchPostMediaPage(
     String postId, {
     int page = 1,
