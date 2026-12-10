@@ -373,8 +373,11 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
 
 /**
  * The posts a post depends on and its same-author thread (docs/content_model.zh-Hans.md "4.1"). Each node is a post in
- * the library (`post`) or one known only by the reference, with `post` null. A reply whose last parent is not in the
- * library, and is not the root, has a gap between the root and its saved parents.
+ * the library (`post`) or one known only by the reference, with `post` null. A reply whose parent chain does not end
+ * at the root has a gap between the root and its saved parents.
+ *
+ * The posts here carry their full text, which the reading layout shows; the board's summaries do not, since a Zhihu
+ * answer can run to tens of thousands of characters.
  */
 router.get("/:id/context", requireAuth, validate("param", PostIdParamSchema), async (c) => {
     const { id } = c.req.valid("param");
@@ -384,8 +387,13 @@ router.get("/:id/context", requireAuth, validate("param", PostIdParamSchema), as
 
     const refs = await loadPostContextRefs(id);
     const targets = [...refs.quotes, refs.question, refs.root, ...refs.parents].filter((target) => target !== null);
-    const summaries = await loadPostSummaries(user.id, [...targets.flatMap((target) => target.post_id ?? []), ...refs.thread]);
-    const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
+    const postIds = [...targets.flatMap((target) => target.post_id ?? []), ...refs.thread];
+    const [summaries, texts] = await Promise.all([
+        loadPostSummaries(user.id, postIds),
+        postIds.length > 0 ? db.select({ id: Post.id, description: Post.description }).from(Post).where(inArray(Post.id, postIds)) : [],
+    ]);
+    const textById = new Map(texts.map((row) => [row.id, row.description]));
+    const summaryById = new Map(summaries.map((summary) => [summary.id, { ...summary, description: textById.get(summary.id) ?? "" }]));
 
     const node = (target: ContextTarget) => ({
         source: target.source,

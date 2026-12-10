@@ -172,9 +172,7 @@
             "open": "開く",
             "open_post": "{author} の投稿を開く",
             "unknown_author": "不明な作成者",
-            "thread": "スレッド",
-            "lightbox_title": "この投稿のメディア",
-            "close_lightbox": "メディアを閉じる"
+            "thread": "スレッド"
         }
     },
     "trash": {

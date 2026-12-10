@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from "vue";
 import { X, ChevronLeft, ChevronRight, Info, FileImage, Loader2 } from "@lucide/vue";
+import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
+import type { SeedMedia } from "@/queries/posts";
 import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
 import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
@@ -12,22 +14,48 @@ import "swiper/css";
 import { useApi } from "@/composables/useApi";
 import MediaInspector from "@/components/MediaInspector.vue";
 
+/**
+ * Media full screen, with the inspector beside it. On the media page it follows the page's selection: in the flat
+ * view it moves through the library's list, in the stacked view through the post of the selected media. Given a
+ * `post`, it shows that post's media only, opening on `post.mediaId` (the reading layout, DESIGN.md "Post detail").
+ * The 1–5 keys and the inspector act on the item it shows.
+ */
+const props = defineProps<{
+    post?: {
+        id: string;
+        mediaId: string;
+        /** What the caller already knows of the post's media, shown until the full items load. */
+        previewMedia?: SeedMedia[];
+    };
+}>();
+const emit = defineEmits<{ close: []; changed: []; search: [term: string] }>();
+
 const { displayMode, keyword } = useMediaFilters();
 const { selectedMediaId, selectMedia } = useMediaViewState();
-const { medias, refetch: refetchMedia } = useMediaListQuery();
-const selectedMedia = computed(() => medias.value.find((media) => media.id === selectedMediaId.value) ?? null);
+// The library list only drives the media page; a lightbox for one post never reads it.
+const { medias, refetch: refetchMedia } = useMediaListQuery({ enabled: () => !props.post });
+const selectedMedia = computed(() => (props.post ? null : (medias.value.find((media) => media.id === selectedMediaId.value) ?? null)));
 
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 const isSidebarOpen = ref(true);
 
-const isVisible = computed(() => !!selectedMediaId.value);
+/** The item the lightbox opened on. */
+const openedId = computed(() => props.post?.mediaId ?? selectedMediaId.value);
+const isVisible = computed(() => !!openedId.value);
+/** The post whose media the lightbox moves through, or null when it moves through the library's list. */
+const postScopeId = computed(() => props.post?.id ?? (displayMode.value === "stacked" ? (selectedMedia.value?.post_id ?? null) : null));
 
 const closeLightbox = () => {
-    selectMedia(null);
+    if (props.post) emit("close");
+    else selectMedia(null);
 };
 
 const searchFor = (term: string) => {
+    if (props.post) {
+        emit("search", term);
+        return;
+    }
     keyword.value = term;
     closeLightbox();
 };
@@ -91,86 +119,88 @@ const toPostSibling = (m: MediaDetail): MappedSiblingMedia => ({
     playback: m.playback,
 });
 
+/** A preview the caller passed: it stands in for the item, as a still, until the post's media load. */
+const fromSeed = (m: SeedMedia): MappedSiblingMedia => ({
+    id: m.id,
+    type: m.type,
+    url: m.type === "VIDEO" ? null : previewLargestUrl(m.previews),
+    previews: m.previews,
+    thumbnail: previewThumbnailUrl(m.previews),
+    poster: previewPosterUrl(m.previews),
+    title: m.title,
+});
+
 const mapLibraryMedia = (m: MappedMediaItem): MappedSiblingMedia => ({
     ...m,
     matched_details: m.matched_details,
     score: m.score ?? undefined,
 });
 
-watch(selectedMediaId, async (newId) => {
-    if (!newId) {
-        postSiblings.value = [];
-        return;
-    }
+const showSibling = (index: number) => {
+    currentIndex.value = Math.max(0, index);
+    nextTick(() => {
+        if (swiperInstance.value) swiperInstance.value.slideToLoop(currentIndex.value, 0);
+    });
+};
 
-    // In Stacked mode, if there is a post_id, fetch its siblings
-    if (displayMode.value === "stacked" && selectedMedia.value?.post_id) {
-        // Count of media items in the post
-        const totalMediaCount = selectedMedia.value.media_count || 1;
-
-        // Optimistically set postSiblings with placeholders, so we can display the first slide immediately
-        // and keep the Swiper slides count stable.
-        const initialSibling = selectedMedia.value ? mapLibraryMedia(selectedMedia.value) : null;
-        const siblings: MappedSiblingMedia[] = [];
-        if (initialSibling) {
-            siblings.push(initialSibling);
-            for (let i = 1; i < totalMediaCount; i++) {
-                siblings.push({
-                    id: `placeholder-${i}`,
-                    type: "IMAGE",
-                    url: null,
-                    isPlaceholder: true,
-                } as any);
-            }
-        }
-        postSiblings.value = siblings;
-        currentIndex.value = 0;
-        nextTick(() => {
-            if (swiperInstance.value) swiperInstance.value.slideTo(0, 0);
+/** Loads every media of the post, keeping the current item in view. */
+const loadPostSiblings = async (postId: string, focusId: string) => {
+    try {
+        const mediaResponse = await useApi<{ success: boolean; data: { list: MediaDetail[] } }>(`/post/${postId}/media`, {
+            query: { limit: 100 },
         });
-
-        try {
-            const mediaResponse = await useApi<{
-                success: boolean;
-                data: {
-                    list: MediaDetail[];
-                };
-            }>(`/post/${selectedMedia.value.post_id}/media`, {
-                query: {
-                    limit: 100,
-                },
-            });
-
-            if (mediaResponse && mediaResponse.success && mediaResponse.data) {
-                const mapped = mediaResponse.data.list.map(toPostSibling);
-
-                postSiblings.value = mapped;
-                const index = mapped.findIndex((m) => m.id === newId);
-                currentIndex.value = Math.max(0, index);
-                nextTick(() => {
-                    if (swiperInstance.value) swiperInstance.value.slideToLoop(currentIndex.value, 0);
-                });
-            } else {
-                const sibling = selectedMedia.value ? mapLibraryMedia(selectedMedia.value) : null;
-                postSiblings.value = sibling ? [sibling] : [];
+        // The lightbox has moved on to another post or closed while this loaded.
+        if (postScopeId.value !== postId) return;
+        if (mediaResponse?.success && mediaResponse.data) {
+            const mapped = mediaResponse.data.list.map(toPostSibling);
+            if (mapped.length === 0) {
+                closeLightbox();
+                return;
             }
-        } catch (e) {
-            const sibling = selectedMedia.value ? mapLibraryMedia(selectedMedia.value) : null;
-            postSiblings.value = sibling ? [sibling] : [];
+            postSiblings.value = mapped;
+            showSibling(mapped.findIndex((m) => m.id === focusId));
+            return;
         }
-    } else {
-        // Flat mode or independent media
-        postSiblings.value = medias.value.map(mapLibraryMedia).filter((m): m is MappedSiblingMedia => !!m);
-        const index = postSiblings.value.findIndex((m) => m.id === newId);
-        currentIndex.value = Math.max(0, index);
-        nextTick(() => {
-            if (swiperInstance.value) swiperInstance.value.slideToLoop(currentIndex.value, 0);
-        });
+    } catch {
+        // Falls through to what is already known of the item.
     }
-});
+    if (postScopeId.value !== postId) return;
+    const sibling = selectedMedia.value ? mapLibraryMedia(selectedMedia.value) : postSiblings.value.find((m) => m.id === focusId);
+    postSiblings.value = sibling ? [sibling] : [];
+};
+
+watch(
+    openedId,
+    async (newId) => {
+        if (!newId) {
+            postSiblings.value = [];
+            return;
+        }
+
+        const postId = postScopeId.value;
+        if (postId) {
+            // Show the opened item at once, and keep the slide count stable while the post's media load.
+            const seeds = props.post?.previewMedia?.map(fromSeed) ?? [];
+            const opened = selectedMedia.value ? mapLibraryMedia(selectedMedia.value) : seeds.find((m) => m.id === newId);
+            const count = props.post ? Math.max(seeds.length, 1) : selectedMedia.value?.media_count || 1;
+            const siblings: MappedSiblingMedia[] = props.post && seeds.length > 0 ? seeds : opened ? [opened] : [];
+            for (let i = siblings.length; i < count; i++) {
+                siblings.push({ id: `placeholder-${i}`, type: "IMAGE", url: null, isPlaceholder: true });
+            }
+            postSiblings.value = siblings;
+            showSibling(siblings.findIndex((m) => m.id === newId));
+            await loadPostSiblings(postId, newId);
+        } else {
+            // Flat mode or independent media
+            postSiblings.value = medias.value.map(mapLibraryMedia).filter((m): m is MappedSiblingMedia => !!m);
+            showSibling(postSiblings.value.findIndex((m) => m.id === newId));
+        }
+    },
+    { immediate: true },
+);
 
 const scrollPrev = () => {
-    if (displayMode.value === "stacked" && selectedMedia.value?.post_id) {
+    if (postScopeId.value) {
         swiperInstance.value?.slidePrev();
     } else {
         // Flat mode navigation across the entire grid
@@ -182,7 +212,7 @@ const scrollPrev = () => {
 };
 
 const scrollNext = () => {
-    if (displayMode.value === "stacked" && selectedMedia.value?.post_id) {
+    if (postScopeId.value) {
         swiperInstance.value?.slideNext();
     } else {
         // Flat mode navigation across the entire grid
@@ -193,23 +223,19 @@ const scrollNext = () => {
     }
 };
 
-// Handle keyboard navigation
+// Keys pressed in the lightbox; the dialog closes on Escape itself, and controls that use a key have handled it.
 const handleKeydown = (e: KeyboardEvent) => {
-    if (!isVisible.value || e.defaultPrevented) return;
+    if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
-    if (e.key === "Escape") {
-        if (target?.closest("[role='dialog'], [role='menu'], [role='listbox']")) return;
-        closeLightbox();
-        return;
-    }
     if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
     if (e.key === "ArrowLeft") scrollPrev();
-    if (e.key === "ArrowRight") scrollNext();
-    const rating = ratingForKey(e);
-    if (rating !== undefined && currentMediaId.value) {
+    else if (e.key === "ArrowRight") scrollNext();
+    else {
+        const rating = ratingForKey(e);
+        if (rating === undefined || !currentMediaId.value) return;
         setRating({ type: "media", id: currentMediaId.value, value: rating });
-        e.preventDefault();
     }
+    e.preventDefault();
 };
 
 const sidebarWidth = ref(380);
@@ -238,12 +264,7 @@ const stopResize = () => {
     window.removeEventListener("pointercancel", stopResize);
 };
 
-onMounted(() => {
-    window.addEventListener("keydown", handleKeydown);
-});
-
 onUnmounted(() => {
-    window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("pointermove", handleResize);
     window.removeEventListener("pointerup", stopResize);
     window.removeEventListener("pointercancel", stopResize);
@@ -283,35 +304,50 @@ watch(currentMediaId, () => {
 
 /** An edit changes what the media plays and its previews: reload the list around it. */
 const handleMediaEdited = () => {
-    refetchMedia();
+    if (props.post) {
+        emit("changed");
+        if (currentMediaId.value) void loadPostSiblings(props.post.id, currentMediaId.value);
+    } else {
+        refetchMedia();
+    }
 };
 
 /** A media moved to the trash leaves the library, so the lightbox showing it closes. */
 const handleMediaTrashed = () => {
-    refetchMedia();
+    if (props.post) emit("changed");
+    else refetchMedia();
     closeLightbox();
 };
 
 /** Post siblings carry their playback; a library item takes it from its detail once that has loaded. */
+/** "Media 2", naming the item for the dialog. */
+const mediaLabel = computed(() => t("post_detail.media_item", { number: currentIndex.value + 1 }));
+
 const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
     media.playback ?? (currentDetail.value?.id === media.id ? currentDetail.value.playback : null);
 </script>
 
 <template>
     <ClientOnly>
-        <Teleport to="body">
-            <Transition name="fade">
-                <div
-                    v-if="isVisible"
-                    class="dark fixed inset-0 z-[200] flex bg-black/95 text-foreground backdrop-blur-sm pointer-events-auto"
+        <!-- A dialog, so it stacks over the post detail and takes Escape before it does. -->
+        <DialogRoot :open="isVisible" @update:open="(open) => !open && closeLightbox()">
+            <DialogPortal>
+                <DialogContent
+                    class="dark fixed inset-0 z-[200] flex bg-black/95 text-foreground outline-none backdrop-blur-sm pointer-events-auto duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
+                    @keydown="handleKeydown"
                 >
+                    <DialogTitle class="sr-only">{{ mediaLabel }}</DialogTitle>
+                    <DialogDescription class="sr-only">{{
+                        currentMediaItem?.title || formatMediaType(currentMediaItem?.type)
+                    }}</DialogDescription>
                     <!-- Main Lightbox Area -->
                     <div class="flex-1 relative flex items-center justify-center group/lightbox min-w-0">
                         <!-- Close Button -->
                         <button
+                            type="button"
                             @click="closeLightbox"
                             class="absolute top-4 left-4 p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] z-[210] cursor-pointer"
-                            title="Close preview"
+                            :aria-label="$t('common.close')"
                         >
                             <X class="w-5 h-5" />
                         </button>
@@ -320,16 +356,19 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
                         <div class="absolute top-4 right-4 flex items-center gap-2 z-[210]">
                             <!-- Sidebar Toggle Button -->
                             <button
+                                type="button"
                                 @click="isSidebarOpen = !isSidebarOpen"
                                 class="p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] cursor-pointer"
-                                :title="isSidebarOpen ? 'Hide asset details' : 'Show asset details'"
+                                :aria-pressed="isSidebarOpen"
+                                :aria-label="isSidebarOpen ? $t('post_detail.hide_details') : $t('post_detail.show_details')"
                             >
                                 <Info class="w-5 h-5" />
                             </button>
 
                             <!-- Counter -->
                             <div
-                                v-if="displayMode === 'stacked' && postSiblings.length > 1"
+                                v-if="postScopeId && postSiblings.length > 1"
+                                aria-hidden="true"
                                 class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-white text-xs font-semibold font-mono tracking-wider backdrop-blur-md shadow-xs"
                             >
                                 {{ currentIndex + 1 }} / {{ postSiblings.length }}
@@ -406,7 +445,9 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
 
                         <!-- Navigation Arrows -->
                         <button
-                            v-if="displayMode === 'stacked' || currentIndex > 0"
+                            v-if="postScopeId ? postSiblings.length > 1 : currentIndex > 0"
+                            type="button"
+                            :aria-label="$t('post_detail.previous_media')"
                             class="absolute left-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-[opacity,background-color,transform] hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
                             @pointerdown.stop
                             @click.stop="scrollPrev"
@@ -414,7 +455,9 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
                             <ChevronLeft class="w-8 h-8" />
                         </button>
                         <button
-                            v-if="displayMode === 'stacked' || currentIndex < postSiblings.length - 1"
+                            v-if="postScopeId ? postSiblings.length > 1 : currentIndex < postSiblings.length - 1"
+                            type="button"
+                            :aria-label="$t('post_detail.next_media')"
                             class="absolute right-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 text-white backdrop-blur-sm md:opacity-0 md:group-hover/lightbox:opacity-100 md:focus-visible:opacity-100 transition-[opacity,background-color,transform] hover:bg-black/80 hover:scale-110 z-[210] cursor-pointer"
                             @pointerdown.stop
                             @click.stop="scrollNext"
@@ -424,7 +467,7 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
 
                         <!-- Bottom Filmstrip (Only for Stacked mode with siblings) -->
                         <div
-                            v-if="displayMode === 'stacked' && postSiblings.length > 1"
+                            v-if="postScopeId && postSiblings.length > 1"
                             class="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2.5 p-2 bg-black/45 border border-white/5 backdrop-blur-md rounded-xl z-[210] max-w-[80%] overflow-x-auto custom-scrollbar shadow-lg"
                         >
                             <div
@@ -483,29 +526,19 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
                             v-model:tab="inspectorTab"
                             :media-id="currentMediaId"
                             :matched-details="currentMediaItem?.matched_details"
-                            show-post
+                            :show-post="!post"
                             @changed="handleMediaEdited"
                             @trashed="handleMediaTrashed"
                             @search="searchFor"
                         />
                     </div>
-                </div>
-            </Transition>
-        </Teleport>
+                </DialogContent>
+            </DialogPortal>
+        </DialogRoot>
     </ClientOnly>
 </template>
 
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-    transition: opacity 0.2s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-    opacity: 0;
-}
-
 .custom-scrollbar::-webkit-scrollbar {
     height: 6px;
 }

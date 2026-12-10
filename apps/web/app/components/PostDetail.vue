@@ -48,7 +48,7 @@ import RatingBadge from "./rating/RatingBadge.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
 import PostContextCards from "./PostContextCards.vue";
 import PostReadingColumn from "./PostReadingColumn.vue";
-import PostMediaLightbox from "./PostMediaLightbox.vue";
+import MediaLightbox from "./MediaLightbox.vue";
 import { postLayout } from "@/utils/post-context";
 
 const { selectedPostId, closePost } = usePostRoute();
@@ -1161,14 +1161,13 @@ const confirmTrashMedia = async () => {
         </div>
     </FocusScope>
 
-    <PostMediaLightbox
+    <MediaLightbox
         v-if="lightbox"
         :key="`${lightbox.postId}:${lightbox.mediaId}`"
-        :post-id="lightbox.postId"
-        :media-id="lightbox.mediaId"
-        :preview-media="lightbox.previewMedia"
+        :post="{ id: lightbox.postId, mediaId: lightbox.mediaId, previewMedia: lightbox.previewMedia }"
         @close="lightbox = null"
         @changed="handleLightboxChanged(lightbox.postId)"
+        @search="handleAiSearch"
     />
 
     <OrphanMediaPickerDialog

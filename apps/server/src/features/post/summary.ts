@@ -25,8 +25,6 @@ export interface PostSummary {
     library_id: string;
     type: "MULTI_MEDIA" | "TEXT";
     title: string;
-    /** The post's text in full: a text-only card and a post read in the column of another show it. */
-    description: string;
     source: PostSource;
     tags: string[];
     author_name: string;
@@ -60,7 +58,6 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
             id: Post.id,
             library_id: Post.library_id,
             title: Post.title,
-            description: Post.description,
             source: Post.source,
             author_name: Post.author_name,
             create_time: Post.create_time,
@@ -92,7 +89,6 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
                     library_id: post.library_id,
                     type: media.length > 0 ? "MULTI_MEDIA" : "TEXT",
                     title: post.title,
-                    description: post.description,
                     source: post.source,
                     tags: tagsByPost.get(post.id) ?? [],
                     author_name: post.author_name,

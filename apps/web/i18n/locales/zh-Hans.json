@@ -1127,9 +1127,7 @@
             "open": "打开",
             "open_post": "打开 {author} 的帖子",
             "unknown_author": "未知作者",
-            "thread": "作者的后续",
-            "lightbox_title": "这条帖子的媒体",
-            "close_lightbox": "关闭媒体"
+            "thread": "作者的后续"
         }
     },
     "jobs": {

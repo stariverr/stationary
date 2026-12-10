@@ -275,9 +275,7 @@
             "open": "Open",
             "open_post": "Open the post by {author}",
             "unknown_author": "Unknown author",
-            "thread": "Thread",
-            "lightbox_title": "Media of this post",
-            "close_lightbox": "Close media"
+            "thread": "Thread"
         }
     },
     "trash": {

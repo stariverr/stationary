@@ -3,8 +3,8 @@ import { computed } from "vue";
 import { ExternalLink } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import type { SeedMedia } from "@/queries/posts";
-import type { ApiPostListItem, MediaDetail, Post, PostContext } from "@/types/post";
-import { contextNodeKey, conversationOf } from "@/utils/post-context";
+import type { MediaDetail, Post, PostContext, PostContextPost } from "@/types/post";
+import { conversationOf, conversationRowKey } from "@/utils/post-context";
 import PostArticle from "./PostArticle.vue";
 import NotesPanel from "./note/NotesPanel.vue";
 
@@ -30,7 +30,7 @@ const conversation = computed(() => conversationOf(props.context));
 const thread = computed(() => props.context?.thread ?? []);
 const quotes = computed(() => props.context?.quotes ?? []);
 const postLink = (postId: string) => ({ path: `/posts/${postId}`, query: route.query });
-const openContextMedia = (post: ApiPostListItem, mediaId: string) => emit("open-media", post.id, mediaId, post.media);
+const openContextMedia = (post: PostContextPost, mediaId: string) => emit("open-media", post.id, mediaId, post.media);
 
 /*
  * The rail runs through the avatars' centre (left-8 = the row's 1rem padding plus half the 2rem avatar). Each row
@@ -55,23 +55,25 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
         </div>
 
         <ol v-if="conversation.length" :aria-label="$t('post_detail.context.conversation')">
-            <li v-for="(row, index) in conversation" :key="`${row.kind}:${contextNodeKey(row.node)}`" class="relative px-4 py-3">
+            <li v-for="(row, index) in conversation" :key="conversationRowKey(row)" class="relative px-4 py-3">
                 <span v-if="index > 0" :class="railAbove" aria-hidden="true" />
                 <template v-if="row.kind === 'gap'">
-                    <!-- The missing replies: a dashed stretch of the rail, linking to them on the platform. -->
+                    <!-- The missing replies: a dashed stretch of the rail, linking to them on the platform when known. -->
                     <span
                         class="pointer-events-none absolute inset-y-0 left-8 w-0 border-l border-dashed border-muted-foreground/50"
                         aria-hidden="true"
                     />
-                    <a
-                        :href="row.node.url ?? undefined"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="ml-9 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    <component
+                        :is="row.url ? 'a' : 'span'"
+                        :href="row.url ?? undefined"
+                        :target="row.url ? '_blank' : undefined"
+                        :rel="row.url ? 'noopener noreferrer' : undefined"
+                        class="ml-9 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                        :class="row.url ? 'hover:bg-accent hover:text-foreground' : ''"
                     >
                         {{ $t("post_detail.context.gap") }}
-                        <ExternalLink v-if="row.node.url" class="size-3.5 shrink-0" aria-hidden="true" />
-                    </a>
+                        <ExternalLink v-if="row.url" class="size-3.5 shrink-0" aria-hidden="true" />
+                    </component>
                 </template>
                 <template v-else>
                     <span :class="railBelow" aria-hidden="true" />

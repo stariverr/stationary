@@ -168,9 +168,9 @@ const selectMediaPage = (page: MediaListPage) => ({ ...page, list: page.list.map
 /**
  * The page of the active library's media that the URL's filters select. A keyword with AI search on
  * goes to `/search`; `/search` takes none of the AI coverage, sync status and rating filters, so a keyword with one
- * of them falls back to the list's title match.
+ * of them falls back to the list's title match. `enabled` lets a component that only sometimes shows the list skip it.
  */
-export function useMediaListQuery() {
+export function useMediaListQuery(options: { enabled?: () => boolean } = {}) {
     const api = useApiClient();
     const filters = useMediaFilters();
     const { useAiSearch } = useMediaViewState();
@@ -194,7 +194,7 @@ export function useMediaListQuery() {
 
     const query = useQuery({
         queryKey: computed(() => mediaKeys.list(params.value)),
-        enabled: computed(() => !!activeLibraryId.value),
+        enabled: computed(() => !!activeLibraryId.value && (options.enabled?.() ?? true)),
         placeholderData: keepPreviousData,
         queryFn: async (): Promise<MediaListPage> => {
             const { ai, ...listFilters } = params.value;

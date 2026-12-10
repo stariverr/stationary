@@ -172,9 +172,7 @@
             "open": "Öffnen",
             "open_post": "Beitrag von {author} öffnen",
             "unknown_author": "Unbekannter Autor",
-            "thread": "Thread",
-            "lightbox_title": "Medien dieses Beitrags",
-            "close_lightbox": "Medien schließen"
+            "thread": "Thread"
         }
     },
     "trash": {

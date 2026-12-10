@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { ExternalLink } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { usePostContextQuery } from "@/queries/posts";
-import { contextNodeKey as keyOf, conversationOf } from "@/utils/post-context";
+import { conversationOf, conversationRowKey } from "@/utils/post-context";
 
 /**
  * The context of a reply or a quote at the top of the post's details: root, gap, parents, then the quoted posts, one
@@ -40,17 +40,18 @@ const rowClass =
         <section v-for="group in groups" :key="group.id" class="space-y-1.5">
             <h3 class="text-xs font-medium text-muted-foreground">{{ $t(`post_detail.context.${group.id}`) }}</h3>
             <ul class="space-y-1.5">
-                <li v-for="row in group.rows" :key="`${row.kind}:${keyOf(row.node)}`">
-                    <a
+                <li v-for="row in group.rows" :key="conversationRowKey(row)">
+                    <component
+                        :is="row.url ? 'a' : 'div'"
                         v-if="row.kind === 'gap'"
-                        :href="row.node.url ?? undefined"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        :class="[rowClass, 'border-dashed text-muted-foreground hover:bg-accent hover:text-foreground']"
+                        :href="row.url ?? undefined"
+                        :target="row.url ? '_blank' : undefined"
+                        :rel="row.url ? 'noopener noreferrer' : undefined"
+                        :class="[rowClass, 'border-dashed text-muted-foreground', row.url ? 'hover:bg-accent hover:text-foreground' : '']"
                     >
                         <span class="truncate">{{ $t("post_detail.context.gap") }}</span>
-                        <ExternalLink v-if="row.node.url" class="ml-auto size-3.5 shrink-0" />
-                    </a>
+                        <ExternalLink v-if="row.url" class="ml-auto size-3.5 shrink-0" />
+                    </component>
                     <NuxtLink v-else-if="row.node.post" :to="postLink(row.node.post.id)" :class="[rowClass, 'bg-card hover:bg-accent']">
                         <img
                             v-if="row.node.post.author_avatar_url"

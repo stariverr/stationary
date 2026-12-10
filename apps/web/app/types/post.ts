@@ -218,8 +218,6 @@ export const PostListItemSchema = v.object({
     library_id: v.string(),
     eid: v.optional(v.string()),
     title: v.string(),
-    /** The post's text in full. */
-    description: v.string(),
     source: v.string(),
     tags: v.nullish(v.array(v.string())),
     author_name: v.string(),
@@ -238,12 +236,16 @@ export const PostListItemSchema = v.object({
 });
 export type ApiPostListItem = v.InferOutput<typeof PostListItemSchema>;
 
+/** A post of a context: its summary and its full text, which the reading layout shows. */
+export const PostContextPostSchema = v.object({ ...PostListItemSchema.entries, description: v.string() });
+export type PostContextPost = v.InferOutput<typeof PostContextPostSchema>;
+
 /** A post the context of another names: in the library (`post`), or known only by the reference (`post` null). */
 export const PostContextNodeSchema = v.object({
     source: v.string(),
     eid: v.string(),
     url: v.nullable(v.string()),
-    post: v.nullable(PostListItemSchema),
+    post: v.nullable(PostContextPostSchema),
 });
 export type PostContextNode = v.InferOutput<typeof PostContextNodeSchema>;
 
@@ -252,9 +254,9 @@ export const PostContextSchema = v.object({
     quotes: v.array(PostContextNodeSchema),
     question: v.nullable(PostContextNodeSchema),
     root: v.nullable(PostContextNodeSchema),
-    /** Nearest first, up to and including the first post not in the library. */
+    /** Nearest first, up to the first post not in the library or the first without a parent. */
     parents: v.array(PostContextNodeSchema),
-    thread: v.array(PostListItemSchema),
+    thread: v.array(PostContextPostSchema),
 });
 export type PostContext = v.InferOutput<typeof PostContextSchema>;
 

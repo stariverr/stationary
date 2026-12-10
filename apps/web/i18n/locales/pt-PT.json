@@ -172,9 +172,7 @@
             "open": "Abrir",
             "open_post": "Abrir a publicação de {author}",
             "unknown_author": "Autor desconhecido",
-            "thread": "Fio",
-            "lightbox_title": "Multimédia desta publicação",
-            "close_lightbox": "Fechar multimédia"
+            "thread": "Fio"
         }
     },
     "trash": {

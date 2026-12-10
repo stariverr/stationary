@@ -81,14 +81,16 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         return body.data.list.map((item) => item.id);
     };
 
-    type Summary = { id: string; type: string; description: string; quote_cover: object | null };
-    type ContextNode = { source: string; eid: string; url: string | null; post: Summary | null };
+    type Summary = { id: string; type: string; quote_cover: object | null };
+    /** The posts of a context carry their full text, which the board's summaries leave out. */
+    type ContextPost = Summary & { description: string };
+    type ContextNode = { source: string; eid: string; url: string | null; post: ContextPost | null };
     type Context = {
         quotes: ContextNode[];
         question: ContextNode | null;
         root: ContextNode | null;
         parents: ContextNode[];
-        thread: Summary[];
+        thread: ContextPost[];
     };
 
     const getData = async <T>(path: string) => {
@@ -359,6 +361,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             expect(card(quoting)).toMatchObject({ type: "TEXT", quote_cover: { small: null, medium: null, large: null } });
             expect(card(withMedia)).toMatchObject({ type: "MULTI_MEDIA", quote_cover: null });
             expect(card(plain)).toMatchObject({ type: "TEXT", quote_cover: null });
+            expect(card(quoting)).not.toHaveProperty("description");
         });
 
         test("shows a gap above the saved parent, closed once the middle post is imported", async () => {
@@ -395,6 +398,30 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             const after = await contextOf(reply);
             expect(after.parents.map(shape)).toEqual([parent, middle, root]);
             expect(shape(after.root)).toBe(root);
+        });
+
+        test("stops the parent chain at a saved post that names only its root", async () => {
+            // A quoted tweet that is itself a reply arrives with REPLY_ROOT alone: the chain ends there, short of the root.
+            const root = await send("rr-root", { author: "bob", is_context: true });
+            const quoted = await send("rr-quoted", {
+                author: "carol",
+                is_context: true,
+                refs: [{ kind: PostRefKind.REPLY_ROOT, to: "rr-root" }],
+            });
+            const reply = await send("rr-reply", {
+                refs: [
+                    { kind: PostRefKind.REPLY, to: "rr-quoted" },
+                    { kind: PostRefKind.REPLY_ROOT, to: "rr-root" },
+                ],
+            });
+
+            const context = await contextOf(reply);
+            expect(shape(context.root)).toBe(root);
+            expect(context.parents.map(shape)).toEqual([quoted]);
+
+            const own = await contextOf(quoted);
+            expect(shape(own.root)).toBe(root);
+            expect(own.parents).toEqual([]);
         });
 
         test("continues the thread with the author's own replies only", async () => {

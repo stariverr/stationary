@@ -172,9 +172,7 @@
             "open": "Abrir",
             "open_post": "Abrir la publicación de {author}",
             "unknown_author": "Autor desconocido",
-            "thread": "Hilo",
-            "lightbox_title": "Contenido multimedia de esta publicación",
-            "close_lightbox": "Cerrar contenido multimedia"
+            "thread": "Hilo"
         }
     },
     "trash": {

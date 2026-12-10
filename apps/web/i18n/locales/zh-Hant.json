@@ -983,9 +983,7 @@
             "open": "開啟",
             "open_post": "開啟 {author} 的貼文",
             "unknown_author": "未知作者",
-            "thread": "作者的後續",
-            "lightbox_title": "這則貼文的媒體",
-            "close_lightbox": "關閉媒體"
+            "thread": "作者的後續"
         }
     },
     "trash": {

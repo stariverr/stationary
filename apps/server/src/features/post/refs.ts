@@ -148,7 +148,7 @@ export interface PostContextRefs {
     quotes: ContextTarget[];
     question: ContextTarget | null;
     root: ContextTarget | null;
-    /** Nearest first, up to and including the first target not in the library. */
+    /** Nearest first, up to and including the first target not in the library, or the first post without a REPLY. */
     parents: ContextTarget[];
     /** The same author's replies below the post, in order. */
     thread: string[];
@@ -184,7 +184,10 @@ async function outboundTargets(postId: string) {
     return result.rows;
 }
 
-/** Climbs REPLY one parent per hop (the first the import sent) and stops after the first target not in the library. */
+/**
+ * Climbs REPLY one parent per hop (the first the import sent). It stops after the first target not in the library, and
+ * at a saved post that sends no REPLY, such as a quoted tweet that only names its root.
+ */
 async function parentChain(postId: string): Promise<ContextTarget[]> {
     const result = await db.execute<ContextTarget & { is_cycle: boolean }>(sql`
         WITH RECURSIVE up(depth, source, eid, url, post_id) AS (
