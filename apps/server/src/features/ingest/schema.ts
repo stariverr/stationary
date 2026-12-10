@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import { MediaType, ORIGINAL_KINDS, PostSource } from "@/db/schema";
+import { MediaType, ORIGINAL_KINDS, PostRefKind, PostSource } from "@/db/schema";
 import { compositionError } from "@/lib/validation/media-composition";
 
 const isHttpUrl = (value: string) => {
@@ -154,6 +154,17 @@ export const MediaItemSchema = v.pipe(
     })),
 );
 
+/** A reference to another post, named by its platform and external id (docs/external_api.contract.md "Context posts and references"). */
+export const PostRefSchema = v.object({
+    kind: v.enum(PostRefKind),
+    platform: v.enum(PostSource),
+    external_id: v.pipe(v.string(), v.trim(), v.minLength(1, "refs[].external_id is required")),
+    url: OptionalHttpUrlSchema,
+});
+
+/** A post has one parent, one conversation root and one question at most; quotes may be several. */
+const SINGLE_REF_KINDS = new Set<PostRefKind>([PostRefKind.REPLY, PostRefKind.REPLY_ROOT, PostRefKind.ANSWER_OF]);
+
 export const PostItemSchema = v.pipe(
     v.object({
         title: v.string(),
@@ -166,6 +177,28 @@ export const PostItemSchema = v.pipe(
         media: v.array(MediaItemSchema),
         create_time: v.optional(TimestampSchema),
         published_time: v.optional(TimestampSchema),
+        is_context: v.optional(v.boolean(), false),
+        partial: v.optional(v.boolean(), false),
+        // Left out, the post's references stay as they are; `[]` removes them (docs/external_api.contract.md).
+        refs: v.optional(v.array(PostRefSchema)),
+    }),
+    v.rawCheck(({ dataset, addIssue }) => {
+        if (!dataset.typed) return;
+        const post = dataset.value;
+        const seen = new Set<string>();
+        const single = new Set<PostRefKind>();
+        for (const ref of post.refs ?? []) {
+            const key = `${ref.kind}:${ref.platform}:${ref.external_id}`;
+            if (seen.has(key)) addIssue({ message: `Post ${post.external_id}: duplicate ref ${key}` });
+            seen.add(key);
+            if (SINGLE_REF_KINDS.has(ref.kind)) {
+                if (single.has(ref.kind)) addIssue({ message: `Post ${post.external_id}: more than one ${ref.kind} ref` });
+                single.add(ref.kind);
+            }
+            if (ref.platform === post.platform && ref.external_id === post.external_id) {
+                addIssue({ message: `Post ${post.external_id}: a post cannot refer to itself` });
+            }
+        }
     }),
     // The declared kinds have to make up each media (docs/media.md "Composition"); the download checks each
     // original against its kind.
@@ -216,5 +249,6 @@ export const WorkflowPayloadSchema = v.object({
 export type AuthorData = v.InferOutput<typeof AuthorSchema>;
 export type MediaItemData = v.InferOutput<typeof MediaItemSchema>;
 export type PostItemData = v.InferOutput<typeof PostItemSchema>;
+export type PostRefData = v.InferOutput<typeof PostRefSchema>;
 export type SyncPostsPayload = v.InferOutput<typeof SyncPostsSchema>;
 export type WorkflowPayload = v.InferOutput<typeof WorkflowPayloadSchema>;

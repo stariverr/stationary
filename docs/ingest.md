@@ -14,11 +14,14 @@ How a post sent by a sync program is saved, how its files are downloaded, how do
 2. `IngestPipeline.processPostIngest` opens one transaction per post and calls `saveIngestMetadata(postData, targetLibraryId, tx)`:
     1. Locks the library for writing and normalizes every `external_id`; duplicate media ids in one post are rejected.
     2. Upserts the author on `(library_id, platform, eid)`. A new avatar URL replaces the wanted avatar source; if the avatar origin changed, it reports `author.avatar_source`.
-    3. Finds the live post on `(library_id, source, eid)`. An existing post is updated (fields in `user_edited_fields` are kept, `recycle_time` is cleared, which restores it from the recycle bin); otherwise a new post is inserted as `PENDING`. A deleted post is history, so the import creates a new one.
-    4. Syncs post tags as importer tags.
+    3. Finds the live post on `(library_id, source, eid)`. An existing post is updated (fields in `user_edited_fields` are kept, `recycle_time` is cleared, which restores it from the recycle bin, and `is_context` is cleared unless the import sends it); otherwise a new post is inserted as `PENDING`. A deleted post is history, so the import creates a new one.
+    4. Syncs post tags as importer tags, and writes the post's `refs` when the import sends them (`syncPostRefs`).
     5. Deletes live media the import no longer lists (their ratings, notes and assets go with them).
     6. Inserts new media or updates listed ones (user-edited fields kept, the user's type wins), syncs their tags, and calls `syncImportedSources` to insert, refresh or skip each original, caption and cover by its `source_key`.
     7. Renumbers the post's media and refreshes the media and post `sync_status`.
+
+    A partial import (`partial: true`) of a post that exists takes another path in steps 3–6: it fills only empty fields, leaves tags, `is_context` and the recycle bin alone, keeps every media as it is, and only adds new media after them and new references ([external_api.contract.md](external_api.contract.md) "Partial data").
+
 3. In the same transaction it reports `media.source` and `media.meta` for every media, which queues `download` and the search document ([job_queue.md](job_queue.md) "markChanged").
 4. The `download` pipeline fetches each pending source, probes it, checks it against its declared kind and marks it `COMPLETED` or records the failure.
 

@@ -14,11 +14,14 @@
 2. `IngestPipeline.processPostIngest` 为每个帖子开一个事务，调用 `saveIngestMetadata(postData, targetLibraryId, tx)`：
     1. 锁住库准备写入，规范化每个 `external_id`；同一帖子里重复的媒体 ID 会被拒绝。
     2. 按 `(library_id, platform, eid)` upsert 作者。新的头像 URL 替换想要的头像来源；头像来源变了就报告 `author.avatar_source`。
-    3. 按 `(library_id, source, eid)` 找未删除的帖子。找到就更新（`user_edited_fields` 里的字段保留，`recycle_time` 清空，也就是从回收站恢复）；没找到就插入一个 `PENDING` 的新帖子。已删除的帖子是历史，导入会新建一个。
-    4. 把帖子的标签按采集端标签同步。
+    3. 按 `(library_id, source, eid)` 找未删除的帖子。找到就更新（`user_edited_fields` 里的字段保留，`recycle_time` 清空，也就是从回收站恢复；导入没标 `is_context` 时把它清掉）；没找到就插入一个 `PENDING` 的新帖子。已删除的帖子是历史，导入会新建一个。
+    4. 把帖子的标签按采集端标签同步；导入带了 `refs` 就写入帖子的引用（`syncPostRefs`）。
     5. 删除导入不再列出的媒体（评分、备注和资产一起删）。
     6. 插入新媒体，或者更新列出的媒体（保留用户改过的字段，类型以用户的为准），同步它们的标签，再调用 `syncImportedSources`，按 `source_key` 插入、刷新或跳过每个原件、字幕和封面。
     7. 重新编号帖子里的媒体，刷新媒体和帖子的 `sync_status`。
+
+    残缺导入（`partial: true`）碰到已有的帖子时，第 3–6 步换一条路：只补空字段；标签、`is_context` 和回收站状态都不动；已有的媒体原样保留，只在后面追加新媒体，引用也只追加（[external_api.contract.zh-Hans.md](external_api.contract.zh-Hans.md) "残缺数据"）。
+
 3. 在同一个事务里，对每个媒体报告 `media.source` 和 `media.meta`，排入 `download` 和搜索文档（[job_queue.md](job_queue.zh-Hans.md) "markChanged"）。
 4. `download` 流水线下载每个待处理的来源，探测，和声明的类型核对，然后标记 `COMPLETED` 或记下失败。
 

@@ -1,4 +1,5 @@
 import { db } from "@/global/db";
+import { mediaOnBoard } from "@/features/post/board";
 import {
     Media,
     AssetSearchDocument,
@@ -313,6 +314,7 @@ export const HybridSearchService = {
         const whereClause = [
             eq(Media.delete_status, DeleteStatus.ACTIVE),
             isNull(Media.recycle_time),
+            mediaOnBoard,
             eq(Media.library_id, libraryId),
             // Narrows the scan to the library's documents; Media stays the authority for access.
             eq(AssetSearchDocument.library_id, libraryId),
@@ -441,6 +443,7 @@ export const HybridSearchService = {
             isNotNull(AssetEmbedding.embedding),
             eq(Media.delete_status, DeleteStatus.ACTIVE),
             isNull(Media.recycle_time),
+            mediaOnBoard,
             eq(Media.library_id, libraryId),
         ];
         if (params.source) {

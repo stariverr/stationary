@@ -1,6 +1,6 @@
 import { type Transaction } from "@/global/db";
 import { Post, Media, Author, DeleteStatus, EntityType, SyncStatus, TagSource } from "@/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { avatarOrigin } from "@/features/author/avatar-pipeline";
 import { lockActiveLibraryForWrite } from "@/features/library/access";
 import { refreshMediaSyncStatus, refreshPostSyncStatus } from "@/features/media/composition";
@@ -13,6 +13,7 @@ import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { normalizeExternalId, assertUniqueExternalIds } from "@/lib/utils/media-identity";
 import { unedited } from "@/features/media/ownership";
+import { syncPostRefs } from "@/features/post/refs";
 import { syncImportedSources, type ImportTarget } from "./media-sources";
 import type { PostItemData, MediaItemData } from "./schema";
 import { loadTagLookup, syncEntityTags } from "./tag-sync";
@@ -80,7 +81,31 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         },
     });
 
-    if (existingPost) {
+    // Partial data only fills what is missing and never removes anything (docs/external_api.contract.md "Partial data").
+    const partial = postData.partial;
+
+    if (existingPost && partial) {
+        postId = existingPost.id;
+        const filled = unedited(
+            {
+                ...(existingPost.title === "" ? { title: postData.title } : {}),
+                ...(existingPost.description === "" ? { description: postData.description } : {}),
+                ...(!existingPost.published_time && postData.published_time ? { published_time: postData.published_time } : {}),
+            },
+            existingPost.user_edited_fields,
+        );
+        await tx
+            .update(Post)
+            .set({
+                ...filled,
+                ...(!existingPost.url ? { url: postData.url } : {}),
+                ...(existingPost.author_name === "" ? { author_name: postData.author.name } : {}),
+                ...(!existingPost.author_external_id ? { author_external_id: postData.author.external_id || "" } : {}),
+                ...(!existingPost.author_id ? { author_id: authorId } : {}),
+                update_time: Temporal.Now.instant(),
+            })
+            .where(eq(Post.id, postId));
+    } else if (existingPost) {
         postId = existingPost.id;
         // Fields the user edited stay as they set them (docs/ingest.md "The sync never undoes the user's fixes").
         const postUpdateData: Partial<typeof Post.$inferInsert> = {
@@ -101,6 +126,8 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             update_time: Temporal.Now.instant(),
             // Importing a post from the recycle bin restores it; its media are restored as the import reaches them.
             recycle_time: null,
+            // A full import of a post the user saved puts it on the board; nothing takes it off again.
+            ...(postData.is_context ? {} : { is_context: false }),
         };
 
         await tx.update(Post).set(postUpdateData).where(eq(Post.id, postId));
@@ -120,6 +147,7 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             update_time: Temporal.Now.instant(),
             url: postData.url,
             sync_status: SyncStatus.PENDING,
+            is_context: postData.is_context,
         };
         const results = await tx.insert(Post).values(postInsertData).returning({ id: Post.id, eid: Post.eid });
         postId = results[0].id;
@@ -128,7 +156,13 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
     const tagLookup =
         postData.tags?.length || mediaItems.some((media) => media.tags?.length) ? await loadTagLookup(targetLibraryId, tx) : undefined;
 
-    await syncEntityTags(targetLibraryId, "post", postId, postData.tags || [], TagSource.SCRAPER, "post.tags", tagLookup, tx);
+    if (!(existingPost && partial)) {
+        await syncEntityTags(targetLibraryId, "post", postId, postData.tags || [], TagSource.SCRAPER, "post.tags", tagLookup, tx);
+    }
+
+    if (postData.refs) {
+        await syncPostRefs(tx, { libraryId: targetLibraryId, postId, refs: postData.refs, partial });
+    }
 
     // 3. Media sync
     const mediaEidSet = new Set(mediaItems.map((media) => media.external_id));
@@ -136,9 +170,13 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
     const activeMediaRecords = await tx
         .select()
         .from(Media)
-        .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)));
+        .where(and(eq(Media.post_id, postId), eq(Media.delete_status, DeleteStatus.ACTIVE)))
+        .orderBy(asc(Media.sort_order), asc(Media.id));
 
-    const mediaToDelete = activeMediaRecords.filter((media) => !mediaEidSet.has(media.eid));
+    // A partial import keeps every media the post has and leaves them as they are; it only adds new ones after them.
+    const keptAsIs = partial ? activeMediaRecords.filter((media) => mediaEidSet.has(media.eid)) : [];
+    const keptAsIsEids = new Set(keptAsIs.map((media) => media.eid));
+    const mediaToDelete = partial ? [] : activeMediaRecords.filter((media) => !mediaEidSet.has(media.eid));
 
     const mediaToDeleteIds = new Set(mediaToDelete.map((media) => media.id));
     if (mediaToDelete.length > 0) {
@@ -162,9 +200,10 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
     const retainedActiveMedia = activeMediaRecords.filter((media) => !mediaToDeleteIds.has(media.id));
     const findMedia = (records: (typeof Media.$inferSelect)[], mediaData: MediaItemData) =>
         records.find((media) => media.eid === mediaData.external_id);
-    const mediaIds: string[] = [];
+    const mediaIds: string[] = partial ? activeMediaRecords.map((media) => media.id) : [];
 
-    for (const [index, mediaData] of mediaItems.entries()) {
+    for (const mediaData of mediaItems) {
+        if (keptAsIsEids.has(mediaData.external_id)) continue;
         const incomingPublishedTime = mediaData.published_time;
         const fallbackPublishedTime = incomingPublishedTime ?? postData.published_time;
         const media = findMedia(retainedActiveMedia, mediaData);
@@ -182,11 +221,13 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
                     title: mediaData.title || "",
                     description: mediaData.description || "",
                     type: mediaData.type,
-                    // Below every order in use; renumberPostMedia below gives the final one.
-                    sort_order: -(index + 1),
+                    // Its final place, negated: below every order in use, and where renumberPostMedia moves it first.
+                    sort_order: -(mediaIds.length + 1),
                     published_time: fallbackPublishedTime,
                     sync_status: SyncStatus.PENDING,
                     update_time: Temporal.Now.instant(),
+                    // A partial import leaves a post in the recycle bin there, and its new media with it.
+                    recycle_time: partial ? existingPost?.recycle_time : undefined,
                 })
                 .returning({ id: Media.id });
             target = { id: insertedMedia[0].id, type: mediaData.type, excluded_source_keys: [] };
@@ -225,6 +266,13 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
     }
 
     await renumberPostMedia(tx, postId, mediaIds);
+    if (partial && existingPost) {
+        const restingInTrash = existingPost.recycle_time ? 0 : activeMediaRecords.filter((media) => media.recycle_time).length;
+        await tx
+            .update(Post)
+            .set({ media_count: mediaIds.length - restingInTrash })
+            .where(eq(Post.id, postId));
+    }
 
     // The media's sources changed with the import; their status and the post's follow.
     await refreshMediaSyncStatus(tx, mediaIds);

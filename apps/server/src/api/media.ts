@@ -1,4 +1,5 @@
 import { Context, Hono } from "hono";
+import { mediaOnBoard } from "@/features/post/board";
 import { db } from "@/global/db";
 import * as v from "valibot";
 import { success, error, respondWithResult } from "@/lib/response";
@@ -174,6 +175,7 @@ router.get("/list", requireAuth, validate("query", MediaListRequestBodySchema), 
 
     where.push(eq(Media.delete_status, DeleteStatus.ACTIVE));
     where.push(isNull(Media.recycle_time));
+    where.push(mediaOnBoard);
 
     if (display_mode === "stacked") {
         const stackedMediaFilter = or(isNull(Media.post_id), eq(Media.sort_order, 0));

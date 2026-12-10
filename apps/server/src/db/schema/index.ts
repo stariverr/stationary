@@ -79,6 +79,20 @@ export const PostSourceEnum = pgEnum("post_source", [
     PostSource.INSTAGRAM,
 ]);
 
+/** How a post refers to another (docs/content_model.zh-Hans.md "2.2 `post_ref`"). */
+export enum PostRefKind {
+    QUOTE = "QUOTE",
+    REPLY = "REPLY",
+    REPLY_ROOT = "REPLY_ROOT",
+    ANSWER_OF = "ANSWER_OF",
+}
+export const PostRefKindEnum = pgEnum("post_ref_kind", [
+    PostRefKind.QUOTE,
+    PostRefKind.REPLY,
+    PostRefKind.REPLY_ROOT,
+    PostRefKind.ANSWER_OF,
+]);
+
 export enum SyncStatus {
     PENDING = "PENDING",
     IN_PROGRESS = "IN_PROGRESS",
@@ -363,6 +377,11 @@ export const Post = pgTable(
         /** Source Platform URL */
         url: text("url").default(""),
         sync_status: SyncStatusEnum("sync_status").default(SyncStatus.PENDING).notNull(),
+        /**
+         * Saved only as the context of other posts: it shows inside them, never on its own. Only a full import of the
+         * post as saved by the user clears it; nothing sets it again (docs/content_model.zh-Hans.md "3.2").
+         */
+        is_context: boolean("is_context").default(false).notNull(),
         /** What the user edited of the post; imports leave those fields alone (docs/ingest.md "The sync never undoes the user's fixes"). */
         user_edited_fields: text("user_edited_fields")
             .array()
@@ -386,6 +405,36 @@ export const Post = pgTable(
             .on(table.library_id, table.source, table.eid)
             .where(sql`${table.delete_status} = 'ACTIVE'`),
         index("post_library_delete_time_idx").on(table.library_id, table.delete_time),
+    ],
+);
+
+/**
+ * A reference from a post to another, named by the target's source and external id, so it holds whether or not the
+ * target is in the library and joins it on `(library_id, source, eid)` once it is (docs/content_model.zh-Hans.md
+ * "2.2 `post_ref`").
+ * - [Hard Delete] Goes when its post is deleted for good; the trash keeps it.
+ */
+export const PostRef = pgTable(
+    "post_ref",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        library_id: uuid("library_id").notNull(),
+        post_id: uuid("post_id").notNull(),
+        kind: PostRefKindEnum("kind").notNull(),
+        target_source: PostSourceEnum("target_source").notNull(),
+        target_eid: text("target_eid").notNull(),
+        target_url: text("target_url"),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("post_ref_post_kind_target_unique").on(table.post_id, table.kind, table.target_source, table.target_eid),
+        // What refers to a post: answers of a question, replies, a conversation, and the anchor walk.
+        index("post_ref_library_target_kind_idx").on(table.library_id, table.target_source, table.target_eid, table.kind),
     ],
 );
 

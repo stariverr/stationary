@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, isNotNull } from "drizzle-orm";
 import { releaseMediaAssets } from "@/features/media/release";
-import { db } from "@/global/db";
+import { db, type Transaction } from "@/global/db";
 import { DeleteStatus, EntityType, Media, MediaTag, Post, PostTag } from "@/db/schema";
 import { deleteMediaAiData } from "@/features/ai/cleanup";
 import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
@@ -8,6 +8,7 @@ import { markRestored } from "@/features/media/restored";
 import { renumberPostMedia } from "@/features/media/sort-order";
 import { deleteNotes } from "@/features/note/note-service";
 import { deleteRatings } from "@/features/rating/rating-service";
+import { contextReachedFrom, contextWithoutAnchor, deletePostRefs } from "./refs";
 
 export async function trashPost(postId: string) {
     const recycleTime = Temporal.Now.instant();
@@ -166,47 +167,21 @@ export async function batchDeletePost(postIds: string[]): Promise<{
             }
 
             const validPostIds = validPosts.map((p) => p.id);
+            // Found while the posts and their references are still there; checked once they are gone.
+            const mayLoseAnchor = await contextReachedFrom(tx, validPostIds);
+            const deleted = await deletePostsTx(tx, validPostIds, deleteTime);
 
-            const childMedias = await tx
-                .select({ id: Media.id })
-                .from(Media)
-                .where(and(inArray(Media.post_id, validPostIds), eq(Media.delete_status, DeleteStatus.ACTIVE)));
-
-            const mediaIds = childMedias.map((m) => m.id);
-
-            await tx.delete(PostTag).where(inArray(PostTag.post_id, validPostIds));
-            if (mediaIds.length > 0) {
-                await tx.delete(MediaTag).where(inArray(MediaTag.media_id, mediaIds));
+            // Context posts no saved post reaches any more go with it (docs/content_model.zh-Hans.md "4.3 生命周期").
+            // Deleting them cannot orphan more: whatever an anchor reached through them, it reached them first.
+            const orphans = await contextWithoutAnchor(tx, mayLoseAnchor);
+            if (orphans.length > 0) {
+                await lockPosts(tx, { postIds: orphans });
+                const cleaned = await deletePostsTx(tx, orphans, deleteTime);
+                deleted.postUpdated += cleaned.postUpdated;
+                deleted.mediaUpdated += cleaned.mediaUpdated;
+                deleted.fileUpdated += cleaned.fileUpdated;
             }
-            await deleteRatings(tx, EntityType.POST, validPostIds);
-            await deleteRatings(tx, EntityType.MEDIA, mediaIds);
-            await deleteNotes(tx, EntityType.POST, validPostIds);
-            await deleteNotes(tx, EntityType.MEDIA, mediaIds);
-
-            const updatedPosts = await tx
-                .update(Post)
-                .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
-                .where(inArray(Post.id, validPostIds))
-                .returning({ id: Post.id });
-
-            let mediaUpdated = 0;
-            let fileUpdated = 0;
-            if (mediaIds.length > 0) {
-                const updatedMedias = await tx
-                    .update(Media)
-                    .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
-                    .where(inArray(Media.id, mediaIds))
-                    .returning({ id: Media.id });
-                mediaUpdated = updatedMedias.length;
-                await deleteMediaAiData(tx, mediaIds);
-                fileUpdated = await releaseMediaAssets(tx, mediaIds);
-            }
-
-            return {
-                postUpdated: updatedPosts.length,
-                mediaUpdated,
-                fileUpdated,
-            };
+            return deleted;
         });
 
         totalPostUpdated += result.postUpdated;
@@ -219,6 +194,47 @@ export async function batchDeletePost(postIds: string[]): Promise<{
         mediaUpdated: totalMediaUpdated,
         fileUpdated: totalFileUpdated,
     };
+}
+
+/** Deletes the posts for good with their media, tags, ratings, notes and references; the caller holds their locks. */
+async function deletePostsTx(tx: Transaction, postIds: string[], deleteTime: Temporal.Instant) {
+    const childMedias = await tx
+        .select({ id: Media.id })
+        .from(Media)
+        .where(and(inArray(Media.post_id, postIds), eq(Media.delete_status, DeleteStatus.ACTIVE)));
+
+    const mediaIds = childMedias.map((m) => m.id);
+
+    await tx.delete(PostTag).where(inArray(PostTag.post_id, postIds));
+    if (mediaIds.length > 0) {
+        await tx.delete(MediaTag).where(inArray(MediaTag.media_id, mediaIds));
+    }
+    await deleteRatings(tx, EntityType.POST, postIds);
+    await deleteRatings(tx, EntityType.MEDIA, mediaIds);
+    await deleteNotes(tx, EntityType.POST, postIds);
+    await deleteNotes(tx, EntityType.MEDIA, mediaIds);
+    await deletePostRefs(tx, postIds);
+
+    const updatedPosts = await tx
+        .update(Post)
+        .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
+        .where(inArray(Post.id, postIds))
+        .returning({ id: Post.id });
+
+    let mediaUpdated = 0;
+    let fileUpdated = 0;
+    if (mediaIds.length > 0) {
+        const updatedMedias = await tx
+            .update(Media)
+            .set({ delete_status: DeleteStatus.DELETED, delete_time: deleteTime, update_time: deleteTime })
+            .where(inArray(Media.id, mediaIds))
+            .returning({ id: Media.id });
+        mediaUpdated = updatedMedias.length;
+        await deleteMediaAiData(tx, mediaIds);
+        fileUpdated = await releaseMediaAssets(tx, mediaIds);
+    }
+
+    return { postUpdated: updatedPosts.length, mediaUpdated, fileUpdated };
 }
 
 export async function deletePost(postId: string) {

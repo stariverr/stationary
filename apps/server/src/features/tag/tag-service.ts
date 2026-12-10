@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { MediaTag, PostTag, Tag, TagSource, TagStatus } from "@/db/schema";
+import { Media, MediaTag, Post, PostTag, Tag, TagSource, TagStatus } from "@/db/schema";
 import { db } from "@/global/db";
 import { markMediaMetaChanged, mediaOfTags } from "@/features/media/meta-changes";
 import { normalizeTagName } from "@/lib/utils/tag_sanitizer";
@@ -45,8 +45,9 @@ export async function listTags(input: TagListQuery, auth: LibraryAuth) {
             status: Tag.status,
             source: Tag.source,
             canonical_tag_id: Tag.canonical_tag_id,
-            post_count: sql<number>`count(distinct ${PostTag.id})::int`,
-            media_count: sql<number>`count(distinct ${MediaTag.id})::int`,
+            // Context posts and their media are not on the board, so they are not counted either.
+            post_count: sql<number>`count(distinct ${PostTag.id}) filter (where not exists (select 1 from ${Post} where ${Post.id} = ${PostTag.post_id} and ${Post.is_context}))::int`,
+            media_count: sql<number>`count(distinct ${MediaTag.id}) filter (where not exists (select 1 from ${Media} join ${Post} on ${Post.id} = ${Media.post_id} where ${Media.id} = ${MediaTag.media_id} and ${Post.is_context}))::int`,
         })
         .from(Tag)
         .leftJoin(PostTag, eq(Tag.id, PostTag.tag_id))

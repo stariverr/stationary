@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { Author, DeleteStatus, Library, Media, MediaTag, Post, PostTag, Tag } from "@/db/schema";
+import { Author, DeleteStatus, Library, Media, MediaTag, Post, PostRef, PostTag, Tag } from "@/db/schema";
 import { db } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -308,6 +308,8 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
                     .where(eq(Post.id, post.id));
             }
             posts = selectedPosts.length;
+            // A post's references go with it. Its context posts stay behind: they may be the context of other posts too.
+            await tx.update(PostRef).set({ library_id: input.target_library_id }).where(inArray(PostRef.post_id, input.post_ids));
 
             const updatedPostMedia = await tx
                 .update(Media)

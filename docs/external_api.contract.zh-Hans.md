@@ -19,6 +19,8 @@
 
 在外部平台同步数据时，必须保证每个媒体拥有稳定、唯一的 `external_id`。绝对**禁止单纯使用媒体数组的索引 (`index`)** 作为标识，以防止源贴内容删减导致的乱序覆盖漏洞。
 
+帖子的 `external_id` 在同一平台的所有内容类型之间唯一。平台对不同类型分别编号、ID 可能重复时，客户端加上类型前缀，例如 `answer:<id>`。
+
 ### 2.1 无原生 ID 时的降级策略 (Pseudo-ID)
 
 当源平台未提供独立的媒体 ID 时，调用方必须在业务层构建**伪唯一标识**，构建算法必须严格统一：
@@ -154,6 +156,9 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 | `posts[].media[].cover`          | Object | 否       | 封面 `{ url, source_key }`。                                               |
 | `posts[].media[].captions`       | Array  | 否       | 字幕 `{ url, source_key, language?, label?, is_default? }`。               |
 | `posts[].media[].published_time` | String | 否       | 媒体原始发布时间。未提供时使用 Post 的发布时间。                           |
+| `posts[].is_context`             | Bool   | 否       | 只作为别的帖子的上下文发送时为 `true`，默认 `false`。                      |
+| `posts[].partial`                | Bool   | 否       | 客户端没拿到这条帖子的完整内容时为 `true`，默认 `false`。                  |
+| `posts[].refs`                   | Array  | 否       | 对其他帖子的引用 `{ kind, platform, external_id, url? }`。                 |
 
 原件、封面和字幕的 `url` 可以是一个 http(s) 地址，也可以是按优先顺序排列的地址数组，用于平台给出同一文件的多个地址（镜像或不同 CDN 线路）：下载按顺序尝试，用第一个成功的；全部失败才算这个来源失败。数组至少一个地址，重复的会去掉。
 
@@ -163,6 +168,43 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 
 `source_key`、`kind` 的含义和原件的组合规则见 [media.zh-Hans.md](./media.zh-Hans.md) "media_original" 和 "组合规则"。
 
+#### 上下文帖子和引用
+
+用户收藏的帖子可以带上它依赖的帖子：它引用的推文、它回复的推文、对话的根。这些帖子放在同一个 `posts[]` 里，标为 `is_context: true`，用 `refs` 连起来。各种场景要带哪些帖子，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) "2.3 各场景"。
+
+```json
+{
+    "external_id": "1002",
+    "platform": "X",
+    "refs": [
+        { "kind": "REPLY", "platform": "X", "external_id": "1001", "url": "https://x.com/a/status/1001" },
+        { "kind": "REPLY_ROOT", "platform": "X", "external_id": "1000", "url": "https://x.com/a/status/1000" }
+    ]
+}
+```
+
+| `kind`       | 指向                                       |
+| ------------ | ------------------------------------------ |
+| `QUOTE`      | 这条帖子引用的帖子                         |
+| `REPLY`      | 这条帖子回复的帖子                         |
+| `REPLY_ROOT` | 对话的第一条帖子；每条回复都带，根本身不带 |
+| `ANSWER_OF`  | 这条回答所属的问题                         |
+
+- 引用用 `platform` 和 `external_id` 指向目标。目标不必在本次请求里，也不必已经在库里：引用照样记下，目标以后入库时自动接上。
+- 一条帖子最多一条 `REPLY`、一条 `REPLY_ROOT`、一条 `ANSWER_OF`。同一条引用不能重复，帖子不能引用自己。
+- 不传 `refs` 时，帖子已有的引用保持不变。传了 `refs` 就整体替换，所以 `[]` 会删掉全部引用；残缺导入时只追加。
+- 完整导入（`partial: false`）以 `is_context: false` 发送这条帖子时，`is_context` 变为 false。没有任何导入能把它改回 true。
+
+#### 残缺数据
+
+客户端拿到的帖子内容不完整时设 `partial: true`，例如随回答一起拿到、只有标题的问题。残缺数据不会覆盖已经存下的内容：
+
+| 情况           | 结果                                                                 |
+| -------------- | -------------------------------------------------------------------- |
+| 帖子不在库里   | 按发送的内容新建。                                                   |
+| 帖子已在库里   | 只补空字段；标签不动；新的媒体和引用会加上，已有的既不修改也不删除。 |
+| 帖子在回收站里 | 留在回收站；完整导入会把它恢复。                                     |
+
 ---
 
 ## 5. API 对接约束检查清单（供调用方参考）
@@ -171,3 +213,4 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 - [ ] 伪 ID 计算是否完全排除了 URL 的动态 Query 参数？
 - [ ] 对于 Live Photo，是否仅使用了静态图片 URL 来计算伪 ID？
 - [ ] 同一个帖子的媒体列表中，是否确保了 `external_id` 不存在重复？
+- [ ] 只作为上下文发送的帖子是否标了 `is_context`，`partial` 是否按实际拿到的内容填写？

@@ -1,4 +1,5 @@
 import { Context, Hono } from "hono";
+import { postOnBoard } from "@/features/post/board";
 import { db } from "@/global/db";
 import * as v from "valibot";
 import { error, success } from "@/lib/response";
@@ -50,7 +51,8 @@ import { noteKeywordFilter } from "@/features/note/note-service";
 import { noteRoutes } from "./notes";
 
 const router = new Hono<AuthEnv>();
-const activePostFilter = and(eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time));
+/** Posts the board lists: live and saved by the user, not only as context. */
+const boardPostFilter = and(eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time), postOnBoard);
 const activeMediaFilter = and(eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time));
 
 export const PostListRequestBodySchema = v.object({
@@ -208,7 +210,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
     }
 
     const rawPosts = await basePostQuery
-        .where(and(activePostFilter, ...where))
+        .where(and(boardPostFilter, ...where))
         .orderBy(...orderByExprs)
         .limit(pageSize)
         .offset(offset);
@@ -306,7 +308,7 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
     const total = await db
         .select({ total: count() })
         .from(Post)
-        .where(and(activePostFilter, ...where));
+        .where(and(boardPostFilter, ...where));
 
     return c.json(
         success(Code.SUCCESS, {
@@ -340,6 +342,7 @@ router.get("/authors", requireAuth, validate("query", PostAuthorsQuerySchema), a
         eq(Post.library_id, library_id),
         eq(Post.delete_status, DeleteStatus.ACTIVE),
         isNull(Post.recycle_time),
+        postOnBoard,
         eq(Author.delete_status, DeleteStatus.ACTIVE),
     ];
 
