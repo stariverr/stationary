@@ -13,6 +13,7 @@ import { useAppLayout } from "@/composables/useAppLayout";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
 import RatingBadge from "@/components/rating/RatingBadge.vue";
 import { canRetry } from "@/utils/source-errors";
+import { previewSrcset, previewThumbnailUrl } from "@/utils/media";
 
 const { post, isSelected, isChecked, showCheckbox } = defineProps<{
     post: Post;
@@ -34,6 +35,8 @@ const { mutateAsync: retrySync, isPending: isRetryingSync } = useRetryPostSync()
 const { mutateAsync: queueAi, isPending: isQueueingAi } = useQueuePostAi();
 const { postItemAspectRatio, postLayoutMode } = useAppLayout();
 const { t } = useI18n();
+
+const quoteCoverUrl = computed(() => previewThumbnailUrl(post.quote_cover));
 
 const cardAspectRatioStyle = computed(() => {
     const ratio = postItemAspectRatio.value || "3:4";
@@ -202,12 +205,24 @@ const getPlatformBadgeClass = (platform: string) => {
                         postLayoutMode === 'list' ? 'w-28 sm:w-36 h-20 sm:h-24' : postItemAspectRatio === 'auto' ? 'min-h-36 max-h-80' : '',
                     ]"
                 >
-                    <!-- Text Card -->
-                    <div
-                        v-if="post.type === 'TEXT'"
-                        class="w-full h-full p-4 flex flex-col justify-center items-center bg-muted/50 text-muted-foreground"
-                    >
-                        <span class="text-xs text-center line-clamp-4">{{ post.description || post.title || "Pure Text" }}</span>
+                    <!-- No media of its own: the quoted post's cover (docs/content_model.zh-Hans.md "4.4"), else the text itself -->
+                    <img
+                        v-if="post.type === 'TEXT' && quoteCoverUrl"
+                        :src="quoteCoverUrl"
+                        :srcset="previewSrcset(post.quote_cover) ?? undefined"
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        :alt="post.title"
+                        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                    />
+                    <!-- The text runs on past the card's height; the fade marks that it is cut, not finished. -->
+                    <div v-else-if="post.type === 'TEXT'" class="w-full h-full overflow-hidden bg-card p-3 mask-b-from-75% mask-b-to-100%">
+                        <p
+                            class="whitespace-pre-line break-words text-foreground/80"
+                            :class="postLayoutMode === 'list' ? 'text-xs line-clamp-4' : 'text-sm leading-relaxed line-clamp-[10]'"
+                        >
+                            {{ post.description || post.title || $t("post_detail.untitled_post") }}
+                        </p>
                     </div>
 
                     <!-- Image Card -->

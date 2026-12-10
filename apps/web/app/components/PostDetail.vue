@@ -46,6 +46,7 @@ import MediaInspector from "./MediaInspector.vue";
 import NotesPanel from "./note/NotesPanel.vue";
 import RatingBadge from "./rating/RatingBadge.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
+import PostContextCards from "./PostContextCards.vue";
 
 const { selectedPostId, closePost } = usePostRoute();
 const { t } = useI18n();
@@ -928,6 +929,8 @@ const confirmTrashMedia = async () => {
                         v-else
                         class="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto bg-background px-4 py-5 text-foreground md:px-5"
                     >
+                        <PostContextCards :post-id="selectedPost.id" />
+
                         <PostSyncProblems
                             v-if="selectedPost"
                             :post="selectedPost"

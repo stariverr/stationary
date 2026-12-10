@@ -1115,6 +1115,13 @@
             "media_tab": "媒体（{n}）",
             "media_details": "媒体详情",
             "current_media": "当前媒体"
+        },
+        "context": {
+            "conversation": "对话",
+            "quoted": "引用的帖子",
+            "gap": "中间的回复未保存",
+            "not_saved": "未保存 · 在{platform}打开",
+            "load_error": "无法加载这条帖子的对话。"
         }
     },
     "jobs": {

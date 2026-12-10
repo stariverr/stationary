@@ -21,7 +21,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
     let token = "";
     let libraryId = "";
 
-    type Ref = { kind: PostRefKind; to: string };
+    type Ref = { kind: PostRefKind; to: string; url?: string };
     type Sent = {
         author?: string;
         title?: string;
@@ -44,7 +44,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             tags: sent.tags,
             is_context: sent.is_context,
             partial: sent.partial,
-            refs: sent.refs?.map((ref) => ({ kind: ref.kind, platform: PostSource.X, external_id: ref.to })),
+            refs: sent.refs?.map((ref) => ({ kind: ref.kind, platform: PostSource.X, external_id: ref.to, url: ref.url })),
             media: (sent.media ?? []).map((mediaEid) => ({
                 external_id: mediaEid,
                 type: MediaType.IMAGE,
@@ -80,6 +80,25 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         const body = (await response.json()) as { data: { list: { id: string }[] } };
         return body.data.list.map((item) => item.id);
     };
+
+    type Summary = { id: string; type: string; quote_cover: object | null };
+    type ContextNode = { source: string; eid: string; url: string | null; post: Summary | null };
+    type Context = {
+        quotes: ContextNode[];
+        question: ContextNode | null;
+        root: ContextNode | null;
+        parents: ContextNode[];
+        thread: Summary[];
+    };
+
+    const getData = async <T>(path: string) => {
+        const response = await app.request(path, { headers: { Authorization: `Bearer ${token}` } });
+        expect(response.status).toBe(200);
+        return ((await response.json()) as { data: T }).data;
+    };
+    const contextOf = (id: string) => getData<Context>(`/api/internal/post/${id}/context`);
+    /** A node as `post id` when it is in the library, `eid` with its url otherwise. */
+    const shape = (node: ContextNode | null) => (node ? (node.post?.id ?? `${node.eid} ${node.url}`) : null);
 
     beforeAll(async () => {
         const [user] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name: "post-ref" }).returning();
@@ -306,6 +325,88 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
 
             await deleteForGood(question);
             expect(await isLive(answer)).toBe(false);
+        });
+    });
+
+    describe("the context of a post", () => {
+        test("shows the quoted post one level out, without the other posts quoting it", async () => {
+            const hot = await send("h-hot", { author: "bob", is_context: true, media: ["h-hot-m"] });
+            const savers = [];
+            for (const eid of ["h-s1", "h-s2", "h-s3"]) {
+                savers.push(await send(eid, { refs: [{ kind: PostRefKind.QUOTE, to: "h-hot" }] }));
+            }
+            await send("h-hot", { author: "bob", is_context: true, partial: true, refs: [{ kind: PostRefKind.QUOTE, to: "h-deeper" }] });
+
+            const context = await contextOf(savers[0]!);
+            expect(context.quotes.map(shape)).toEqual([hot]);
+            expect(context.thread).toEqual([]);
+            expect(context.parents).toEqual([]);
+            expect([context.root, context.question]).toEqual([null, null]);
+
+            const hotContext = await contextOf(hot);
+            expect(hotContext.quotes.map(shape)).toEqual(["h-deeper null"]);
+            expect(hotContext.thread).toEqual([]);
+        });
+
+        test("lends the quoted post's cover to a board card without media of its own", async () => {
+            await send("cv-quoted", { author: "bob", is_context: true, media: ["cv-quoted-m"] });
+            const quoting = await send("cv-quoting", { refs: [{ kind: PostRefKind.QUOTE, to: "cv-quoted" }] });
+            const withMedia = await send("cv-own", { media: ["cv-own-m"], refs: [{ kind: PostRefKind.QUOTE, to: "cv-quoted" }] });
+            const plain = await send("cv-plain", { refs: [{ kind: PostRefKind.QUOTE, to: "cv-missing" }] });
+
+            const board = await getData<{ list: Summary[] }>(`/api/internal/post/list?library_id=${libraryId}&count=100`);
+            const card = (id: string) => board.list.find((item) => item.id === id)!;
+            expect(card(quoting)).toMatchObject({ type: "TEXT", quote_cover: { small: null, medium: null, large: null } });
+            expect(card(withMedia)).toMatchObject({ type: "MULTI_MEDIA", quote_cover: null });
+            expect(card(plain)).toMatchObject({ type: "TEXT", quote_cover: null });
+        });
+
+        test("shows a gap above the saved parent, closed once the middle post is imported", async () => {
+            // root ← middle (not saved) ← parent ← reply
+            const root = await send("g-root", { author: "bob", is_context: true });
+            const parent = await send("g-parent", {
+                author: "carol",
+                is_context: true,
+                refs: [
+                    { kind: PostRefKind.REPLY, to: "g-middle", url: "https://x.com/i/status/g-middle" },
+                    { kind: PostRefKind.REPLY_ROOT, to: "g-root" },
+                ],
+            });
+            const reply = await send("g-reply", {
+                refs: [
+                    { kind: PostRefKind.REPLY, to: "g-parent" },
+                    { kind: PostRefKind.REPLY_ROOT, to: "g-root" },
+                ],
+            });
+
+            const before = await contextOf(reply);
+            expect(shape(before.root)).toBe(root);
+            expect(before.parents.map(shape)).toEqual([parent, "g-middle https://x.com/i/status/g-middle"]);
+
+            const middle = await send("g-middle", {
+                author: "dave",
+                is_context: true,
+                refs: [
+                    { kind: PostRefKind.REPLY, to: "g-root" },
+                    { kind: PostRefKind.REPLY_ROOT, to: "g-root" },
+                ],
+            });
+
+            const after = await contextOf(reply);
+            expect(after.parents.map(shape)).toEqual([parent, middle, root]);
+            expect(shape(after.root)).toBe(root);
+        });
+
+        test("continues the thread with the author's own replies only", async () => {
+            // t1 ← t2 ← t3 by alice; bob's comment on t1 and alice's answer to it are not the thread.
+            const t1 = await send("th-1");
+            const t2 = await send("th-2", { is_context: true, refs: [{ kind: PostRefKind.REPLY, to: "th-1" }] });
+            const t3 = await send("th-3", { is_context: true, refs: [{ kind: PostRefKind.REPLY, to: "th-2" }] });
+            await send("th-bob", { author: "bob", refs: [{ kind: PostRefKind.REPLY, to: "th-1" }] });
+            await send("th-answer", { refs: [{ kind: PostRefKind.REPLY, to: "th-bob" }] });
+
+            expect((await contextOf(t1)).thread.map((post) => post.id)).toEqual([t2, t3]);
+            expect((await contextOf(t3)).parents.map(shape)).toEqual([t2, t1]);
         });
     });
 });

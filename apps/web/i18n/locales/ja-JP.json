@@ -160,7 +160,14 @@
         },
         "loading": "投稿を読み込み中…",
         "not_found_desc": "この投稿は削除されたか、リンクが正しくない可能性があります。",
-        "back_to_posts": "投稿一覧に戻る"
+        "back_to_posts": "投稿一覧に戻る",
+        "context": {
+            "conversation": "会話",
+            "quoted": "引用された投稿",
+            "gap": "途中の返信は保存されていません",
+            "not_saved": "未保存 · {platform}で開く",
+            "load_error": "この投稿の会話を読み込めませんでした。"
+        }
     },
     "trash": {
         "title": "ゴミ箱",

@@ -138,6 +138,8 @@
     - 向下：沿入边只接同一作者的连续回复，每一跳都要检查作者。作者在别人评论下的回复不拼进 thread。
 - **同一段对话里库中已存的其他回复**：取指向同一个根的 `REPLY_ROOT` 入边，只要非 context 的，去掉已经显示在父链和 thread 里的，按发布时间平铺在详情下方，不拼成父子链。当前 Post 就是根时，取指向它自己的入边。
 - 不能双向随意遍历。例如一条热帖被五条推文引用，打开其中一条时，会经由这条热帖把另外四条也带出来。
+- 接口是 `GET /api/internal/post/:id/context`，查询在 `apps/server/src/features/post/refs.ts`。返回 `quotes`、`question`（`ANSWER_OF`）、`root`、`parents`（由近及远，最后一个是第一个不在库里的目标）和 `thread`。每个节点带 `source`、`eid`、`url`（引用里的 `target_url`）和 `post`：目标在库里时是它的帖子摘要，不论是不是 context，否则为 null。"在库里"指同一个库里有一条未删除、不在回收站的帖子。
+- 缺口不由服务端算：`parents` 的最后一个不在库里、又不是 `root` 时，前端显示缺口。
 
 ### 4.2 锚帖与孤儿清理
 
@@ -165,7 +167,7 @@
 ### 4.4 展示规则
 
 - **Board** 只列 `is_context = false` 的 Post。
-- **Board 封面**：一条 Post 自己没有媒体时，用第一个 `QUOTE` 目标的封面。如果没有，卡片按纯文字样式显示，例如知乎问题、纯文字推文、首条没有图的 thread。
+- **Board 封面**：一条 Post 自己没有媒体时，用第一个 `QUOTE` 目标的封面，即帖子摘要里的 `quote_cover`（那条目标第一个媒体的预览图）。如果没有，卡片按纯文字样式显示，例如知乎问题、纯文字推文、首条没有图的 thread。
 - **All Pins** 只列非 context Post 的媒体和独立 Media。context Post 是为了交代上下文顺带进来的，它的媒体不是用户选的。
 
 ## 5. 站内互动、合集与标签

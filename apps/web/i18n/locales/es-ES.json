@@ -160,7 +160,14 @@
         },
         "loading": "Cargando publicación…",
         "not_found_desc": "Es posible que esta publicación haya sido eliminada o que el enlace sea incorrecto.",
-        "back_to_posts": "Volver a Publicaciones"
+        "back_to_posts": "Volver a Publicaciones",
+        "context": {
+            "conversation": "Conversación",
+            "quoted": "Publicación citada",
+            "gap": "Respuestas anteriores no guardadas",
+            "not_saved": "No guardada · abrir en {platform}",
+            "load_error": "No se pudo cargar la conversación de esta publicación."
+        }
     },
     "trash": {
         "title": "Papelera",

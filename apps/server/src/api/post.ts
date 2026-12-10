@@ -22,17 +22,18 @@ import {
     EntityType,
     Rating,
 } from "@/db/schema";
-import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, lte, exists, or } from "drizzle-orm";
+import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, exists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { containsPattern } from "@/lib/utils/like";
 import { PostService, PostServiceError } from "@/features/post/post-service";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { assertPostAccess, PostAccessError } from "@/features/post/access";
+import { loadPostContextRefs, type ContextTarget } from "@/features/post/refs";
+import { loadPostSummaries } from "@/features/post/summary";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp, FormTimestampSchema } from "@/lib/utils/time";
 import { validate } from "@/lib/validation/validator";
 import { MediaService } from "@/features/media/queries";
-import { loadPreviewImages, NO_PREVIEWS, type PreviewImages } from "@/features/media/preview";
 import { CreatePostSchema } from "@/features/post/schema";
 import { CreatePostError, createPost } from "@/features/post/create-post";
 import { loadPostErrorKinds } from "@/features/media/source-rows";
@@ -53,7 +54,6 @@ import { noteRoutes } from "./notes";
 const router = new Hono<AuthEnv>();
 /** Posts the board lists: live and saved by the user, not only as context. */
 const boardPostFilter = and(eq(Post.delete_status, DeleteStatus.ACTIVE), isNull(Post.recycle_time), postOnBoard);
-const activeMediaFilter = and(eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time));
 
 export const PostListRequestBodySchema = v.object({
     library_id: v.pipe(v.string(), v.uuid()),
@@ -186,124 +186,21 @@ router.get("/list", requireAuth, validate("query", PostListRequestBodySchema), a
                   sortOrder === "asc" ? asc(Post.id) : desc(Post.id),
               ];
 
-    const basePostQuery = db
-        .select({
-            id: Post.id,
-            library_id: Post.library_id,
-            eid: Post.eid,
-            title: Post.title,
-            source: Post.source,
-            author_name: Post.author_name,
-            create_time: Post.create_time,
-            published_time: Post.published_time,
-            sync_status: Post.sync_status,
-            author_avatar_bucket: DbFile.bucket,
-            author_avatar_path: DbFile.path,
-        })
-        .from(Post)
-        .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
-        .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
-        .$dynamic();
+    const basePostQuery = db.select({ id: Post.id }).from(Post).$dynamic();
 
     if (sortBy === "rating") {
         basePostQuery.leftJoin(Rating, ratingJoinCondition(user.id, EntityType.POST, Post.id));
     }
 
-    const rawPosts = await basePostQuery
+    const pagePosts = await basePostQuery
         .where(and(boardPostFilter, ...where))
         .orderBy(...orderByExprs)
         .limit(pageSize)
         .offset(offset);
-
-    const postIds = rawPosts.map((p) => p.id);
-    const [errorKinds, ratings] = await Promise.all([loadPostErrorKinds(db, postIds), loadRatings(user.id, EntityType.POST, postIds)]);
-
-    type MediaItem = Pick<typeof Media.$inferSelect, "id" | "post_id" | "type" | "sort_order"> & {
-        previews: PreviewImages;
-        url: string | null;
-    };
-    const mediaByPostId = new Map<string, MediaItem[]>();
-
-    if (postIds.length > 0) {
-        const mediaRows = await db
-            .select({
-                id: Media.id,
-                post_id: Media.post_id,
-                type: Media.type,
-                sort_order: Media.sort_order,
-            })
-            .from(Media)
-            .where(and(inArray(Media.post_id, postIds), lte(Media.sort_order, 3), activeMediaFilter))
-            .orderBy(asc(Media.sort_order));
-
-        const allMediaIds = mediaRows.map((mr) => mr.id);
-        const [previewsByMediaId, mainUrls] = await Promise.all([loadPreviewImages(allMediaIds), MediaService.getMainUrls(mediaRows)]);
-
-        for (const row of mediaRows) {
-            if (!row.post_id) continue;
-
-            const previews = previewsByMediaId.get(row.id) ?? NO_PREVIEWS;
-
-            let mediaList = mediaByPostId.get(row.post_id);
-            if (!mediaList) {
-                mediaList = [];
-                mediaByPostId.set(row.post_id, mediaList);
-            }
-
-            mediaList.push({
-                id: row.id,
-                post_id: row.post_id,
-                type: row.type,
-                sort_order: row.sort_order,
-                previews,
-                url: mainUrls.get(row.id) ?? null,
-            });
-        }
-    }
-
-    const postTagsMap = new Map<string, string[]>();
-    if (postIds.length > 0) {
-        const allTags = await db
-            .select({
-                post_id: PostTag.post_id,
-                tag_name: Tag.name,
-            })
-            .from(PostTag)
-            .innerJoin(Tag, eq(PostTag.tag_id, Tag.id))
-            .where(and(inArray(PostTag.post_id, postIds), eq(Tag.status, TagStatus.ACTIVE)))
-            .orderBy(asc(PostTag.id));
-
-        for (const row of allTags) {
-            let tags = postTagsMap.get(row.post_id);
-            if (!tags) {
-                tags = [];
-                postTagsMap.set(row.post_id, tags);
-            }
-            tags.push(row.tag_name);
-        }
-    }
-
-    const posts = rawPosts.map((post) => {
-        const postMedia = mediaByPostId.get(post.id) || [];
-        const type: "MULTI_MEDIA" | "TEXT" = postMedia.length > 0 ? "MULTI_MEDIA" : "TEXT";
-        const postTags = postTagsMap.get(post.id) || [];
-        return {
-            id: post.id,
-            library_id: post.library_id,
-            type: type,
-            title: post.title,
-            source: post.source,
-            tags: postTags,
-            author_name: post.author_name,
-            author_avatar_url: buildCdnUrl(post.author_avatar_bucket, post.author_avatar_path),
-            create_time: toIsoTimestamp(post.create_time),
-            published_time: toIsoTimestamp(post.published_time),
-            sync_status: post.sync_status,
-            error_kind: errorKinds.get(post.id) ?? null,
-            rating: ratings.get(post.id) ?? null,
-            media: postMedia,
-        };
-    });
+    const posts = await loadPostSummaries(
+        user.id,
+        pagePosts.map((post) => post.id),
+    );
 
     const total = await db
         .select({ total: count() })
@@ -472,6 +369,40 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
     };
 
     return c.json(success(Code.SUCCESS, result));
+});
+
+/**
+ * The posts a post depends on and its same-author thread (docs/content_model.zh-Hans.md "4.1"). Each node is a post in
+ * the library (`post`) or one known only by the reference, with `post` null. A reply whose last parent is not in the
+ * library, and is not the root, has a gap between the root and its saved parents.
+ */
+router.get("/:id/context", requireAuth, validate("param", PostIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const access = await checkPostAccess(c, id, true);
+    if (access.errorResponse) return access.errorResponse;
+    const user = c.get("user")!;
+
+    const refs = await loadPostContextRefs(id);
+    const targets = [...refs.quotes, refs.question, refs.root, ...refs.parents].filter((target) => target !== null);
+    const summaries = await loadPostSummaries(user.id, [...targets.flatMap((target) => target.post_id ?? []), ...refs.thread]);
+    const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
+
+    const node = (target: ContextTarget) => ({
+        source: target.source,
+        eid: target.eid,
+        url: target.url,
+        post: (target.post_id && summaryById.get(target.post_id)) || null,
+    });
+
+    return c.json(
+        success(Code.SUCCESS, {
+            quotes: refs.quotes.map(node),
+            question: refs.question && node(refs.question),
+            root: refs.root && node(refs.root),
+            parents: refs.parents.map(node),
+            thread: refs.thread.flatMap((postId) => summaryById.get(postId) ?? []),
+        }),
+    );
 });
 
 const PostMediaListQuerySchema = v.object({

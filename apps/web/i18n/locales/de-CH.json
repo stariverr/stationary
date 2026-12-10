@@ -160,7 +160,14 @@
         },
         "loading": "Beitrag wird geladen…",
         "not_found_desc": "Dieser Beitrag wurde möglicherweise gelöscht oder der Link ist falsch.",
-        "back_to_posts": "Zurück zu den Beiträgen"
+        "back_to_posts": "Zurück zu den Beiträgen",
+        "context": {
+            "conversation": "Unterhaltung",
+            "quoted": "Zitierter Beitrag",
+            "gap": "Frühere Antworten nicht gespeichert",
+            "not_saved": "Nicht gespeichert · auf {platform} öffnen",
+            "load_error": "Die Unterhaltung dieses Beitrags konnte nicht geladen werden."
+        }
     },
     "trash": {
         "title": "Papierkorb",

@@ -160,7 +160,14 @@
         },
         "loading": "Bericht laden…",
         "not_found_desc": "Dit bericht is mogelijk verwijderd of de link is onjuist.",
-        "back_to_posts": "Terug naar berichten"
+        "back_to_posts": "Terug naar berichten",
+        "context": {
+            "conversation": "Gesprek",
+            "quoted": "Geciteerd bericht",
+            "gap": "Eerdere antwoorden niet opgeslagen",
+            "not_saved": "Niet opgeslagen · openen op {platform}",
+            "load_error": "Kan het gesprek van dit bericht niet laden."
+        }
     },
     "trash": {
         "title": "Prullenbak",

@@ -160,7 +160,14 @@
         },
         "loading": "Chargement de la publication…",
         "not_found_desc": "Cette publication a peut-être été supprimée ou le lien est incorrect.",
-        "back_to_posts": "Retour aux publications"
+        "back_to_posts": "Retour aux publications",
+        "context": {
+            "conversation": "Conversation",
+            "quoted": "Publication citée",
+            "gap": "Réponses précédentes non enregistrées",
+            "not_saved": "Non enregistrée · ouvrir sur {platform}",
+            "load_error": "Impossible de charger la conversation de cette publication."
+        }
     },
     "trash": {
         "title": "Corbeille",

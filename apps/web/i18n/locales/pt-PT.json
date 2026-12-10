@@ -160,7 +160,14 @@
         },
         "loading": "A carregar publicação…",
         "not_found_desc": "Esta publicação pode ter sido eliminada ou a ligação pode estar incorreta.",
-        "back_to_posts": "Voltar às Publicações"
+        "back_to_posts": "Voltar às Publicações",
+        "context": {
+            "conversation": "Conversa",
+            "quoted": "Publicação citada",
+            "gap": "Respostas anteriores não guardadas",
+            "not_saved": "Não guardada · abrir em {platform}",
+            "load_error": "Não foi possível carregar a conversa desta publicação."
+        }
     },
     "trash": {
         "title": "Lixo",

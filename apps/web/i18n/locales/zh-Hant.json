@@ -971,7 +971,14 @@
         },
         "loading": "正在載入貼文…",
         "not_found_desc": "此貼文可能已被刪除，或連結有誤。",
-        "back_to_posts": "返回貼文列表"
+        "back_to_posts": "返回貼文列表",
+        "context": {
+            "conversation": "對話",
+            "quoted": "引用的貼文",
+            "gap": "中間的回覆未儲存",
+            "not_saved": "未儲存 · 在{platform}開啟",
+            "load_error": "無法載入這則貼文的對話。"
+        }
     },
     "trash": {
         "title": "垃圾桶",

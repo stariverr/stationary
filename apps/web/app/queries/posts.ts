@@ -6,6 +6,7 @@ import { usePostFilters } from "@/composables/usePostFilters";
 import {
     Platform,
     PlatformSchema,
+    PostContextSchema,
     PostDetailResponseBodySchema,
     PostListItemSchema,
     PostMediaPageSchema,
@@ -36,6 +37,7 @@ const PostListResponseSchema = apiResponseSchema(
     }),
 );
 const PostDetailResponseSchema = apiResponseSchema(PostDetailResponseBodySchema);
+const PostContextResponseSchema = apiResponseSchema(PostContextSchema);
 const PostMediaPageResponseSchema = apiResponseSchema(PostMediaPageSchema);
 const PostAuthorsResponseSchema = apiResponseSchema(v.array(PostAuthorSchema));
 const RetrySyncResponseSchema = apiResponseSchema(v.object({ retriedCount: v.number() }));
@@ -149,6 +151,20 @@ export function usePostDetailQuery(postId: MaybeRefOrGetter<string | null>) {
             return ensureData(res, "Failed to load the post");
         },
         select: toPostFromDetail,
+    });
+}
+
+/** What a post depends on (quoted post, root, parent chain) and its same-author thread. */
+export function usePostContextQuery(postId: MaybeRefOrGetter<string | null>) {
+    const api = useApiClient();
+    return useQuery({
+        queryKey: computed(() => postKeys.context(toValue(postId))),
+        enabled: computed(() => !!toValue(postId)),
+        staleTime: 5 * 60 * 1000,
+        queryFn: async () => {
+            const res = await api(`/post/${toValue(postId)}/context`, { schema: PostContextResponseSchema });
+            return ensureData(res, "Failed to load the post's context");
+        },
     });
 }
 

@@ -1115,6 +1115,13 @@
             "media_tab": "Media ({n})",
             "media_details": "Media details",
             "current_media": "Current media"
+        },
+        "context": {
+            "conversation": "Conversation",
+            "quoted": "Quoted post",
+            "gap": "Earlier replies not saved",
+            "not_saved": "Not saved · open on {platform}",
+            "load_error": "Couldn't load this post's conversation."
         }
     },
     "jobs": {

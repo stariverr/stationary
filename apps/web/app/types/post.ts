@@ -231,8 +231,30 @@ export const PostListItemSchema = v.object({
     /** The kind that sums up the errors of its media. */
     error_kind: v.nullable(SourceErrorKindSchema),
     rating: RatingSchema,
+    /** For a post without media of its own, the previews of its first quoted post's cover (docs/content_model.zh-Hans.md "4.4"). */
+    quote_cover: v.nullable(MediaPreviewsSchema),
 });
 export type ApiPostListItem = v.InferOutput<typeof PostListItemSchema>;
+
+/** A post the context of another names: in the library (`post`), or known only by the reference (`post` null). */
+export const PostContextNodeSchema = v.object({
+    source: v.string(),
+    eid: v.string(),
+    url: v.nullable(v.string()),
+    post: v.nullable(PostListItemSchema),
+});
+export type PostContextNode = v.InferOutput<typeof PostContextNodeSchema>;
+
+/** The posts a post depends on and its same-author thread (docs/content_model.zh-Hans.md "4.1"). */
+export const PostContextSchema = v.object({
+    quotes: v.array(PostContextNodeSchema),
+    question: v.nullable(PostContextNodeSchema),
+    root: v.nullable(PostContextNodeSchema),
+    /** Nearest first, up to and including the first post not in the library. */
+    parents: v.array(PostContextNodeSchema),
+    thread: v.array(PostListItemSchema),
+});
+export type PostContext = v.InferOutput<typeof PostContextSchema>;
 
 export const PostDetailResponseBodySchema = v.object({
     id: v.optional(v.pipe(v.string(), v.uuid())),
@@ -297,6 +319,7 @@ export const PostSchema = v.object({
     /** The kind that sums up the errors of its media. */
     error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
     rating: v.optional(RatingSchema),
+    quote_cover: v.optional(v.nullable(MediaPreviewsSchema)),
 
     // Mapped fields for UI / Legacy compatibility
     platform: v.enum(Platform),
