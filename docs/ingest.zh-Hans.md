@@ -35,6 +35,7 @@
 | ------------------- | ------------------------------------------------ |
 | `status`            | `PENDING`、`IN_PROGRESS`、`COMPLETED`、`FAILED`  |
 | `source_urls`       | 按优先顺序排列的下载地址，至少一个；上传的行为空 |
+| `copy_file_id`      | 复制 context Post 时，先要复制的文件             |
 | `last_error`        | 当前地址上最近一次错误的详情，给人看             |
 | `error_kind`        | 错误类别（"错误类别"）                           |
 | `error_source_urls` | 出错时用的地址                                   |
@@ -56,8 +57,11 @@
 | 重试次数用完（`recordFailure`） | 仍在处理中的行改为 `FAILED`，保留它自己记的错误，没有的话用运行级的错误，记为 `INTERNAL` |
 | 下载、探测、核对都通过          | `COMPLETED`，写入文件，清空错误                                                          |
 | 用户重试                        | `PENDING`，清空错误，`markChanged(media.source)`                                         |
+| context Post 被复制到另一个库   | 插入 `PENDING`，带 `copy_file_id` 和原行的地址，没有错误                                 |
 
 `media.sync_status` 和 `post.sync_status` 是摘要，每次写来源行都在同一个事务里重算：有来源 `IN_PROGRESS` ⇒ `IN_PROGRESS`；否则有 `PENDING` ⇒ `PENDING`；否则有 `FAILED` ⇒ `FAILED`；否则 `COMPLETED`。失败的详情从来源行读，从不往上复制。
+
+带 `copy_file_id` 的行先在 S3 内复制那个文件：它是存下来的内容，平台可能已经不再提供。文件已经不在（不再是 `ACTIVE`）时，改从 `source_urls` 下载；没有地址就记为 `SOURCE_UNAVAILABLE` 失败。行完成时清空 `copy_file_id`。一行只要有地址或要复制的文件就算来源，所以复制的上传文件在复制完成前也会让媒体保持未完成。复制来自跨库移动帖子（[content_model.zh-Hans.md](content_model.zh-Hans.md) "4.5 跨库移动"）。
 
 一次下载按顺序试 `source_urls`，用第一个能用的。全部失败时，只要有地址的错误可以重试，就记那个错误，否则记最后一个地址的错误。文件取到之后的错误（探测、类型不符、存储）不再换地址。
 

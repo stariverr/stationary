@@ -25,7 +25,7 @@
 | `features/media`、`playback`；预览图、探测、播放器                       | [media.md](media.zh-Hans.md)：原件、封面、预览图、音视频流、字幕、歌词、HLS 和 DASH、即时打包、Live Photo、支持边界                                                     |
 | `infra/queue` 和任何后台流水线                                           | [job_queue.md](job_queue.zh-Hans.md)：reconcile 队列、租约和 fence、重试、限流、关停，以及新增流水线的步骤                                                              |
 | `features/ai`、`api/search.ts`                                           | [search.md](search.zh-Hans.md)：关键词和语义通道、搜索文档、向量空间、HNSW 索引、供应商、覆盖率                                                                         |
-| `features/post`、`note`、`rating`、`tag`、`author`；引用、合集、访问判定 | [content_model.zh-Hans.md](content_model.zh-Hans.md)：Post 之间的引用、入库规则、备注、标注、评分、合集、标签、成员与访客、私密内容和文件访问                           |
+| `features/post`、`note`、`rating`、`tag`、`author`；引用、合集、访问判定 | [content_model.zh-Hans.md](content_model.zh-Hans.md)：Post 之间的引用和跨库移动、入库规则、备注、标注、评分、合集、标签、成员与访客、私密内容和文件访问                 |
 | `features/trash`、`cleanup`，各处的删除逻辑                              | [architecture.md](architecture.zh-Hans.md) "生命周期"：现在的做法<br>[delete_engine.zh-Hans.md](delete_engine.zh-Hans.md)：统一删除引擎和 `file_usage` 的设计，尚未实现 |
 | `features/library`、`auth`；AI 供应商等要付费或带凭据的资源              | [ownership_and_teams.md](ownership_and_teams.zh-Hans.md)：所有权与访问权、凭据归属、团队和可见性的规划                                                                  |
 | `Dockerfile`、`docker/`、`charts/`、环境变量                             | [deployment.md](deployment.zh-Hans.md)                                                                                                                                  |

@@ -19,6 +19,14 @@ export class SourceTransferError extends Error {
     }
 }
 
+/** The file a copied row was to be copied from is gone, and the row has no URL to download instead. */
+export class CopySourceGoneError extends Error {
+    constructor(fileId: string) {
+        super(`The file ${fileId} to copy no longer exists`);
+        this.name = "CopySourceGoneError";
+    }
+}
+
 /** The probed original is not the kind the import declared (docs/ingest.md "Error kinds"). */
 export class KindMismatchError extends Error {
     constructor(declared: OriginalKind, probed: OriginalKind) {
@@ -41,7 +49,9 @@ export function classifySourceError(error: unknown): SourceError {
             ? { kind: SourceErrorKind.SOURCE_UNAVAILABLE, retryable: false, message }
             : { kind: SourceErrorKind.NETWORK, retryable: true, message };
     }
-    if (error instanceof BlockedUrlError) return { kind: SourceErrorKind.SOURCE_UNAVAILABLE, retryable: false, message };
+    if (error instanceof BlockedUrlError || error instanceof CopySourceGoneError) {
+        return { kind: SourceErrorKind.SOURCE_UNAVAILABLE, retryable: false, message };
+    }
     if (error instanceof ProbeRejectedError) return { kind: SourceErrorKind.UNREADABLE, retryable: false, message };
     if (error instanceof KindMismatchError) return { kind: SourceErrorKind.KIND_MISMATCH, retryable: false, message };
     if (error instanceof SourceTransferError) return { kind: SourceErrorKind.NETWORK, retryable: true, message };

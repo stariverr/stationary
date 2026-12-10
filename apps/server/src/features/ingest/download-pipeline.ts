@@ -1,6 +1,17 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
+import { and, asc, desc, eq, exists, gt, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+    DeleteStatus,
+    File,
+    FileStatus,
+    Media,
+    MediaCaption,
+    MediaCover,
+    MediaOriginal,
+    Post,
+    SourceErrorKind,
+    SyncStatus,
+} from "@/db/schema";
 import { db } from "@/global/db";
 import { env } from "@/global/env";
 import { convertToVtt, makeDefaultCaption, uploadVtt } from "@/features/media/captions";
@@ -8,14 +19,14 @@ import { lockPosts, refreshMediaSyncStatus } from "@/features/media/composition"
 import { completeOriginal, kindOfProbe, uploadProbeFiles } from "@/features/media/originals";
 import { probeOriginal } from "@/features/media/probe";
 import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
-import { mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources, retryableKinds } from "@/features/media/source-rows";
-import { activateFile, createPendingFile, markFileUploaded } from "@/features/media/storage";
+import { hasSource, mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources, retryableKinds } from "@/features/media/source-rows";
+import { activateFile, copyToNewFile, createPendingFile, markFileUploaded } from "@/features/media/storage";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { ReconcileContext, ReconcileResult, SubjectPipelineHandler } from "@/infra/queue/types";
 import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import { DownloadStatusError, downloadStream, getBodyLength, resolveResponseFileType, uploadToS3 } from "@/lib/utils/media";
-import { classifySourceError, KindMismatchError, SourceTransferError, type SourceError } from "./source-errors";
+import { classifySourceError, CopySourceGoneError, KindMismatchError, SourceTransferError, type SourceError } from "./source-errors";
 
 type MediaRow = typeof Media.$inferSelect;
 type OriginalRow = typeof MediaOriginal.$inferSelect;
@@ -30,16 +41,25 @@ type SourceRow = {
     id: string;
     source_urls: string[] | null;
     source_key: string | null;
+    copy_file_id: string | null;
 };
 
 /**
- * An imported source still waiting for its download. A FAILED one failed on its current URL and waits for a new URL
+ * A source still waiting for its download or copy. A FAILED one failed on its current URL and waits for a new URL
  * or a retry, which make it PENDING again (docs/ingest.md "Source row state"). Originals, captions and covers
  * share the shape.
  */
 function pendingSource(table: SourceTable): SQL {
-    return and(isNotNull(table.source_urls), inArray(table.status, [SyncStatus.PENDING, SyncStatus.IN_PROGRESS]))!;
+    return and(hasSource(table), inArray(table.status, [SyncStatus.PENDING, SyncStatus.IN_PROGRESS]))!;
 }
+
+/** Holds while a row still has the URLs a run read; a copy without URLs keeps having none. */
+const sameUrlsAs = (table: SourceTable, row: SourceRow) =>
+    row.source_urls === null ? isNull(table.source_urls) : eq(table.source_urls, row.source_urls);
+
+/** Holds while a row still has the key a run read; an upload that is being copied has none. */
+const sameKeyAs = (table: SourceTable, row: SourceRow) =>
+    row.source_key === null ? isNull(table.source_key) : eq(table.source_key, row.source_key);
 
 /** How long to wait before trying a source that answered 403 once more: CDNs also refuse for a moment. */
 const FORBIDDEN_RETRY_DELAY_MS = 3_000;
@@ -124,11 +144,39 @@ const isUrlFailure = (error: unknown) =>
     error instanceof DownloadStatusError || error instanceof BlockedUrlError || error instanceof SourceTransferError;
 
 /**
- * Downloads a source from the first of its URLs that works, in their order of preference: a URL that is refused,
- * blocked, cannot be reached or breaks off gives way to the next. When none works, the error is that of a URL a later
- * attempt may get past, else the last one's; any other error, such as storage failing, ends the attempt at once.
+ * Copies the file of a source copied from another media into a new file of its own, server side; null when that file
+ * is gone, for instance because the media it belonged to was deleted for good since.
+ */
+async function copyFile(ctx: ReconcileContext, fileId: string) {
+    const [source] = await db
+        .select()
+        .from(File)
+        .where(and(eq(File.id, fileId), eq(File.status, FileStatus.ACTIVE)))
+        .limit(1);
+    if (!source) return null;
+    return copyToNewFile({
+        sourcePath: source.path,
+        bucket: source.bucket,
+        mimeType: source.mime_type,
+        extension: source.extension || "bin",
+        size: source.size,
+        signal: ctx.signal,
+    });
+}
+
+/**
+ * Fetches a source into a new file. A copied source copies its file first: it is the archived content, which the
+ * platform may no longer serve. Otherwise, or once that file is gone, it downloads from the first of its URLs that
+ * works, in their order of preference: a URL that is refused, blocked, cannot be reached or breaks off gives way to
+ * the next. When none works, the error is that of a URL a later attempt may get past, else the last one's; any other
+ * error, such as storage failing, ends the attempt at once.
  */
 async function fetchSource(ctx: ReconcileContext, source: SourceRow) {
+    if (source.copy_file_id) {
+        const copied = await copyFile(ctx, source.copy_file_id);
+        if (copied) return copied;
+        if (!source.source_urls) throw new CopySourceGoneError(source.copy_file_id);
+    }
     const failures: unknown[] = [];
     for (const url of source.source_urls!) {
         try {
@@ -144,12 +192,13 @@ async function fetchSource(ctx: ReconcileContext, source: SourceRow) {
 /**
  * Downloads and probes one original, then completes it unless the import replaced or removed it meanwhile. An original
  * that is not the kind the import declared is not admitted: its file stays UPLOADED for orphan cleanup and nothing of its probe is kept.
+ * A copied upload declares no kind and is admitted as it is.
  */
 async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original: OriginalRow): Promise<void> {
     const file = await fetchSource(ctx, original);
     const probe = await probeOriginal(file);
     const probed = kindOfProbe(probe);
-    if (probed !== original.declared_kind) throw new KindMismatchError(original.declared_kind!, probed);
+    if (original.declared_kind && probed !== original.declared_kind) throw new KindMismatchError(original.declared_kind, probed);
     const uploaded = await uploadProbeFiles(probe);
 
     await db.transaction(async (tx) => {
@@ -157,7 +206,7 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
         const [current] = await tx
             .select({ id: MediaOriginal.id })
             .from(MediaOriginal)
-            .where(and(eq(MediaOriginal.id, original.id), eq(MediaOriginal.source_key, original.source_key!)))
+            .where(and(eq(MediaOriginal.id, original.id), sameKeyAs(MediaOriginal, original)))
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
@@ -167,7 +216,7 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
     });
 }
 
-/** Downloads one caption and converts it to WebVTT, keeping the downloaded file as its source. */
+/** Downloads or copies one caption and converts it to WebVTT, keeping the fetched file as its source. */
 async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: CaptionRow): Promise<void> {
     const file = await fetchSource(ctx, caption);
     const vttFileId = await uploadVtt(await convertToVtt(file));
@@ -177,7 +226,7 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
         const [current] = await tx
             .select({ id: MediaCaption.id, is_default: MediaCaption.is_default })
             .from(MediaCaption)
-            .where(and(eq(MediaCaption.id, caption.id), eq(MediaCaption.source_key, caption.source_key!)))
+            .where(and(eq(MediaCaption.id, caption.id), sameKeyAs(MediaCaption, caption)))
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
@@ -187,6 +236,7 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
             .set({
                 source_file_id: file.id,
                 vtt_file_id: vttFileId,
+                copy_file_id: null,
                 status: SyncStatus.COMPLETED,
                 ...NO_SOURCE_ERROR,
                 update_time: Temporal.Now.instant(),
@@ -200,7 +250,7 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
 }
 
 /**
- * Downloads the imported cover into storage and completes it, unless the import replaced its source meanwhile.
+ * Downloads or copies the cover into storage and completes it, unless the import replaced its source meanwhile.
  */
 async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: CoverRow): Promise<void> {
     const file = await fetchSource(ctx, cover);
@@ -209,7 +259,7 @@ async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: Cove
         const [current] = await tx
             .select({ id: MediaCover.id })
             .from(MediaCover)
-            .where(and(eq(MediaCover.id, cover.id), eq(MediaCover.source_key, cover.source_key!)))
+            .where(and(eq(MediaCover.id, cover.id), sameKeyAs(MediaCover, cover)))
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
@@ -217,6 +267,7 @@ async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: Cove
             .update(MediaCover)
             .set({
                 file_id: file.id,
+                copy_file_id: null,
                 status: SyncStatus.COMPLETED,
                 ...NO_SOURCE_ERROR,
                 update_time: Temporal.Now.instant(),
@@ -238,7 +289,7 @@ async function startSource(ctx: ReconcileContext, table: SourceTable, row: Sourc
                 status: SyncStatus.IN_PROGRESS,
                 update_time: Temporal.Now.instant(),
             })
-            .where(and(eq(table.id, row.id), eq(table.source_urls, row.source_urls!), ne(table.status, SyncStatus.COMPLETED)));
+            .where(and(eq(table.id, row.id), sameUrlsAs(table, row), ne(table.status, SyncStatus.COMPLETED)));
         await refreshMediaSyncStatus(tx, [ctx.subjectId]);
         await ctx.fence(tx);
     });
@@ -260,7 +311,7 @@ async function recordSourceError(ctx: ReconcileContext, table: SourceTable, row:
                 error_source_urls: row.source_urls,
                 update_time: Temporal.Now.instant(),
             })
-            .where(and(eq(table.id, row.id), eq(table.source_urls, row.source_urls!), ne(table.status, SyncStatus.COMPLETED)));
+            .where(and(eq(table.id, row.id), sameUrlsAs(table, row), ne(table.status, SyncStatus.COMPLETED)));
         await refreshMediaSyncStatus(tx, [ctx.subjectId]);
         await ctx.fence(tx);
     });
@@ -277,8 +328,8 @@ const failedMedia = (libraryIds: readonly string[]) =>
 const SOURCE_TABLES = [MediaOriginal, MediaCaption, MediaCover] as const;
 
 /**
- * `download`: fetches the imported sources of a media into storage: its originals, which are probed, its captions,
- * which are converted to WebVTT, and its cover. Every write to a source refreshes the status of the media and its post
+ * `download`: fetches the sources of a media into storage, downloading imported ones and copying those copied from
+ * another media: its originals, which are probed, its captions, which are converted to WebVTT, and its cover. Every write to a source refreshes the status of the media and its post
  * (refreshMediaSyncStatus). Content and cover changes are reported as they land, which queues the previews.
  */
 export const downloadPipeline: SubjectPipelineHandler = {
@@ -454,9 +505,7 @@ export const downloadPipeline: SubjectPipelineHandler = {
                                       time: table.update_time,
                                   })
                                   .from(table)
-                                  .where(
-                                      and(inArray(table.media_id, ids), isNotNull(table.source_urls), eq(table.status, SyncStatus.FAILED)),
-                                  ),
+                                  .where(and(inArray(table.media_id, ids), hasSource(table), eq(table.status, SyncStatus.FAILED))),
                           ),
                       )
                   )

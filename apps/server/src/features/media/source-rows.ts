@@ -2,9 +2,19 @@
  * Shared state rules of the imported sources of a media: originals, captions and the cover
  * (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
  */
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, SourceErrorKind, SyncStatus } from "@/db/schema";
 import type { DbClient } from "@/global/db";
+
+type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover;
+
+/**
+ * Rows the download pipeline fetches: imported ones, with URLs, and copies of another media's file (a context post copied
+ * into another library), which may have no URL. Uploads have neither and never hold a media back.
+ */
+export function hasSource(table: SourceTable): SQL {
+    return or(isNotNull(table.source_urls), isNotNull(table.copy_file_id))!;
+}
 
 /** Clears the error of a source row. */
 export const NO_SOURCE_ERROR = { last_error: null, error_kind: null, error_source_urls: null } as const;
@@ -45,11 +55,11 @@ export function retryableKinds(targeted: boolean): readonly SourceErrorKind[] {
 
 /** Whether a retry may get an imported source past its failure: it failed, for a retryable reason. */
 export function isRetryable(
-    row: { source_urls: string[] | null; status: SyncStatus; error_kind: SourceErrorKind | null },
+    row: { source_urls: string[] | null; copy_file_id: string | null; status: SyncStatus; error_kind: SourceErrorKind | null },
     targeted: boolean,
 ): boolean {
     return (
-        row.source_urls !== null &&
+        (row.source_urls !== null || row.copy_file_id !== null) &&
         row.status === SyncStatus.FAILED &&
         row.error_kind !== null &&
         retryableKinds(targeted).includes(row.error_kind)
@@ -70,7 +80,7 @@ export async function resetRetryableSources(client: DbClient, mediaIds: readonly
             .where(
                 and(
                     inArray(table.media_id, [...mediaIds]),
-                    isNotNull(table.source_urls),
+                    hasSource(table),
                     eq(table.status, SyncStatus.FAILED),
                     inArray(table.error_kind, [...retryableKinds(targeted)]),
                 ),
@@ -111,7 +121,7 @@ export async function loadMainErrorKinds(client: DbClient, mediaIds: readonly st
         const rows = await client
             .select({ mediaId: table.media_id, kind: table.error_kind })
             .from(table)
-            .where(and(inArray(table.media_id, [...mediaIds]), isNotNull(table.source_urls), isNotNull(table.error_kind)));
+            .where(and(inArray(table.media_id, [...mediaIds]), hasSource(table), isNotNull(table.error_kind)));
         for (const row of rows) kinds.set(row.mediaId, [...(kinds.get(row.mediaId) ?? []), row.kind!]);
     }
     return new Map([...kinds].map(([mediaId, list]) => [mediaId, mainErrorKind(list)!]));

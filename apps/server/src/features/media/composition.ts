@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { DbClient, Transaction } from "@/global/db";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, SyncStatus } from "@/db/schema";
+import { hasSource } from "./source-rows";
 
 /**
  * The status that sums up parts (4.4): a part still syncing wins over a failed one, as it may yet complete; failed
@@ -17,7 +18,7 @@ function summarize(statuses: readonly SyncStatus[]): SyncStatus {
  * Derives the sync status of media from their imported sources (docs/ingest.md "Source row state"), then of the
  * posts they belong to. The status is only a summary: the failure itself stays on the source row. The import declared
  * kinds that make up the media and each original was checked against its kind, so a media whose sources all completed
- * is complete. Uploads and embedded captions have no source URL and never hold a media back.
+ * is complete. Uploads and embedded captions have no source (hasSource) and never hold a media back.
  * The only code that writes a media's `sync_status`; call it in every transaction that writes source rows, which locks
  * the posts first.
  */
@@ -36,7 +37,7 @@ export async function refreshMediaSyncStatus(tx: Transaction, mediaIds: readonly
             ...(await tx
                 .select({ media_id: table.media_id, status: table.status })
                 .from(table)
-                .where(and(inArray(table.media_id, ids), isNotNull(table.source_urls)))),
+                .where(and(inArray(table.media_id, ids), hasSource(table)))),
         );
     }
 

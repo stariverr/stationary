@@ -315,6 +315,7 @@ playback
 - **删除原件**（包括替换）：在同一个事务里删除它的 `av_file`、`av_stream`，以及从它提取出来的 `EMBEDDED` 字幕、歌词和封面，把它们的 File 标为 `DELETED`，并报告变化，让预览图和 AI 跟进。
 - **删除或替换封面**：删除封面行，把它的 File 标为 `DELETED`；预览图因为来源变了而跟进。
 - 删除或替换导入的原件、字幕或封面时，把它的键加入 `media.excluded_source_keys`，下次同步不会再加回来。
+- **复制媒体**到另一个库（例如复制 context Post，见 [content_model.zh-Hans.md](content_model.zh-Hans.md) "4.5 跨库移动"）时，副本有自己的文件：原件、文件字幕和封面插入为 `PENDING`，要复制的文件写在 `copy_file_id`，由 `download` 流水线在 S3 内逐个复制（[ingest.md](ingest.zh-Hans.md) "来源行的状态"）。探测结果、预览图和从原件里提取的内容，从副本重新生成。
 - **删除媒体**：媒体行作为历史保留，释放它的资产行和文件（[architecture.md](architecture.zh-Hans.md) "回收站和删除"）。
 - `DELETED` 文件的 S3 对象在 30 天后由每日清理删除。
 

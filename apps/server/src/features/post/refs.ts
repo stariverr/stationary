@@ -97,9 +97,13 @@ export async function contextReachedFrom(tx: Transaction, postIds: string[]): Pr
     return result.rows.map((row) => row.id);
 }
 
-/** Of the given context posts, the ones no post saved by the user reaches any more. */
-export async function contextWithoutAnchor(tx: Transaction, postIds: string[]): Promise<string[]> {
+/**
+ * Of the given context posts, the ones no post saved by the user reaches any more. Posts in `ignoredAnchors` do not
+ * count as anchors, as when they are about to leave the library.
+ */
+export async function contextWithoutAnchor(tx: Transaction, postIds: string[], ignoredAnchors: string[] = []): Promise<string[]> {
     if (postIds.length === 0) return [];
+    const counted = ignoredAnchors.length > 0 ? sql`AND a.id NOT IN ${ignoredAnchors}` : sql``;
     // The same walk run backwards from each post: the second leg reversed (what depends on it), then the first
     // reversed (what it hangs below), stopping at the first post that is not context.
     const result = await tx.execute<{ id: string }>(sql`
@@ -123,7 +127,7 @@ export async function contextWithoutAnchor(tx: Transaction, postIds: string[]): 
         )
         SELECT c.id FROM post c
         WHERE c.id IN ${postIds} AND c.is_context AND c.delete_status = 'ACTIVE'
-            AND NOT EXISTS (SELECT 1 FROM walk w JOIN post a ON a.id = w.id WHERE w.start_id = c.id AND NOT a.is_context)
+            AND NOT EXISTS (SELECT 1 FROM walk w JOIN post a ON a.id = w.id WHERE w.start_id = c.id AND NOT a.is_context ${counted})
     `);
     return result.rows.map((row) => row.id);
 }

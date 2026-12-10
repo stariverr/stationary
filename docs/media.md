@@ -315,6 +315,7 @@ Every record owns its own File; none is shared.
 - **Deleting an original** (replacing included) deletes, in the same transaction, its `av_file`, `av_stream` and the `EMBEDDED` captions, lyrics and cover extracted from it, marks their Files `DELETED`, and reports the change so previews and AI follow.
 - **Deleting or replacing a cover** deletes the cover row and marks its File `DELETED`; previews follow because their source changed.
 - Deleting or replacing an imported original, caption or cover adds its key to `media.excluded_source_keys`, so the next sync does not bring it back.
+- **Copying a media** into another library, as when a context post is copied ([content_model.zh-Hans.md](content_model.zh-Hans.md) "4.5 跨库移动"), gives the copy files of its own: its originals, file captions and cover are inserted `PENDING` with the file to copy in `copy_file_id`, and the `download` pipeline copies each inside S3 ([ingest.md](ingest.md) "Source row state"). Probes, previews and what is extracted from an original are derived again from the copies.
 - **Deleting a media** keeps the media row as history and releases its asset rows and files ([architecture.md](architecture.md) "The recycle bin and deletion").
 - S3 objects of `DELETED` files are removed by the daily cleanup after 30 days.
 

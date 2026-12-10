@@ -35,6 +35,7 @@ Applies to `media_original`, `media_caption` and `media_cover`.
 | ------------------- | --------------------------------------------------------------------------- |
 | `status`            | `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`                             |
 | `source_urls`       | Download addresses in priority order, at least one; empty for uploaded rows |
+| `copy_file_id`      | A file of another media to copy first; set on copies of context posts       |
 | `last_error`        | Details of the latest error on the current addresses, for people            |
 | `error_kind`        | Error class ("Error kinds")                                                 |
 | `error_source_urls` | The addresses the error happened on                                         |
@@ -56,8 +57,11 @@ Constraints:
 | Retries run out (`recordFailure`)                 | Rows still pending become `FAILED`, keeping their own error or taking the run's as `INTERNAL` |
 | Downloaded, probed and checked                    | `COMPLETED`, file set, error cleared                                                          |
 | The user retries                                  | `PENDING`, error cleared, `markChanged(media.source)`                                         |
+| A context post is copied into another library     | Insert `PENDING` with `copy_file_id` and the original's addresses, no error                   |
 
 `media.sync_status` and `post.sync_status` are summaries, computed in the same transaction as every source write: any source `IN_PROGRESS` ⇒ `IN_PROGRESS`; else any `PENDING` ⇒ `PENDING`; else any `FAILED` ⇒ `FAILED`; else `COMPLETED`. Failure details are read from the source rows, never copied up.
+
+A row with `copy_file_id` is fetched by copying that file inside S3 first: it is the archived content, which the platform may no longer serve. Once the file is gone (no longer `ACTIVE`), the row downloads from `source_urls`; with none, it fails as `SOURCE_UNAVAILABLE`. Completing a row clears `copy_file_id`. A row counts as a source while it has addresses or a file to copy, so a copied upload holds its media back until the copy lands. Copies come from moving posts between libraries ([content_model.zh-Hans.md](content_model.zh-Hans.md) "4.5 跨库移动").
 
 A download tries `source_urls` in order and uses the first that works. If all fail, it records a retryable error if any address gave one, otherwise the last address's error. Errors after the file is fetched (probe, kind mismatch, storage) do not try other addresses.
 

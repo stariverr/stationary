@@ -272,7 +272,7 @@ export async function completeOriginal(
 ): Promise<void> {
     const [original] = await client
         .update(MediaOriginal)
-        .set({ file_id: fileId, status: SyncStatus.COMPLETED, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
+        .set({ file_id: fileId, copy_file_id: null, status: SyncStatus.COMPLETED, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
         .where(eq(MediaOriginal.id, originalId))
         .returning();
     if (!original) return;

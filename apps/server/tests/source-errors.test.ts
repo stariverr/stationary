@@ -101,7 +101,7 @@ describe("refreshSource", () => {
 
 describe("isRetryable", () => {
     const url = "https://cdn.test/a.jpg";
-    const failed = (error_kind: SourceErrorKind) => ({ source_urls: [url], status: SyncStatus.FAILED, error_kind });
+    const failed = (error_kind: SourceErrorKind) => ({ source_urls: [url], copy_file_id: null, status: SyncStatus.FAILED, error_kind });
 
     test("a bulk retry takes only network and internal failures", () => {
         expect(isRetryable(failed(SourceErrorKind.NETWORK), false)).toBe(true);
@@ -115,8 +115,11 @@ describe("isRetryable", () => {
         expect(isRetryable(failed(SourceErrorKind.KIND_MISMATCH), true)).toBe(false);
     });
 
-    test("only a failed source with a URL is retried", () => {
-        expect(isRetryable({ source_urls: [url], status: SyncStatus.PENDING, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
-        expect(isRetryable({ source_urls: null, status: SyncStatus.FAILED, error_kind: SourceErrorKind.NETWORK }, true)).toBe(false);
+    test("only a failed source with a URL or a file to copy is retried", () => {
+        const pending = { source_urls: [url], copy_file_id: null, status: SyncStatus.PENDING, error_kind: SourceErrorKind.NETWORK };
+        expect(isRetryable(pending, true)).toBe(false);
+        const upload = { source_urls: null, copy_file_id: null, status: SyncStatus.FAILED, error_kind: SourceErrorKind.NETWORK };
+        expect(isRetryable(upload, true)).toBe(false);
+        expect(isRetryable({ ...upload, copy_file_id: crypto.randomUUID() }, true)).toBe(true);
     });
 });

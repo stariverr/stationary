@@ -590,6 +590,11 @@ export const MediaCover = pgTable(
         source_urls: text("source_urls").array(),
         /** The import's stable key for the cover; a sync with the same key keeps the cover even if the URL changed. */
         source_key: text("source_key"),
+        /**
+         * A file of another media to copy before trying any URL: set when a context post is copied into another library
+         * (docs/content_model.zh-Hans.md "4.5 跨库移动"), cleared once the row completes.
+         */
+        copy_file_id: uuid("copy_file_id"),
         status: SyncStatusEnum("status").notNull(),
         last_error: text("last_error"),
         ...sourceErrorColumns(),
@@ -604,7 +609,11 @@ export const MediaCover = pgTable(
         uniqueIndex("media_cover_media_unique").on(table.media_id),
         ...sourceErrorChecks("media_cover", table),
         check("media_cover_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
-        check("media_cover_source_or_file", sql`${table.source_urls} IS NOT NULL OR ${table.file_id} IS NOT NULL`),
+        check(
+            "media_cover_has_source",
+            sql`${table.source_urls} IS NOT NULL OR ${table.file_id} IS NOT NULL OR ${table.copy_file_id} IS NOT NULL`,
+        ),
+        check("media_cover_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),
         check("media_cover_source_pair", sql`(${table.source_urls} IS NULL) = (${table.source_key} IS NULL)`),
     ],
 );
@@ -680,6 +689,11 @@ export const MediaOriginal = pgTable(
          */
         source_urls: text("source_urls").array(),
         source_key: text("source_key"),
+        /**
+         * A file of another media to copy before trying any URL: set when a context post is copied into another library
+         * (docs/content_model.zh-Hans.md "4.5 跨库移动"), cleared once the row completes.
+         */
+        copy_file_id: uuid("copy_file_id"),
         /** Import declarations for the audio streams inside, applied over the probe (3.7). */
         declared_language: text("declared_language"),
         declared_label: text("declared_label"),
@@ -705,7 +719,11 @@ export const MediaOriginal = pgTable(
         check("media_original_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
         check("media_original_source_pair", sql`(${table.source_urls} IS NULL) = (${table.source_key} IS NULL)`),
         check("media_original_declared_kind", sql`(${table.source_key} IS NULL) = (${table.declared_kind} IS NULL)`),
-        check("media_original_source_or_file", sql`${table.source_urls} IS NOT NULL OR ${table.file_id} IS NOT NULL`),
+        check(
+            "media_original_has_source",
+            sql`${table.source_urls} IS NOT NULL OR ${table.file_id} IS NOT NULL OR ${table.copy_file_id} IS NOT NULL`,
+        ),
+        check("media_original_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),
         ...sourceErrorChecks("media_original", table),
     ],
 );
@@ -830,6 +848,11 @@ export const MediaCaption = pgTable(
         /** Where an imported caption is downloaded from, in order of preference. */
         source_urls: text("source_urls").array(),
         source_key: text("source_key"),
+        /**
+         * A file of another media to copy before trying any URL: set when a context post is copied into another library
+         * (docs/content_model.zh-Hans.md "4.5 跨库移动"), cleared once the row completes.
+         */
+        copy_file_id: uuid("copy_file_id"),
         status: SyncStatusEnum("status").notNull(),
         last_error: text("last_error"),
         ...sourceErrorColumns(),
@@ -856,6 +879,8 @@ export const MediaCaption = pgTable(
             sql`${table.origin} = 'EMBEDDED' OR ${table.status} <> 'COMPLETED' OR ${table.source_file_id} IS NOT NULL`,
         ),
         check("media_caption_source_pair", sql`(${table.source_urls} IS NULL) = (${table.source_key} IS NULL)`),
+        check("media_caption_copy_file_only", sql`${table.origin} = 'FILE' OR ${table.copy_file_id} IS NULL`),
+        check("media_caption_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),
         ...sourceErrorChecks("media_caption", table),
     ],
 );

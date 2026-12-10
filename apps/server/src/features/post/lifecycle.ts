@@ -197,7 +197,7 @@ export async function batchDeletePost(postIds: string[]): Promise<{
 }
 
 /** Deletes the posts for good with their media, tags, ratings, notes and references; the caller holds their locks. */
-async function deletePostsTx(tx: Transaction, postIds: string[], deleteTime: Temporal.Instant) {
+export async function deletePostsTx(tx: Transaction, postIds: string[], deleteTime: Temporal.Instant) {
     const childMedias = await tx
         .select({ id: Media.id })
         .from(Media)
