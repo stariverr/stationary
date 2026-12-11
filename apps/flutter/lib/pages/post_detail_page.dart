@@ -78,6 +78,23 @@ class _PostDetailPageState extends State<PostDetailPage> {
   PostContext? _context;
   bool _isContextError = false;
 
+  /// The whole conversation below this post when it is a root with saved
+  /// replies, a page of branches at a time, as on the web. Empty for any other
+  /// post, which then shows its own path and the other replies instead.
+  static const _treePageSize = 10;
+  final List<PostConversationPage> _treePages = [];
+  List<ConversationTreeNode> _tree = const [];
+  bool _isTreeError = false;
+  bool _isLoadingTree = false;
+
+  /// The other saved replies in this post's conversation, loaded a page at a
+  /// time, as on the web.
+  static const _repliesPageSize = 10;
+  final List<PostListItem> _replies = [];
+  int _repliesTotal = 0;
+  int _repliesPage = 0;
+  bool _isLoadingReplies = false;
+
   @override
   void initState() {
     super.initState();
@@ -114,8 +131,90 @@ class _PostDetailPageState extends State<PostDetailPage> {
       _loadMediaPage(resetEdge: false),
       _loadTags(),
       _loadContext(),
+      _loadTree(),
     ]);
   }
+
+  /// The first page of the conversation tree, or with [more] the next one.
+  /// The other replies are for a reply's path, so they load only once the
+  /// tree has come back empty; a root's tree already holds every one.
+  Future<void> _loadTree({bool more = false}) async {
+    if (_isLoadingTree) return;
+    // The first load runs from initState, before the first build.
+    _isLoadingTree = true;
+    if (more || _isTreeError) setState(() => _isTreeError = false);
+    try {
+      final loaded = await _api.fetchConversation(
+        widget.postId,
+        page: more ? _treePages.length + 1 : 1,
+        pageSize: _treePageSize,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!more) _treePages.clear();
+        _treePages.add(loaded);
+        _tree = conversationTree(_treePages);
+        if (_tree.isNotEmpty) _replies.clear();
+      });
+      if (_tree.isEmpty) await _loadReplies();
+    } catch (_) {
+      if (mounted) setState(() => _isTreeError = true);
+    } finally {
+      _isLoadingTree = false;
+      if (mounted && more) setState(() {});
+    }
+  }
+
+  ConversationBranches get _conversationBranches => ConversationBranches(
+    branches: _tree,
+    total: _treePages.firstOrNull?.total ?? 0,
+    isLoadingMore: _isLoadingTree,
+    onLoadMore: () => _loadTree(more: true),
+  );
+
+  /// The context and the tree fail apart, and retry apart.
+  bool get _isConversationError => _isContextError || _isTreeError;
+
+  void _retryConversation() {
+    if (_isContextError) _loadContext();
+    if (_isTreeError) _loadTree();
+  }
+
+  /// The first page of the other saved replies, or with [more] the next one.
+  /// The list adds to the page rather than carrying it, so a failed load
+  /// leaves it out, as on the web.
+  Future<void> _loadReplies({bool more = false}) async {
+    if (_isLoadingReplies) return;
+    // The first load runs from initState, before the first build.
+    _isLoadingReplies = true;
+    if (more) setState(() {});
+    try {
+      final loaded = await _api.fetchConversationReplies(
+        widget.postId,
+        page: more ? _repliesPage + 1 : 1,
+        pageSize: _repliesPageSize,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!more) _replies.clear();
+        _replies.addAll(loaded.list);
+        _repliesTotal = loaded.total;
+        _repliesPage = loaded.page;
+      });
+    } catch (_) {
+      // Left out: see above.
+    } finally {
+      _isLoadingReplies = false;
+      if (mounted && more) setState(() {});
+    }
+  }
+
+  ConversationReplies get _conversationReplies => ConversationReplies(
+    items: _replies,
+    total: _repliesTotal,
+    isLoadingMore: _isLoadingReplies,
+    onLoadMore: () => _loadReplies(more: true),
+  );
 
   Future<void> _loadContext() async {
     if (_isContextError) setState(() => _isContextError = false);
@@ -972,10 +1071,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
       media: _mediaList,
       mediaTotal: _mediaTotal,
       context: _context,
-      isContextError: _isContextError,
-      onRetryContext: _loadContext,
+      isContextError: _isConversationError,
+      onRetryContext: _retryConversation,
       onOpenOwnMedia: _openLightbox,
       actions: _contextActions,
+      tree: _conversationBranches,
+      replies: _conversationReplies,
     );
   }
 
@@ -1534,9 +1635,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
         if (!isReading)
           PostContextCards(
             context: _context,
-            isError: _isContextError,
-            onRetry: _loadContext,
+            isError: _isConversationError,
+            onRetry: _retryConversation,
             actions: _contextActions,
+            tree: _conversationBranches,
+            replies: _conversationReplies,
           ),
         PostSyncProblems(
           post: post,

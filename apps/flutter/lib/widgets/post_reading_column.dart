@@ -23,10 +23,61 @@ class PostContextActions {
   });
 }
 
-/// The reading layout's column (DESIGN.md "Post detail"): the conversation
-/// above the opened post in a muted style, joined by a rail, with a dashed
-/// stretch where replies are missing; the opened post as a card; its
-/// author's thread continuing on the rail below; then its notes.
+/// The other saved replies in the opened post's conversation, as far as they
+/// have loaded (docs/content_model.zh-Hans.md "4.1"). A root can gather any
+/// number of them, so they come a page at a time and [onLoadMore] asks for the
+/// next one.
+class ConversationReplies {
+  final List<PostListItem> items;
+  final int total;
+  final bool isLoadingMore;
+  final VoidCallback onLoadMore;
+
+  const ConversationReplies({
+    required this.items,
+    required this.total,
+    required this.isLoadingMore,
+    required this.onLoadMore,
+  });
+
+  static final empty = ConversationReplies(
+    items: const [],
+    total: 0,
+    isLoadingMore: false,
+    onLoadMore: () {},
+  );
+
+  int get remaining => total - items.length;
+}
+
+/// The whole conversation below the opened post when it is a root with saved
+/// replies, as far as it has loaded (docs/content_model.zh-Hans.md "4.1"):
+/// one node per branch, a page of branches at a time. Empty for any other
+/// post.
+class ConversationBranches {
+  final List<ConversationTreeNode> branches;
+  final int total;
+  final bool isLoadingMore;
+  final VoidCallback onLoadMore;
+
+  const ConversationBranches({
+    required this.branches,
+    required this.total,
+    required this.isLoadingMore,
+    required this.onLoadMore,
+  });
+
+  bool get isTree => branches.isNotEmpty;
+  int get remaining => total - branches.length;
+}
+
+/// The reading layout's column (DESIGN.md "Post detail"). A root with replies
+/// saved below it shows the whole conversation: the root as a card, then
+/// every branch. A reply stays on its own path: the conversation above it in
+/// a muted style, joined by a rail, with a dashed stretch where replies are
+/// missing; the opened post as a card; its author's thread continuing on the
+/// rail below; then its notes, and the other saved replies in its
+/// conversation as cards without a rail. Every post in it opens on its own.
 class PostReadingColumn extends StatelessWidget {
   final Post post;
   final List<Media> media;
@@ -36,6 +87,8 @@ class PostReadingColumn extends StatelessWidget {
   final VoidCallback onRetryContext;
   final ValueChanged<int> onOpenOwnMedia;
   final PostContextActions actions;
+  final ConversationBranches tree;
+  final ConversationReplies replies;
 
   const PostReadingColumn({
     super.key,
@@ -47,11 +100,21 @@ class PostReadingColumn extends StatelessWidget {
     required this.onRetryContext,
     required this.onOpenOwnMedia,
     required this.actions,
+    required this.tree,
+    required this.replies,
   });
 
   @override
   Widget build(BuildContext context) {
     final conversation = conversationOf(this.context);
+    final opened = PostArticle(
+      post: post,
+      media: media,
+      mediaTotal: mediaTotal,
+      quotes: this.context?.quotes ?? const [],
+      actions: actions,
+      onOpenMedia: onOpenOwnMedia,
+    );
     final thread = this.context?.thread ?? const <PostListItem>[];
     final separator = AppColors.separator(context).withValues(alpha: 0.45);
 
@@ -72,53 +135,57 @@ class PostReadingColumn extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: ContextLoadError(onRetry: onRetryContext),
                 ),
-              for (final (index, row) in conversation.indexed)
-                _ConversationRowView(
-                  row: row,
-                  railAbove: index > 0,
+              if (tree.isTree) ...[
+                _ConversationTreeView(
+                  opened: opened,
+                  children: tree.branches,
+                  depth: 0,
+                  railAbove: false,
                   actions: actions,
                 ),
-              // The opened post. Its avatar lines up with the rail: 1px of
-              // border plus 15px of padding.
-              Container(
-                padding: const EdgeInsets.fromLTRB(15, 16, 15, 16),
-                decoration: BoxDecoration(
-                  color: AppColors.card(context),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: separator, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 2,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                child: PostArticle(
-                  post: post,
-                  media: media,
-                  mediaTotal: mediaTotal,
-                  quotes: this.context?.quotes ?? const [],
-                  actions: actions,
-                  onOpenMedia: onOpenOwnMedia,
-                ),
-              ),
-              for (final (index, item) in thread.indexed)
-                _RailRow(
-                  railAbove: true,
-                  railBelow: index < thread.length - 1,
-                  child: PostArticle(
-                    post: item.toPost(),
-                    media: item.media.map((m) => m.toMedia()).toList(),
-                    actions: actions,
-                    onOpen: () => actions.openPost(item),
-                    onOpenMedia: (i) => actions.openMedia(
-                      item.id,
-                      item.media.map((m) => m.toMedia()).toList(),
-                      i,
+                if (tree.remaining > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton(
+                      onPressed: tree.isLoadingMore ? null : tree.onLoadMore,
+                      child: Text(
+                        context.l10n.t('post_detail.context.more_branches', {
+                          'count': tree.remaining,
+                        }),
+                      ),
                     ),
                   ),
+              ] else ...[
+                for (final (index, row) in conversation.indexed)
+                  _ConversationRowView(
+                    row: row,
+                    railAbove: index > 0,
+                    actions: actions,
+                  ),
+                // The opened post. Its avatar lines up with the rail: 1px of
+                // border plus 15px of padding.
+                Container(
+                  padding: const EdgeInsets.fromLTRB(15, 16, 15, 16),
+                  decoration: _postCardDecoration(context),
+                  child: opened,
                 ),
+                for (final (index, item) in thread.indexed)
+                  _RailRow(
+                    railAbove: true,
+                    railBelow: index < thread.length - 1,
+                    child: PostArticle(
+                      post: item.toPost(),
+                      media: item.media.map((m) => m.toMedia()).toList(),
+                      actions: actions,
+                      onOpen: () => actions.openPost(item),
+                      onOpenMedia: (i) => actions.openMedia(
+                        item.id,
+                        item.media.map((m) => m.toMedia()).toList(),
+                        i,
+                      ),
+                    ),
+                  ),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                 child: Container(height: 0.7, color: separator),
@@ -127,6 +194,55 @@ class PostReadingColumn extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                 child: NotesPanel(targetType: 'post', targetId: post.id),
               ),
+              // Other saved replies in the conversation: not part of the
+              // chain, so no rail; listed to be opened, so their text is cut
+              // to four lines.
+              if (replies.items.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 32, 16, 0),
+                  child: Container(height: 0.7, color: separator),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
+                  child: Text(
+                    context.l10n.t('post_detail.context.replies'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.secondaryLabel(context),
+                    ),
+                  ),
+                ),
+                for (final item in replies.items)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.fromLTRB(15, 16, 15, 16),
+                    decoration: _postCardDecoration(context),
+                    child: PostArticle(
+                      post: item.toPost(),
+                      media: item.media.map((m) => m.toMedia()).toList(),
+                      clamp: true,
+                      actions: actions,
+                      onOpen: () => actions.openPost(item),
+                      onOpenMedia: (i) => actions.openMedia(
+                        item.id,
+                        item.media.map((m) => m.toMedia()).toList(),
+                        i,
+                      ),
+                    ),
+                  ),
+                if (replies.remaining > 0)
+                  OutlinedButton(
+                    onPressed: replies.isLoadingMore
+                        ? null
+                        : replies.onLoadMore,
+                    child: Text(
+                      context.l10n.t('post_detail.context.replies_more', {
+                        'count': replies.remaining,
+                      }),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),
@@ -134,6 +250,24 @@ class PostReadingColumn extends StatelessWidget {
     );
   }
 }
+
+/// A post standing on its own in the column (`bg-card border rounded-lg
+/// shadow-xs` on the web): the opened post, and the other saved replies.
+BoxDecoration _postCardDecoration(BuildContext context) => BoxDecoration(
+  color: AppColors.card(context),
+  borderRadius: BorderRadius.circular(8),
+  border: Border.all(
+    color: AppColors.separator(context).withValues(alpha: 0.45),
+    width: 1,
+  ),
+  boxShadow: [
+    BoxShadow(
+      color: Colors.black.withValues(alpha: 0.04),
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+  ],
+);
 
 /// The rail runs through the avatars' centre: the row's 16px padding plus
 /// half the 32px avatar. Each row draws the stretch above its avatar and the
@@ -202,32 +336,7 @@ class _ConversationRowView extends StatelessWidget {
     final muted = AppColors.secondaryLabel(context);
     switch (row) {
       case ConversationGap(:final url):
-        // The missing replies: a dashed stretch of the rail, linking to them
-        // on the platform when known.
-        return Stack(
-          children: [
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: _railX - 0.5,
-              child: CustomPaint(
-                size: const Size(1, double.infinity),
-                painter: _DashedLinePainter(muted.withValues(alpha: 0.5)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(_rowPadding + 36, 12, 16, 12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _InlineLink(
-                  label: l10n.t('post_detail.context.gap'),
-                  url: url,
-                  onOpen: actions.openUrl,
-                ),
-              ),
-            ),
-          ],
-        );
+        return _GapRow(url: url, actions: actions);
       case ConversationPost(:final node):
         final saved = node.post;
         return _RailRow(
@@ -270,6 +379,167 @@ class _ConversationRowView extends StatelessWidget {
                 ),
         );
     }
+  }
+}
+
+/// The missing replies: a dashed stretch of the rail, linking to them on the
+/// platform when known.
+class _GapRow extends StatelessWidget {
+  final String? url;
+  final PostContextActions actions;
+
+  const _GapRow({required this.url, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppColors.secondaryLabel(context);
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          bottom: 0,
+          left: _railX - 0.5,
+          child: CustomPaint(
+            size: const Size(1, double.infinity),
+            painter: _DashedLinePainter(muted.withValues(alpha: 0.5)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(_rowPadding + 36, 12, 16, 12),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _InlineLink(
+              label: context.l10n.t('post_detail.context.gap'),
+              url: url,
+              onOpen: actions.openUrl,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One post of a root's whole conversation in the reading column, and the
+/// replies below it (DESIGN.md "Post detail"). As X lays a conversation out,
+/// a single reply continues on the same rail, and several replies indent,
+/// each joined to the rail of the post they answer; past
+/// [maxConversationIndent] they stop indenting and follow each other. Saved
+/// posts read normally and context posts quietly. The top node is the opened
+/// root: [opened] is its article, shown as a card.
+class _ConversationTreeView extends StatelessWidget {
+  /// The opened root's article; null for any node below it.
+  final Widget? opened;
+  final ConversationTreeNode? node;
+  final List<ConversationTreeNode> children;
+
+  /// How many times the rows above have indented.
+  final int depth;
+
+  /// Whether a rail comes down into this row from the post above.
+  final bool railAbove;
+  final PostContextActions actions;
+
+  const _ConversationTreeView({
+    this.opened,
+    this.node,
+    required this.children,
+    required this.depth,
+    required this.railAbove,
+    required this.actions,
+  });
+
+  _ConversationTreeView _child(
+    ConversationTreeNode child, {
+    required int depth,
+    required bool railAbove,
+  }) => _ConversationTreeView(
+    node: child,
+    children: child.children,
+    depth: depth,
+    railAbove: railAbove,
+    actions: actions,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final line = AppColors.separator(context);
+    final Widget head = switch (node) {
+      // The opened root. Its avatar lines up with the rail: 1px of border
+      // plus 15px and 11px of padding.
+      null => Container(
+        padding: const EdgeInsets.fromLTRB(15, 11, 15, 11),
+        decoration: _postCardDecoration(context),
+        child: opened,
+      ),
+      ConversationTreeGapNode(:final url) => _GapRow(
+        url: url,
+        actions: actions,
+      ),
+      ConversationTreePostNode(:final post) => _RailRow(
+        railAbove: railAbove,
+        railBelow: children.isNotEmpty,
+        child: PostArticle(
+          post: post.post.toPost(),
+          media: post.post.media.map((m) => m.toMedia()).toList(),
+          muted: post.isContext,
+          actions: actions,
+          onOpen: () => actions.openPost(post.post),
+          onOpenMedia: (i) => actions.openMedia(
+            post.post.id,
+            post.post.media.map((m) => m.toMedia()).toList(),
+            i,
+          ),
+        ),
+      ),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
+        // A single reply continues on the same rail.
+        if (children.length == 1)
+          _child(children.single, depth: depth, railAbove: true)
+        // Several replies indent, each joined to the guide that comes down
+        // from this post's avatar and turns into theirs.
+        else if (children.length > 1 && depth < maxConversationIndent)
+          Padding(
+            padding: const EdgeInsets.only(left: _railX),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, child) in children.indexed)
+                  Stack(
+                    children: [
+                      Positioned(
+                        top: 0,
+                        left: -0.5,
+                        width: 1,
+                        bottom: index < children.length - 1 ? 0 : null,
+                        height: index < children.length - 1 ? null : 28,
+                        child: ColoredBox(color: line),
+                      ),
+                      Positioned(
+                        top: 28,
+                        left: 0,
+                        width: 14,
+                        height: 1,
+                        child: ColoredBox(color: line),
+                      ),
+                      _child(child, depth: depth + 1, railAbove: false),
+                    ],
+                  ),
+              ],
+            ),
+          )
+        // Past the deepest indent, the replies follow each other, each
+        // starting its own rail.
+        else
+          for (final (index, child) in children.indexed)
+            _child(child, depth: depth, railAbove: index == 0),
+      ],
+    );
   }
 }
 
@@ -342,6 +612,9 @@ class PostArticle extends StatelessWidget {
   /// A context post: quieter, so the post the page is about stands out.
   final bool muted;
 
+  /// Cuts the body to four lines, for a post listed only to be opened.
+  final bool clamp;
+
   /// Opens the post on its own. The whole post is then tappable; its media
   /// and quotes keep their own targets.
   final VoidCallback? onOpen;
@@ -355,6 +628,7 @@ class PostArticle extends StatelessWidget {
     this.mediaTotal,
     this.quotes = const [],
     this.muted = false,
+    this.clamp = false,
     this.onOpen,
     required this.onOpenMedia,
     required this.actions,
@@ -418,12 +692,20 @@ class PostArticle extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (body.isNotEmpty)
-                SelectableText(
-                  body,
-                  style: muted
-                      ? TextStyle(fontSize: 14, height: 1.7, color: secondary)
-                      : TextStyle(fontSize: 15, height: 1.85, color: label),
-                ),
+                clamp
+                    ? Text(
+                        body,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(secondary, label),
+                      )
+                    // A selectable body takes the tap, so it opens the post
+                    // too, as the whole post links on the web.
+                    : SelectableText(
+                        body,
+                        onTap: onOpen,
+                        style: _bodyStyle(secondary, label),
+                      ),
               if (media.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Align(
@@ -461,6 +743,10 @@ class PostArticle extends StatelessWidget {
       ),
     );
   }
+
+  TextStyle _bodyStyle(Color secondary, Color label) => muted
+      ? TextStyle(fontSize: 14, height: 1.7, color: secondary)
+      : TextStyle(fontSize: 15, height: 1.85, color: label);
 }
 
 /// Up to four tiles: one wide, two side by side, three with a tall first,
@@ -777,14 +1063,19 @@ class PostQuoteCard extends StatelessWidget {
   }
 }
 
-/// The context of a reply or a quote at the top of the stage layout's
-/// details: root, gap, parents, then the quoted posts, one line each
-/// (DESIGN.md "Post detail").
+/// The context of a post at the top of the stage layout's details, one line
+/// each (DESIGN.md "Post detail"). A root with replies saved below it lists
+/// its whole conversation as indented rows; a reply lists its root, gap and
+/// parents, and after the quoted posts the other saved replies in its
+/// conversation. A saved post opens in place; one known only by its
+/// reference opens on its platform.
 class PostContextCards extends StatelessWidget {
   final PostContext? context;
   final bool isError;
   final VoidCallback onRetry;
   final PostContextActions actions;
+  final ConversationBranches tree;
+  final ConversationReplies replies;
 
   const PostContextCards({
     super.key,
@@ -792,19 +1083,54 @@ class PostContextCards extends StatelessWidget {
     required this.isError,
     required this.onRetry,
     required this.actions,
+    required this.tree,
+    required this.replies,
   });
 
   @override
   Widget build(BuildContext context) {
     if (isError) return ContextLoadError(onRetry: onRetry);
     final l10n = context.l10n;
-    final groups = [
-      ('conversation', conversationOf(this.context)),
+    final groups = <(String, List<Widget>)>[
+      (
+        'conversation',
+        tree.isTree
+            ? [
+                for (final row in conversationTreeRows(tree.branches))
+                  Padding(
+                    key: ValueKey(row.key),
+                    // 0.75rem a level, as on the web.
+                    padding: EdgeInsets.only(left: row.indent * 12.0),
+                    child: row.post == null
+                        ? _DashedCard(
+                            url: row.gapUrl,
+                            onOpen: actions.openUrl,
+                            label: l10n.t('post_detail.context.gap'),
+                          )
+                        : _SavedLine(
+                            post: row.post!.post,
+                            muted: row.post!.isContext,
+                            actions: actions,
+                          ),
+                  ),
+              ]
+            : [
+                for (final row in conversationOf(this.context))
+                  _ContextLine(row: row, actions: actions),
+              ],
+      ),
       (
         'quoted',
         [
           for (final node in this.context?.quotes ?? const <PostContextNode>[])
-            ConversationPost(node),
+            _ContextLine(row: ConversationPost(node), actions: actions),
+        ],
+      ),
+      (
+        'replies',
+        [
+          for (final item in replies.items)
+            _SavedLine(post: item, actions: actions),
         ],
       ),
     ].where((group) => group.$2.isNotEmpty).toList();
@@ -824,10 +1150,29 @@ class PostContextCards extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          for (final row in rows) ...[
-            _ContextLine(row: row, actions: actions),
-            const SizedBox(height: 6),
-          ],
+          for (final row in rows) ...[row, const SizedBox(height: 6)],
+          // A root can gather many branches and many saved replies: the rest
+          // load on request.
+          if (id == 'conversation' && tree.remaining > 0)
+            TextButton(
+              onPressed: tree.isLoadingMore ? null : tree.onLoadMore,
+              child: Text(
+                l10n.t('post_detail.context.more_branches', {
+                  'count': tree.remaining,
+                }),
+                style: TextStyle(fontSize: 12, color: secondary),
+              ),
+            ),
+          if (id == 'replies' && replies.remaining > 0)
+            TextButton(
+              onPressed: replies.isLoadingMore ? null : replies.onLoadMore,
+              child: Text(
+                l10n.t('post_detail.context.replies_more', {
+                  'count': replies.remaining,
+                }),
+                style: TextStyle(fontSize: 12, color: secondary),
+              ),
+            ),
           const SizedBox(height: 10),
         ],
       ],
@@ -862,61 +1207,84 @@ class _ContextLine extends StatelessWidget {
             }),
           );
         }
-        final body = (saved.description?.trim().isNotEmpty == true)
-            ? saved.description!.trim()
-            : saved.title.trim().isNotEmpty
-            ? saved.title.trim()
-            : l10n.t('post.untitled');
-        return Material(
-          color: AppColors.card(context),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: AppColors.separator(context)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => actions.openPost(saved),
-            child: SizedBox(
-              height: 40,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    AuthorAvatar(url: saved.authorAvatarUrl, size: 20),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 140),
-                      child: Text(
-                        saved.authorName ??
-                            l10n.t('post_detail.reading.unknown_author'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.label(context),
-                        ),
-                      ),
+        return _SavedLine(post: saved, actions: actions);
+    }
+  }
+}
+
+/// A saved post on one line: avatar, author and text, opening the post.
+/// [muted] marks a context post of a root's tree.
+class _SavedLine extends StatelessWidget {
+  final PostListItem post;
+  final bool muted;
+  final PostContextActions actions;
+
+  const _SavedLine({
+    required this.post,
+    this.muted = false,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final saved = post;
+    final body = (saved.description?.trim().isNotEmpty == true)
+        ? saved.description!.trim()
+        : saved.title.trim().isNotEmpty
+        ? saved.title.trim()
+        : l10n.t('post.untitled');
+    return Material(
+      color: AppColors.card(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: AppColors.separator(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => actions.openPost(saved),
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                AuthorAvatar(url: saved.authorAvatarUrl, size: 20),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    saved.authorName ??
+                        l10n.t('post_detail.reading.unknown_author'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: muted
+                          ? AppColors.secondaryLabel(context)
+                          : AppColors.label(context),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        body.replaceAll('\n', ' '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.secondaryLabel(context),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    body.replaceAll('\n', ' '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.secondaryLabel(context),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-    }
+        ),
+      ),
+    );
   }
 }
 

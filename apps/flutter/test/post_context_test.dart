@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/widgets.dart';
+import 'package:stationary/l10n/app_localizations.dart';
 import 'package:stationary/models.dart';
 
 PostContextNode saved(String eid) => PostContextNode(
@@ -227,5 +229,153 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('a page of conversation replies reads its summaries and paging', () {
+    final page = PostConversationRepliesPage.fromJson({
+      'list': [
+        {
+          'id': 'e',
+          'title': 'Branch one',
+          'author_name': 'Ruier',
+          'media': <Object>[],
+          'reply_to': {'author_name': 'D', 'root_title': 'Root'},
+        },
+      ],
+      'total': 12,
+      'page': 1,
+      'page_size': 10,
+    });
+    expect(page.list.single.id, 'e');
+    expect(page.list.single.description, isNull);
+    expect(page.list.single.replyTo!.rootTitle, 'Root');
+    expect(page.total, 12);
+    expect(page.pageSize, 10);
+  });
+
+  group('conversation tree', () {
+    Map<String, Object?> post(String id, {String? parent, bool ctx = false}) =>
+        {
+          'id': id,
+          'title': id,
+          'description': 'text of $id',
+          'media': <Object>[],
+          'is_context': ctx,
+          'parent_id': parent,
+        };
+
+    // Root A in "上下文测试 4": 帝都王财经 → Ruier; a gap → H, which splits
+    // into I and 奶蛋; D → E.
+    final page = PostConversationPage.fromJson({
+      'list': [
+        {
+          'gap': null,
+          'posts': [post('wang', ctx: true), post('ruier', parent: 'wang')],
+        },
+        {
+          'gap': {'url': 'https://x.com/i/status/1'},
+          'posts': [
+            post('h', ctx: true),
+            post('i', parent: 'h'),
+            post('naidan', parent: 'h'),
+          ],
+        },
+        {
+          'gap': null,
+          'posts': [post('d', ctx: true), post('e', parent: 'd')],
+        },
+      ],
+      'total': 5,
+      'page': 1,
+      'page_size': 3,
+    });
+
+    test('a page reads its branches, gaps and posts', () {
+      expect(page.total, 5);
+      expect(page.list[0].hasGap, isFalse);
+      expect(page.list[1].hasGap, isTrue);
+      expect(page.list[1].gapUrl, 'https://x.com/i/status/1');
+      expect(page.list[1].posts.first.isContext, isTrue);
+      expect(page.list[1].posts.first.post.description, 'text of h');
+      expect(page.list[1].posts[1].parentId, 'h');
+    });
+
+    test('builds one node per branch, a gapped branch below its gap', () {
+      final tree = conversationTree([page]);
+      expect(tree, hasLength(3));
+      final first = tree[0] as ConversationTreePostNode;
+      expect(first.post.post.id, 'wang');
+      expect(
+        (first.children.single as ConversationTreePostNode).post.post.id,
+        'ruier',
+      );
+      final gap = tree[1] as ConversationTreeGapNode;
+      expect(gap.url, 'https://x.com/i/status/1');
+      final h = gap.children.single as ConversationTreePostNode;
+      expect(
+        h.children.map((n) => (n as ConversationTreePostNode).post.post.id),
+        ['i', 'naidan'],
+      );
+      expect(conversationTree([]), isEmpty);
+    });
+
+    test('rows indent only below a post with several replies', () {
+      final rows = conversationTreeRows(conversationTree([page]));
+      expect(
+        rows.map((r) => '${r.post?.post.id ?? 'gap'}:${r.indent}').toList(),
+        ['wang:0', 'ruier:0', 'gap:0', 'h:0', 'i:1', 'naidan:1', 'd:0', 'e:0'],
+      );
+    });
+
+    test('indentation stops at the deepest level', () {
+      // Each post has two replies, six levels down.
+      final posts = <Map<String, Object?>>[];
+      String? parent;
+      for (var level = 0; level < 6; level++) {
+        posts.add(post('a$level', parent: parent));
+        posts.add(post('b$level', parent: parent));
+        parent = 'a$level';
+      }
+      // Reading order: each post followed by its replies.
+      final ordered = <Map<String, Object?>>[];
+      void add(String? p) {
+        for (final x in posts.where((x) => x['parent_id'] == p)) {
+          ordered.add(x);
+          add(x['id'] as String);
+        }
+      }
+
+      add(null);
+      final rows = conversationTreeRows(
+        conversationTree([
+          PostConversationPage.fromJson({
+            'list': [
+              {'gap': null, 'posts': ordered},
+            ],
+            'total': 1,
+            'page': 1,
+            'page_size': 10,
+          }),
+        ]),
+      );
+      final indents = {for (final r in rows) r.post!.post.id: r.indent};
+      expect(indents['a0'], 0);
+      expect(indents['a1'], 1);
+      expect(indents['a3'], 3);
+      expect(indents['a4'], maxConversationIndent);
+      expect(indents['a5'], maxConversationIndent);
+    });
+  });
+
+  test('a plural string picks its form by count', () {
+    const en = AppLocalizations(Locale('en'));
+    expect(
+      en.t('post_detail.context.more_branches', {'count': 1}),
+      'Show 1 more branch',
+    );
+    expect(
+      en.t('post_detail.context.more_branches', {'count': 3}),
+      'Show 3 more branches',
+    );
   });
 }

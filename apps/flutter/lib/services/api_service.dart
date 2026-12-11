@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models.dart';
 
 class ApiService {
@@ -574,6 +576,44 @@ class ApiService {
     );
     final json = _handleEnvelopeResponse(response);
     return PostContext.fromJson(Map<String, dynamic>.from(json['data'] as Map));
+  }
+
+  /// One page of the other saved replies in the post's conversation, oldest
+  /// first; for a root, the replies saved under it.
+  Future<PostConversationRepliesPage> fetchConversationReplies(
+    String postId, {
+    required int page,
+    required int pageSize,
+  }) async {
+    final response = await _client.get(
+      Uri.parse(
+        '$baseUrl/api/internal/post/$postId/conversation-replies',
+      ).replace(queryParameters: {'page': '$page', 'page_size': '$pageSize'}),
+      headers: _headers,
+    );
+    final json = _handleEnvelopeResponse(response);
+    return PostConversationRepliesPage.fromJson(
+      Map<String, dynamic>.from(json['data'] as Map),
+    );
+  }
+
+  /// One page of the whole conversation below the post, a page of branches
+  /// at a time; empty for a post that is not a root.
+  Future<PostConversationPage> fetchConversation(
+    String postId, {
+    required int page,
+    required int pageSize,
+  }) async {
+    final response = await _client.get(
+      Uri.parse(
+        '$baseUrl/api/internal/post/$postId/conversation',
+      ).replace(queryParameters: {'page': '$page', 'page_size': '$pageSize'}),
+      headers: _headers,
+    );
+    final json = _handleEnvelopeResponse(response);
+    return PostConversationPage.fromJson(
+      Map<String, dynamic>.from(json['data'] as Map),
+    );
   }
 
   Future<PostMediaPageResult> fetchPostMediaPage(

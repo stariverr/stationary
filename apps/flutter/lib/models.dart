@@ -1066,6 +1066,204 @@ class PostContext {
   }
 }
 
+/// A page of the other saved replies in a post's conversation
+/// (docs/content_model.zh-Hans.md "4.1"), oldest first. They are summaries
+/// without the full text: the list points at them, and each opens on its own.
+class PostConversationRepliesPage {
+  final List<PostListItem> list;
+  final int total;
+  final int page;
+  final int pageSize;
+
+  const PostConversationRepliesPage({
+    required this.list,
+    required this.total,
+    required this.page,
+    required this.pageSize,
+  });
+
+  factory PostConversationRepliesPage.fromJson(Map<String, dynamic> json) {
+    return PostConversationRepliesPage(
+      list: _list(json['list'], PostListItem.fromJson),
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      page: (json['page'] as num?)?.toInt() ?? 1,
+      pageSize: (json['page_size'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// A post of a root's whole conversation, read in place: its summary with the
+/// full text, whether it is context, and the post it replies to (null for a
+/// branch's first posts, which hang below the root or its gap).
+class ConversationTreePost {
+  final PostListItem post;
+  final bool isContext;
+  final String? parentId;
+
+  const ConversationTreePost({
+    required this.post,
+    required this.isContext,
+    this.parentId,
+  });
+
+  factory ConversationTreePost.fromJson(Map<String, dynamic> json) {
+    return ConversationTreePost(
+      post: PostListItem.fromJson(json),
+      isContext: json['is_context'] == true,
+      parentId: json['parent_id'] as String?,
+    );
+  }
+}
+
+/// A branch below a root: behind a gap when its first posts reply to a post
+/// not saved, its posts each followed by its replies.
+class ConversationBranch {
+  final bool hasGap;
+  final String? gapUrl;
+  final List<ConversationTreePost> posts;
+
+  const ConversationBranch({
+    required this.hasGap,
+    this.gapUrl,
+    required this.posts,
+  });
+
+  factory ConversationBranch.fromJson(Map<String, dynamic> json) {
+    final gap = json['gap'];
+    return ConversationBranch(
+      hasGap: gap is Map,
+      gapUrl: gap is Map ? gap['url'] as String? : null,
+      posts: _list(json['posts'], ConversationTreePost.fromJson),
+    );
+  }
+}
+
+/// A page of the whole conversation below a root
+/// (docs/content_model.zh-Hans.md "4.1"), branches oldest first. Empty for a
+/// post that is not a root.
+class PostConversationPage {
+  final List<ConversationBranch> list;
+  final int total;
+  final int page;
+  final int pageSize;
+
+  const PostConversationPage({
+    required this.list,
+    required this.total,
+    required this.page,
+    required this.pageSize,
+  });
+
+  factory PostConversationPage.fromJson(Map<String, dynamic> json) {
+    return PostConversationPage(
+      list: _list(json['list'], ConversationBranch.fromJson),
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      page: (json['page'] as num?)?.toInt() ?? 1,
+      pageSize: (json['page_size'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// A post of the conversation below a root, or the gap of replies not saved,
+/// with what hangs below it.
+sealed class ConversationTreeNode {
+  final List<ConversationTreeNode> children;
+  const ConversationTreeNode(this.children);
+}
+
+final class ConversationTreePostNode extends ConversationTreeNode {
+  final ConversationTreePost post;
+  const ConversationTreePostNode(this.post, super.children);
+}
+
+final class ConversationTreeGapNode extends ConversationTreeNode {
+  final String? url;
+  const ConversationTreeGapNode(this.url, super.children);
+}
+
+/// The whole conversation below a root, from the pages loaded so far
+/// (docs/content_model.zh-Hans.md "4.1"): one node per branch, oldest first,
+/// a branch behind a gap hanging below its gap. Empty for a post that is not
+/// a root.
+List<ConversationTreeNode> conversationTree(List<PostConversationPage> pages) {
+  final branches = <ConversationTreeNode>[];
+  for (final branch in pages.expand((page) => page.list)) {
+    final nodes = <String, ConversationTreePostNode>{};
+    final heads = <ConversationTreeNode>[];
+    // Posts come each followed by its replies, so a parent is always met
+    // before its replies.
+    for (final post in branch.posts) {
+      final node = ConversationTreePostNode(post, []);
+      nodes[post.post.id] = node;
+      final parent = post.parentId == null ? null : nodes[post.parentId];
+      (parent?.children ?? heads).add(node);
+    }
+    if (branch.hasGap) {
+      branches.add(ConversationTreeGapNode(branch.gapUrl, heads));
+    } else if (heads.isNotEmpty) {
+      branches.add(heads.first);
+    }
+  }
+  return branches;
+}
+
+/// How far replies indent; deeper ones stay at this depth (DESIGN.md "Post
+/// detail").
+const maxConversationIndent = 4;
+
+/// A row of the conversation below a root as a flat list, for the stage
+/// layout's details: a post, or a gap when [post] is null.
+class ConversationTreeRow {
+  final String key;
+  final int indent;
+  final ConversationTreePost? post;
+  final String? gapUrl;
+
+  const ConversationTreeRow({
+    required this.key,
+    required this.indent,
+    this.post,
+    this.gapUrl,
+  });
+}
+
+/// Flattens the branches below a root into rows, as X lays out a
+/// conversation: the root's replies start at no indent, a post with one reply
+/// continues at its depth, and only a post with several replies indents them,
+/// up to [maxConversationIndent].
+List<ConversationTreeRow> conversationTreeRows(
+  List<ConversationTreeNode> branches,
+) {
+  final rows = <ConversationTreeRow>[];
+  void visit(ConversationTreeNode node, int indent, String key) {
+    rows.add(switch (node) {
+      ConversationTreePostNode(:final post) => ConversationTreeRow(
+        key: post.post.id,
+        indent: indent,
+        post: post,
+      ),
+      ConversationTreeGapNode(:final url) => ConversationTreeRow(
+        key: key,
+        indent: indent,
+        gapUrl: url,
+      ),
+    });
+    final next = node.children.length > 1
+        ? (indent + 1 < maxConversationIndent
+              ? indent + 1
+              : maxConversationIndent)
+        : indent;
+    for (final (index, child) in node.children.indexed) {
+      visit(child, next, '$key.$index');
+    }
+  }
+
+  for (final (index, branch) in branches.indexed) {
+    visit(branch, 0, 'branch.$index');
+  }
+  return rows;
+}
+
 /// A row above a reply: a post the conversation names (saved or not), or the
 /// gap of replies not saved, linking to the one the chain stopped at when the
 /// import named it.

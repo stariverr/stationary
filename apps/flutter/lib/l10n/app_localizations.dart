@@ -20,6 +20,9 @@ class AppLocalizations {
   String t(String key, [Map<String, Object?> params = const {}]) {
     final map = isZh ? _zh : _en;
     var text = map[key] ?? _en[key] ?? key;
+    // "one | other", as the web's vue-i18n writes a plural: picked by count.
+    final forms = text.split(' | ');
+    if (forms.length == 2) text = params['count'] == 1 ? forms[0] : forms[1];
     if (params.isNotEmpty) {
       params.forEach((k, v) {
         text = text.replaceAll('{$k}', v?.toString() ?? '');
@@ -260,6 +263,10 @@ class AppLocalizations {
     'post_detail.context.reply': 'Reply',
     'post_detail.context.reply_to': 'Replying to {author}',
     'post_detail.context.quoted': 'Quoted post',
+    'post_detail.context.replies': 'Other saved replies in this conversation',
+    'post_detail.context.replies_more': 'Show {count} more',
+    'post_detail.context.more_branches':
+        'Show {count} more branch | Show {count} more branches',
     'post_detail.context.gap': 'Earlier replies not saved',
     'post_detail.context.not_saved': 'Not saved · open on {platform}',
     'post_detail.context.load_error': "Couldn't load this post's conversation.",
@@ -639,6 +646,9 @@ class AppLocalizations {
     'post_detail.context.reply': '回复',
     'post_detail.context.reply_to': '回复 {author}',
     'post_detail.context.quoted': '引用的帖子',
+    'post_detail.context.replies': '这段对话里已保存的其他回复',
+    'post_detail.context.replies_more': '再显示 {count} 条',
+    'post_detail.context.more_branches': '再显示 {count} 个分支',
     'post_detail.context.gap': '中间的回复未保存',
     'post_detail.context.not_saved': '未保存 · 在{platform}打开',
     'post_detail.context.load_error': '无法加载这条帖子的对话。',
