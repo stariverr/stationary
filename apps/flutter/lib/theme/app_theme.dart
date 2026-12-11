@@ -321,6 +321,7 @@ ThemeData buildMaterialTheme(AppThemeMode mode, Brightness platformBrightness) {
     useMaterial3: true,
     brightness: effectiveBrightness,
     colorScheme: scheme,
+    fontFamily: 'Inter',
     scaffoldBackgroundColor: scheme.surface,
     // Apple platforms highlight on press instead of drawing an ink ripple.
     splashFactory: isApple ? NoSplash.splashFactory : InkSparkle.splashFactory,
