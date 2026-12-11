@@ -32,8 +32,10 @@ const props = withDefaults(
         muted?: boolean;
         /** Where the post opens on its own. The whole post is then a link; its media and quotes keep their own targets. */
         to?: RouteLocationRaw;
+        /** Cut the body to a few lines, for a post listed only to be opened. */
+        clamp?: boolean;
     }>(),
-    { media: () => [], mediaTotal: undefined, quotes: () => [], muted: false, to: undefined },
+    { media: () => [], mediaTotal: undefined, quotes: () => [], muted: false, to: undefined, clamp: false },
 );
 const emit = defineEmits<{ "open-media": [mediaId: string] }>();
 
@@ -93,7 +95,10 @@ const tileClass = (index: number) => {
             <p
                 v-if="body"
                 class="whitespace-pre-line break-words"
-                :class="muted ? 'text-sm leading-6 text-muted-foreground' : 'text-[15px] leading-7 text-foreground'"
+                :class="[
+                    muted ? 'text-sm leading-6 text-muted-foreground' : 'text-[15px] leading-7 text-foreground',
+                    clamp ? 'line-clamp-4' : '',
+                ]"
             >
                 {{ body }}
             </p>

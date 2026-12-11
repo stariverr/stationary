@@ -166,6 +166,9 @@
             "reply": "Antwort",
             "reply_to": "Antwort an {author}",
             "quoted": "Zitierter Beitrag",
+            "replies": "Weitere gespeicherte Antworten in dieser Unterhaltung",
+            "replies_more": "{count} weitere anzeigen",
+            "more_branches": "{count} weiteren Zweig anzeigen | {count} weitere Zweige anzeigen",
             "gap": "Frühere Antworten nicht gespeichert",
             "not_saved": "Nicht gespeichert · auf {platform} öffnen",
             "load_error": "Die Unterhaltung dieses Beitrags konnte nicht geladen werden."

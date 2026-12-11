@@ -269,6 +269,9 @@
             "reply": "Reply",
             "reply_to": "Replying to {author}",
             "quoted": "Quoted post",
+            "replies": "Other saved replies in this conversation",
+            "replies_more": "Show {count} more",
+            "more_branches": "Show {count} more branch | Show {count} more branches",
             "gap": "Earlier replies not saved",
             "not_saved": "Not saved · open on {platform}",
             "load_error": "Couldn't load this post's conversation."

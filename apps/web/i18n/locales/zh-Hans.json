@@ -1121,6 +1121,9 @@
             "reply": "回复",
             "reply_to": "回复 {author}",
             "quoted": "引用的帖子",
+            "replies": "这段对话里已保存的其他回复",
+            "replies_more": "再显示 {count} 条",
+            "more_branches": "再显示 {count} 个分支",
             "gap": "中间的回复未保存",
             "not_saved": "未保存 · 在{platform}打开",
             "load_error": "无法加载这条帖子的对话。"

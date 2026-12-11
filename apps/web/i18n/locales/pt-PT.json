@@ -166,6 +166,9 @@
             "reply": "Resposta",
             "reply_to": "Em resposta a {author}",
             "quoted": "Publicação citada",
+            "replies": "Outras respostas guardadas nesta conversa",
+            "replies_more": "Mostrar mais {count}",
+            "more_branches": "Mostrar mais {count} ramo | Mostrar mais {count} ramos",
             "gap": "Respostas anteriores não guardadas",
             "not_saved": "Não guardada · abrir em {platform}",
             "load_error": "Não foi possível carregar a conversa desta publicação."

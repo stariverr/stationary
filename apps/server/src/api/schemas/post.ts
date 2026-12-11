@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { PostSource, MediaType } from "@/db/schema";
+import type { PostSummary } from "@/features/post/summary";
 
 export const PostListRequestBodySchema = v.object({
     library_id: v.pipe(v.string(), v.uuid()),
@@ -78,3 +79,50 @@ export const PostReorderMediaSchema = v.object({
         }),
     ),
 });
+
+/** A positive integer query parameter, absent or empty for its default. */
+const positiveIntParam = (fallback: number, max?: number) =>
+    v.optional(
+        v.pipe(
+            v.unknown(),
+            v.transform((val) => (val === undefined || val === "" ? fallback : Number(val))),
+            max === undefined
+                ? v.pipe(v.number(), v.integer(), v.minValue(1))
+                : v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(max)),
+        ),
+        fallback,
+    );
+
+/** `GET /post/:id/conversation-replies`: the other saved replies in the post's conversation, a page at a time. */
+export const PostConversationRepliesQuerySchema = v.object({
+    page: positiveIntParam(1),
+    page_size: positiveIntParam(20, 100),
+});
+
+/** The response of `GET /post/:id/conversation-replies`: post summaries, oldest first. */
+export interface PostConversationRepliesResponse {
+    list: PostSummary[];
+    total: number;
+    page: number;
+    page_size: number;
+}
+
+/** `GET /post/:id/conversation`: the branches below a root, a page of branches at a time. */
+export const PostConversationQuerySchema = v.object({
+    page: positiveIntParam(1),
+    page_size: positiveIntParam(10, 50),
+});
+
+/** A post of a conversation tree: its summary, full text, whether it is context, and the post it replies to. */
+export type ConversationPost = PostSummary & { description: string; is_context: boolean; parent_id: string | null };
+
+/**
+ * The response of `GET /post/:id/conversation`: branches oldest first, each behind a gap or not, its posts in reading
+ * order. `parent_id` is null for a branch's first posts, which hang below the root or its gap.
+ */
+export interface PostConversationResponse {
+    list: { gap: { url: string | null } | null; posts: ConversationPost[] }[];
+    total: number;
+    page: number;
+    page_size: number;
+}

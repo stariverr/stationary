@@ -135,7 +135,7 @@ export async function contextWithoutAnchor(tx: Transaction, postIds: string[], i
 /*
  * Display (docs/content_model.zh-Hans.md "4.1 展示：按引用类型和方向分别查"). Each kind is walked in its own direction
  * only: references the post makes go one level out, except REPLY, which climbs the parent chain; replies come in only
- * as the same author's thread. Walking both ways at will would bring out unrelated posts, such as every other post
+ * as the same author's thread, as the other saved replies of the conversation, and, for a root, as its whole tree. Walking both ways at will would bring out unrelated posts, such as every other post
  * that quotes the same hot post. A target counts as in the library when a live post outside the trash has its
  * `(library_id, source, eid)`, context or not.
  */
@@ -249,4 +249,175 @@ async function sameAuthorThread(postId: string): Promise<string[]> {
     `);
     const end = result.rows.findIndex((row) => row.is_cycle);
     return (end === -1 ? result.rows : result.rows.slice(0, end)).map((row) => row.id);
+}
+
+/** A page of the other saved replies in a post's conversation, in order. */
+export interface ConversationRepliesPage {
+    ids: string[];
+    total: number;
+}
+
+/**
+ * The other replies saved in the post's conversation (docs/content_model.zh-Hans.md "4.1"): the posts whose
+ * `REPLY_ROOT` names the same root as the post's own, or the post itself when it names none, so a root lists the
+ * replies saved under it. Only `REPLY_ROOT` is followed, inbound and one level: a post that many others quote brings
+ * none of its quoters along, since a quote is not a conversation. Context posts, posts in the trash, the post itself
+ * and the ones its parent chain and thread already show are left out. Oldest first.
+ */
+export async function loadConversationReplies(postId: string, page: { page: number; pageSize: number }): Promise<ConversationRepliesPage> {
+    const [parents, thread] = await Promise.all([parentChain(postId), sameAuthorThread(postId)]);
+    const shown = [postId, ...parents.flatMap((node) => node.post_id ?? []), ...thread];
+    // The root is matched by its `(source, eid)`, so the conversation is found whether the root is saved or not.
+    const candidates = sql`
+        WITH cur AS (
+            SELECT p.library_id, coalesce(rr.target_source, p.source) AS source, coalesce(rr.target_eid, p.eid) AS eid
+            FROM post p
+            LEFT JOIN LATERAL (
+                SELECT r.target_source, r.target_eid FROM post_ref r
+                WHERE r.post_id = p.id AND r.kind = 'REPLY_ROOT'
+                ORDER BY r.id
+                LIMIT 1
+            ) rr ON true
+            WHERE p.id = ${postId}
+        )
+        SELECT x.id, x.published_time, x.create_time FROM cur
+        JOIN post x ON x.library_id = cur.library_id
+        WHERE x.id IN (
+                SELECT r.post_id FROM post_ref r
+                WHERE r.library_id = cur.library_id AND r.target_source = cur.source AND r.target_eid = cur.eid AND r.kind = 'REPLY_ROOT'
+            )
+            AND NOT x.is_context AND x.delete_status = 'ACTIVE' AND x.recycle_time IS NULL
+            AND x.id NOT IN ${shown}
+    `;
+    const [rows, counted] = await Promise.all([
+        db.execute<{ id: string }>(sql`
+            SELECT c.id FROM (${candidates}) c
+            ORDER BY coalesce(c.published_time, c.create_time), c.id
+            LIMIT ${page.pageSize} OFFSET ${(page.page - 1) * page.pageSize}
+        `),
+        db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM (${candidates}) c`),
+    ]);
+    return { ids: rows.rows.map((row) => row.id), total: counted.rows[0]?.total ?? 0 };
+}
+
+/** A post of the conversation other than its root, with what it replies to. */
+export interface ConversationMember {
+    id: string;
+    /** Published time, or import time when the platform gave none, in epoch milliseconds: the order of siblings. */
+    time: number;
+    /** The live post its first `REPLY` names, if any; it counts only when that post is a member too. */
+    parent_id: string | null;
+    /** Its first `REPLY` target, when it names one. */
+    reply_to: { source: PostSource; eid: string; url: string | null } | null;
+}
+
+/**
+ * One reply to the root and everything below it. A branch whose first posts reply to a post that is not in the
+ * conversation hangs below the root behind a gap: `gap.url` links to that post when the import named it, and is null
+ * for a post that names no parent at all. Posts come in reading order: each followed by its replies, siblings oldest
+ * first. A branch's first posts have no `parent_id`.
+ */
+export interface ConversationBranch {
+    gap: { url: string | null } | null;
+    posts: { id: string; parent_id: string | null }[];
+}
+
+const byTime = (a: ConversationMember, b: ConversationMember) => a.time - b.time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * Arranges the members of a conversation into branches below its root (`root` is `source:eid`), ordered by their
+ * first post. Replies to the root start a branch each; replies to the same missing post share one gap, and each post
+ * that names no parent gets its own. Members that only reach each other in a cycle, which no real conversation has,
+ * are left out, since nothing leads to them from the root.
+ */
+export function conversationBranches(root: string, members: ConversationMember[]): ConversationBranch[] {
+    const byId = new Map(members.map((member) => [member.id, member]));
+    const children = new Map<string, ConversationMember[]>();
+    const heads = new Map<string, { gap: ConversationBranch["gap"]; members: ConversationMember[] }>();
+    for (const member of members) {
+        if (member.parent_id && member.parent_id !== member.id && byId.has(member.parent_id)) {
+            children.set(member.parent_id, [...(children.get(member.parent_id) ?? []), member]);
+            continue;
+        }
+        const target = member.reply_to && `${member.reply_to.source}:${member.reply_to.eid}`;
+        const key = target === root ? `root:${member.id}` : target ? `gap:${target}` : `orphan:${member.id}`;
+        let head = heads.get(key);
+        if (!head) {
+            head = { gap: target === root ? null : { url: null }, members: [] };
+            heads.set(key, head);
+        }
+        if (head.gap && !head.gap.url) head.gap.url = member.reply_to?.url ?? null;
+        head.members.push(member);
+    }
+
+    const seen = new Set<string>();
+    return [...heads.values()]
+        .map((head) => {
+            const posts: ConversationBranch["posts"] = [];
+            const visit = (member: ConversationMember, parent: string | null) => {
+                if (seen.has(member.id)) return;
+                seen.add(member.id);
+                posts.push({ id: member.id, parent_id: parent });
+                for (const child of (children.get(member.id) ?? []).sort(byTime)) visit(child, member.id);
+            };
+            const first = head.members.sort(byTime);
+            for (const member of first) visit(member, null);
+            return { first: first[0]!, branch: { gap: head.gap, posts } };
+        })
+        .sort((a, b) => byTime(a.first, b.first))
+        .map((entry) => entry.branch);
+}
+
+/** A page of the branches below a root. */
+export interface ConversationTreePage {
+    branches: ConversationBranch[];
+    /** How many branches the root has. */
+    total: number;
+}
+
+/**
+ * The whole conversation below a post, read as its root (docs/content_model.zh-Hans.md "4.1"): the posts of the same
+ * library whose `REPLY_ROOT` names it, saved or context, live and outside the trash, arranged by their `REPLY`. Only
+ * the root shows the whole conversation; a reply shows its own path, so a reply asks for nothing here. `pageSize`
+ * branches a page.
+ */
+export async function loadConversationTree(postId: string, page: { page: number; pageSize: number }): Promise<ConversationTreePage> {
+    const result = await db.execute<{
+        id: string;
+        time: number;
+        parent_id: string | null;
+        reply_source: PostSource | null;
+        reply_eid: string | null;
+        reply_url: string | null;
+        root: string;
+    }>(sql`
+        SELECT x.id, (extract(epoch FROM coalesce(x.published_time, x.create_time)) * 1000)::float8 AS time, parent.id AS parent_id,
+            rp.target_source AS reply_source, rp.target_eid AS reply_eid, rp.target_url AS reply_url,
+            root.source || ':' || root.eid AS root
+        FROM post root
+        JOIN post_ref r ON r.library_id = root.library_id AND r.target_source = root.source AND r.target_eid = root.eid
+            AND r.kind = 'REPLY_ROOT'
+        JOIN post x ON x.id = r.post_id
+        LEFT JOIN LATERAL (
+            SELECT p.target_source, p.target_eid, p.target_url FROM post_ref p
+            WHERE p.post_id = x.id AND p.kind = 'REPLY'
+            ORDER BY p.id
+            LIMIT 1
+        ) rp ON true
+        LEFT JOIN post parent ON parent.library_id = x.library_id AND parent.source = rp.target_source
+            AND parent.eid = rp.target_eid AND parent.delete_status = 'ACTIVE' AND parent.recycle_time IS NULL
+        WHERE root.id = ${postId} AND x.id <> root.id AND x.delete_status = 'ACTIVE' AND x.recycle_time IS NULL
+    `);
+    const root = result.rows[0]?.root;
+    if (!root) return { branches: [], total: 0 };
+    const members = result.rows.map(
+        (row): ConversationMember => ({
+            id: row.id,
+            time: row.time,
+            parent_id: row.parent_id,
+            reply_to: row.reply_eid ? { source: row.reply_source!, eid: row.reply_eid, url: row.reply_url } : null,
+        }),
+    );
+    const branches = conversationBranches(root, members);
+    return { branches: branches.slice((page.page - 1) * page.pageSize, page.page * page.pageSize), total: branches.length };
 }

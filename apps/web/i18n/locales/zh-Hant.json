@@ -977,6 +977,9 @@
             "reply": "回覆",
             "reply_to": "回覆 {author}",
             "quoted": "引用的貼文",
+            "replies": "這段對話裡已儲存的其他回覆",
+            "replies_more": "再顯示 {count} 則",
+            "more_branches": "再顯示 {count} 個分支",
             "gap": "中間的回覆未儲存",
             "not_saved": "未儲存 · 在{platform}開啟",
             "load_error": "無法載入這則貼文的對話。"

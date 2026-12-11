@@ -166,6 +166,9 @@
             "reply": "답글",
             "reply_to": "{author}님에게 보내는 답글",
             "quoted": "인용한 게시물",
+            "replies": "이 대화에서 저장한 다른 답글",
+            "replies_more": "{count}개 더 보기",
+            "more_branches": "분기 {count}개 더 보기",
             "gap": "중간 답글이 저장되지 않음",
             "not_saved": "저장되지 않음 · {platform}에서 열기",
             "load_error": "이 게시물의 대화를 불러오지 못했습니다."

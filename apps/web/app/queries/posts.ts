@@ -1,5 +1,5 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
-import { keepPreviousData, partialMatchKey, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, partialMatchKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import * as v from "valibot";
 import { apiErrorStatus, apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
 import { usePostFilters } from "@/composables/usePostFilters";
@@ -7,6 +7,8 @@ import {
     Platform,
     PlatformSchema,
     PostContextSchema,
+    PostConversationPageSchema,
+    PostConversationRepliesPageSchema,
     PostDetailResponseBodySchema,
     PostListItemSchema,
     PostMediaPageSchema,
@@ -38,6 +40,8 @@ const PostListResponseSchema = apiResponseSchema(
 );
 const PostDetailResponseSchema = apiResponseSchema(PostDetailResponseBodySchema);
 const PostContextResponseSchema = apiResponseSchema(PostContextSchema);
+const PostConversationRepliesResponseSchema = apiResponseSchema(PostConversationRepliesPageSchema);
+const PostConversationResponseSchema = apiResponseSchema(PostConversationPageSchema);
 const PostMediaPageResponseSchema = apiResponseSchema(PostMediaPageSchema);
 const PostAuthorsResponseSchema = apiResponseSchema(v.array(PostAuthorSchema));
 const RetrySyncResponseSchema = apiResponseSchema(v.object({ retriedCount: v.number() }));
@@ -165,6 +169,55 @@ export function usePostContextQuery(postId: MaybeRefOrGetter<string | null>) {
             const res = await api(`/post/${toValue(postId)}/context`, { schema: PostContextResponseSchema });
             return ensureData(res, "Failed to load the post's context");
         },
+    });
+}
+
+const CONVERSATION_REPLIES_PAGE_SIZE = 10;
+
+/**
+ * The other saved replies in the post's conversation, a page at a time (docs/content_model.zh-Hans.md "4.1"): a root
+ * can gather any number of them, so the list shows the first few and loads the rest on request.
+ */
+export function usePostConversationRepliesQuery(postId: MaybeRefOrGetter<string | null>, enabled: MaybeRefOrGetter<boolean> = true) {
+    const api = useApiClient();
+    return useInfiniteQuery({
+        queryKey: computed(() => postKeys.conversationReplies(toValue(postId))),
+        enabled: computed(() => !!toValue(postId) && toValue(enabled)),
+        staleTime: 5 * 60 * 1000,
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const res = await api(`/post/${toValue(postId)}/conversation-replies`, {
+                query: { page: pageParam, page_size: CONVERSATION_REPLIES_PAGE_SIZE },
+                schema: PostConversationRepliesResponseSchema,
+            });
+            return ensureData(res, "Failed to load the other replies in the conversation");
+        },
+        getNextPageParam: (last) => (last.page * last.page_size < last.total ? last.page + 1 : undefined),
+    });
+}
+
+const CONVERSATION_PAGE_SIZE = 10;
+
+/**
+ * The whole conversation below a root, a page of branches at a time (docs/content_model.zh-Hans.md "4.1"): a root can
+ * gather any number of replies, so the first branches show and the rest load on request. A reply has none, and shows
+ * its own path instead.
+ */
+export function usePostConversationQuery(postId: MaybeRefOrGetter<string | null>) {
+    const api = useApiClient();
+    return useInfiniteQuery({
+        queryKey: computed(() => postKeys.conversation(toValue(postId))),
+        enabled: computed(() => !!toValue(postId)),
+        staleTime: 5 * 60 * 1000,
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const res = await api(`/post/${toValue(postId)}/conversation`, {
+                query: { page: pageParam, page_size: CONVERSATION_PAGE_SIZE },
+                schema: PostConversationResponseSchema,
+            });
+            return ensureData(res, "Failed to load the post's conversation");
+        },
+        getNextPageParam: (last) => (last.page * last.page_size < last.total ? last.page + 1 : undefined),
     });
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { PostContext, PostContextNode, PostContextPost, PostReplyTo } from "@/types/post";
-import { conversationOf, postLayout, replyLine } from "./post-context";
+import type { ConversationPost, PostContext, PostContextNode, PostContextPost, PostConversationPage, PostReplyTo } from "@/types/post";
+import { conversationOf, conversationTree, conversationTreeRows, postLayout, replyLine, type ConversationNode } from "./post-context";
 
 const saved = (eid: string): PostContextNode => ({ source: "X", eid, url: null, post: { id: eid } as PostContextPost });
 const missing = (eid: string): PostContextNode => ({ source: "X", eid, url: `https://x.com/i/status/${eid}`, post: null });
@@ -58,6 +58,75 @@ describe("conversationOf", () => {
     test("a post with no conversation has no rows", () => {
         expect(rows(context({}))).toEqual([]);
         expect(conversationOf(undefined)).toEqual([]);
+    });
+});
+
+const post = (id: string, parent: string | null) => ({ id, parent_id: parent }) as ConversationPost;
+const page = (list: PostConversationPage["list"], pageNumber = 1): PostConversationPage => ({
+    list,
+    total: 3,
+    page: pageNumber,
+    page_size: 10,
+});
+/** The tree as nested ids, `gap` for a gap. */
+const shape = (node: ConversationNode): unknown => [node.kind === "post" ? node.post.id : "gap", ...node.children.map(shape)];
+
+describe("conversationTree", () => {
+    test("hangs each post below the one it replies to, and a branch behind a gap below its gap", () => {
+        const tree = conversationTree([
+            page([
+                { gap: null, posts: [post("d", null), post("e", "d"), post("f", "d")] },
+                { gap: { url: "https://x.example/gone" }, posts: [post("h", null), post("i", "h"), post("j", null)] },
+            ]),
+            page([{ gap: null, posts: [post("k", null)] }], 2),
+        ]);
+        expect(tree?.map(shape)).toEqual([["d", ["e"], ["f"]], ["gap", ["h", ["i"]], ["j"]], ["k"]]);
+        expect(tree?.[1]).toMatchObject({ kind: "gap", url: "https://x.example/gone" });
+    });
+
+    test("is empty for a post that is not a root, and null until it loads", () => {
+        expect(conversationTree([page([])])).toEqual([]);
+        expect(conversationTree(undefined)).toBeNull();
+    });
+});
+
+describe("conversationTreeRows", () => {
+    test("indents only where a post has several replies, up to the deepest indent", () => {
+        // Splits six deep: from p0 down, each post has two replies, so the indent stops at the deepest.
+        const deep = ["p0", "p1", "p2", "p3", "p4", "p5"].flatMap((id, index, ids) => [
+            post(id, index ? ids[index - 1]! : null),
+            ...(index ? [post(`${id}-x`, ids[index - 1]!)] : []),
+        ]);
+        const rows = conversationTreeRows(
+            conversationTree([
+                page([
+                    { gap: null, posts: [post("d", null), post("e", "d"), post("f", "d"), post("g", "f")] },
+                    { gap: { url: null }, posts: [post("h", null)] },
+                    { gap: null, posts: deep },
+                ]),
+            ]),
+        );
+        const indent = Object.fromEntries(rows.map((row) => [row.kind === "post" ? row.post.id : row.key, row.indent]));
+        expect(indent).toEqual({
+            d: 0,
+            e: 1,
+            f: 1,
+            g: 1,
+            "branch.1": 0,
+            h: 0,
+            p0: 0,
+            p1: 1,
+            "p1-x": 1,
+            p2: 2,
+            "p2-x": 2,
+            p3: 3,
+            "p3-x": 3,
+            p4: 4,
+            "p4-x": 4,
+            p5: 4,
+            "p5-x": 4,
+        });
+        expect(rows.map((row) => (row.kind === "post" ? row.post.id : row.key)).slice(0, 6)).toEqual(["d", "e", "f", "g", "branch.1", "h"]);
     });
 });
 

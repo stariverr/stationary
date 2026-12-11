@@ -166,6 +166,9 @@
             "reply": "返信",
             "reply_to": "{author} への返信",
             "quoted": "引用された投稿",
+            "replies": "この会話で保存したほかの返信",
+            "replies_more": "さらに {count} 件表示",
+            "more_branches": "さらに {count} 件の分岐を表示",
             "gap": "途中の返信は保存されていません",
             "not_saved": "未保存 · {platform}で開く",
             "load_error": "この投稿の会話を読み込めませんでした。"

@@ -1,4 +1,4 @@
-import type { PostContext, PostContextNode, PostReplyTo } from "@/types/post";
+import type { ConversationPost, PostContext, PostContextNode, PostConversationPage, PostReplyTo } from "@/types/post";
 
 /**
  * A row above a reply: a post the conversation names (saved or not), or the gap of replies not saved, linking to the
@@ -31,6 +31,62 @@ export function conversationOf(context: PostContext | null | undefined): Convers
         ...(hasGap ? [{ kind: "gap" as const, url: top && !top.post ? top.url : null }] : []),
         ...saved.map((node) => ({ kind: "post" as const, node })),
     ];
+}
+
+/** A post of the conversation below a root, or the gap of replies not saved, with what hangs below it. */
+export type ConversationNode =
+    | { kind: "post"; post: ConversationPost; children: ConversationNode[] }
+    | { kind: "gap"; url: string | null; children: ConversationNode[] };
+
+/**
+ * The whole conversation below a root, from the pages loaded so far (docs/content_model.zh-Hans.md "4.1"): one node
+ * per branch, oldest first, a branch behind a gap hanging below its gap. Empty for a post that is not a root, and
+ * null until the first page has loaded.
+ */
+export function conversationTree(pages: PostConversationPage[] | undefined): ConversationNode[] | null {
+    if (!pages?.length) return null;
+    return pages
+        .flatMap((page) => page.list)
+        .map((branch): ConversationNode => {
+            const nodes = new Map<string, ConversationNode>();
+            const heads: ConversationNode[] = [];
+            // Posts come each followed by its replies, so a parent is always met before its replies.
+            for (const post of branch.posts) {
+                const node: ConversationNode = { kind: "post", post, children: [] };
+                nodes.set(post.id, node);
+                const parent = post.parent_id ? nodes.get(post.parent_id) : undefined;
+                (parent ? parent.children : heads).push(node);
+            }
+            return branch.gap ? { kind: "gap", url: branch.gap.url, children: heads } : heads[0]!;
+        });
+}
+
+/** How far replies indent; deeper ones stay at this depth (DESIGN.md "Post detail"). */
+export const MAX_CONVERSATION_INDENT = 4;
+
+/** A row of the conversation below a root as a flat list, for the narrow inspector. */
+export type ConversationTreeRow =
+    | { kind: "post"; key: string; indent: number; post: ConversationPost }
+    | { kind: "gap"; key: string; indent: number; url: string | null };
+
+/**
+ * Flattens the branches below a root into rows, as X lays out a conversation: the root's replies start at no indent,
+ * a post with one reply continues at its depth, and only a post with several replies indents them, up to
+ * `MAX_CONVERSATION_INDENT`.
+ */
+export function conversationTreeRows(branches: ConversationNode[] | null): ConversationTreeRow[] {
+    const rows: ConversationTreeRow[] = [];
+    const visit = (node: ConversationNode, indent: number, key: string) => {
+        rows.push(
+            node.kind === "post"
+                ? { kind: "post", key: node.post.id, indent, post: node.post }
+                : { kind: "gap", key, indent, url: node.url },
+        );
+        const next = node.children.length > 1 ? Math.min(indent + 1, MAX_CONVERSATION_INDENT) : indent;
+        node.children.forEach((child, index) => visit(child, next, `${key}.${index}`));
+    };
+    (branches ?? []).forEach((branch, index) => visit(branch, 0, `branch.${index}`));
+    return rows;
 }
 
 export type PostLayout = "reading" | "stage";

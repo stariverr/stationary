@@ -269,6 +269,40 @@ export const PostContextSchema = v.object({
 });
 export type PostContext = v.InferOutput<typeof PostContextSchema>;
 
+/**
+ * A page of the other saved replies in a post's conversation (docs/content_model.zh-Hans.md "4.1"), oldest first. They
+ * are summaries without the full text: the list points at them, and each opens on its own.
+ */
+export const PostConversationRepliesPageSchema = v.object({
+    list: v.array(PostListItemSchema),
+    total: v.number(),
+    page: v.number(),
+    page_size: v.number(),
+});
+export type PostConversationRepliesPage = v.InferOutput<typeof PostConversationRepliesPageSchema>;
+
+/** A post of a conversation tree, read in place: its summary, full text, whether it is context, and where it hangs. */
+export const ConversationPostSchema = v.object({
+    ...PostContextPostSchema.entries,
+    is_context: v.boolean(),
+    /** The post it replies to; null for a branch's first posts, which hang below the root or its gap. */
+    parent_id: v.nullable(v.string()),
+});
+export type ConversationPost = v.InferOutput<typeof ConversationPostSchema>;
+
+/**
+ * A page of the whole conversation below a root (docs/content_model.zh-Hans.md "4.1"): branches oldest first, each
+ * behind a `gap` when its first posts reply to a post not saved, its posts each followed by its replies. Empty for a
+ * post that is not a root.
+ */
+export const PostConversationPageSchema = v.object({
+    list: v.array(v.object({ gap: v.nullable(v.object({ url: v.nullable(v.string()) })), posts: v.array(ConversationPostSchema) })),
+    total: v.number(),
+    page: v.number(),
+    page_size: v.number(),
+});
+export type PostConversationPage = v.InferOutput<typeof PostConversationPageSchema>;
+
 export const PostDetailResponseBodySchema = v.object({
     id: v.optional(v.pipe(v.string(), v.uuid())),
     library_id: v.optional(v.pipe(v.string(), v.uuid())),

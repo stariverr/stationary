@@ -28,7 +28,13 @@ import { containsPattern } from "@/lib/utils/like";
 import { PostService, PostServiceError } from "@/features/post/post-service";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { assertPostAccess, PostAccessError } from "@/features/post/access";
-import { loadPostContextRefs, type ContextTarget } from "@/features/post/refs";
+import { loadConversationReplies, loadConversationTree, loadPostContextRefs, type ContextTarget } from "@/features/post/refs";
+import {
+    PostConversationQuerySchema,
+    PostConversationRepliesQuerySchema,
+    type PostConversationRepliesResponse,
+    type PostConversationResponse,
+} from "./schemas/post";
 import { loadPostSummaries } from "@/features/post/summary";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp, FormTimestampSchema } from "@/lib/utils/time";
@@ -412,6 +418,83 @@ router.get("/:id/context", requireAuth, validate("param", PostIdParamSchema), as
         }),
     );
 });
+
+/**
+ * The other replies saved in the post's conversation (docs/content_model.zh-Hans.md "4.1"), oldest first, as post
+ * summaries without the full text: the list points the user at them, and the post opened from it shows the rest. A
+ * root can gather any number of saved replies, so the list comes in pages.
+ */
+router.get(
+    "/:id/conversation-replies",
+    requireAuth,
+    validate("param", PostIdParamSchema),
+    validate("query", PostConversationRepliesQuerySchema),
+    async (c) => {
+        const { id } = c.req.valid("param");
+        const { page, page_size } = c.req.valid("query");
+        const access = await checkPostAccess(c, id, true);
+        if (access.errorResponse) return access.errorResponse;
+        const user = c.get("user")!;
+
+        const replies = await loadConversationReplies(id, { page, pageSize: page_size });
+        const result: PostConversationRepliesResponse = {
+            list: await loadPostSummaries(user.id, replies.ids),
+            total: replies.total,
+            page,
+            page_size,
+        };
+        return c.json(success(Code.SUCCESS, result));
+    },
+);
+
+/**
+ * The whole conversation below a post opened as its root (docs/content_model.zh-Hans.md "4.1"): its branches, a page
+ * at a time. Every post carries its full text, since the reading layout reads the conversation in place, and whether
+ * it is context, which reads muted.
+ */
+router.get(
+    "/:id/conversation",
+    requireAuth,
+    validate("param", PostIdParamSchema),
+    validate("query", PostConversationQuerySchema),
+    async (c) => {
+        const { id } = c.req.valid("param");
+        const { page, page_size } = c.req.valid("query");
+        const access = await checkPostAccess(c, id, true);
+        if (access.errorResponse) return access.errorResponse;
+        const user = c.get("user")!;
+
+        const tree = await loadConversationTree(id, { page, pageSize: page_size });
+        const postIds = tree.branches.flatMap((branch) => branch.posts.map((post) => post.id));
+        const [summaries, rows] = await Promise.all([
+            loadPostSummaries(user.id, postIds),
+            postIds.length > 0
+                ? db
+                      .select({ id: Post.id, description: Post.description, is_context: Post.is_context })
+                      .from(Post)
+                      .where(inArray(Post.id, postIds))
+                : [],
+        ]);
+        const rowById = new Map(rows.map((row) => [row.id, row]));
+        const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
+        const result: PostConversationResponse = {
+            list: tree.branches.map((branch) => ({
+                gap: branch.gap,
+                posts: branch.posts.flatMap((post) => {
+                    const summary = summaryById.get(post.id);
+                    const row = rowById.get(post.id);
+                    return summary && row
+                        ? [{ ...summary, description: row.description, is_context: row.is_context, parent_id: post.parent_id }]
+                        : [];
+                }),
+            })),
+            total: tree.total,
+            page,
+            page_size,
+        };
+        return c.json(success(Code.SUCCESS, result));
+    },
+);
 
 const PostMediaListQuerySchema = v.object({
     page: v.optional(

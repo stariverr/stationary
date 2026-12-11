@@ -166,6 +166,9 @@
             "reply": "Réponse",
             "reply_to": "En réponse à {author}",
             "quoted": "Publication citée",
+            "replies": "Autres réponses enregistrées dans cette conversation",
+            "replies_more": "Afficher {count} de plus",
+            "more_branches": "Afficher {count} autre branche | Afficher {count} autres branches",
             "gap": "Réponses précédentes non enregistrées",
             "not_saved": "Non enregistrée · ouvrir sur {platform}",
             "load_error": "Impossible de charger la conversation de cette publication."

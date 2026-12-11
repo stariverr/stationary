@@ -32,6 +32,8 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         refs?: Ref[];
         is_context?: boolean;
         partial?: boolean;
+        /** Another library than the test's own. */
+        library?: string;
     };
 
     /** Imports a post as a client would. Every post of a test gets its own prefix, so tests do not see each other. */
@@ -52,7 +54,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
                 originals: [{ source_key: "image", kind: "IMAGE", url: `https://cdn.example/${mediaEid}.jpg` }],
             })),
         });
-        const { postId } = await IngestPipeline.processPostIngest({ postData, targetLibraryId: libraryId });
+        const { postId } = await IngestPipeline.processPostIngest({ postData, targetLibraryId: sent.library ?? libraryId });
         return postId;
     };
 
@@ -93,6 +95,13 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         parents: ContextNode[];
         thread: ContextPost[];
     };
+    type ConversationPost = ContextPost & { title: string; parent_id: string | null; is_context: boolean };
+    type Conversation = {
+        list: { gap: { url: string | null } | null; posts: ConversationPost[] }[];
+        total: number;
+        page: number;
+        page_size: number;
+    };
 
     const getData = async <T>(path: string) => {
         const response = await app.request(path, { headers: { Authorization: `Bearer ${token}` } });
@@ -100,6 +109,19 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
         return ((await response.json()) as { data: T }).data;
     };
     const contextOf = (id: string) => getData<Context>(`/api/internal/post/${id}/context`);
+    const conversationOf = (id: string, query = "") => getData<Conversation>(`/api/internal/post/${id}/conversation${query}`);
+    /**
+     * The branches of a conversation, one string each: the gap and its link, then every post as its eid, with `<` and
+     * the eid of the post it replies to when that is in the branch. Posts are imported with the title `post <eid>`.
+     */
+    const branchesOf = (conversation: Conversation) =>
+        conversation.list.map((branch) => {
+            const eid = new Map(branch.posts.map((post) => [post.id, post.title.replace(/^post /, "")]));
+            const posts = branch.posts.map((post) =>
+                post.parent_id ? `${eid.get(post.id)}<${eid.get(post.parent_id)}` : eid.get(post.id),
+            );
+            return [...(branch.gap ? [`gap ${branch.gap.url}`] : []), ...posts].join(", ");
+        });
     /** A node as `post id` when it is in the library, `eid` with its url otherwise. */
     const shape = (node: ContextNode | null) => (node ? (node.post?.id ?? `${node.eid} ${node.url}`) : null);
 
@@ -442,6 +464,158 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             // The reading layout shows each post of the thread in full.
             expect(thread[0]!.description).toBe("the second part");
             expect((await contextOf(t3)).parents.map(shape)).toEqual([t2, t1]);
+        });
+    });
+
+    describe("the other saved replies in a conversation", () => {
+        type Page = { list: { id: string }[]; total: number; page: number; page_size: number };
+        const repliesPage = (id: string, query = "") => getData<Page>(`/api/internal/post/${id}/conversation-replies${query}`);
+        const repliesOf = async (id: string) => (await repliesPage(id)).list.map((item) => item.id);
+        const reply = (eid: string, parent: string, sent: Sent = {}) =>
+            send(eid, {
+                ...sent,
+                refs: [
+                    { kind: PostRefKind.REPLY, to: parent },
+                    { kind: PostRefKind.REPLY_ROOT, to: "cr-a" },
+                ],
+            });
+
+        // A ← D ← E ← E2 (alice's thread) and A ← H ← I: two saved branches of one conversation.
+        let a = "";
+        let d = "";
+        let e = "";
+        let e2 = "";
+        let i = "";
+        let otherLibrary = "";
+        beforeAll(async () => {
+            a = await send("cr-a", { author: "bob", is_context: true });
+            d = await reply("cr-d", "cr-a", { author: "carol" });
+            e = await reply("cr-e", "cr-d");
+            await reply("cr-h", "cr-a", { author: "dave", is_context: true });
+            i = await reply("cr-i", "cr-h");
+            e2 = await reply("cr-e2", "cr-e");
+            await trashPost(await reply("cr-t", "cr-a", { author: "erin" }));
+            const [library] = await db.insert(Library).values({ name: "refs 2", description: "", owner_id: userId }).returning();
+            otherLibrary = library.id;
+            libraryIds.push(otherLibrary);
+            await reply("cr-x", "cr-a", { library: otherLibrary });
+        });
+
+        test("lists the saved replies of the other branch, not the post's parents or thread", async () => {
+            expect((await contextOf(e)).parents.map(shape)).toEqual([d, a]);
+            expect(await repliesOf(e)).toEqual([i]);
+            expect(await repliesOf(i)).toEqual([d, e, e2]);
+            expect(await repliesOf(e2)).toEqual([i]);
+        });
+
+        test("lists every saved reply under the root, oldest first and a page at a time", async () => {
+            expect(await repliesOf(a)).toEqual([d, e, i, e2]);
+            const first = await repliesPage(a, "?page=1&page_size=3");
+            expect(first).toMatchObject({ total: 4, page: 1, page_size: 3 });
+            expect(first.list.map((item) => item.id)).toEqual([d, e, i]);
+            const second = await repliesPage(a, "?page=2&page_size=3");
+            expect(second).toMatchObject({ total: 4, page: 2 });
+            expect(second.list.map((item) => item.id)).toEqual([e2]);
+        });
+
+        test("leaves out context posts, posts in the trash and other libraries", async () => {
+            const [other] = await db
+                .select({ id: Post.id })
+                .from(Post)
+                .where(and(eq(Post.library_id, otherLibrary), eq(Post.eid, "cr-x")));
+            expect(await repliesOf(other!.id)).toEqual([]);
+            // The context post cr-h and the trashed cr-t never show; the root's list above already holds only saved posts.
+            expect((await repliesPage(a)).total).toBe(4);
+        });
+
+        test("follows no quotes: a post quoted by many brings none of its quoters along", async () => {
+            const hot = await send("crq-hot", { author: "bob" });
+            const quoters = [];
+            for (const eid of ["crq-1", "crq-2"]) quoters.push(await send(eid, { refs: [{ kind: PostRefKind.QUOTE, to: "crq-hot" }] }));
+            expect(await repliesOf(hot)).toEqual([]);
+            expect(await repliesOf(quoters[0]!)).toEqual([]);
+        });
+
+        test("rejects a page size beyond the bound", async () => {
+            const response = await app.request(`/api/internal/post/${a}/conversation-replies?page_size=101`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(response.status).toBe(400);
+        });
+    });
+
+    describe("the whole conversation below a root", () => {
+        const reply = (eid: string, parent: string | null, sent: Sent = {}) =>
+            send(eid, {
+                ...sent,
+                refs: [
+                    ...(parent ? [{ kind: PostRefKind.REPLY, to: parent, url: `https://x.com/i/status/${parent}` }] : []),
+                    { kind: PostRefKind.REPLY_ROOT, to: "co-a" },
+                    ...(sent.refs ?? []),
+                ],
+            });
+
+        /*
+         * co-a ← co-d ← co-e ← co-e2 (alice's thread), and co-f under co-d too;
+         * co-a ← (co-gone, not saved) ← co-h ← co-i, and co-j under co-gone too;
+         * co-k names only the root, so nothing says where it hangs.
+         */
+        let a = "";
+        let e = "";
+        let i = "";
+        const full = [
+            "co-d, co-e<co-d, co-e2<co-e, co-f<co-d",
+            "gap https://x.com/i/status/co-gone, co-h, co-i<co-h, co-j",
+            "gap null, co-k",
+        ];
+        beforeAll(async () => {
+            a = await send("co-a", { author: "bob", is_context: true, description: "the root" });
+            await reply("co-d", "co-a", { author: "carol" });
+            e = await reply("co-e", "co-d");
+            await reply("co-f", "co-d", { author: "frank", is_context: true, description: "frank replies" });
+            await reply("co-h", "co-gone", { author: "dave", is_context: true });
+            i = await reply("co-i", "co-h");
+            await reply("co-j", "co-gone", { author: "erin" });
+            await reply("co-e2", "co-e");
+            await reply("co-k", null, { author: "kim", is_context: true });
+            await trashPost(await reply("co-t", "co-a", { author: "tom" }));
+            await send("co-q", { refs: [{ kind: PostRefKind.QUOTE, to: "co-a" }] });
+            const [library] = await db.insert(Library).values({ name: "refs 3", description: "", owner_id: userId }).returning();
+            libraryIds.push(library.id);
+            await reply("co-x", "co-a", { library: library.id });
+        });
+
+        test("gathers every branch below the root, context posts and gaps included", async () => {
+            const conversation = await conversationOf(a);
+            // co-t is in the trash, co-q only quotes the root, co-x is in another library.
+            expect(branchesOf(conversation)).toEqual(full);
+            expect(conversation).toMatchObject({ total: 3, page: 1, page_size: 10 });
+            const posts = conversation.list.flatMap((branch) => branch.posts);
+            expect(posts.find((post) => post.title === "post co-f")).toMatchObject({ is_context: true, description: "frank replies" });
+            expect(posts.find((post) => post.title === "post co-e")).toMatchObject({ is_context: false });
+        });
+
+        test("is empty for a reply, which shows its own path instead", async () => {
+            for (const id of [e, i]) expect(await conversationOf(id)).toMatchObject({ list: [], total: 0 });
+        });
+
+        test("pages by branch", async () => {
+            const pages = await Promise.all([1, 2, 3, 4].map((page) => conversationOf(a, `?page=${page}&page_size=1`)));
+            expect(pages.map(branchesOf)).toEqual([[full[0]], [full[1]], [full[2]], []]);
+            expect(pages[0]).toMatchObject({ total: 3, page: 1, page_size: 1 });
+        });
+
+        test("rejects a page size beyond the bound", async () => {
+            const response = await app.request(`/api/internal/post/${a}/conversation?page_size=51`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(response.status).toBe(400);
+        });
+
+        test("closes a gap once the missing reply is imported", async () => {
+            await reply("co-gone", "co-a", { author: "gina", is_context: true });
+            // Branches keep the order of their first posts, and the missing reply arrived last.
+            expect(branchesOf(await conversationOf(a))).toEqual([full[0], full[2], "co-gone, co-h<co-gone, co-i<co-h, co-j<co-gone"]);
         });
     });
 

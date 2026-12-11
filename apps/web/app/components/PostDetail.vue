@@ -24,7 +24,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
-import { usePostContextQuery, usePostDetailQuery, usePostListQuery, usePostMediaQuery, type SeedMedia } from "@/queries/posts";
+import {
+    usePostContextQuery,
+    usePostConversationQuery,
+    usePostDetailQuery,
+    usePostListQuery,
+    usePostMediaQuery,
+    type SeedMedia,
+} from "@/queries/posts";
 import { postKeys } from "@/queries/keys";
 import { usePostRoute } from "@/composables/usePostFilters";
 import { SWIPE_GAP_PX } from "@/composables/useSwipeNavigation";
@@ -93,7 +100,8 @@ const filterMedia = (filter: { keyword?: string; type?: MediaType | "" }) => {
     mediaPage.value = 1;
 };
 const contextQuery = usePostContextQuery(selectedPostId);
-useServerPrefetch(detailQuery, mediaQuery, contextQuery);
+const conversationQuery = usePostConversationQuery(selectedPostId);
+useServerPrefetch(detailQuery, mediaQuery, contextQuery, conversationQuery);
 
 /**
  * The reading layout or the stage (DESIGN.md "Post detail"). A post with media waits for its context, since its
@@ -117,6 +125,7 @@ const handleLightboxChanged = async (postId: string) => {
     await Promise.all([
         refreshPostData(postId),
         selectedPostId.value ? queryClient.invalidateQueries({ queryKey: postKeys.context(selectedPostId.value) }) : null,
+        selectedPostId.value ? queryClient.invalidateQueries({ queryKey: postKeys.conversation(selectedPostId.value) }) : null,
     ]);
 };
 /**
