@@ -120,7 +120,10 @@
 
 ### 3.5 客户端负责的清洗
 
-- 删掉媒体占位用的 t.co 短链和引用推文的永久链接，其余 t.co 换成 `expanded_url`。X 的 `indices` 和 `display_text_range` 按 Unicode 码点计数，要按码点切分（例如 `Array.from(text)`），不能用 UTF-16 下标。
+- X 的正文存读者在 X 上看到的文字，不存原始 `text`：
+    - 删掉媒体占位用的 t.co 短链和引用推文的永久链接，其余 t.co 换成真实链接：有链接实体时用 `expanded_url`，没有时向 t.co 解析。正文不依赖 t.co。
+    - 回复开头连续的 `@提及` 删掉，X 在对话里也不显示它们。被回复者的 handle 仍在父帖的作者和 `REPLY` 的 `target_url` 里，阅读布局和卡片上的"回复 {作者}"说明回复的是谁。
+    - X 的 `indices` 和 `display_text_range` 按 Unicode 码点计数，要按码点切分（例如 `Array.from(text)`），不能用 UTF-16 下标。
 - 在富文本正文（7.3 节）落地之前，知乎的 HTML 先清洗成纯文本，保留段落、换行和代码块。
 
 ## 4. 查询
