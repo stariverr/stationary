@@ -157,7 +157,11 @@
             "language_desc": "Select your preferred language.",
             "other_title": "System Tools",
             "other_desc": "System maintenance and recovery utilities.",
-            "other_empty": "No other settings currently available."
+            "other_empty": "No other settings currently available.",
+            "image_display": "Image display",
+            "image_display_desc": "Choose whether the viewer opens with the large preview or loads the original image immediately on this device.",
+            "image_display_preview": "Preview (default)",
+            "image_display_original": "Original"
         },
         "appearance": {
             "title": "Appearance",
@@ -1082,7 +1086,9 @@
                 "audio_track_unavailable": "Format not supported"
             },
             "download": "Download",
-            "open_original": "Open original in new tab"
+            "open_original": "Open original in new tab",
+            "view_original": "View original",
+            "loading_original": "Loading original…"
         },
         "toasts": {
             "copy_success": "Post link copied",

@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "非対応の形式"
             },
             "open_original": "新しいタブでオリジナルを開く",
-            "download": "ダウンロード"
+            "download": "ダウンロード",
+            "view_original": "原画を表示",
+            "loading_original": "原画を読み込み中…"
         },
         "toasts": {
             "copy_success": "投稿リンクをコピーしました",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "プレビューの状態を確認できませんでした。"
+        },
+        "general": {
+            "image_display": "画像の表示",
+            "image_display_desc": "このデバイスで画像ビューアーを開いたときに、最初にプレビューを読み込むか原画を直接読み込むかを選択します。",
+            "image_display_preview": "プレビュー（既定）",
+            "image_display_original": "原画"
         }
     },
     "auth": {

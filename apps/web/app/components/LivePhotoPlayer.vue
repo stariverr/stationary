@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, useAttrs, computed } from "vue";
 import { CircleDotDashed } from "@lucide/vue";
+import HeicImage from "./HeicImage.vue";
+import { LAYER_FADE_MS, useProgressiveImageLayers } from "@/composables/useProgressiveImageLayers";
 
 defineOptions({
     inheritAttrs: false,
@@ -11,6 +13,8 @@ const props = withDefaults(
         src: string;
         /** Low-res stand-in shown until `src` is decoded. */
         placeholder?: string;
+        /** Stable key for the media item so upgrading `src` fades in over the existing layer instead of resetting. */
+        itemKey?: string;
         liveSrc: string;
         mimeType?: string;
         width?: number | string;
@@ -26,9 +30,21 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    (e: "load"): void;
-    (e: "error"): void;
+    (e: "load", url: string): void;
+    (e: "error", url: string): void;
 }>();
+
+const { layers, handleLayerLoaded, handleLayerShown, handleLayerError } = useProgressiveImageLayers({
+    itemKey: () => props.itemKey || props.placeholder || props.src,
+    baseUrl: () => props.placeholder || props.src,
+    targetUrl: () => props.src,
+    onLayerLoaded: (layer) => {
+        if (layer.url === props.src) emit("load", layer.url);
+    },
+    onLayerError: (layer) => {
+        emit("error", layer.url);
+    },
+});
 
 const attrs = useAttrs();
 
@@ -218,18 +234,26 @@ const innerContainerClass = computed(() => {
                 <span class="text-xs font-semibold select-none text-white/95 leading-none">{{ $t("media.live") }}</span>
             </div>
 
-            <!-- Static Cover Image (Supports HEIC via HeicImage wrapper, inherits dimensions/fit from parent) -->
-            <!-- We keep the static image at opacity-100 always to prevent transparency gaps/flashes during cross-fades -->
+            <!-- Static Cover Image layers (Supports HEIC via HeicImage wrapper, fading in higher quality without flashes) -->
             <HeicImage
-                :src="props.src"
-                :placeholder="props.placeholder"
-                :mime-type="props.mimeType"
-                :alt="props.alt"
+                v-for="(layer, index) in layers"
+                :key="layer.url"
+                :src="layer.url"
+                :mime-type="layer.url === props.src ? props.mimeType : undefined"
+                :alt="index === 0 ? props.alt : ''"
+                :aria-hidden="index > 0 || undefined"
+                no-spinner
                 draggable="false"
-                class="select-none pointer-events-none opacity-100 block live-photo-image max-w-full max-h-full"
-                :class="[objectFitClass]"
-                @load="emit('load')"
-                @error="emit('error')"
+                class="select-none pointer-events-none block live-photo-image max-w-full max-h-full"
+                :class="[
+                    objectFitClass,
+                    index === 0 ? 'relative' : 'absolute inset-0 w-full h-full',
+                    index === 0 || layer.loaded ? 'opacity-100' : 'opacity-0',
+                ]"
+                :style="{ transition: `opacity ${LAYER_FADE_MS}ms ease-out` }"
+                @load="handleLayerLoaded(layer, $event)"
+                @transitionend="handleLayerShown(layer, $event)"
+                @error="handleLayerError(layer)"
             />
 
             <!-- Live Video Element overlaid pixel-perfectly on the static image -->
@@ -241,7 +265,7 @@ const innerContainerClass = computed(() => {
                 muted
                 playsinline
                 preload="auto"
-                class="absolute inset-0 w-full h-full pointer-events-none live-video-player bg-transparent"
+                class="absolute inset-0 z-10 w-full h-full pointer-events-none live-video-player bg-transparent"
                 :class="[videoPlaying ? 'opacity-100 visible' : 'opacity-0 invisible', objectFitClass]"
                 @playing="onVideoPlaying"
                 @timeupdate="onVideoTimeUpdate"

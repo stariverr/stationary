@@ -129,7 +129,11 @@
             "language_desc": "選擇您的首選語言。",
             "other_title": "系統工具",
             "other_desc": "維護和恢復系統狀態的輔助工具。",
-            "other_empty": "當前沒有其他設定可用。"
+            "other_empty": "當前沒有其他設定可用。",
+            "image_display": "圖片顯示",
+            "image_display_desc": "選擇圖片檢視器在目前裝置上預設載入預覽圖還是直接載入原圖。",
+            "image_display_preview": "預覽（預設）",
+            "image_display_original": "原圖"
         },
         "appearance": {
             "title": "外觀",
@@ -952,7 +956,9 @@
                 "audio_track_unavailable": "格式不支援"
             },
             "open_original": "在新分頁中開啟原始檔案",
-            "download": "下載"
+            "download": "下載",
+            "view_original": "檢視原圖",
+            "loading_original": "正在載入原圖…"
         },
         "toasts": {
             "copy_success": "貼文連結已複製",

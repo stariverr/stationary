@@ -157,7 +157,11 @@
             "language_desc": "选择您的首选语言。",
             "other_title": "系统工具",
             "other_desc": "维护和恢复系统状态的辅助工具。",
-            "other_empty": "当前没有其他设置可用。"
+            "other_empty": "当前没有其他设置可用。",
+            "image_display": "图片显示",
+            "image_display_desc": "选择图片查看器在当前设备上默认加载预览图还是直接加载原图。",
+            "image_display_preview": "预览（默认）",
+            "image_display_original": "原图"
         },
         "appearance": {
             "title": "外观设置",
@@ -1082,7 +1086,9 @@
                 "audio_track_unavailable": "格式不支持"
             },
             "download": "下载",
-            "open_original": "在新标签页打开原文件"
+            "open_original": "在新标签页打开原文件",
+            "view_original": "查看原图",
+            "loading_original": "正在加载原图…"
         },
         "toasts": {
             "copy_success": "帖子链接已复制",

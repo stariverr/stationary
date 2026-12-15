@@ -6,8 +6,11 @@ import MediaVideoPlayer from "./MediaVideoPlayer.vue";
 import LivePhotoPlayer from "./LivePhotoPlayer.vue";
 import HeicImage from "./HeicImage.vue";
 import { isHeic } from "@/utils/heic-decoder";
-import { previewPosterUrl } from "@/utils/media";
+import { mainOriginal, previewPosterUrl } from "@/utils/media";
+import { largestPreview, resolveOriginalImageUrl, shouldUpgradeToOriginalOnZoom, type ImageOriginalState } from "@/utils/image-display";
 import { useImageZoomPan } from "@/composables/useImageZoomPan";
+import { LAYER_FADE_MS, useProgressiveImageLayers } from "@/composables/useProgressiveImageLayers";
+import { useLayoutStore } from "@/stores/layout";
 import type { MediaViewerItem } from "@/types/post";
 
 type MediaItem = MediaViewerItem;
@@ -27,6 +30,10 @@ const props = withDefaults(
          * Turning it off in place makes it the full viewer without repainting what it already shows.
          */
         preview?: boolean;
+        /** Overrides the device's image display preference (`preview` vs `original`) when provided. */
+        preferOriginal?: boolean;
+        /** Requests loading the original image for the current item on demand. */
+        loadOriginal?: boolean;
     }>(),
     {
         isLoading: false,
@@ -37,6 +44,8 @@ const props = withDefaults(
         maxZoom: 5,
         autoplay: true,
         preview: false,
+        preferOriginal: undefined,
+        loadOriginal: false,
     },
 );
 
@@ -45,9 +54,14 @@ const emit = defineEmits<{
     (e: "zoom-change", zoom: number): void;
     /** Rendered size of the fitted image relative to its natural pixels; null while unknown. */
     (e: "fit-scale-change", scale: number | null): void;
+    (e: "original-state-change", state: ImageOriginalState): void;
+    (e: "update:load-original", value: boolean): void;
     (e: "play"): void;
     (e: "pause"): void;
 }>();
+
+const layoutStore = useLayoutStore();
+const preferOriginal = computed(() => props.preferOriginal ?? layoutStore.imageDisplayMode === "original");
 
 // 1. Preview images
 const defaultPosterUrl = computed(() => previewPosterUrl(props.media?.previews) ?? "");
@@ -57,10 +71,72 @@ const lowResPreviewUrl = computed(() => {
     return previews?.medium?.url ?? previews?.small?.url ?? previews?.large?.url ?? "";
 });
 
-// 2. LIVE PHOTO: the image is the main original, the motion is the video original it plays directly.
+const isImageOrLivePhoto = computed(() => props.media?.type === "IMAGE" || props.media?.type === "LIVE_PHOTO");
+const activePreview = computed(() => (isImageOrLivePhoto.value ? largestPreview(props.media?.previews) : null));
+const previewUrl = computed(() => activePreview.value?.url ?? "");
+const originalUrl = computed(() => (isImageOrLivePhoto.value ? resolveOriginalImageUrl(props.media?.url, props.media?.previews) : ""));
+const originalMimeType = computed(() => {
+    if (!props.media) return undefined;
+    if (props.media.mime_type) return props.media.mime_type;
+    if (props.media.url && props.media.originals?.length) {
+        return mainOriginal({ url: props.media.url, originals: props.media.originals })?.mime_type ?? undefined;
+    }
+    return undefined;
+});
+const hasDistinctOriginal = computed(() => Boolean(originalUrl.value && previewUrl.value && originalUrl.value !== previewUrl.value));
+
+const requestedOriginalMediaId = ref<string | null>(null);
+const failedOriginalMediaId = ref<string | null>(null);
+const loadedLivePhotoUrl = ref("");
+
+watch(
+    () => props.loadOriginal,
+    (requested) => {
+        const mediaId = props.media?.id;
+        if (!mediaId) return;
+        if (requested) {
+            failedOriginalMediaId.value = null;
+            requestedOriginalMediaId.value = mediaId;
+        } else if (requestedOriginalMediaId.value === mediaId) {
+            requestedOriginalMediaId.value = null;
+        }
+    },
+    { immediate: true },
+);
+
+const isOriginalRequested = computed(() =>
+    Boolean(props.media?.id && (props.loadOriginal || requestedOriginalMediaId.value === props.media.id)),
+);
+
+const shouldLoadOriginal = computed(
+    () =>
+        !props.preview &&
+        hasDistinctOriginal.value &&
+        failedOriginalMediaId.value !== props.media?.id &&
+        (preferOriginal.value || isOriginalRequested.value),
+);
+
+const targetImageUrl = computed(() => {
+    if (!isImageOrLivePhoto.value) return "";
+    if (shouldLoadOriginal.value) return originalUrl.value;
+    return previewUrl.value || originalUrl.value;
+});
+
+const baseImageUrl = computed(() => {
+    if (!isImageOrLivePhoto.value) return "";
+    // In "Original" mode, paint the smaller preview first while the full-size image loads/decodes.
+    if (shouldLoadOriginal.value) return lowResPreviewUrl.value || previewUrl.value || targetImageUrl.value;
+    return targetImageUrl.value;
+});
+
+// 2. LIVE PHOTO: the image is the preview or original still, the motion is the video original it plays directly.
 const livePhotoImageSrc = computed(() => {
     if (!props.media || props.media.type !== "LIVE_PHOTO") return "";
-    return props.media.url || defaultPosterUrl.value;
+    return targetImageUrl.value || defaultPosterUrl.value;
+});
+const livePhotoPlaceholderSrc = computed(() => {
+    if (!props.media || props.media.type !== "LIVE_PHOTO") return "";
+    return baseImageUrl.value || defaultPosterUrl.value;
 });
 
 const livePhotoVideoSrc = computed(() => {
@@ -71,28 +147,11 @@ const livePhotoVideoSrc = computed(() => {
 // 3. IMAGE
 const imageSrcUrl = computed(() => {
     if (!props.media || props.media.type !== "IMAGE") return "";
-    return props.media.url || defaultPosterUrl.value;
+    return targetImageUrl.value || defaultPosterUrl.value;
 });
 
 const contentAssetUrl = computed(() => props.media?.url || "");
 
-/**
- * Progressive image layers: a low-res preview paints at once and higher-quality sources fade in above it.
- *
- * Each layer keeps one URL for its whole life, keyed by it, so the element showing an image never changes source and
- * never decodes it again (HEIC decodes in WASM outside Safari, and a full-size image takes a while to decode either
- * way). Once a layer has faded in, the layers under it are dropped; the layer itself stays as it is. The drop waits
- * for the fade's own transitionend, not a timer: a long main-thread task (a HEIC decode) can delay the start of the
- * fade, and a timer would then remove the layer below while the one above is still transparent.
- */
-interface ImageLayer {
-    url: string;
-    loaded: boolean;
-}
-const LAYER_FADE_MS = 350;
-const layers = ref<ImageLayer[]>([]);
-/** The blurred backdrop keeps the preview: a full-size decode would only be blurred away. */
-const backdropUrl = computed(() => lowResPreviewUrl.value || imageSrcUrl.value);
 const showLoadingSpinner = ref(false);
 let loadingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -103,69 +162,73 @@ const clearLoadingTimer = () => {
     }
 };
 
-watch(
-    // A preview that becomes the current item keeps its painted layer and starts the upgrade from there.
-    () => [props.media?.id, imageSrcUrl.value, livePhotoImageSrc.value, lowResPreviewUrl.value, props.preview],
-    (newValues, oldValues) => {
-        const newId = newValues[0];
-        const oldId = oldValues?.[0];
+const markOriginalFailed = (url: string) => {
+    const mediaId = props.media?.id;
+    if (!mediaId || url !== originalUrl.value) return;
+    failedOriginalMediaId.value = mediaId;
+    if (requestedOriginalMediaId.value === mediaId) requestedOriginalMediaId.value = null;
+    emit("update:load-original", false);
+};
+
+const { layers, handleLayerLoaded, handleLayerShown, handleLayerError } = useProgressiveImageLayers({
+    itemKey: () => (props.media?.type === "IMAGE" ? props.media.id : null),
+    baseUrl: () => (props.media?.type === "IMAGE" ? baseImageUrl.value || imageSrcUrl.value : ""),
+    targetUrl: () => (props.media?.type === "IMAGE" ? imageSrcUrl.value : ""),
+    preview: () => props.preview,
+    onLayerLoaded: (_layer, _index, image, isTopLayer) => {
         clearLoadingTimer();
+        showLoadingSpinner.value = false;
+        // Below the top layer sits only a lower-quality source, whose size is not the image's.
+        if (isTopLayer) recordNaturalSize(image);
+    },
+    onLayerError: (layer) => {
+        clearLoadingTimer();
+        showLoadingSpinner.value = false;
+        markOriginalFailed(layer.url);
+    },
+});
 
-        const highResUrl = imageSrcUrl.value || livePhotoImageSrc.value || "";
-        const baseLayerUrl = lowResPreviewUrl.value || highResUrl;
+const handleLivePhotoLoaded = (url: string) => {
+    loadedLivePhotoUrl.value = url;
+};
 
-        if (!newId || !baseLayerUrl) {
-            layers.value = [];
-            showLoadingSpinner.value = false;
-            return;
-        }
+const handleLivePhotoError = (url: string) => {
+    markOriginalFailed(url);
+};
 
-        if (newId !== oldId || !layers.value.length) {
-            // A different item: paint the preview at once and queue the full image above it.
-            layers.value = [{ url: baseLayerUrl, loaded: false }];
-            if (highResUrl && highResUrl !== baseLayerUrl && !props.preview) layers.value.push({ url: highResUrl, loaded: false });
-        } else if (!props.preview && highResUrl && !layers.value.some((layer) => layer.url === highResUrl)) {
-            // A quality upgrade or a new track URL for the same item: keep what is shown and fade the new source in.
-            const shown = Math.max(
-                0,
-                layers.value.findLastIndex((layer) => layer.loaded),
-            );
-            layers.value = [...layers.value.slice(0, shown + 1), { url: highResUrl, loaded: false }];
-        }
+/** The blurred backdrop keeps the preview: a full-size decode would only be blurred away. */
+const backdropUrl = computed(() => {
+    if (shouldLoadOriginal.value) return lowResPreviewUrl.value || previewUrl.value || originalUrl.value;
+    return previewUrl.value || lowResPreviewUrl.value || originalUrl.value;
+});
 
+watch(
+    () => [props.media?.id, imageSrcUrl.value, livePhotoImageSrc.value, baseImageUrl.value, props.preview],
+    () => {
+        clearLoadingTimer();
         showLoadingSpinner.value = false;
     },
     { immediate: true },
 );
 
-const handleLayerLoaded = async (layer: ImageLayer, event: Event) => {
-    clearLoadingTimer();
-    showLoadingSpinner.value = false;
-    const image = event.target;
-    if (!(image instanceof HTMLImageElement)) return;
-    // Fade in only once the bitmap is ready, so the fade never starts on an undecoded image.
-    await image.decode().catch(() => {});
-    const index = layers.value.indexOf(layer);
-    if (index < 0) return;
-    layer.loaded = true;
-    // Below the top layer sits only a lower-quality source, whose size is not the image's.
-    if (index === layers.value.length - 1) recordNaturalSize(image);
-};
+const originalState = computed<ImageOriginalState>(() => {
+    if (props.preview || !isImageOrLivePhoto.value || !hasDistinctOriginal.value) return "none";
+    const isLoaded =
+        props.media?.type === "LIVE_PHOTO"
+            ? loadedLivePhotoUrl.value === originalUrl.value
+            : layers.value.some((layer) => layer.url === originalUrl.value && layer.loaded);
+    if (isLoaded) return "original";
+    if (shouldLoadOriginal.value) return "loading";
+    return "preview";
+});
 
-/** A layer has faded in over the ones below it, which it now covers for good. */
-const handleLayerShown = (layer: ImageLayer, event: TransitionEvent) => {
-    if (event.propertyName !== "opacity" || !layer.loaded) return;
-    const index = layers.value.indexOf(layer);
-    if (index > 0) layers.value = layers.value.slice(index);
-};
-
-const handleLayerError = (layer: ImageLayer) => {
-    clearLoadingTimer();
-    showLoadingSpinner.value = false;
-    // Keep showing what loaded before; the base layer stays even if it failed, so the item is never left empty.
-    const index = layers.value.indexOf(layer);
-    if (index > 0) layers.value = layers.value.filter((item) => item !== layer);
-};
+watch(
+    [originalState, () => props.preview],
+    ([state, isPreview]) => {
+        if (!isPreview) emit("original-state-change", state);
+    },
+    { immediate: true },
+);
 
 // Fit scale: how large the contained (zoom = 1) image renders relative to its natural pixel size.
 const imageContainerRef = ref<HTMLElement | null>(null);
@@ -176,6 +239,7 @@ watch(
     () => props.media?.id,
     () => {
         loadedNaturalSize.value = null;
+        loadedLivePhotoUrl.value = "";
     },
 );
 
@@ -184,10 +248,16 @@ useResizeObserver(imageContainerRef, ([entry]) => {
     containerSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
 });
 
+const originalNaturalSize = computed(() => {
+    const media = props.media;
+    if (!media || (media.type !== "IMAGE" && media.type !== "LIVE_PHOTO")) return null;
+    return media.width && media.height ? { width: media.width, height: media.height } : null;
+});
+
 const resolvedNaturalSize = computed(() => {
     const media = props.media;
     if (!media || (media.type !== "IMAGE" && media.type !== "LIVE_PHOTO")) return null;
-    return media.width && media.height ? { width: media.width, height: media.height } : loadedNaturalSize.value;
+    return originalNaturalSize.value ?? loadedNaturalSize.value;
 });
 
 const fitScale = computed(() => {
@@ -228,6 +298,39 @@ const {
     onZoomChange: (nextZoom) => emit("zoom-change", nextZoom),
     onClick: () => emit("click-media"),
 });
+
+watch(
+    [
+        () => props.media?.id,
+        () => props.preview,
+        () => props.zoom,
+        currentScale,
+        containerSize,
+        activePreview,
+        originalNaturalSize,
+        () => props.rotation,
+    ],
+    ([mediaId, isPreview]) => {
+        if (!mediaId || isPreview || !hasDistinctOriginal.value) return;
+        if (preferOriginal.value || isOriginalRequested.value || failedOriginalMediaId.value === mediaId) return;
+        const preview = activePreview.value;
+        if (!preview) return;
+        const zoom = Math.max(props.zoom, currentScale.value);
+        if (
+            shouldUpgradeToOriginalOnZoom({
+                zoom,
+                containerSize: containerSize.value,
+                previewSize: { width: preview.width, height: preview.height },
+                naturalSize: originalNaturalSize.value,
+                rotation: props.rotation,
+            })
+        ) {
+            requestedOriginalMediaId.value = mediaId;
+            emit("update:load-original", true);
+        }
+    },
+    { flush: "post" },
+);
 
 const viewerCursorClass = computed(() => {
     if (!props.interactive) return "";
@@ -301,24 +404,26 @@ const viewerCursorClass = computed(() => {
                     @dragstart.prevent
                 >
                     <!-- Ambient Blur Backdrop -->
-                    <template v-if="defaultPosterUrl || livePhotoImageSrc">
+                    <template v-if="backdropUrl || livePhotoImageSrc">
                         <HeicImage
-                            v-if="isHeic(defaultPosterUrl || livePhotoImageSrc)"
-                            :src="(defaultPosterUrl || livePhotoImageSrc)!"
+                            v-if="isHeic(backdropUrl || livePhotoImageSrc)"
+                            :src="(backdropUrl || livePhotoImageSrc)!"
                             no-spinner
                             class="absolute inset-0 w-full h-full object-cover filter blur-3xl opacity-25 scale-110 pointer-events-none select-none"
                             aria-hidden="true"
                         />
                         <img
                             v-else
-                            :src="(defaultPosterUrl || livePhotoImageSrc)!"
+                            :src="(backdropUrl || livePhotoImageSrc)!"
                             class="absolute inset-0 w-full h-full object-cover filter blur-3xl opacity-25 scale-110 pointer-events-none select-none"
                             aria-hidden="true"
                         />
                     </template>
                     <LivePhotoPlayer
-                        :src="livePhotoImageSrc || defaultPosterUrl"
-                        :placeholder="defaultPosterUrl"
+                        :item-key="media.id"
+                        :src="livePhotoImageSrc"
+                        :placeholder="livePhotoPlaceholderSrc"
+                        :mime-type="targetImageUrl === originalUrl ? originalMimeType : undefined"
                         :live-src="preview ? '' : livePhotoVideoSrc"
                         :hide-badge="props.hideBadge"
                         badge-position="top-left-below-header"
@@ -326,6 +431,8 @@ const viewerCursorClass = computed(() => {
                         :height="media.height ?? undefined"
                         class="relative z-10 w-full h-full max-w-full max-h-full object-contain"
                         :style="transformStyle"
+                        @load="handleLivePhotoLoaded"
+                        @error="handleLivePhotoError"
                     />
                 </div>
             </template>
@@ -350,6 +457,7 @@ const viewerCursorClass = computed(() => {
                         v-for="(layer, index) in layers"
                         :key="layer.url"
                         :src="layer.url"
+                        :mime-type="layer.url === originalUrl ? originalMimeType : undefined"
                         no-spinner
                         :alt="index === 0 ? media.title || $t('post_detail.viewer.preview') : ''"
                         :aria-hidden="index > 0 || undefined"

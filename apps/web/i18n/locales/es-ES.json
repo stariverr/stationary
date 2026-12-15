@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "Formato no compatible"
             },
             "open_original": "Abrir original en una pestaña nueva",
-            "download": "Descargar"
+            "download": "Descargar",
+            "view_original": "Ver original",
+            "loading_original": "Cargando original…"
         },
         "toasts": {
             "copy_success": "Enlace de la publicación copiado",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "No se pudo comprobar el estado de las vistas previas."
+        },
+        "general": {
+            "image_display": "Visualización de imágenes",
+            "image_display_desc": "Elige si el visor carga primero la vista previa o directamente la imagen original en este dispositivo.",
+            "image_display_preview": "Vista previa (predeterminado)",
+            "image_display_original": "Original"
         }
     },
     "auth": {

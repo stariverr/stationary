@@ -1,6 +1,7 @@
 import { defineStore, skipHydrate } from "pinia";
 import { ref } from "vue";
 import { useStorage } from "@vueuse/core";
+import type { ImageDisplayMode } from "@/utils/image-display";
 
 const VIEW_COOKIE_OPTIONS = {
     maxAge: 60 * 60 * 24 * 365,
@@ -25,6 +26,11 @@ export const useLayoutStore = defineStore("layout", () => {
     const postItemColumns = useCookie<number>("stationary-post-item-columns", { ...VIEW_COOKIE_OPTIONS, default: () => 0 });
     const postItemTargetWidth = useStorage<number>("stationary-post-item-target-width", 200);
     const postLayoutMode = useCookie<PostLayoutMode>("stationary-post-layout-mode", { ...VIEW_COOKIE_OPTIONS, default: () => "grid" });
+    // Stored per device (cookie, not synced to account) so SSR and client agree on initial image loading.
+    const imageDisplayMode = useCookie<ImageDisplayMode>("stationary-image-display-mode", {
+        ...VIEW_COOKIE_OPTIONS,
+        default: () => "preview",
+    });
 
     const toggleSidebar = () => {
         if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -47,6 +53,7 @@ export const useLayoutStore = defineStore("layout", () => {
         postItemColumns,
         postItemTargetWidth: skipHydrate(postItemTargetWidth),
         postLayoutMode,
+        imageDisplayMode,
         toggleSidebar,
         closeSidebar,
     };

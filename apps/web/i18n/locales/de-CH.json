@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "Format nicht unterstützt"
             },
             "open_original": "Original in neuem Tab öffnen",
-            "download": "Herunterladen"
+            "download": "Herunterladen",
+            "view_original": "Original anzeigen",
+            "loading_original": "Original wird geladen…"
         },
         "toasts": {
             "copy_success": "Beitragslink kopiert",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "Vorschaustatus konnte nicht abgerufen werden."
+        },
+        "general": {
+            "image_display": "Bildanzeige",
+            "image_display_desc": "Wählen Sie, ob der Bildbetrachter auf diesem Gerät zunächst die grosse Vorschau oder direkt das Originalbild lädt.",
+            "image_display_preview": "Vorschau (Standard)",
+            "image_display_original": "Original"
         }
     },
     "auth": {

@@ -198,6 +198,8 @@ export interface MediaViewerItem {
     type: MediaType;
     title?: string | null;
     url?: string | null;
+    mime_type?: string | null;
+    originals?: MediaOriginal[];
     previews?: MediaPreviews;
     playback?: MediaPlayback | null;
     width?: number | null;

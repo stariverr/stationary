@@ -50,6 +50,7 @@ import {
 } from "@/types/post";
 import { usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { useMediaDownload } from "@/composables/useMediaDownload";
+import { useOriginalImageControl } from "@/composables/useOriginalImageControl";
 import { ratingForKey } from "@/utils/rating-keys";
 import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaInspector from "./MediaInspector.vue";
@@ -252,6 +253,11 @@ watch(activeMediaId, (id) => {
 
 const currentOriginal = computed(() => (currentMedia.value ? mainOriginal(currentMedia.value) : undefined));
 const { isDownloading, downloadOriginal } = useMediaDownload();
+const { originalRequested, showOriginalButton, isOriginalLoading, formattedOriginalSize, requestOriginal, handleOriginalStateChange } =
+    useOriginalImageControl(
+        () => currentMedia.value?.id,
+        () => currentOriginal.value?.size,
+    );
 
 const downloadCurrentMedia = async () => {
     const media = currentMedia.value;
@@ -885,6 +891,9 @@ const confirmTrashMedia = async () => {
                                     :hide-badge="false"
                                     :zoom="slot.position === 0 ? zoomLevel : 1"
                                     :max-zoom="maxZoom"
+                                    :load-original="slot.position === 0 && originalRequested"
+                                    @update:load-original="if (slot.position === 0) originalRequested = $event;"
+                                    @original-state-change="if (slot.position === 0) handleOriginalStateChange($event);"
                                     @zoom-change="handleZoomChange"
                                     @fit-scale-change="fitScale = $event"
                                     @click-media="handleMediaClick"
@@ -947,6 +956,27 @@ const confirmTrashMedia = async () => {
                     <span v-else />
 
                     <div class="flex shrink-0 items-center gap-2">
+                        <button
+                            v-if="showOriginalButton"
+                            type="button"
+                            :disabled="isOriginalLoading"
+                            class="flex h-10 md:h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-xs font-medium text-white/90 backdrop-blur-md transition hover:bg-black/70 hover:text-white active:scale-95 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            :class="isChromeVisible ? 'pointer-events-auto' : 'pointer-events-none'"
+                            :title="isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')"
+                            :aria-label="
+                                isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')
+                            "
+                            @pointerdown.stop
+                            @click.stop="requestOriginal"
+                        >
+                            <Loader2 v-if="isOriginalLoading" class="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+                            <span>{{
+                                isOriginalLoading ? $t("post_detail.viewer.loading_original") : $t("post_detail.viewer.view_original")
+                            }}</span>
+                            <span v-if="!isOriginalLoading && formattedOriginalSize" class="text-white/65 tabular-nums">
+                                · {{ formattedOriginalSize }}
+                            </span>
+                        </button>
                         <button
                             v-if="isMediaOnly && currentOriginal"
                             type="button"

@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "Formato não suportado"
             },
             "open_original": "Abrir original num novo separador",
-            "download": "Transferir"
+            "download": "Transferir",
+            "view_original": "Ver original",
+            "loading_original": "A carregar o original…"
         },
         "toasts": {
             "copy_success": "Ligação da publicação copiada",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "Não foi possível verificar o estado das pré-visualizações."
+        },
+        "general": {
+            "image_display": "Visualização de imagens",
+            "image_display_desc": "Escolha se o visualizador carrega primeiro a pré-visualização ou diretamente a imagem original neste dispositivo.",
+            "image_display_preview": "Pré-visualização (predefinido)",
+            "image_display_original": "Original"
         }
     },
     "auth": {

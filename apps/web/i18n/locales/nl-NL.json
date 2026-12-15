@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "Indeling niet ondersteund"
             },
             "open_original": "Origineel openen in nieuw tabblad",
-            "download": "Downloaden"
+            "download": "Downloaden",
+            "view_original": "Origineel bekijken",
+            "loading_original": "Origineel laden…"
         },
         "toasts": {
             "copy_success": "Berichtlink gekopieerd",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "Kan voorbeeldstatus niet controleren."
+        },
+        "general": {
+            "image_display": "Afbeeldingsweergave",
+            "image_display_desc": "Kies of de viewer op dit apparaat eerst de voorvertoning laadt of direct het origineel.",
+            "image_display_preview": "Voorvertoning (standaard)",
+            "image_display_original": "Origineel"
         }
     },
     "auth": {

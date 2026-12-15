@@ -169,6 +169,7 @@ media_lyrics  id, media_id, origin (FILE|EMBEDDED), language, label, is_default,
 
 - 截哪一帧、怎么缩放和编码，写在配方代码里，由 `RECIPE_VERSION` 管理，不存进数据库。
 - 预览图去掉元数据（`-map_metadata -1`），EXIF 和 GPS 不会带进去。
+- **网页端看图。** 网页端的详情舞台和全屏查看器对图片和 Live Photo 默认只加载 `LARGE` 预览图，不再自动请求原图（省流量，也避免非 Safari 浏览器在看图时触发 HEIC WASM 解码）。查看器顶部提供"查看原图"按钮，放大超过预览图实际像素时也会自动切换原图，并将原图渐入替换到预览图之上；也可以在当前设备的设置里把"图片显示"改为"原图"。还没有预览图时直接回退到原图。
 - **内存。** `preview` 流水线每个进程最多同时渲染两张（`concurrency: 2`）。曾经有一个 2 GiB 的容器因为同时跑好几个 `magick` 被杀掉。解码器和 SVT-AV1 按宿主机的核数开线程，不看容器的 CPU 限制，每个线程都有自己的帧缓冲，所以 FFmpeg 加了 `-threads 2` 和 `-svtav1-params lp=1`。在 2 个 CPU 下实测：8K HEVC 一帧从 1917 降到 679 MiB，4K HEVC 10-bit 从 1046 降到 398，4K H.264 从 816 降到 267，耗时不变。ImageMagick 按预览尺寸的两倍解码 JPEG（`-define jpeg:size=…`；48 MP 的 JPEG 从约 700 降到约 200 MiB，输出几乎一样），并加上 `-limit memory 256MiB -limit map 512MiB`，因为 Alpine 的 Q16-HDRI 版本按宿主机内存设上限，不加的话永远不会落盘。在 2 GiB、2 CPU 的容器里，各种格式混合，同时渲染一、二、三张的峰值是 572、864 和 918 MiB；同时渲染三张 8K HEVC 达到 1977 MiB，而在两个 CPU 上超过两张也不会提高吞吐。
 - **`.vvic` 图片。** 抖音的 VVC（H.266）静态图是 HEIF 文件，主图是一帧 VVC 帧内图。ImageMagick 和 FFmpeg 都打不开这个容器（Alpine 的 libheif 没有 VVC 插件，而且拒绝抖音按草案写的 `vvcC`；FFmpeg 的 MP4 解复用器不认 `vvc1` 条目），但 FFmpeg 能解裸 VVC 码流。所以 `lib/utils/vvic.ts` 自己读容器：探测时从 `ispe` 取宽高，渲染时把 `vvcC` 里的参数集和 `iloc` 指向的图像数据拼成 Annex B 码流，交给 FFmpeg 缩放和编码。下面这些局限目前都接受：
     - 只支持单张图：`grid`、`irot`、`imir` 和 `clap` 会被拒绝（原件失败）；alpha 等辅助图忽略。

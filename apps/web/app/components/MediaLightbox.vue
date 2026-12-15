@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from "vue";
-import { X, ChevronLeft, ChevronRight, Info, FileImage, Loader2, Download } from "@lucide/vue";
+import { ref, computed, watch, nextTick, onUnmounted } from "vue";
+import { X, ChevronLeft, ChevronRight, Info, Loader2, Download } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useMediaDownload } from "@/composables/useMediaDownload";
+import { useOriginalImageControl } from "@/composables/useOriginalImageControl";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
 import type { SeedMedia } from "@/queries/posts";
 import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
-import { type MediaDetail, type MediaOriginal, type MediaPlayback, type MediaPreviews } from "@/types/post";
+import {
+    MediaType,
+    type MediaDetail,
+    type MediaOriginal,
+    type MediaPlayback,
+    type MediaPreviews,
+    type MediaViewerItem,
+} from "@/types/post";
 import { mainOriginal, previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { ratingForKey } from "@/utils/rating-keys";
 import { Swiper, SwiperSlide } from "swiper/vue";
@@ -15,6 +23,7 @@ import "swiper/css";
 import { useApi } from "@/composables/useApi";
 import MediaInspector from "@/components/MediaInspector.vue";
 import MediaContextMenu from "@/components/MediaContextMenu.vue";
+import UniversalMediaViewer from "@/components/UniversalMediaViewer.vue";
 
 /**
  * Media full screen, with the inspector beside it. On the media page it follows the page's selection: in the flat
@@ -88,6 +97,7 @@ interface MappedSiblingMedia {
 }
 
 interface SwiperInstanceType {
+    allowTouchMove: boolean;
     slideTo: (index: number, speed?: number) => void;
     slideToLoop: (index: number, speed?: number) => void;
     slidePrev: () => void;
@@ -99,11 +109,39 @@ const postSiblings = ref<MappedSiblingMedia[]>([]);
 
 const currentIndex = ref(0);
 const swiperInstance = ref<SwiperInstanceType | null>(null);
+const zoomLevel = ref(1);
+const fitScale = ref<number | null>(null);
+const MIN_ZOOM = 1;
+const MAX_FIT_ZOOM = 5;
+const maxZoom = computed(() => Math.max(MAX_FIT_ZOOM, fitScale.value ? 1 / fitScale.value : 0));
+
+const handleZoomChange = (level: number) => {
+    zoomLevel.value = Number.isFinite(level) ? Math.min(maxZoom.value, Math.max(MIN_ZOOM, Math.round(level * 100) / 100)) : 1;
+};
 
 const onSwiper = (swiper: unknown) => {
     swiperInstance.value = swiper as SwiperInstanceType;
+    swiperInstance.value.allowTouchMove = zoomLevel.value <= 1;
     // Do not reset currentIndex here, as it may overwrite the watch logic
 };
+
+const handleSwiperTouchStartCapture = (event: TouchEvent) => {
+    if (swiperInstance.value && event.touches.length > 1) {
+        swiperInstance.value.allowTouchMove = false;
+    }
+};
+
+const handleSwiperTouchEndCapture = (event: TouchEvent) => {
+    if (swiperInstance.value && event.touches.length === 0 && zoomLevel.value <= 1) {
+        swiperInstance.value.allowTouchMove = true;
+    }
+};
+
+watch(zoomLevel, (zoom) => {
+    if (swiperInstance.value) {
+        swiperInstance.value.allowTouchMove = zoom <= 1;
+    }
+});
 
 const onSlideChange = (swiper: unknown) => {
     currentIndex.value = (swiper as { realIndex: number }).realIndex;
@@ -304,6 +342,8 @@ watch(
 
 watch(currentMediaId, () => {
     inspectorTab.value = "details";
+    zoomLevel.value = 1;
+    fitScale.value = null;
 });
 
 /** An edit changes what the media plays and its previews: reload the list around it. */
@@ -354,6 +394,41 @@ const isImageContextMenuMedia = (media: MappedSiblingMedia) => {
     return type === "image" || type === "live_photo";
 };
 
+const normalizeMediaType = (type: string): MediaType => {
+    const upper = type?.toUpperCase();
+    if (upper === MediaType.VIDEO || upper === MediaType.LIVE_PHOTO || upper === MediaType.AUDIO || upper === MediaType.PDF) {
+        return upper as MediaType;
+    }
+    return MediaType.IMAGE;
+};
+
+const isNearSlide = (index: number) => {
+    const total = postSiblings.value.length;
+    if (total <= 3) return true;
+    const diff = Math.abs(index - currentIndex.value);
+    return diff <= 1 || diff === total - 1;
+};
+
+const toViewerMedia = (media: MappedSiblingMedia): MediaViewerItem | null => {
+    if (media.isPlaceholder) return null;
+    const detail = currentDetail.value?.id === media.id ? currentDetail.value : null;
+    return {
+        id: media.id,
+        type: normalizeMediaType(detail?.type ?? media.type),
+        title: detail?.title ?? media.title,
+        url: detail?.url ?? media.url,
+        mime_type: media.mime_type,
+        originals: detail?.originals ?? media.originals,
+        previews: detail?.previews ?? media.previews,
+        playback: detail?.playback ?? playbackOf(media),
+        width: detail?.width ?? media.width ?? null,
+        height: detail?.height ?? media.height ?? null,
+    };
+};
+
+const { originalRequested, showOriginalButton, isOriginalLoading, formattedOriginalSize, requestOriginal, handleOriginalStateChange } =
+    useOriginalImageControl(currentMediaId, () => currentOriginal.value?.size);
+
 const { isDownloading, downloadOriginal } = useMediaDownload();
 const downloadCurrentMedia = async () => {
     const mediaId = currentMediaId.value;
@@ -392,6 +467,30 @@ const downloadCurrentMedia = async () => {
 
                         <!-- Floating Top Right Controls -->
                         <div class="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex items-center gap-2 z-[210]">
+                            <!-- View Original Button (when showing preview) -->
+                            <button
+                                v-if="showOriginalButton"
+                                type="button"
+                                :disabled="isOriginalLoading"
+                                @pointerdown.stop
+                                @click.stop="requestOriginal"
+                                class="flex h-10 md:h-9 items-center gap-1.5 px-3 rounded-full bg-white/5 border border-white/10 text-white text-xs font-medium backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 disabled:opacity-75 disabled:cursor-not-allowed transition-[background-color,transform,opacity] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                :title="
+                                    isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')
+                                "
+                                :aria-label="
+                                    isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')
+                                "
+                            >
+                                <Loader2 v-if="isOriginalLoading" class="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                                <span>{{
+                                    isOriginalLoading ? $t("post_detail.viewer.loading_original") : $t("post_detail.viewer.view_original")
+                                }}</span>
+                                <span v-if="!isOriginalLoading && formattedOriginalSize" class="text-white/65 tabular-nums">
+                                    · {{ formattedOriginalSize }}
+                                </span>
+                            </button>
+
                             <!-- Download Original Button (visible on desktop and mobile) -->
                             <button
                                 v-if="currentOriginal"
@@ -431,7 +530,12 @@ const downloadCurrentMedia = async () => {
                         </div>
 
                         <!-- Media Carousel -->
-                        <div class="w-full h-full">
+                        <div
+                            class="w-full h-full"
+                            @touchstart.capture="handleSwiperTouchStartCapture"
+                            @touchend.capture="handleSwiperTouchEndCapture"
+                            @touchcancel.capture="handleSwiperTouchEndCapture"
+                        >
                             <swiper
                                 :slides-per-view="1"
                                 :loop="true"
@@ -452,7 +556,7 @@ const downloadCurrentMedia = async () => {
                                         :original-url="originalOf(media)?.url"
                                     >
                                         <div
-                                            class="w-full h-full flex items-center justify-center p-4 md:p-12 select-none"
+                                            class="w-full h-full flex items-center justify-center select-none"
                                             style="-webkit-touch-callout: none"
                                         >
                                             <div
@@ -461,50 +565,27 @@ const downloadCurrentMedia = async () => {
                                             >
                                                 <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
                                             </div>
-                                            <MediaVideoPlayer
-                                                v-else-if="media.type?.toLowerCase() === 'video' && playbackOf(media)"
-                                                :playback="playbackOf(media)!"
-                                                :poster="media.poster || undefined"
-                                                :width="media.width"
-                                                :height="media.height"
+                                            <UniversalMediaViewer
+                                                v-else-if="isNearSlide(index)"
+                                                :media="toViewerMedia(media)"
+                                                :preview="index !== currentIndex"
+                                                :interactive="index === currentIndex && isImageContextMenuMedia(media)"
+                                                :zoom="index === currentIndex ? zoomLevel : 1"
+                                                :max-zoom="maxZoom"
                                                 :autoplay="index === currentIndex"
-                                                class="max-h-full max-w-full h-full w-auto rounded-sm"
+                                                :load-original="index === currentIndex && originalRequested"
+                                                @update:load-original="if (index === currentIndex) originalRequested = $event;"
+                                                @original-state-change="if (index === currentIndex) handleOriginalStateChange($event);"
+                                                @zoom-change="if (index === currentIndex) handleZoomChange($event);"
+                                                @fit-scale-change="if (index === currentIndex) fitScale = $event;"
                                             />
                                             <img
-                                                v-else-if="media.type?.toLowerCase() === 'video' && media.poster"
-                                                :src="media.poster"
+                                                v-else-if="media.thumbnail"
+                                                :src="media.thumbnail"
                                                 :alt="media.title || ''"
                                                 draggable="false"
                                                 class="max-h-full max-w-full object-contain rounded-sm select-none pointer-events-none"
                                             />
-                                            <LivePhotoPlayer
-                                                v-else-if="media.type?.toLowerCase() === 'live_photo'"
-                                                :src="media.url || ''"
-                                                :live-src="playbackOf(media)?.direct_url || ''"
-                                                :mime-type="media.mime_type || undefined"
-                                                :width="media.width"
-                                                :height="media.height"
-                                                badge-position="top-left-below-header"
-                                                class="max-h-full max-w-full object-contain rounded-sm"
-                                            />
-                                            <HeicImage
-                                                v-else-if="media.type?.toLowerCase() === 'image'"
-                                                :src="media.url || ''"
-                                                :mime-type="media.mime_type || undefined"
-                                                draggable="false"
-                                                class="max-h-full max-w-full object-contain rounded-sm select-none pointer-events-none"
-                                            />
-                                            <img
-                                                v-else-if="previewLargestUrl(media.previews)"
-                                                :src="previewLargestUrl(media.previews)!"
-                                                :alt="media.title || ''"
-                                                draggable="false"
-                                                class="max-h-full max-w-full object-contain rounded-sm select-none pointer-events-none"
-                                            />
-                                            <div v-else class="flex flex-col items-center gap-2 text-muted-foreground">
-                                                <FileImage class="w-10 h-10" />
-                                                <span class="text-xs">{{ formatMediaType(media.type) }}</span>
-                                            </div>
                                         </div>
                                     </MediaContextMenu>
                                 </swiper-slide>

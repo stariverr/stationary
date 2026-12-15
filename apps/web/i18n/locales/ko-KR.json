@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "지원되지 않는 형식"
             },
             "open_original": "새 탭에서 원본 열기",
-            "download": "다운로드"
+            "download": "다운로드",
+            "view_original": "원본 보기",
+            "loading_original": "원본 불러오는 중…"
         },
         "toasts": {
             "copy_success": "게시물 링크를 복사했습니다",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "미리보기 상태를 확인할 수 없습니다."
+        },
+        "general": {
+            "image_display": "이미지 표시",
+            "image_display_desc": "이 기기에서 이미지 뷰어를 열 때 미리보기를 먼저 불러올지 원본을 바로 불러올지 선택합니다.",
+            "image_display_preview": "미리보기(기본값)",
+            "image_display_original": "원본"
         }
     },
     "auth": {

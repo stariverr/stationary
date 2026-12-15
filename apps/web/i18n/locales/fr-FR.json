@@ -142,7 +142,9 @@
                 "audio_track_unavailable": "Format non pris en charge"
             },
             "open_original": "Ouvrir l'original dans un nouvel onglet",
-            "download": "Télécharger"
+            "download": "Télécharger",
+            "view_original": "Voir l’original",
+            "loading_original": "Chargement de l’original…"
         },
         "toasts": {
             "copy_success": "Lien de la publication copié",
@@ -396,6 +398,12 @@
         },
         "library_config": {
             "preview_status_error": "Impossible de vérifier l'état des aperçus."
+        },
+        "general": {
+            "image_display": "Affichage des images",
+            "image_display_desc": "Choisissez si la visionneuse charge d’abord l’aperçu ou directement l’image originale sur cet appareil.",
+            "image_display_preview": "Aperçu (par défaut)",
+            "image_display_original": "Original"
         }
     },
     "auth": {
