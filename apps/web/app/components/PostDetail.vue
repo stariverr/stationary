@@ -51,6 +51,7 @@ import {
 import { usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { useMediaDownload } from "@/composables/useMediaDownload";
 import { useOriginalImageControl } from "@/composables/useOriginalImageControl";
+import OriginalImageControl from "./OriginalImageControl.vue";
 import { ratingForKey } from "@/utils/rating-keys";
 import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaInspector from "./MediaInspector.vue";
@@ -957,27 +958,6 @@ const confirmTrashMedia = async () => {
 
                     <div class="flex shrink-0 items-center gap-2">
                         <button
-                            v-if="showOriginalButton"
-                            type="button"
-                            :disabled="isOriginalLoading"
-                            class="flex h-10 md:h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-xs font-medium text-white/90 backdrop-blur-md transition hover:bg-black/70 hover:text-white active:scale-95 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                            :class="isChromeVisible ? 'pointer-events-auto' : 'pointer-events-none'"
-                            :title="isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')"
-                            :aria-label="
-                                isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')
-                            "
-                            @pointerdown.stop
-                            @click.stop="requestOriginal"
-                        >
-                            <Loader2 v-if="isOriginalLoading" class="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
-                            <span>{{
-                                isOriginalLoading ? $t("post_detail.viewer.loading_original") : $t("post_detail.viewer.view_original")
-                            }}</span>
-                            <span v-if="!isOriginalLoading && formattedOriginalSize" class="text-white/65 tabular-nums">
-                                · {{ formattedOriginalSize }}
-                            </span>
-                        </button>
-                        <button
                             v-if="isMediaOnly && currentOriginal"
                             type="button"
                             :disabled="isDownloading"
@@ -998,6 +978,21 @@ const confirmTrashMedia = async () => {
                         </div>
                     </div>
                 </header>
+
+                <!-- Bottom-right original quality control -->
+                <div
+                    class="pointer-events-none absolute right-3 md:right-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 z-40 transition-[opacity,transform] duration-300 ease-out"
+                    :class="isChromeVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+                >
+                    <OriginalImageControl
+                        :show="showOriginalButton"
+                        :is-loading="isOriginalLoading"
+                        :formatted-size="formattedOriginalSize"
+                        surface="stage"
+                        :interactive="isChromeVisible"
+                        @request="requestOriginal"
+                    />
+                </div>
             </section>
 
             <!-- A post with media while its context decides between the two layouts -->

@@ -4,7 +4,7 @@ import { formatBytes } from "@/utils/media";
 import type { ImageOriginalState } from "@/utils/image-display";
 
 /**
- * Coordinates the "View original" button state and per-item original request across stage and lightbox viewers.
+ * Coordinates the "View Original" button state and per-item original request across stage and lightbox viewers.
  */
 export function useOriginalImageControl(
     mediaId: MaybeRefOrGetter<string | null | undefined>,

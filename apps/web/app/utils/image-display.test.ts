@@ -47,6 +47,15 @@ describe("image display helpers", () => {
                 previewSize: { width: 1440, height: 1080 },
                 naturalSize: { width: 4000, height: 3000 },
             }),
+        ).toBe(false);
+
+        expect(
+            shouldUpgradeToOriginalOnZoom({
+                zoom: 1.15,
+                containerSize: { width: 2560, height: 1440 },
+                previewSize: { width: 1440, height: 1080 },
+                naturalSize: { width: 4000, height: 3000 },
+            }),
         ).toBe(true);
     });
 
@@ -121,6 +130,7 @@ describe("preview-first image viewer and settings wiring", () => {
         const livePhoto = await Bun.file("app/components/LivePhotoPlayer.vue").text();
         const postDetail = await Bun.file("app/components/PostDetail.vue").text();
         const lightbox = await Bun.file("app/components/MediaLightbox.vue").text();
+        const originalControl = await Bun.file("app/components/OriginalImageControl.vue").text();
         const settings = await Bun.file("app/pages/settings/general.vue").text();
         const layoutStore = await Bun.file("app/stores/layout.ts").text();
 
@@ -130,10 +140,14 @@ describe("preview-first image viewer and settings wiring", () => {
         expect(livePhoto).toContain("useProgressiveImageLayers");
 
         expect(postDetail).toContain("useOriginalImageControl");
-        expect(postDetail).toContain("post_detail.viewer.view_original");
+        expect(postDetail).toContain("<OriginalImageControl");
         expect(lightbox).toContain("<UniversalMediaViewer");
         expect(lightbox).toContain("useOriginalImageControl");
-        expect(lightbox).toContain("post_detail.viewer.view_original");
+        expect(lightbox).toContain("<OriginalImageControl");
+        expect(originalControl).toContain("post_detail.viewer.view_original");
+        expect(originalControl).toContain("post_detail.viewer.loading_original");
+        expect(originalControl).not.toContain("<Check");
+        expect(originalControl).not.toContain("original_badge");
 
         expect(layoutStore).toContain("stationary-image-display-mode");
         expect(settings).toContain("settings.general.image_display");

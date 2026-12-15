@@ -5,6 +5,7 @@ import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useMediaDownload } from "@/composables/useMediaDownload";
 import { useOriginalImageControl } from "@/composables/useOriginalImageControl";
+import OriginalImageControl from "@/components/OriginalImageControl.vue";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
 import type { SeedMedia } from "@/queries/posts";
 import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
@@ -467,30 +468,6 @@ const downloadCurrentMedia = async () => {
 
                         <!-- Floating Top Right Controls -->
                         <div class="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex items-center gap-2 z-[210]">
-                            <!-- View Original Button (when showing preview) -->
-                            <button
-                                v-if="showOriginalButton"
-                                type="button"
-                                :disabled="isOriginalLoading"
-                                @pointerdown.stop
-                                @click.stop="requestOriginal"
-                                class="flex h-10 md:h-9 items-center gap-1.5 px-3 rounded-full bg-white/5 border border-white/10 text-white text-xs font-medium backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 disabled:opacity-75 disabled:cursor-not-allowed transition-[background-color,transform,opacity] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                                :title="
-                                    isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')
-                                "
-                                :aria-label="
-                                    isOriginalLoading ? $t('post_detail.viewer.loading_original') : $t('post_detail.viewer.view_original')
-                                "
-                            >
-                                <Loader2 v-if="isOriginalLoading" class="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                                <span>{{
-                                    isOriginalLoading ? $t("post_detail.viewer.loading_original") : $t("post_detail.viewer.view_original")
-                                }}</span>
-                                <span v-if="!isOriginalLoading && formattedOriginalSize" class="text-white/65 tabular-nums">
-                                    · {{ formattedOriginalSize }}
-                                </span>
-                            </button>
-
                             <!-- Download Original Button (visible on desktop and mobile) -->
                             <button
                                 v-if="currentOriginal"
@@ -643,6 +620,23 @@ const downloadCurrentMedia = async () => {
                                     {{ formatMediaType(media.type) }}
                                 </div>
                             </div>
+                        </div>
+                        <!-- Bottom-right Original Image Control (raised cleanly above the filmstrip when present) -->
+                        <div
+                            class="pointer-events-none absolute right-4 z-[210]"
+                            :class="
+                                postScopeId && postSiblings.length > 1
+                                    ? 'bottom-25 md:bottom-24'
+                                    : 'bottom-[max(1rem,env(safe-area-inset-bottom))] md:bottom-6'
+                            "
+                        >
+                            <OriginalImageControl
+                                :show="showOriginalButton"
+                                :is-loading="isOriginalLoading"
+                                :formatted-size="formattedOriginalSize"
+                                surface="lightbox"
+                                @request="requestOriginal"
+                            />
                         </div>
                     </div>
 

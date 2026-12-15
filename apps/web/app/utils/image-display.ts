@@ -8,6 +8,7 @@ export interface Dimensions {
     height: number;
 }
 
+const MIN_ZOOM_TO_UPGRADE = 1.1;
 const ZOOM_UPGRADE_EPSILON = 1.001;
 
 /** Returns the largest available preview image object (`large`, else `medium`, else `small`). */
@@ -29,7 +30,7 @@ export function resolveOriginalImageUrl(url: string | null | undefined, previews
 
 /**
  * Determines whether the current zoom level renders the image larger than the active preview's native pixels.
- * Keeps `zoom <= 1` on the preview so initial fit-to-screen opens never fetch the original automatically.
+ * Requires an intentional zoom gesture (`zoom >= 1.1`) so fit-to-screen opens and tiny pinch jitters stay on preview.
  */
 export function shouldUpgradeToOriginalOnZoom(params: {
     zoom: number;
@@ -39,7 +40,7 @@ export function shouldUpgradeToOriginalOnZoom(params: {
     rotation?: number;
 }): boolean {
     const { zoom, containerSize, previewSize, naturalSize, rotation = 0 } = params;
-    if (!Number.isFinite(zoom) || zoom <= 1) return false;
+    if (!Number.isFinite(zoom) || zoom < MIN_ZOOM_TO_UPGRADE) return false;
     if (!previewSize || previewSize.width <= 0 || previewSize.height <= 0) return false;
     if (containerSize.width <= 0 || containerSize.height <= 0) return false;
 

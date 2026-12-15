@@ -250,8 +250,8 @@
             },
             "open_original": "Open original in new tab",
             "download": "Download",
-            "view_original": "View original",
-            "loading_original": "Loading original…"
+            "view_original": "View Original",
+            "loading_original": "Loading Original…"
         },
         "toasts": {
             "copy_success": "Post link copied",
