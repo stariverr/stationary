@@ -221,7 +221,7 @@ const isCreateMediaOpen = ref(false);
 // Images zoom on the stage by gesture (pinch, wheel, double-click); there are no zoom controls.
 const zoomLevel = ref(1);
 
-const MIN_ZOOM = 0.1;
+const MIN_ZOOM = 1;
 const MAX_FIT_ZOOM = 5;
 
 // Zoom is relative to the fitted image; fitScale converts it to the image's natural pixels.

@@ -7,6 +7,7 @@ import LivePhotoPlayer from "./LivePhotoPlayer.vue";
 import HeicImage from "./HeicImage.vue";
 import { isHeic } from "@/utils/heic-decoder";
 import { previewPosterUrl } from "@/utils/media";
+import { useImageZoomPan } from "@/composables/useImageZoomPan";
 import type { MediaViewerItem } from "@/types/post";
 
 type MediaItem = MediaViewerItem;
@@ -183,10 +184,14 @@ useResizeObserver(imageContainerRef, ([entry]) => {
     containerSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
 });
 
-const fitScale = computed(() => {
+const resolvedNaturalSize = computed(() => {
     const media = props.media;
     if (!media || (media.type !== "IMAGE" && media.type !== "LIVE_PHOTO")) return null;
-    const natural = media.width && media.height ? { width: media.width, height: media.height } : loadedNaturalSize.value;
+    return media.width && media.height ? { width: media.width, height: media.height } : loadedNaturalSize.value;
+});
+
+const fitScale = computed(() => {
+    const natural = resolvedNaturalSize.value;
     const { width, height } = containerSize.value;
     if (!natural || !width || !height) return null;
     return Math.min(width / natural.width, height / natural.height);
@@ -209,276 +214,27 @@ const recordNaturalSize = (image: HTMLImageElement) => {
 
 onUnmounted(clearLoadingTimer);
 
-// Panning State
-const translateX = ref(0);
-const translateY = ref(0);
-const isDragging = ref(false);
-const draggedDistance = ref(0);
-
-let startX = 0;
-let startY = 0;
-let initialTranslateX = 0;
-let initialTranslateY = 0;
-
-let isInternalZoom = false;
-
-// Reset offsets when zoom is reset
-watch(
-    () => props.zoom,
-    (newZoom, oldZoom) => {
-        if (newZoom <= 1) {
-            translateX.value = 0;
-            translateY.value = 0;
-            isInternalZoom = false;
-            return;
-        }
-
-        if (isInternalZoom) {
-            isInternalZoom = false;
-            return;
-        }
-
-        if (oldZoom && oldZoom > 1) {
-            // Zoom modified from outside (e.g., toolbar range slider) - scale from center
-            translateX.value = translateX.value * (newZoom / oldZoom);
-            translateY.value = translateY.value * (newZoom / oldZoom);
-        }
-    },
-);
-
-// Unified Pointer Gesture Controller (Mouse + Touch + Pen)
-
-const activePointers = new Map<number, { x: number; y: number }>();
-let pointerDownTime = 0;
-let pointerDownX = 0;
-let pointerDownY = 0;
-let lastTapTime = 0;
-let lastTapX = 0;
-let lastTapY = 0;
-let singleTapTimeout: ReturnType<typeof setTimeout> | null = null;
-
-let initialPinchDistance = 0;
-let initialPinchZoom = 1;
-let isPinching = false;
+const {
+    scale: currentScale,
+    isDragging,
+    transformStyle,
+} = useImageZoomPan(imageContainerRef, {
+    enabled: () => props.interactive && !props.preview,
+    zoom: () => props.zoom,
+    maxZoom: () => props.maxZoom,
+    rotation: () => props.rotation,
+    containerSize,
+    naturalSize: resolvedNaturalSize,
+    onZoomChange: (nextZoom) => emit("zoom-change", nextZoom),
+    onClick: () => emit("click-media"),
+});
 
 const viewerCursorClass = computed(() => {
     if (!props.interactive) return "";
-    if (props.zoom > 1) {
+    if (currentScale.value > 1) {
         return isDragging.value ? "cursor-grabbing" : "cursor-grab";
     }
     return "cursor-pointer";
-});
-
-const handlePointerDown = (e: PointerEvent) => {
-    if (!props.interactive) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return; // Left click only
-
-    const target = e.currentTarget as HTMLElement;
-    try {
-        target.setPointerCapture(e.pointerId);
-    } catch {}
-
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (activePointers.size === 1) {
-        pointerDownTime = performance.now();
-        pointerDownX = e.clientX;
-        pointerDownY = e.clientY;
-        startX = e.clientX;
-        startY = e.clientY;
-        initialTranslateX = translateX.value;
-        initialTranslateY = translateY.value;
-        draggedDistance.value = 0;
-        isDragging.value = props.zoom > 1;
-        isPinching = false;
-    } else if (activePointers.size === 2) {
-        // Two fingers down: pinch-to-zoom
-        isPinching = true;
-        isDragging.value = false;
-        if (singleTapTimeout) {
-            clearTimeout(singleTapTimeout);
-            singleTapTimeout = null;
-        }
-        const pts = Array.from(activePointers.values());
-        if (pts[0] && pts[1]) {
-            initialPinchDistance = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-            initialPinchZoom = props.zoom;
-        }
-    }
-};
-
-const handlePointerMove = (e: PointerEvent) => {
-    if (!activePointers.has(e.pointerId)) return;
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (isPinching && activePointers.size === 2) {
-        const pts = Array.from(activePointers.values());
-        if (pts[0] && pts[1]) {
-            const currentDistance = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-            if (initialPinchDistance > 10) {
-                const scaleFactor = currentDistance / initialPinchDistance;
-                let nextZoom = Math.min(props.maxZoom, Math.max(0.1, initialPinchZoom * scaleFactor));
-                emit("zoom-change", parseFloat(nextZoom.toFixed(2)));
-            }
-        }
-        return;
-    }
-
-    if (activePointers.size === 1) {
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        draggedDistance.value = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
-
-        if (props.zoom > 1 && isDragging.value) {
-            // Adjust dx and dy based on rotation angle to keep pan direction aligned with screen
-            const angleRad = (props.rotation * Math.PI) / 180;
-            const cos = Math.cos(-angleRad);
-            const sin = Math.sin(-angleRad);
-
-            const adjustedDx = dx * cos - dy * sin;
-            const adjustedDy = dx * sin + dy * cos;
-
-            translateX.value = initialTranslateX + adjustedDx;
-            translateY.value = initialTranslateY + adjustedDy;
-        }
-    }
-};
-
-const handleDoubleTap = (clientX: number, clientY: number) => {
-    if (!props.interactive) return;
-    const nextZoom = props.zoom > 1 ? 1 : 2;
-
-    if (nextZoom > 1) {
-        const el = imageContainerRef.value;
-        if (el) {
-            const rect = el.getBoundingClientRect();
-            const mx = clientX - rect.left;
-            const my = clientY - rect.top;
-            const cx = rect.width / 2;
-            const cy = rect.height / 2;
-            const rx = mx - cx;
-            const ry = my - cy;
-
-            isInternalZoom = true;
-            translateX.value = rx - (rx - translateX.value) * (nextZoom / props.zoom);
-            translateY.value = ry - (ry - translateY.value) * (nextZoom / props.zoom);
-        }
-    }
-
-    emit("zoom-change", nextZoom);
-};
-
-const handlePointerUp = (e: PointerEvent) => {
-    if (!activePointers.has(e.pointerId)) return;
-
-    const wasPinching = isPinching;
-    activePointers.delete(e.pointerId);
-    // After the delete, so the lostpointercapture this fires is a no-op.
-    try {
-        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {}
-
-    if (activePointers.size === 0) {
-        isDragging.value = false;
-        isPinching = false;
-
-        const elapsedTime = performance.now() - pointerDownTime;
-        const isCleanTap = !wasPinching && draggedDistance.value < 10 && elapsedTime < 350;
-
-        if (isCleanTap) {
-            const now = performance.now();
-            const timeSinceLastTap = now - lastTapTime;
-            const distFromLastTap = Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY);
-
-            if (timeSinceLastTap < 300 && distFromLastTap < 30) {
-                // Double Tap / Double Click detected
-                if (singleTapTimeout) {
-                    clearTimeout(singleTapTimeout);
-                    singleTapTimeout = null;
-                }
-                lastTapTime = 0;
-                handleDoubleTap(e.clientX, e.clientY);
-                return;
-            }
-
-            lastTapTime = now;
-            lastTapX = e.clientX;
-            lastTapY = e.clientY;
-
-            if (singleTapTimeout) clearTimeout(singleTapTimeout);
-            singleTapTimeout = setTimeout(() => {
-                singleTapTimeout = null;
-                if (props.interactive) {
-                    emit("click-media");
-                }
-            }, 250);
-        }
-    }
-};
-
-// Also bound to lostpointercapture: when the stage claims a swipe, the release never reaches this element.
-const handlePointerCancel = (e: PointerEvent) => {
-    if (!activePointers.delete(e.pointerId)) return;
-    if (activePointers.size === 0) {
-        isDragging.value = false;
-        isPinching = false;
-        if (singleTapTimeout) {
-            clearTimeout(singleTapTimeout);
-            singleTapTimeout = null;
-        }
-    }
-};
-
-// macOS trackpad pinch gesture zoom & two-finger scroll pan
-const handleWheel = (e: WheelEvent) => {
-    if (!props.interactive) return;
-
-    if (e.ctrlKey) {
-        e.preventDefault();
-        const zoomFactor = 1 - e.deltaY * 0.01;
-        let nextZoom = props.zoom * zoomFactor;
-        nextZoom = Math.min(props.maxZoom, Math.max(0.1, nextZoom));
-
-        // Zoom towards mouse pointer location
-        const target = e.currentTarget as HTMLElement;
-        const rect = target.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
-        const cx = rect.width / 2;
-        const cy = rect.height / 2;
-        const rx = mx - cx;
-        const ry = my - cy;
-
-        isInternalZoom = true;
-        translateX.value = rx - (rx - translateX.value) * (nextZoom / props.zoom);
-        translateY.value = ry - (ry - translateY.value) * (nextZoom / props.zoom);
-
-        emit("zoom-change", parseFloat(nextZoom.toFixed(2)));
-    } else if (props.zoom > 1) {
-        // Two-finger trackpad panning when zoomed in
-        e.preventDefault();
-
-        const dx = -e.deltaX;
-        const dy = -e.deltaY;
-
-        // Adjust deltas for rotation angle to keep panning relative to screen coordinates
-        const angleRad = (props.rotation * Math.PI) / 180;
-        const cos = Math.cos(-angleRad);
-        const sin = Math.sin(-angleRad);
-
-        const adjustedDx = dx * cos - dy * sin;
-        const adjustedDy = dx * sin + dy * cos;
-
-        translateX.value += adjustedDx;
-        translateY.value += adjustedDy;
-    }
-};
-
-onUnmounted(() => {
-    if (singleTapTimeout) {
-        clearTimeout(singleTapTimeout);
-        singleTapTimeout = null;
-    }
 });
 </script>
 
@@ -542,12 +298,7 @@ onUnmounted(() => {
                 <div
                     ref="imageContainerRef"
                     class="w-full h-full flex items-center justify-center relative overflow-hidden touch-none"
-                    @pointerdown="handlePointerDown"
-                    @pointermove="handlePointerMove"
-                    @pointerup="handlePointerUp"
-                    @pointercancel="handlePointerCancel"
-                    @lostpointercapture="handlePointerCancel"
-                    @wheel="handleWheel"
+                    @dragstart.prevent
                 >
                     <!-- Ambient Blur Backdrop -->
                     <template v-if="defaultPosterUrl || livePhotoImageSrc">
@@ -574,11 +325,7 @@ onUnmounted(() => {
                         :width="media.width ?? undefined"
                         :height="media.height ?? undefined"
                         class="relative z-10 w-full h-full max-w-full max-h-full object-contain"
-                        :style="{
-                            transform: `translate(${translateX}px, ${translateY}px) scale(${zoom}) rotate(${rotation}deg)`,
-                            transformOrigin: 'center center',
-                            transition: isDragging ? 'none' : 'transform 0.15s ease-out',
-                        }"
+                        :style="transformStyle"
                     />
                 </div>
             </template>
@@ -588,12 +335,7 @@ onUnmounted(() => {
                 <div
                     ref="imageContainerRef"
                     class="w-full h-full flex items-center justify-center relative overflow-hidden touch-none"
-                    @pointerdown="handlePointerDown"
-                    @pointermove="handlePointerMove"
-                    @pointerup="handlePointerUp"
-                    @pointercancel="handlePointerCancel"
-                    @lostpointercapture="handlePointerCancel"
-                    @wheel="handleWheel"
+                    @dragstart.prevent
                 >
                     <!-- Ambient Blur Backdrop -->
                     <HeicImage
@@ -614,9 +356,8 @@ onUnmounted(() => {
                         class="absolute inset-0 z-10 w-full h-full object-contain select-none pointer-events-none"
                         :class="index === 0 || layer.loaded ? 'opacity-100' : 'opacity-0'"
                         :style="{
-                            transform: `translate(${translateX}px, ${translateY}px) scale(${zoom}) rotate(${rotation}deg)`,
-                            transformOrigin: 'center center',
-                            transition: isDragging ? 'none' : `transform 0.15s ease-out, opacity ${LAYER_FADE_MS}ms ease-out`,
+                            ...transformStyle,
+                            transition: `opacity ${LAYER_FADE_MS}ms ease-out`,
                         }"
                         @load="handleLayerLoaded(layer, $event)"
                         @transitionend="handleLayerShown(layer, $event)"

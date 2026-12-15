@@ -225,6 +225,7 @@ const innerContainerClass = computed(() => {
                 :placeholder="props.placeholder"
                 :mime-type="props.mimeType"
                 :alt="props.alt"
+                draggable="false"
                 class="select-none opacity-100 block live-photo-image max-w-full max-h-full"
                 :class="[objectFitClass]"
                 @load="emit('load')"
