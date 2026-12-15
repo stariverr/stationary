@@ -11,6 +11,8 @@ import {
     Layers,
     Link as LinkIcon,
     Loader2,
+    Maximize2,
+    Minimize2,
     MoreHorizontal,
     Music,
     Plus,
@@ -47,9 +49,11 @@ import {
     type UnbindMediaResult,
 } from "@/types/post";
 import { usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
+import { useMediaDownload } from "@/composables/useMediaDownload";
 import { ratingForKey } from "@/utils/rating-keys";
 import OrphanMediaPickerDialog from "./OrphanMediaPickerDialog.vue";
 import MediaInspector from "./MediaInspector.vue";
+import MediaContextMenu from "./MediaContextMenu.vue";
 import NotesPanel from "./note/NotesPanel.vue";
 import RatingBadge from "./rating/RatingBadge.vue";
 import PostSyncProblems from "./PostSyncProblems.vue";
@@ -154,8 +158,51 @@ const isManagingMedia = ref(false);
 /** What the inspector shows: the post, or the media on the stage, which it then follows. */
 const focus = ref<"post" | "media">("post");
 const mediaInspectorTab = ref<"details" | "files">("details");
+const isMediaOnly = ref(false);
 const isMobile = ref(false);
 const isMounted = ref(false);
+
+/**
+ * Stage chrome (header, nav arrows) is always shown in the split view. In immersive mode it
+ * auto-hides only while a video plays, matching the player's own controls; a tap on an image toggles it.
+ */
+const CHROME_IDLE_DELAY = 2500;
+const isChromeHidden = ref(false);
+const isVideoPlaying = ref(false);
+const isChromeVisible = computed(() => !isMediaOnly.value || !isChromeHidden.value);
+
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearIdleTimer = () => {
+    if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+    }
+};
+
+const showChrome = () => {
+    isChromeHidden.value = false;
+    clearIdleTimer();
+    if (isMediaOnly.value && isVideoPlaying.value) {
+        idleTimer = setTimeout(() => {
+            isChromeHidden.value = true;
+        }, CHROME_IDLE_DELAY);
+    }
+};
+
+const handleStageActivity = () => {
+    if (isMediaOnly.value && isVideoPlaying.value) showChrome();
+};
+
+const handlePlayerPlay = () => {
+    isVideoPlaying.value = true;
+    showChrome();
+};
+
+const handlePlayerPause = () => {
+    isVideoPlaying.value = false;
+    showChrome();
+};
 
 const currentMedia = computed<MediaDetail | null>(() => {
     const activeMedia = postMediaList.value.find((media) => media.id === activeMediaId.value);
@@ -164,11 +211,25 @@ const currentMedia = computed<MediaDetail | null>(() => {
 const currentPosition = computed(() => currentMedia.value?.position ?? 0);
 const mediaCounter = computed(() => (mediaTotal.value > 0 ? `${currentPosition.value + 1} / ${mediaTotal.value}` : "0 / 0"));
 const currentMediaTitle = computed(() => currentMedia.value?.title || t("post_detail.media_item", { number: currentPosition.value + 1 }));
+const displayMediaTitle = computed(() => {
+    const title = currentMedia.value?.title?.trim();
+    if (!title) {
+        return t("post_detail.media_item", { number: currentPosition.value + 1 });
+    }
+    // If title looks like an internal snowflake ID or long hex string
+    if (/^\d{10,}$/.test(title) || /^[a-f0-9]{24,}$/i.test(title)) {
+        return t("post_detail.media_item", { number: currentPosition.value + 1 });
+    }
+    return title;
+});
 // Navigation loops, so either way is open once there is more than one item.
 const canPrevious = computed(() => mediaTotal.value > 1);
 const canNext = computed(() => mediaTotal.value > 1);
 const platformLabel = computed(() => t(`platforms.${selectedPost.value?.platform || "UNKNOWN"}`));
 const isZoomableMedia = computed(() => currentMedia.value?.type === MediaType.IMAGE || currentMedia.value?.type === MediaType.LIVE_PHOTO);
+const isImageContextMenuMedia = (media: MediaDetail | null | undefined) =>
+    media?.type === MediaType.IMAGE || media?.type === MediaType.LIVE_PHOTO;
+const formatMediaType = (type?: MediaType | null) => getMediaTypeLabel(type, t);
 
 const postMediaListWithPreview = computed(() =>
     postMediaList.value.map((item) => ({
@@ -190,29 +251,13 @@ watch(activeMediaId, (id) => {
 });
 
 const currentOriginal = computed(() => (currentMedia.value ? mainOriginal(currentMedia.value) : undefined));
-const isDownloading = ref(false);
+const { isDownloading, downloadOriginal } = useMediaDownload();
 
 const downloadCurrentMedia = async () => {
     const media = currentMedia.value;
     const original = currentOriginal.value;
-    if (!media || !original || isDownloading.value) return;
-
-    isDownloading.value = true;
-    try {
-        const response = await useApi<ApiResponse<{ url: string }>>(`/media/${media.id}/originals/${original.id}/download-url`);
-        if (!response.success || !response.data) {
-            throw new Error(response.message || t("post_detail.toasts.download_failed"));
-        }
-        // The URL answers with Content-Disposition: attachment, so the browser saves it without leaving the page.
-        const link = document.createElement("a");
-        link.href = response.data.url;
-        link.rel = "noopener";
-        link.click();
-    } catch (error: unknown) {
-        toast.error(t("post_detail.toasts.download_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
-    } finally {
-        isDownloading.value = false;
-    }
+    if (!media || !original) return;
+    await downloadOriginal(media.id, original.id);
 };
 
 const isOrphanPickerOpen = ref(false);
@@ -235,6 +280,14 @@ const handleZoomChange = (level: number) => {
 // Each item starts fitted to the stage.
 watch(activeMediaId, () => {
     zoomLevel.value = 1;
+    isVideoPlaying.value = false;
+    showChrome();
+});
+
+watch(isMediaOnly, showChrome);
+
+watch(layout, (nextLayout) => {
+    if (nextLayout !== "stage") isMediaOnly.value = false;
 });
 
 const openMediaInspector = (mediaId?: string, tab: "details" | "files" = "details") => {
@@ -255,6 +308,7 @@ const resetViewState = () => {
     isManagingMedia.value = false;
     focus.value = "post";
     mediaInspectorTab.value = "details";
+    isMediaOnly.value = false;
 };
 
 watch(
@@ -407,10 +461,29 @@ watch(
     { immediate: true },
 );
 
+const enterMediaOnly = () => {
+    if (currentMedia.value && layout.value === "stage") isMediaOnly.value = true;
+};
+
+// Only images and live photos emit this; a tap on a video belongs to the player (play / pause).
+const handleMediaClick = () => {
+    if (!isMediaOnly.value) {
+        enterMediaOnly();
+        return;
+    }
+    clearIdleTimer();
+    isChromeHidden.value = !isChromeHidden.value;
+};
+
+const leaveMediaOnly = () => {
+    isMediaOnly.value = false;
+};
+
 const closeDetail = () => {
     if (typeof document !== "undefined" && document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
     }
+    isMediaOnly.value = false;
     closePost();
 };
 
@@ -435,7 +508,10 @@ const handleInspectorTrashed = async (mediaId: string) => {
 watch(
     () => postMediaList.value.length,
     (length) => {
-        if (length === 0) focus.value = "post";
+        if (length === 0) {
+            focus.value = "post";
+            isMediaOnly.value = false;
+        }
     },
 );
 
@@ -444,6 +520,7 @@ const handleResize = () => {
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
+    handleStageActivity();
     if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value || lightbox.value) return;
     const target = event.target;
     // Menus and dialogs opened from the panel are portaled outside it and handle their own keys.
@@ -460,7 +537,8 @@ const handleKeydown = (event: KeyboardEvent) => {
     // use for the arrows; controls that do, such as the tab strip, handle them first and prevent the default.
 
     if (event.key === "Escape") {
-        if (focus.value === "media") focus.value = "post";
+        if (isMediaOnly.value) leaveMediaOnly();
+        else if (focus.value === "media") focus.value = "post";
         else if (isManagingMedia.value) isManagingMedia.value = false;
         else closeDetail();
     } else if (event.key === "ArrowLeft" && layout.value === "stage") {
@@ -468,11 +546,11 @@ const handleKeydown = (event: KeyboardEvent) => {
     } else if (event.key === "ArrowRight" && layout.value === "stage") {
         nextMedia();
     } else if ((event.key === "i" || event.key === "I") && !event.metaKey && !event.ctrlKey && !event.altKey && layout.value === "stage") {
-        if (!currentMedia.value) return;
+        if (isMediaOnly.value || !currentMedia.value) return;
         focus.value = focus.value === "media" ? "post" : "media";
     } else if (ratingForKey(event) !== undefined) {
         const rating = ratingForKey(event)!;
-        if (focus.value === "media") rateCurrentMedia(rating);
+        if (isMediaOnly.value || focus.value === "media") rateCurrentMedia(rating);
         else ratePost(rating);
     } else {
         return;
@@ -497,6 +575,7 @@ onMounted(() => {
 onUnmounted(() => {
     window.removeEventListener("resize", handleResize);
     window.removeEventListener("keydown", handleKeydown);
+    clearIdleTimer();
 });
 
 const copyLink = async () => {
@@ -675,6 +754,7 @@ const confirmTrashMedia = async () => {
         >
             <!-- Mobile Top Bar (< 768px): Sits at the top on narrow screens -->
             <header
+                v-if="!isMediaOnly"
                 class="sticky top-0 z-10 flex md:hidden shrink-0 items-center justify-between border-b bg-background px-4 pt-[env(safe-area-inset-top)] h-[calc(3.5rem+env(safe-area-inset-top))] text-foreground"
             >
                 <div class="flex min-w-0 items-center gap-3">
@@ -717,6 +797,16 @@ const confirmTrashMedia = async () => {
                     >
                         <LinkIcon class="h-4 w-4" />
                     </button>
+                    <button
+                        v-if="layout === 'stage' && currentMedia"
+                        type="button"
+                        class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition cursor-pointer"
+                        :title="$t('post_detail.media_fullscreen')"
+                        :aria-label="$t('post_detail.media_fullscreen')"
+                        @click="enterMediaOnly"
+                    >
+                        <Maximize2 class="h-4 w-4" />
+                    </button>
                     <DropdownMenu v-if="currentOriginal">
                         <DropdownMenuTrigger as-child>
                             <button
@@ -752,10 +842,13 @@ const confirmTrashMedia = async () => {
                 />
             </section>
 
-            <!-- Media stage beside the details inspector -->
+            <!-- Media stage: split view, or immersive fullscreen when the details inspector is hidden -->
             <section
                 v-else-if="layout === 'stage'"
-                class="dark relative isolate flex h-[42vh] min-w-0 flex-none flex-col overflow-hidden bg-black text-foreground select-none md:h-full md:flex-1"
+                class="dark relative isolate flex min-w-0 flex-col overflow-hidden bg-black text-foreground select-none"
+                :class="!isMediaOnly ? 'h-[42vh] flex-none md:h-full md:flex-1' : 'h-full flex-1'"
+                @pointermove="handleStageActivity"
+                @pointerdown="handleStageActivity"
             >
                 <!-- The swipe surface stays put while only the content inside it slides, so it keeps every event of a gesture -->
                 <div
@@ -778,17 +871,27 @@ const confirmTrashMedia = async () => {
                             :aria-hidden="slot.position !== 0 || undefined"
                         >
                             <!-- Previews emit nothing: they have no player, no gestures, and report their fit scale once current -->
-                            <UniversalMediaViewer
-                                :media="slot.media"
-                                :preview="slot.position !== 0"
-                                :is-loading="slot.position === 0 && isLoadingMediaList"
-                                :interactive="slot.position === 0 && isZoomableMedia"
-                                :hide-badge="false"
-                                :zoom="slot.position === 0 ? zoomLevel : 1"
-                                :max-zoom="maxZoom"
-                                @zoom-change="handleZoomChange"
-                                @fit-scale-change="fitScale = $event"
-                            />
+                            <MediaContextMenu
+                                :enabled="slot.position === 0 && isImageContextMenuMedia(slot.media)"
+                                :media-id="slot.media?.id"
+                                :original-id="slot.position === 0 ? currentOriginal?.id : undefined"
+                                :original-url="slot.position === 0 ? currentOriginal?.url : undefined"
+                            >
+                                <UniversalMediaViewer
+                                    :media="slot.media"
+                                    :preview="slot.position !== 0"
+                                    :is-loading="slot.position === 0 && isLoadingMediaList"
+                                    :interactive="slot.position === 0 && isZoomableMedia"
+                                    :hide-badge="false"
+                                    :zoom="slot.position === 0 ? zoomLevel : 1"
+                                    :max-zoom="maxZoom"
+                                    @zoom-change="handleZoomChange"
+                                    @fit-scale-change="fitScale = $event"
+                                    @click-media="handleMediaClick"
+                                    @play="handlePlayerPlay"
+                                    @pause="handlePlayerPause"
+                                />
+                            </MediaContextMenu>
                         </div>
                     </div>
                 </div>
@@ -797,7 +900,8 @@ const confirmTrashMedia = async () => {
                 <button
                     v-if="canPrevious"
                     type="button"
-                    class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer left-3 md:left-4 pointer-coarse:hidden"
+                    class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[opacity,background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer left-3 md:left-4 pointer-coarse:hidden"
+                    :class="isChromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
                     :title="$t('post_detail.previous_media')"
                     :aria-label="$t('post_detail.previous_media')"
                     @click="previousMedia"
@@ -807,7 +911,8 @@ const confirmTrashMedia = async () => {
                 <button
                     v-if="canNext"
                     type="button"
-                    class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer right-3 md:right-4 pointer-coarse:hidden"
+                    class="absolute top-1/2 z-30 flex h-9 w-9 md:h-10 md:w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md shadow-lg transition-[opacity,background-color,scale] duration-200 hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer right-3 md:right-4 pointer-coarse:hidden"
+                    :class="isChromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
                     :title="$t('post_detail.next_media')"
                     :aria-label="$t('post_detail.next_media')"
                     @click="nextMedia"
@@ -815,13 +920,54 @@ const confirmTrashMedia = async () => {
                     <ChevronRight class="h-5 w-5 translate-x-px" />
                 </button>
 
-                <!-- The position counter, top right; the post and its actions sit in the inspector beside the stage -->
-                <div
-                    v-if="mediaTotal > 1"
-                    class="pointer-events-none absolute right-3 top-[max(12px,env(safe-area-inset-top))] z-40 flex h-9 items-center rounded-full bg-black/45 px-3 font-mono text-xs font-medium tabular-nums text-white/90 backdrop-blur-md md:right-4"
+                <!-- Stage top bar: immersive mode adds exit, title and download; split view keeps only the counter -->
+                <header
+                    class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-3 md:px-4 pt-[max(12px,env(safe-area-inset-top))] transition-[opacity,transform] duration-300 ease-out"
+                    :class="isChromeVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'"
                 >
-                    {{ mediaCounter }}
-                </div>
+                    <div v-if="isMediaOnly" class="flex min-w-0 items-center gap-2">
+                        <button
+                            type="button"
+                            class="flex size-10 md:size-9 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition hover:bg-black/70 hover:text-white active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            :class="isChromeVisible ? 'pointer-events-auto' : 'pointer-events-none'"
+                            :title="$t('post_detail.exit_fullscreen')"
+                            :aria-label="$t('post_detail.exit_fullscreen')"
+                            @click="leaveMediaOnly"
+                        >
+                            <Minimize2 class="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <div
+                            v-if="currentMedia"
+                            class="flex h-10 md:h-9 min-w-0 items-center gap-2 rounded-full bg-black/45 px-3.5 text-xs text-white/90 backdrop-blur-md"
+                        >
+                            <span class="truncate font-medium">{{ displayMediaTitle }}</span>
+                            <span class="shrink-0 text-white/55">{{ formatMediaType(currentMedia.type) }}</span>
+                        </div>
+                    </div>
+                    <span v-else />
+
+                    <div class="flex shrink-0 items-center gap-2">
+                        <button
+                            v-if="isMediaOnly && currentOriginal"
+                            type="button"
+                            :disabled="isDownloading"
+                            class="flex size-10 md:size-9 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition hover:bg-black/70 hover:text-white active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            :class="isChromeVisible ? 'pointer-events-auto' : 'pointer-events-none'"
+                            :title="$t('post_detail.download_original')"
+                            :aria-label="$t('post_detail.download_original')"
+                            @click="downloadCurrentMedia"
+                        >
+                            <Loader2 v-if="isDownloading" class="h-4 w-4 animate-spin" aria-hidden="true" />
+                            <Download v-else class="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <div
+                            v-if="mediaTotal > 1"
+                            class="flex h-10 md:h-9 items-center rounded-full bg-black/45 px-3 font-mono text-xs font-medium tabular-nums text-white/90 backdrop-blur-md"
+                        >
+                            {{ mediaCounter }}
+                        </div>
+                    </div>
+                </header>
             </section>
 
             <!-- A post with media while its context decides between the two layouts -->
@@ -829,6 +975,7 @@ const confirmTrashMedia = async () => {
 
             <!-- Details inspector. It is the right rail in full-screen mode, or bottom panel on mobile. -->
             <section
+                v-if="!isMediaOnly"
                 class="flex h-full w-full shrink-0 flex-col border-t md:border-t-0 md:border-l bg-background text-foreground flex-1 min-h-96 md:min-h-0 md:flex-none md:w-96 lg:w-[440px] xl:w-[480px]"
             >
                 <!-- Inspector Header: switches focus directly between Post and Stage Media without an extra bar -->
@@ -913,6 +1060,18 @@ const confirmTrashMedia = async () => {
                             @click="copyLink"
                         >
                             <LinkIcon />
+                        </Button>
+                        <Button
+                            v-if="layout === 'stage' && currentMedia"
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground hover:text-foreground cursor-pointer"
+                            :title="$t('post_detail.media_fullscreen')"
+                            :aria-label="$t('post_detail.media_fullscreen')"
+                            @click="enterMediaOnly"
+                        >
+                            <Maximize2 />
                         </Button>
                         <DropdownMenu v-if="currentOriginal">
                             <DropdownMenuTrigger as-child>

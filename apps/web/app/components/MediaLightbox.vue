@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from "vue";
-import { X, ChevronLeft, ChevronRight, Info, FileImage, Loader2 } from "@lucide/vue";
+import { X, ChevronLeft, ChevronRight, Info, FileImage, Loader2, Download } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
+import { useMediaDownload } from "@/composables/useMediaDownload";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
 import type { SeedMedia } from "@/queries/posts";
 import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
-import { type MediaDetail, type MediaPlayback, type MediaPreviews } from "@/types/post";
-import { previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
+import { type MediaDetail, type MediaOriginal, type MediaPlayback, type MediaPreviews } from "@/types/post";
+import { mainOriginal, previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { ratingForKey } from "@/utils/rating-keys";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
 import { useApi } from "@/composables/useApi";
 import MediaInspector from "@/components/MediaInspector.vue";
+import MediaContextMenu from "@/components/MediaContextMenu.vue";
 
 /**
  * Media full screen, with the inspector beside it. On the media page it follows the page's selection: in the flat
@@ -76,6 +78,7 @@ interface MappedSiblingMedia {
     thumbnail?: string | null;
     /** Only post siblings carry it; a library item gets it from its detail once it is the current one. */
     playback?: MediaPlayback | null;
+    originals?: MediaOriginal[];
     matched_details?: MatchedDetails;
     score?: number;
     create_time?: string;
@@ -117,6 +120,7 @@ const toPostSibling = (m: MediaDetail): MappedSiblingMedia => ({
     height: m.height ?? undefined,
     title: m.title,
     playback: m.playback,
+    originals: m.originals,
 });
 
 /** A preview the caller passed: it stands in for the item, as a still, until the post's media load. */
@@ -325,6 +329,38 @@ const mediaLabel = computed(() => t("post_detail.media_item", { number: currentI
 
 const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
     media.playback ?? (currentDetail.value?.id === media.id ? currentDetail.value.playback : null);
+
+const originalOf = (media: MappedSiblingMedia): MediaOriginal | undefined => {
+    const detail = currentDetail.value?.id === media.id ? currentDetail.value : null;
+    const url = detail?.url ?? media.url ?? null;
+    const originals = detail?.originals ?? media.originals ?? [];
+    return url && originals.length ? mainOriginal({ url, originals }) : undefined;
+};
+
+const currentOriginal = computed(() => {
+    const item = currentMediaItem.value;
+    if (currentDetail.value && (!item || currentDetail.value.id === item.id)) {
+        return mainOriginal(currentDetail.value);
+    }
+    if (item && "originals" in item && item.originals?.length && item.url) {
+        return mainOriginal({ url: item.url, originals: item.originals });
+    }
+    return undefined;
+});
+
+const isImageContextMenuMedia = (media: MappedSiblingMedia) => {
+    if (media.isPlaceholder) return false;
+    const type = media.type?.toLowerCase();
+    return type === "image" || type === "live_photo";
+};
+
+const { isDownloading, downloadOriginal } = useMediaDownload();
+const downloadCurrentMedia = async () => {
+    const mediaId = currentMediaId.value;
+    const original = currentOriginal.value;
+    if (!mediaId || !original) return;
+    await downloadOriginal(mediaId, original.id);
+};
 </script>
 
 <template>
@@ -345,31 +381,50 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
                         <!-- Close Button -->
                         <button
                             type="button"
+                            @pointerdown.stop
                             @click="closeLightbox"
-                            class="absolute top-4 left-4 p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] z-[210] cursor-pointer"
+                            class="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 flex size-10 md:size-9 items-center justify-center rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] z-[210] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            :title="$t('common.close')"
                             :aria-label="$t('common.close')"
                         >
-                            <X class="w-5 h-5" />
+                            <X class="w-5 h-5" aria-hidden="true" />
                         </button>
 
                         <!-- Floating Top Right Controls -->
-                        <div class="absolute top-4 right-4 flex items-center gap-2 z-[210]">
-                            <!-- Sidebar Toggle Button -->
+                        <div class="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex items-center gap-2 z-[210]">
+                            <!-- Download Original Button (visible on desktop and mobile) -->
+                            <button
+                                v-if="currentOriginal"
+                                type="button"
+                                :disabled="isDownloading"
+                                @pointerdown.stop
+                                @click="downloadCurrentMedia"
+                                class="flex size-10 md:size-9 items-center justify-center rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed transition-[background-color,transform,opacity] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                :title="$t('post_detail.download_original')"
+                                :aria-label="$t('post_detail.download_original')"
+                            >
+                                <Loader2 v-if="isDownloading" class="w-5 h-5 animate-spin" aria-hidden="true" />
+                                <Download v-else class="w-5 h-5" aria-hidden="true" />
+                            </button>
+
+                            <!-- Sidebar Toggle Button (desktop only; sidebar is hidden below md) -->
                             <button
                                 type="button"
+                                @pointerdown.stop
                                 @click="isSidebarOpen = !isSidebarOpen"
-                                class="p-2 rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] cursor-pointer"
+                                class="hidden md:flex size-9 items-center justify-center rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 transition-[background-color,transform] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                                 :aria-pressed="isSidebarOpen"
+                                :title="isSidebarOpen ? $t('post_detail.hide_details') : $t('post_detail.show_details')"
                                 :aria-label="isSidebarOpen ? $t('post_detail.hide_details') : $t('post_detail.show_details')"
                             >
-                                <Info class="w-5 h-5" />
+                                <Info class="w-5 h-5" aria-hidden="true" />
                             </button>
 
                             <!-- Counter -->
                             <div
                                 v-if="postScopeId && postSiblings.length > 1"
                                 aria-hidden="true"
-                                class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-white text-xs font-semibold font-mono tracking-wider backdrop-blur-md shadow-xs"
+                                class="flex h-10 md:h-9 items-center px-3.5 rounded-full bg-white/5 border border-white/10 text-white text-xs font-semibold font-mono tracking-wider backdrop-blur-md shadow-xs"
                             >
                                 {{ currentIndex + 1 }} / {{ postSiblings.length }}
                             </div>
@@ -390,55 +445,68 @@ const playbackOf = (media: MappedSiblingMedia): MediaPlayback | null =>
                                     :key="media.id || index"
                                     class="flex items-center justify-center"
                                 >
-                                    <div class="w-full h-full flex items-center justify-center p-4 md:p-12">
+                                    <MediaContextMenu
+                                        :enabled="isImageContextMenuMedia(media)"
+                                        :media-id="media.isPlaceholder ? null : media.id"
+                                        :original-id="originalOf(media)?.id"
+                                        :original-url="originalOf(media)?.url"
+                                    >
                                         <div
-                                            v-if="media.isPlaceholder"
-                                            class="flex flex-col items-center justify-center gap-2 text-muted-foreground"
+                                            class="w-full h-full flex items-center justify-center p-4 md:p-12 select-none"
+                                            style="-webkit-touch-callout: none"
                                         >
-                                            <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
+                                            <div
+                                                v-if="media.isPlaceholder"
+                                                class="flex flex-col items-center justify-center gap-2 text-muted-foreground"
+                                            >
+                                                <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
+                                            </div>
+                                            <MediaVideoPlayer
+                                                v-else-if="media.type?.toLowerCase() === 'video' && playbackOf(media)"
+                                                :playback="playbackOf(media)!"
+                                                :poster="media.poster || undefined"
+                                                :width="media.width"
+                                                :height="media.height"
+                                                :autoplay="index === currentIndex"
+                                                class="max-h-full max-w-full h-full w-auto rounded-sm"
+                                            />
+                                            <img
+                                                v-else-if="media.type?.toLowerCase() === 'video' && media.poster"
+                                                :src="media.poster"
+                                                :alt="media.title || ''"
+                                                draggable="false"
+                                                class="max-h-full max-w-full object-contain rounded-sm select-none pointer-events-none"
+                                            />
+                                            <LivePhotoPlayer
+                                                v-else-if="media.type?.toLowerCase() === 'live_photo'"
+                                                :src="media.url || ''"
+                                                :live-src="playbackOf(media)?.direct_url || ''"
+                                                :mime-type="media.mime_type || undefined"
+                                                :width="media.width"
+                                                :height="media.height"
+                                                badge-position="top-left-below-header"
+                                                class="max-h-full max-w-full object-contain rounded-sm"
+                                            />
+                                            <HeicImage
+                                                v-else-if="media.type?.toLowerCase() === 'image'"
+                                                :src="media.url || ''"
+                                                :mime-type="media.mime_type || undefined"
+                                                draggable="false"
+                                                class="max-h-full max-w-full object-contain rounded-sm select-none pointer-events-none"
+                                            />
+                                            <img
+                                                v-else-if="previewLargestUrl(media.previews)"
+                                                :src="previewLargestUrl(media.previews)!"
+                                                :alt="media.title || ''"
+                                                draggable="false"
+                                                class="max-h-full max-w-full object-contain rounded-sm select-none pointer-events-none"
+                                            />
+                                            <div v-else class="flex flex-col items-center gap-2 text-muted-foreground">
+                                                <FileImage class="w-10 h-10" />
+                                                <span class="text-xs">{{ formatMediaType(media.type) }}</span>
+                                            </div>
                                         </div>
-                                        <MediaVideoPlayer
-                                            v-else-if="media.type?.toLowerCase() === 'video' && playbackOf(media)"
-                                            :playback="playbackOf(media)!"
-                                            :poster="media.poster || undefined"
-                                            :width="media.width"
-                                            :height="media.height"
-                                            :autoplay="index === currentIndex"
-                                            class="max-h-full max-w-full h-full w-auto rounded-sm"
-                                        />
-                                        <img
-                                            v-else-if="media.type?.toLowerCase() === 'video' && media.poster"
-                                            :src="media.poster"
-                                            :alt="media.title || ''"
-                                            class="max-h-full max-w-full object-contain rounded-sm"
-                                        />
-                                        <LivePhotoPlayer
-                                            v-else-if="media.type?.toLowerCase() === 'live_photo'"
-                                            :src="media.url || ''"
-                                            :live-src="playbackOf(media)?.direct_url || ''"
-                                            :mime-type="media.mime_type || undefined"
-                                            :width="media.width"
-                                            :height="media.height"
-                                            badge-position="top-left-below-header"
-                                            class="max-h-full max-w-full object-contain rounded-sm"
-                                        />
-                                        <HeicImage
-                                            v-else-if="media.type?.toLowerCase() === 'image'"
-                                            :src="media.url || ''"
-                                            :mime-type="media.mime_type || undefined"
-                                            class="max-h-full max-w-full object-contain rounded-sm"
-                                        />
-                                        <img
-                                            v-else-if="previewLargestUrl(media.previews)"
-                                            :src="previewLargestUrl(media.previews)!"
-                                            :alt="media.title || ''"
-                                            class="max-h-full max-w-full object-contain rounded-sm"
-                                        />
-                                        <div v-else class="flex flex-col items-center gap-2 text-muted-foreground">
-                                            <FileImage class="w-10 h-10" />
-                                            <span class="text-xs">{{ formatMediaType(media.type) }}</span>
-                                        </div>
-                                    </div>
+                                    </MediaContextMenu>
                                 </swiper-slide>
                             </swiper>
                         </div>

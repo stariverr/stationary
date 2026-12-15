@@ -56,7 +56,8 @@
         "navigation": "Navigatie",
         "close_navigation": "Navigatie sluiten",
         "close": "Sluiten",
-        "back": "Terug"
+        "back": "Terug",
+        "more": "Meer"
     },
     "grid": {
         "showing_items": "Toont {count} items",
@@ -139,7 +140,9 @@
             "player": {
                 "unsupported_codec": "Deze browser kan het formaat van deze video niet afspelen. Download het originele bestand om hem te bekijken.",
                 "audio_track_unavailable": "Indeling niet ondersteund"
-            }
+            },
+            "open_original": "Origineel openen in nieuw tabblad",
+            "download": "Downloaden"
         },
         "toasts": {
             "copy_success": "Berichtlink gekopieerd",
@@ -156,7 +159,10 @@
             "update_success": "Berichtdetails bijgewerkt",
             "update_failed": "Berichtdetails konden niet worden bijgewerkt",
             "add_tag_failed": "Tag kon niet worden toegevoegd",
-            "remove_tag_failed": "Tag kon niet worden verwijderd"
+            "remove_tag_failed": "Tag kon niet worden verwijderd",
+            "download_failed": "Download mislukt",
+            "copy_media_link_success": "Link gekopieerd",
+            "copy_media_link_failed": "Kan de link niet kopiëren"
         },
         "loading": "Bericht laden…",
         "not_found_desc": "Dit bericht is mogelijk verwijderd of de link is onjuist.",
@@ -178,7 +184,10 @@
             "open_post": "Bericht van {author} openen",
             "unknown_author": "Onbekende auteur",
             "thread": "Thread"
-        }
+        },
+        "download_original": "Origineel downloaden",
+        "media_fullscreen": "Media op volledig scherm bekijken",
+        "exit_fullscreen": "Volledig scherm sluiten"
     },
     "trash": {
         "title": "Prullenbak",

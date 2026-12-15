@@ -1081,7 +1081,8 @@
                 "unsupported_codec": "This browser can't play this video's format. Download the original file to watch it.",
                 "audio_track_unavailable": "Format not supported"
             },
-            "download": "Download"
+            "download": "Download",
+            "open_original": "Open original in new tab"
         },
         "toasts": {
             "copy_success": "Post link copied",
@@ -1099,7 +1100,9 @@
             "update_failed": "Could not update post details",
             "add_tag_failed": "Could not add tag",
             "remove_tag_failed": "Could not remove tag",
-            "download_failed": "Download failed"
+            "download_failed": "Download failed",
+            "copy_media_link_success": "Link copied",
+            "copy_media_link_failed": "Could not copy the link"
         },
         "loading": "Loading post…",
         "not_found_desc": "This post may have been deleted, or the link may be incorrect.",
@@ -1133,7 +1136,9 @@
             "open_post": "Open the post by {author}",
             "unknown_author": "Unknown author",
             "thread": "Thread"
-        }
+        },
+        "media_fullscreen": "View media full screen",
+        "exit_fullscreen": "Exit fullscreen"
     },
     "jobs": {
         "nav_title": "Background Tasks",

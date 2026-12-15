@@ -1081,7 +1081,8 @@
                 "unsupported_codec": "此浏览器无法播放该视频的格式。请下载原始文件观看。",
                 "audio_track_unavailable": "格式不支持"
             },
-            "download": "下载"
+            "download": "下载",
+            "open_original": "在新标签页打开原文件"
         },
         "toasts": {
             "copy_success": "帖子链接已复制",
@@ -1099,7 +1100,9 @@
             "update_failed": "无法更新帖子详情",
             "add_tag_failed": "无法添加标签",
             "remove_tag_failed": "无法移除标签",
-            "download_failed": "下载失败"
+            "download_failed": "下载失败",
+            "copy_media_link_success": "链接已复制",
+            "copy_media_link_failed": "无法复制链接"
         },
         "loading": "正在加载帖子…",
         "not_found_desc": "该帖子可能已被删除，或链接有误。",
@@ -1133,7 +1136,9 @@
             "open_post": "打开 {author} 的帖子",
             "unknown_author": "未知作者",
             "thread": "作者的后续"
-        }
+        },
+        "media_fullscreen": "全屏查看媒体",
+        "exit_fullscreen": "退出全屏"
     },
     "jobs": {
         "nav_title": "后台任务",

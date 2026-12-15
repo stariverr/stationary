@@ -56,7 +56,8 @@
         "navigation": "ナビゲーション",
         "close_navigation": "ナビゲーションを閉じる",
         "close": "閉じる",
-        "back": "戻る"
+        "back": "戻る",
+        "more": "その他"
     },
     "grid": {
         "showing_items": "{count} 件を表示中",
@@ -139,7 +140,9 @@
             "player": {
                 "unsupported_codec": "このブラウザではこの動画の形式を再生できません。オリジナルファイルをダウンロードして視聴してください。",
                 "audio_track_unavailable": "非対応の形式"
-            }
+            },
+            "open_original": "新しいタブでオリジナルを開く",
+            "download": "ダウンロード"
         },
         "toasts": {
             "copy_success": "投稿リンクをコピーしました",
@@ -156,7 +159,10 @@
             "update_success": "投稿の詳細を更新しました",
             "update_failed": "投稿の詳細を更新できませんでした",
             "add_tag_failed": "タグを追加できませんでした",
-            "remove_tag_failed": "タグを削除できませんでした"
+            "remove_tag_failed": "タグを削除できませんでした",
+            "download_failed": "ダウンロードに失敗しました",
+            "copy_media_link_success": "リンクをコピーしました",
+            "copy_media_link_failed": "リンクをコピーできませんでした"
         },
         "loading": "投稿を読み込み中…",
         "not_found_desc": "この投稿は削除されたか、リンクが正しくない可能性があります。",
@@ -178,7 +184,10 @@
             "open_post": "{author} の投稿を開く",
             "unknown_author": "不明な作成者",
             "thread": "スレッド"
-        }
+        },
+        "download_original": "オリジナルをダウンロード",
+        "media_fullscreen": "メディアを全画面表示",
+        "exit_fullscreen": "全画面表示を終了"
     },
     "trash": {
         "title": "ゴミ箱",

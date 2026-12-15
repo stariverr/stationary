@@ -195,7 +195,7 @@ const innerContainerClass = computed(() => {
 <template>
     <div
         class="relative flex items-center justify-center select-none w-full h-full"
-        :style="attrs.style"
+        :style="[attrs.style, { WebkitTouchCallout: 'none' }]"
         @mouseenter="startPlayback"
         @mouseleave="stopPlayback"
     >
@@ -226,7 +226,7 @@ const innerContainerClass = computed(() => {
                 :mime-type="props.mimeType"
                 :alt="props.alt"
                 draggable="false"
-                class="select-none opacity-100 block live-photo-image max-w-full max-h-full"
+                class="select-none pointer-events-none opacity-100 block live-photo-image max-w-full max-h-full"
                 :class="[objectFitClass]"
                 @load="emit('load')"
                 @error="emit('error')"

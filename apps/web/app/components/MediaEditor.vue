@@ -25,6 +25,7 @@ import { useActiveLibrary } from "@/queries/libraries";
 import { useMediaDetailQuery } from "@/queries/ratings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useMediaDownload } from "@/composables/useMediaDownload";
 import MediaChangeTypeDialog from "@/components/MediaChangeTypeDialog.vue";
 import MediaCoverPanel from "@/components/MediaCoverPanel.vue";
 import SourceErrorNote from "@/components/SourceErrorNote.vue";
@@ -183,19 +184,13 @@ const deleteOriginal = (original: MediaOriginal) => {
     void runEdit(`original:${original.id}`, () => post(`/originals/${original.id}/delete`), "media.editor.original_deleted");
 };
 
+const { downloadOriginal: fetchAndDownloadOriginal } = useMediaDownload();
+
 const downloadOriginal = async (original: MediaOriginal) => {
     if (busyKey.value) return;
     busyKey.value = `original:${original.id}`;
     try {
-        const res = await useApi<ApiResponse<{ url: string }>>(`/media/${props.mediaId}/originals/${original.id}/download-url`);
-        if (!res?.data?.url) throw new Error(res?.message);
-        // The URL answers with Content-Disposition: attachment, so the browser saves it without leaving the page.
-        const link = document.createElement("a");
-        link.href = res.data.url;
-        link.rel = "noopener";
-        link.click();
-    } catch (error) {
-        toast.error(t("post_detail.toasts.download_failed"), { description: apiErrorMessage(error, t("common.load_error.hint")) });
+        await fetchAndDownloadOriginal(props.mediaId, original.id);
     } finally {
         busyKey.value = null;
     }

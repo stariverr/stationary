@@ -56,7 +56,8 @@
         "navigation": "Navegación",
         "close_navigation": "Cerrar navegación",
         "close": "Cerrar",
-        "back": "Volver"
+        "back": "Volver",
+        "more": "Más"
     },
     "grid": {
         "showing_items": "Mostrando {count} elementos",
@@ -139,7 +140,9 @@
             "player": {
                 "unsupported_codec": "Este navegador no puede reproducir el formato de este vídeo. Descarga el archivo original para verlo.",
                 "audio_track_unavailable": "Formato no compatible"
-            }
+            },
+            "open_original": "Abrir original en una pestaña nueva",
+            "download": "Descargar"
         },
         "toasts": {
             "copy_success": "Enlace de la publicación copiado",
@@ -156,7 +159,10 @@
             "update_success": "Detalles de la publicación actualizados",
             "update_failed": "No se pudieron actualizar los detalles de la publicación",
             "add_tag_failed": "No se pudo añadir la etiqueta",
-            "remove_tag_failed": "No se pudo eliminar la etiqueta"
+            "remove_tag_failed": "No se pudo eliminar la etiqueta",
+            "download_failed": "Error al descargar",
+            "copy_media_link_success": "Enlace copiado",
+            "copy_media_link_failed": "No se pudo copiar el enlace"
         },
         "loading": "Cargando publicación…",
         "not_found_desc": "Es posible que esta publicación haya sido eliminada o que el enlace sea incorrecto.",
@@ -178,7 +184,10 @@
             "open_post": "Abrir la publicación de {author}",
             "unknown_author": "Autor desconocido",
             "thread": "Hilo"
-        }
+        },
+        "download_original": "Descargar original",
+        "media_fullscreen": "Ver contenido a pantalla completa",
+        "exit_fullscreen": "Salir de pantalla completa"
     },
     "trash": {
         "title": "Papelera",

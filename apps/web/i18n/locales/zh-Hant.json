@@ -950,7 +950,9 @@
             "player": {
                 "unsupported_codec": "此瀏覽器無法播放該影片的格式。請下載原始檔案觀看。",
                 "audio_track_unavailable": "格式不支援"
-            }
+            },
+            "open_original": "在新分頁中開啟原始檔案",
+            "download": "下載"
         },
         "toasts": {
             "copy_success": "貼文連結已複製",
@@ -967,7 +969,10 @@
             "update_success": "貼文詳情已更新",
             "update_failed": "無法更新貼文詳情",
             "add_tag_failed": "無法新增標籤",
-            "remove_tag_failed": "無法移除標籤"
+            "remove_tag_failed": "無法移除標籤",
+            "download_failed": "下載失敗",
+            "copy_media_link_success": "連結已複製",
+            "copy_media_link_failed": "無法複製連結"
         },
         "loading": "正在載入貼文…",
         "not_found_desc": "此貼文可能已被刪除，或連結有誤。",
@@ -989,7 +994,10 @@
             "open_post": "開啟 {author} 的貼文",
             "unknown_author": "未知作者",
             "thread": "作者的後續"
-        }
+        },
+        "download_original": "下載原始檔案",
+        "media_fullscreen": "全螢幕檢視媒體",
+        "exit_fullscreen": "退出全螢幕"
     },
     "trash": {
         "title": "垃圾桶",

@@ -56,7 +56,8 @@
         "navigation": "Navegação",
         "close_navigation": "Fechar navegação",
         "close": "Fechar",
-        "back": "Voltar"
+        "back": "Voltar",
+        "more": "Mais"
     },
     "grid": {
         "showing_items": "A mostrar {count} itens",
@@ -139,7 +140,9 @@
             "player": {
                 "unsupported_codec": "Este navegador não consegue reproduzir o formato deste vídeo. Transfira o ficheiro original para o ver.",
                 "audio_track_unavailable": "Formato não suportado"
-            }
+            },
+            "open_original": "Abrir original num novo separador",
+            "download": "Transferir"
         },
         "toasts": {
             "copy_success": "Ligação da publicação copiada",
@@ -156,7 +159,10 @@
             "update_success": "Detalhes da publicação atualizados",
             "update_failed": "Não foi possível atualizar os detalhes da publicação",
             "add_tag_failed": "Não foi possível adicionar a etiqueta",
-            "remove_tag_failed": "Não foi possível remover a etiqueta"
+            "remove_tag_failed": "Não foi possível remover a etiqueta",
+            "download_failed": "Falha na transferência",
+            "copy_media_link_success": "Ligação copiada",
+            "copy_media_link_failed": "Não foi possível copiar a ligação"
         },
         "loading": "A carregar publicação…",
         "not_found_desc": "Esta publicação pode ter sido eliminada ou a ligação pode estar incorreta.",
@@ -178,7 +184,10 @@
             "open_post": "Abrir a publicação de {author}",
             "unknown_author": "Autor desconhecido",
             "thread": "Fio"
-        }
+        },
+        "download_original": "Transferir original",
+        "media_fullscreen": "Ver multimédia em ecrã inteiro",
+        "exit_fullscreen": "Sair do ecrã inteiro"
     },
     "trash": {
         "title": "Lixo",
