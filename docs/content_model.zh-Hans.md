@@ -107,13 +107,7 @@
 
 ### 3.3 `eid` 在同一来源下必须唯一
 
-规则见 [external_api.contract.zh-Hans.md](./external_api.contract.zh-Hans.md) "媒体唯一标识 (`external_id`) 生成规范"。各平台的前缀：
-
-| 平台 | `eid`                                                      |
-| ---- | ---------------------------------------------------------- |
-| 知乎 | `question:<id>`、`answer:<id>`、`article:<id>`、`pin:<id>` |
-
-以后接入的平台也按这条规则处理，例如 B 站的动态和专栏。
+规则和各平台的前缀见 [external_api.contract.zh-Hans.md](./external_api.contract.zh-Hans.md) "帖子 ID 前缀"。以后接入的平台也按这条规则处理，例如 B 站的动态和专栏。
 
 ### 3.4 作者
 

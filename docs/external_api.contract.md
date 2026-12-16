@@ -19,9 +19,22 @@ The synchronization pipeline is designed around **Separation of Concerns** and *
 
 Every asset synced into the system must use a stable `external_id`. **Do not use array indices (index)** as identifiers, as edits to posts on the source platform can reorder arrays and corrupt existing records.
 
-A post's `external_id` is unique within its platform across every kind of content the platform has. When a platform numbers different kinds separately, so that their ids can collide, the client prefixes the id with the kind, such as `answer:<id>`.
+A post's `external_id` is unique within its platform across every kind of content the platform has. When a platform numbers different kinds separately, so that their ids can collide, the client prefixes the id with the kind, such as `answer:<id>` (see "Post ID Prefixes").
 
-### 2.1 Fallback Pseudo-ID Generation
+### 2.1 Post ID Prefixes
+
+The prefixes each platform uses. A platform not listed here sends its post ids as they are.
+
+| Platform (`platform`) | Content        | `external_id`   |
+| :-------------------- | :------------- | :-------------- |
+| `ZHIHU`               | Question       | `question:<id>` |
+| `ZHIHU`               | Answer         | `answer:<id>`   |
+| `ZHIHU`               | Column article | `article:<id>`  |
+| `ZHIHU`               | Pin (想法)     | `pin:<id>`      |
+
+`<id>` is the platform's own numeric id. The same content always gets the same prefix, whether it is sent as a saved post, as a context post or as the target of a reference.
+
+### 2.2 Fallback Pseudo-ID Generation
 
 If the source platform does not provide a native media identifier, the client must compute a **Pseudo-ID** using the following steps:
 
@@ -30,7 +43,7 @@ If the source platform does not provide a native media identifier, the client mu
 
 MD5 serves only to derive a stable identifier from a URL, not as a security measure. Every Pseudo-ID stored so far was computed with MD5, and changing the algorithm would give the same media a new `external_id`, so the server would treat it as a different item.
 
-### 2.2 Composite Asset Anchoring
+### 2.3 Composite Asset Anchoring
 
 For logical assets composed of multiple physical files (like a Live Photo or a video with a cover image), the `external_id` **must be generated from the primary asset only**.
 
@@ -122,6 +135,8 @@ The Public API keeps the server's standard envelope `{ success, code, message, d
             "external_id": "platform_post_unique_id",
             "tags": ["tag1", "tag2"],
             "platform": "XHS",
+            "kind": "POST",
+            "format": "TEXT",
             "published_time": "2026-05-19T10:00:00Z",
             "author": {
                 "name": "Author nickname",
@@ -145,30 +160,45 @@ The Public API keeps the server's standard envelope `{ success, code, message, d
 }
 ```
 
+A post with a Markdown body and inline images is shown in "Rich-text bodies and inline images".
+
 #### Field Constraints
 
-| Field Path                       | Type   | Required | Constraints                                                                        |
-| :------------------------------- | :----- | :------- | :--------------------------------------------------------------------------------- |
-| `library_id`                     | String | Yes      | UUID of the target library, taken from `GET /api/v1/library/list`.                 |
-| `posts[].platform`               | String | Yes      | One of `UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`.         |
-| `posts[].external_id`            | String | Yes      | Stable identity of the post on its platform; never empty.                          |
-| `posts[].media[].external_id`    | String | Yes      | Stable identity of the media on its platform; unique within the post.              |
-| `posts[].media[].type`           | String | Yes      | One of `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`.                             |
-| `posts[].media[].originals`      | Array  | Yes      | At least one original `{ url, source_key, kind, language?, label?, is_default? }`. |
-| `posts[].media[].cover`          | Object | No       | Cover `{ url, source_key }`.                                                       |
-| `posts[].media[].captions`       | Array  | No       | Captions `{ url, source_key, language?, label?, is_default? }`.                    |
-| `posts[].media[].published_time` | String | No       | Original publish time of the media; the post's is used when it is missing.         |
-| `posts[].is_context`             | Bool   | No       | `true` for a post sent only as the context of another; default `false`.            |
-| `posts[].partial`                | Bool   | No       | `true` when the client did not get the post's full content; default `false`.       |
-| `posts[].refs`                   | Array  | No       | References to other posts `{ kind, platform, external_id, url? }`.                 |
+| Field Path                       | Type   | Required | Constraints                                                                                                                                       |
+| :------------------------------- | :----- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `library_id`                     | String | Yes      | UUID of the target library, taken from `GET /api/v1/library/list`.                                                                                |
+| `posts[].platform`               | String | Yes      | One of `UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`, `ZHIHU`.                                                               |
+| `posts[].external_id`            | String | Yes      | Stable identity of the post on its platform; never empty.                                                                                         |
+| `posts[].author`                 | Object | Yes      | The post's author; may be `{}` when the author is unknown.                                                                                        |
+| `posts[].author.name`            | String | No       | Display name; default `""`.                                                                                                                       |
+| `posts[].author.external_id`     | String | No       | The author's user id on the platform, which never changes. Left out or `""`, no Author is created.                                                |
+| `posts[].author.short_id`        | String | No       | Short id or handle people read, which the user may change: X's `screen_name`, the XHS ID (小红书号), the Douyin ID (抖音号), Zhihu's `url_token`. |
+| `posts[].author.avatar_file_url` | String | No       | Avatar as an http(s) URL; `""` or `null` means none.                                                                                              |
+| `posts[].author.signature`       | String | No       | The author's bio.                                                                                                                                 |
+| `posts[].kind`                   | String | No       | One of `POST`, `QUESTION`, `ANSWER`, `ARTICLE`; default `POST` ("Post kinds").                                                                    |
+| `posts[].format`                 | String | No       | Format of `description`: `TEXT` or `MARKDOWN`; default `TEXT` ("Rich-text bodies and inline images").                                             |
+| `posts[].inline_images`          | Array  | No       | Images a Markdown `description` shows inline `{ external_id, url }`; only with `format: "MARKDOWN"`.                                              |
+| `posts[].media[].external_id`    | String | Yes      | Stable identity of the media on its platform; unique within the post.                                                                             |
+| `posts[].media[].type`           | String | Yes      | One of `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`.                                                                                            |
+| `posts[].media[].originals`      | Array  | Yes      | At least one original `{ url, source_key, kind, language?, label?, is_default? }`.                                                                |
+| `posts[].media[].cover`          | Object | No       | Cover `{ url, source_key }`.                                                                                                                      |
+| `posts[].media[].captions`       | Array  | No       | Captions `{ url, source_key, language?, label?, is_default? }`.                                                                                   |
+| `posts[].media[].published_time` | String | No       | Original publish time of the media; the post's is used when it is missing.                                                                        |
+| `posts[].is_context`             | Bool   | No       | `true` for a post sent only as the context of another; default `false`.                                                                           |
+| `posts[].partial`                | Bool   | No       | `true` when the client did not get the post's full content; default `false`.                                                                      |
+| `posts[].refs`                   | Array  | No       | References to other posts `{ kind, platform, external_id, url? }`.                                                                                |
 
-The `url` of an original, cover or caption is one http(s) URL, or an array of them in order of preference when the platform offers several addresses of the same file (mirrors or CDN lines): the download tries them in turn and takes the first that works, and fails the source only when every one fails. An array holds at least one URL; duplicates are dropped.
+The `url` of an original, cover, caption or inline image is one http(s) URL, or an array of them in order of preference when the platform offers several addresses of the same file (mirrors or CDN lines): the download tries them in turn and takes the first that works, and fails the source only when every one fails. An array holds at least one URL; duplicates are dropped.
 
 ```json
 "originals": [{ "url": ["https://cdn-a.platform.com/v.mp4", "https://cdn-b.platform.com/v.mp4"], "source_key": "video", "kind": "VIDEO" }]
 ```
 
 What `source_key` and `kind` mean, and how originals may combine, is in [media.md](./media.md) "media_original" and "Composition".
+
+An author is identified by `platform` and `author.external_id` within the library: posts that send the same pair share one Author. An import that sends `external_id` updates that Author: `name` replaces its display name, so leaving `name` out clears it; `short_id`, `signature` and `avatar_file_url` replace the stored values only when they are sent, and a different avatar URL is fetched again. Without `external_id` the post keeps only `name`, so anonymous, deleted and missing authors are never merged into one Author. Never send a value the user can change, such as a handle, as `external_id`: once it changes, the same person becomes a second Author.
+
+For Zhihu, `external_id` is the user's `id` (32 lowercase hexadecimal characters, which never change) and `short_id` is the `url_token`, the part of the profile URL after `/people/`, which the user can change. An anonymous answer sends neither.
 
 #### Context posts and references
 
@@ -198,15 +228,110 @@ A post the user saved can carry the posts it depends on: the tweet it quotes, th
 - Leaving `refs` out keeps the post's references as they are. Sending `refs` replaces them, so `[]` removes them all; in a partial import it only adds. `null` is rejected: leave the field out instead.
 - `is_context` turns false once a full (`partial: false`) import sends the post with `is_context: false`. Nothing turns it back to true.
 
+#### Post kinds
+
+`kind` says what the post is on its platform, and decides how clients lay it out. The client sets it from the content; the server never infers it from the platform or the format.
+
+| `kind`     | Content                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `POST`     | The default: a short post, such as a tweet, an XHS note or a Zhihu pin.                      |
+| `QUESTION` | A question; `title` is the question and `description` its details. Zhihu questions.          |
+| `ANSWER`   | An answer to a question. It carries an `ANSWER_OF` reference to its question. Zhihu answers. |
+| `ARTICLE`  | A long-form article, such as a Zhihu column article or an X Article.                         |
+
+- Leaving `kind` out means `POST`, so clients that predate this field are unaffected.
+- A full import writes the `kind` it sends. A partial import of a post already in the library leaves its `kind` alone.
+- What to send with each kind, such as the question that goes with an answer, is in [content_model.zh-Hans.md](./content_model.zh-Hans.md) "2.3 各场景".
+
+#### Rich-text bodies and inline images
+
+`format` says how to read `description`. The title is always plain text.
+
+| `format`   | `description` is                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `TEXT`     | The default. Plain text shown as it is: `*`, `#` and `_` are only characters.                   |
+| `MARKDOWN` | Markdown in the dialect below. Platforms that publish HTML, such as Zhihu, are converted to it. |
+
+The client declares `format` for every post whose body is Markdown; the server never infers it from the platform or `kind`. Leaving it out means `TEXT`, so clients that predate this field are unaffected.
+
+The Markdown dialect is [CommonMark](https://spec.commonmark.org/) with these additions and limits:
+
+- **Added**: GFM tables and strikethrough (`~~text~~`), and math: `$…$` inline and `$$…$$` as a block, written in TeX. The delimiters are strict: the opening `$` must not be followed by whitespace, the closing `$` must not be preceded by whitespace or followed by a digit, so "from $100 to $200" stays text. Escape a literal `$` as `\$`.
+- **Not recognized**: raw HTML and component syntax (such as `::name`). They are shown as literal text.
+- **Images**: only `![caption](inline:<external_id>)` is an image, naming an entry of `inline_images`; its alt text is the caption. An image with any other destination is shown as a link and never loaded.
+- **Links**: only `http`, `https` and `mailto` links are links. Any other destination is shown as text.
+- A reference inside a code span or code block is code, not an image.
+
+`description` and `format` belong together:
+
+- When the user has edited the post's description in Stationary, an import changes neither of them.
+- A partial import that fills an empty description writes its `format` too. When it leaves the description alone, it leaves the format alone.
+
+`inline_images` lists the images a Markdown description shows within its text, as `{ external_id, url }`. They are part of the body, not media: they do not appear in `media`, have no title or tags of their own, and are never the post's cover.
+
+| Field         | Constraints                                                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `external_id` | Stable identity of the image within the post; unique within the post. Only `A`–`Z`, `a`–`z`, `0`–`9`, `-`, `.`, `_` and `~`, at least one character. |
+| `url`         | One http(s) URL, or an array of them in order of preference, as for an original.                                                                     |
+
+- `external_id` is limited to these characters because the description carries it inside a Markdown link destination (`inline:<external_id>`). Whitespace, parentheses, brackets and backslashes would change how the link is read, and anything outside these characters could be rewritten when the destination is normalized; any of them is rejected with 400.
+- The description references an image as `![caption](inline:<external_id>)`, as many times as it shows it.
+- Only entries the description references take effect; the rest are ignored. An image the description references without an entry is shown as a placeholder until an import sends its address.
+- Leaving `inline_images` out keeps the addresses of the post's inline images as they are. Sending it sets the address of each listed image the description references; images not listed keep theirs. This holds when the user has edited the description too, for the images the edited description still references, so that a broken image can still be repaired. A new address for an image the server has already downloaded does not download it again. `null` is rejected: leave the field out instead.
+- When the description stops referencing an image, by an import or by the user's edit, the server drops that image.
+- `inline_images` with `format: "TEXT"`, or with `format` left out, is rejected with 400.
+- In a partial import of a post already in the library, inline images follow the description: they are taken only when the import fills an empty description, and ignored otherwise.
+- Only raster images are kept. A URL that returns SVG or an HTML page fails the image.
+
+For Zhihu, an image's `external_id` is the `data-original-token` of its `<img>`; without one it is the Pseudo-ID of the cleaned original image URL ("Fallback Pseudo-ID Generation"). How the client converts Zhihu HTML to Markdown is in [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.5 客户端负责的清洗".
+
+A Zhihu answer with its question as context:
+
+```json
+[
+    {
+        "external_id": "answer:2000",
+        "platform": "ZHIHU",
+        "kind": "ANSWER",
+        "format": "MARKDOWN",
+        "title": "Question title",
+        "url": "https://www.zhihu.com/question/1000/answer/2000",
+        "description": "First paragraph.\n\n![A caption](inline:v2-0123456789abcdef0123456789abcdef)\n\nEnergy: $E = mc^2$",
+        "inline_images": [
+            {
+                "external_id": "v2-0123456789abcdef0123456789abcdef",
+                "url": "https://pic1.zhimg.com/v2-0123456789abcdef0123456789abcdef_r.jpg"
+            }
+        ],
+        "refs": [
+            { "kind": "ANSWER_OF", "platform": "ZHIHU", "external_id": "question:1000", "url": "https://www.zhihu.com/question/1000" }
+        ],
+        "author": { "name": "Author nickname", "external_id": "0123456789abcdef0123456789abcdef", "short_id": "author-url-token" },
+        "media": []
+    },
+    {
+        "external_id": "question:1000",
+        "platform": "ZHIHU",
+        "kind": "QUESTION",
+        "title": "Question title",
+        "url": "https://www.zhihu.com/question/1000",
+        "is_context": true,
+        "partial": true,
+        "author": { "name": "" },
+        "media": []
+    }
+]
+```
+
 #### Partial data
 
 Set `partial: true` when what the client got of a post is incomplete, such as a question that came with an answer and has only its title. Partial data never overwrites what is already saved:
 
-| Case                           | Result                                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| The post is not in the library | Created as sent.                                                                                                                      |
-| The post is in the library     | Only empty fields are filled; tags are left alone; new media and references are added, existing ones are neither changed nor removed. |
-| The post is in the recycle bin | Left there; a full import restores it.                                                                                                |
+| Case                           | Result                                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The post is not in the library | Created as sent.                                                                                                                                                                                                                |
+| The post is in the library     | Only empty fields are filled, and an empty description is filled together with its format and inline images; `kind` and tags are left alone; new media and references are added, existing ones are neither changed nor removed. |
+| The post is in the recycle bin | Left there; a full import restores it.                                                                                                                                                                                          |
 
 ---
 
@@ -217,3 +342,7 @@ Set `partial: true` when what the client got of a post is incomplete, such as a 
 - [ ] For Live Photos, is only the static image URL used to calculate the Pseudo-ID?
 - [ ] Are `external_id` values unique within a single post's media list?
 - [ ] Are posts sent only as context marked `is_context`, and is `partial` set from what the client actually got?
+- [ ] Do post ids of kinds a platform numbers separately carry their prefix ("Post ID Prefixes"), the same one wherever the post appears?
+- [ ] Is `kind` set for questions, answers and articles, and does every answer carry an `ANSWER_OF` reference?
+- [ ] Is `format: "MARKDOWN"` set on every post whose description is Markdown, and is plain text left as `TEXT`?
+- [ ] Does every `inline:<external_id>` in a description have an entry in `inline_images`, with an `external_id` made only of the allowed characters?

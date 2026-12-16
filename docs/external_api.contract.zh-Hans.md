@@ -19,9 +19,22 @@
 
 在外部平台同步数据时，必须保证每个媒体拥有稳定、唯一的 `external_id`。绝对**禁止单纯使用媒体数组的索引 (`index`)** 作为标识，以防止源贴内容删减导致的乱序覆盖漏洞。
 
-帖子的 `external_id` 在同一平台的所有内容类型之间唯一。平台对不同类型分别编号、ID 可能重复时，客户端加上类型前缀，例如 `answer:<id>`。
+帖子的 `external_id` 在同一平台的所有内容类型之间唯一。平台对不同类型分别编号、ID 可能重复时，客户端加上类型前缀，例如 `answer:<id>`（见"帖子 ID 前缀"）。
 
-### 2.1 无原生 ID 时的降级策略 (Pseudo-ID)
+### 2.1 帖子 ID 前缀
+
+各平台使用的前缀。没有列出的平台按原样发送帖子 ID。
+
+| 平台（`platform`） | 内容     | `external_id`   |
+| :----------------- | :------- | :-------------- |
+| `ZHIHU`            | 问题     | `question:<id>` |
+| `ZHIHU`            | 回答     | `answer:<id>`   |
+| `ZHIHU`            | 专栏文章 | `article:<id>`  |
+| `ZHIHU`            | 想法     | `pin:<id>`      |
+
+`<id>` 是平台自己的数字 ID。同一条内容不管是作为收藏的帖子、context 帖子还是引用目标发送，前缀都相同。
+
+### 2.2 无原生 ID 时的降级策略 (Pseudo-ID)
 
 当源平台未提供独立的媒体 ID 时，调用方必须在业务层构建**伪唯一标识**，构建算法必须严格统一：
 
@@ -30,7 +43,7 @@
 
 MD5 在这里只用来从 URL 得到稳定的标识，不承担安全职责。已经入库的伪 ID 全部由 MD5 算出，换算法会让同一个媒体得到新的 `external_id`，服务端会把它当成另一个媒体。
 
-### 2.2 复合媒体的“主资产锚定”原则
+### 2.3 复合媒体的“主资产锚定”原则
 
 针对由多个文件组成的逻辑实体（如 Live Photo、带有封面的视频），其 `external_id` 的生成**必须且仅能由该实体的主资产（Primary Asset）决定**。
 
@@ -122,6 +135,8 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
             "external_id": "platform_post_unique_id",
             "tags": ["标签1", "标签2"],
             "platform": "XHS",
+            "kind": "POST",
+            "format": "TEXT",
             "published_time": "2026-05-19T10:00:00Z",
             "author": {
                 "name": "作者昵称",
@@ -145,30 +160,45 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 }
 ```
 
+带 Markdown 正文和正文插图的帖子见"富文本正文和正文插图"。
+
 #### 关键字段约束说明
 
-| 字段路径                         | 类型   | 是否必填 | 约束说明                                                                   |
-| :------------------------------- | :----- | :------- | :------------------------------------------------------------------------- |
-| `library_id`                     | String | 是       | 目标媒体库 UUID，取自 `GET /api/v1/library/list`。                         |
-| `posts[].platform`               | String | 是       | 枚举值：`UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM` |
-| `posts[].external_id`            | String | 是       | 源平台帖子稳定身份，不允许为空。                                           |
-| `posts[].media[].external_id`    | String | 是       | 源平台媒体稳定身份；同一帖子内必须唯一。                                   |
-| `posts[].media[].type`           | String | 是       | 枚举值：`IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`                     |
-| `posts[].media[].originals`      | Array  | 是       | 至少一个原件 `{ url, source_key, kind, language?, label?, is_default? }`。 |
-| `posts[].media[].cover`          | Object | 否       | 封面 `{ url, source_key }`。                                               |
-| `posts[].media[].captions`       | Array  | 否       | 字幕 `{ url, source_key, language?, label?, is_default? }`。               |
-| `posts[].media[].published_time` | String | 否       | 媒体原始发布时间。未提供时使用 Post 的发布时间。                           |
-| `posts[].is_context`             | Bool   | 否       | 只作为别的帖子的上下文发送时为 `true`，默认 `false`。                      |
-| `posts[].partial`                | Bool   | 否       | 客户端没拿到这条帖子的完整内容时为 `true`，默认 `false`。                  |
-| `posts[].refs`                   | Array  | 否       | 对其他帖子的引用 `{ kind, platform, external_id, url? }`。                 |
+| 字段路径                         | 类型   | 是否必填 | 约束说明                                                                                        |
+| :------------------------------- | :----- | :------- | :---------------------------------------------------------------------------------------------- |
+| `library_id`                     | String | 是       | 目标媒体库 UUID，取自 `GET /api/v1/library/list`。                                              |
+| `posts[].platform`               | String | 是       | 枚举值：`UNKNOWN`, `X`, `XHS`, `BILIBILI`, `DOUYIN`, `TIKTOK`, `INSTAGRAM`, `ZHIHU`             |
+| `posts[].external_id`            | String | 是       | 源平台帖子稳定身份，不允许为空。                                                                |
+| `posts[].author`                 | Object | 是       | 帖子的作者；作者未知时可以是 `{}`。                                                             |
+| `posts[].author.name`            | String | 否       | 显示名；默认 `""`。                                                                             |
+| `posts[].author.external_id`     | String | 否       | 作者在平台上稳定不变的用户 ID。不传或为 `""` 时不建 Author。                                    |
+| `posts[].author.short_id`        | String | 否       | 给人看的短 ID 或 handle，用户可以改：X 的 `screen_name`、小红书号、抖音号、知乎的 `url_token`。 |
+| `posts[].author.avatar_file_url` | String | 否       | 头像的 http(s) 地址；`""` 或 `null` 表示没有。                                                  |
+| `posts[].author.signature`       | String | 否       | 作者简介。                                                                                      |
+| `posts[].kind`                   | String | 否       | 枚举值：`POST`, `QUESTION`, `ANSWER`, `ARTICLE`，默认 `POST`（"帖子类型"）。                    |
+| `posts[].format`                 | String | 否       | `description` 的格式：`TEXT` 或 `MARKDOWN`，默认 `TEXT`（"富文本正文和正文插图"）。             |
+| `posts[].inline_images`          | Array  | 否       | Markdown 正文里显示的插图 `{ external_id, url }`；只能和 `format: "MARKDOWN"` 一起用。          |
+| `posts[].media[].external_id`    | String | 是       | 源平台媒体稳定身份；同一帖子内必须唯一。                                                        |
+| `posts[].media[].type`           | String | 是       | 枚举值：`IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`                                          |
+| `posts[].media[].originals`      | Array  | 是       | 至少一个原件 `{ url, source_key, kind, language?, label?, is_default? }`。                      |
+| `posts[].media[].cover`          | Object | 否       | 封面 `{ url, source_key }`。                                                                    |
+| `posts[].media[].captions`       | Array  | 否       | 字幕 `{ url, source_key, language?, label?, is_default? }`。                                    |
+| `posts[].media[].published_time` | String | 否       | 媒体原始发布时间。未提供时使用 Post 的发布时间。                                                |
+| `posts[].is_context`             | Bool   | 否       | 只作为别的帖子的上下文发送时为 `true`，默认 `false`。                                           |
+| `posts[].partial`                | Bool   | 否       | 客户端没拿到这条帖子的完整内容时为 `true`，默认 `false`。                                       |
+| `posts[].refs`                   | Array  | 否       | 对其他帖子的引用 `{ kind, platform, external_id, url? }`。                                      |
 
-原件、封面和字幕的 `url` 可以是一个 http(s) 地址，也可以是按优先顺序排列的地址数组，用于平台给出同一文件的多个地址（镜像或不同 CDN 线路）：下载按顺序尝试，用第一个成功的；全部失败才算这个来源失败。数组至少一个地址，重复的会去掉。
+原件、封面、字幕和正文插图的 `url` 可以是一个 http(s) 地址，也可以是按优先顺序排列的地址数组，用于平台给出同一文件的多个地址（镜像或不同 CDN 线路）：下载按顺序尝试，用第一个成功的；全部失败才算这个来源失败。数组至少一个地址，重复的会去掉。
 
 ```json
 "originals": [{ "url": ["https://cdn-a.platform.com/v.mp4", "https://cdn-b.platform.com/v.mp4"], "source_key": "video", "kind": "VIDEO" }]
 ```
 
 `source_key`、`kind` 的含义和原件的组合规则见 [media.zh-Hans.md](./media.zh-Hans.md) "media_original" 和 "组合规则"。
+
+作者在库内按 `platform` 和 `author.external_id` 识别：送来同一对值的帖子共用一个 Author。带 `external_id` 的导入会更新这个 Author：`name` 替换它的显示名，所以不传 `name` 会把显示名清空；`short_id`、`signature` 和 `avatar_file_url` 只在送了时替换已存的值，头像地址变了会重新抓取。没有 `external_id` 时帖子只记 `name`，所以匿名、已注销和没有作者的内容不会被合并成同一个 Author。不要把用户能改的值（例如 handle）当作 `external_id` 发送：它一改，同一个人就成了第二个 Author。
+
+知乎的 `external_id` 用用户的 `id`（32 位小写十六进制，不会变），`short_id` 用 `url_token`，即个人主页地址里 `/people/` 后面那段，用户可以改。匿名回答两个都不送。
 
 #### 上下文帖子和引用
 
@@ -198,15 +228,110 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 - 不传 `refs` 时，帖子已有的引用保持不变。传了 `refs` 就整体替换，所以 `[]` 会删掉全部引用；残缺导入时只追加。`null` 会被拒绝，不需要时直接省略这个字段。
 - 完整导入（`partial: false`）以 `is_context: false` 发送这条帖子时，`is_context` 变为 false。没有任何导入能把它改回 true。
 
+#### 帖子类型
+
+`kind` 说明这条帖子在平台上是什么，客户端按它决定怎么排版。由客户端按内容填写，服务端不按平台或格式推断。
+
+| `kind`     | 内容                                                            |
+| ---------- | --------------------------------------------------------------- |
+| `POST`     | 默认值：短帖，例如推文、小红书笔记、知乎想法。                  |
+| `QUESTION` | 问题；`title` 是问题本身，`description` 是问题描述。知乎问题。  |
+| `ANSWER`   | 某个问题下的回答，带一条指向问题的 `ANSWER_OF` 引用。知乎回答。 |
+| `ARTICLE`  | 长文章，例如知乎专栏文章、X Articles。                          |
+
+- 不传 `kind` 就是 `POST`，早于这个字段的客户端不受影响。
+- 完整导入写入它发送的 `kind`。残缺导入碰到已在库里的帖子时，`kind` 不动。
+- 各类型要带哪些帖子，例如回答要带上它的问题，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) "2.3 各场景"。
+
+#### 富文本正文和正文插图
+
+`format` 说明 `description` 怎么读。标题始终是纯文本。
+
+| `format`   | `description` 是                                            |
+| ---------- | ----------------------------------------------------------- |
+| `TEXT`     | 默认值。纯文本，原样显示：`*`、`#`、`_` 只是普通字符。      |
+| `MARKDOWN` | 下面这种方言的 Markdown。知乎这类发布 HTML 的平台转换成它。 |
+
+正文是 Markdown 的帖子，客户端都要声明 `format`；服务端不按平台或 `kind` 推断。不传就是 `TEXT`，早于这个字段的客户端不受影响。
+
+Markdown 方言是 [CommonMark](https://spec.commonmark.org/)，加上下面的扩展和限制：
+
+- **扩展**：GFM 的表格和删除线（`~~文字~~`），以及公式：行内 `$…$`、独占一块的 `$$…$$`，用 TeX 书写。定界是严格的：开头的 `$` 后面不能是空白，闭合的 `$` 前面不能是空白、后面不能紧跟数字，所以"从 $100 涨到 $200"仍是文字。字面的 `$` 写成 `\$`。
+- **不认**：原始 HTML 和组件语法（例如 `::name`），原样显示成文字。
+- **图片**：只有 `![说明](inline:<external_id>)` 是图片，指向 `inline_images` 里的一项，alt 文字就是图片说明。其他目标的图片显示成链接，从不加载。
+- **链接**：只有 `http`、`https`、`mailto` 链接是链接，其他目标显示成文字。
+- 行内代码和代码块里的引用是代码，不是图片。
+
+`description` 和 `format` 是一体的：
+
+- 用户在 Stationary 里改过这条帖子的正文后，导入两个都不改。
+- 残缺导入补写空正文时，`format` 一起写；不写正文时，也不改格式。
+
+`inline_images` 列出 Markdown 正文在文字中间显示的图片，每项是 `{ external_id, url }`。它们是正文的一部分，不是媒体：不出现在 `media` 里，没有自己的标题和标签，也从不用作帖子封面。
+
+| 字段          | 约束                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `external_id` | 插图在帖子内的稳定身份；同一帖子内唯一。只能由 `A`–`Z`、`a`–`z`、`0`–`9`、`-`、`.`、`_`、`~` 组成，至少一个字符。 |
+| `url`         | 一个 http(s) 地址，或按优先顺序排列的地址数组，和原件相同。                                                       |
+
+- `external_id` 限定这些字符，是因为正文把它放在 Markdown 链接目标里（`inline:<external_id>`）。空白、圆括号、方括号和反斜杠会改变链接的解析结果，这些字符以外的字符在链接目标规范化时可能被改写；含有任何一种都返回 400。
+- 正文用 `![说明](inline:<external_id>)` 引用插图，显示几次就引用几次。
+- 只有正文引用到的项才生效，其余忽略。正文引用了却没有对应项的插图显示成占位，直到某次导入送来它的地址。
+- 不传 `inline_images` 时，帖子已有插图的地址保持不变。传了就为列出的、正文引用到的每张插图设置地址；没列出的保持原地址。用户改过正文时同样如此，作用于改过的正文仍在引用的插图，失效的图才修得好。服务端已经下载过的插图，地址变了也不会重新下载。`null` 会被拒绝，不需要时直接省略这个字段。
+- 正文不再引用某张插图时（导入改的或用户改的），服务端删掉这张插图。
+- `format: "TEXT"` 或不传 `format` 时带 `inline_images`，返回 400。
+- 残缺导入碰到已在库里的帖子时，插图跟着正文走：只在这次导入补写空正文时采用，否则忽略。
+- 只保留位图。地址返回 SVG 或 HTML 页面时，这张插图算失败。
+
+知乎插图的 `external_id` 用 `<img>` 的 `data-original-token`；没有时用清洗后原图 URL 的 Pseudo-ID（"无原生 ID 时的降级策略 (Pseudo-ID)"）。客户端怎样把知乎 HTML 转成 Markdown，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.5 客户端负责的清洗"。
+
+一条知乎回答，带上它的问题作为 context：
+
+```json
+[
+    {
+        "external_id": "answer:2000",
+        "platform": "ZHIHU",
+        "kind": "ANSWER",
+        "format": "MARKDOWN",
+        "title": "问题标题",
+        "url": "https://www.zhihu.com/question/1000/answer/2000",
+        "description": "第一段。\n\n![图片说明](inline:v2-0123456789abcdef0123456789abcdef)\n\n质能方程：$E = mc^2$",
+        "inline_images": [
+            {
+                "external_id": "v2-0123456789abcdef0123456789abcdef",
+                "url": "https://pic1.zhimg.com/v2-0123456789abcdef0123456789abcdef_r.jpg"
+            }
+        ],
+        "refs": [
+            { "kind": "ANSWER_OF", "platform": "ZHIHU", "external_id": "question:1000", "url": "https://www.zhihu.com/question/1000" }
+        ],
+        "author": { "name": "作者昵称", "external_id": "0123456789abcdef0123456789abcdef", "short_id": "author-url-token" },
+        "media": []
+    },
+    {
+        "external_id": "question:1000",
+        "platform": "ZHIHU",
+        "kind": "QUESTION",
+        "title": "问题标题",
+        "url": "https://www.zhihu.com/question/1000",
+        "is_context": true,
+        "partial": true,
+        "author": { "name": "" },
+        "media": []
+    }
+]
+```
+
 #### 残缺数据
 
 客户端拿到的帖子内容不完整时设 `partial: true`，例如随回答一起拿到、只有标题的问题。残缺数据不会覆盖已经存下的内容：
 
-| 情况           | 结果                                                                 |
-| -------------- | -------------------------------------------------------------------- |
-| 帖子不在库里   | 按发送的内容新建。                                                   |
-| 帖子已在库里   | 只补空字段；标签不动；新的媒体和引用会加上，已有的既不修改也不删除。 |
-| 帖子在回收站里 | 留在回收站；完整导入会把它恢复。                                     |
+| 情况           | 结果                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| 帖子不在库里   | 按发送的内容新建。                                                                                            |
+| 帖子已在库里   | 只补空字段，空正文连同它的格式和插图一起补；`kind` 和标签不动；新的媒体和引用会加上，已有的既不修改也不删除。 |
+| 帖子在回收站里 | 留在回收站；完整导入会把它恢复。                                                                              |
 
 ---
 
@@ -217,3 +342,7 @@ Public API 的响应沿用服务端统一的外层结构 `{ success, code, messa
 - [ ] 对于 Live Photo，是否仅使用了静态图片 URL 来计算伪 ID？
 - [ ] 同一个帖子的媒体列表中，是否确保了 `external_id` 不存在重复？
 - [ ] 只作为上下文发送的帖子是否标了 `is_context`，`partial` 是否按实际拿到的内容填写？
+- [ ] 平台对不同类型分别编号时，帖子 ID 是否带了前缀（"帖子 ID 前缀"），并且这条帖子出现在哪里都用同一个前缀？
+- [ ] 问题、回答和文章是否填了 `kind`，每条回答是否都带了 `ANSWER_OF` 引用？
+- [ ] 正文是 Markdown 的帖子是否都设了 `format: "MARKDOWN"`，纯文本是否仍是 `TEXT`？
+- [ ] 正文里的每个 `inline:<external_id>` 是否都在 `inline_images` 里有对应项，`external_id` 是否只用了允许的字符？
