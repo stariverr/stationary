@@ -26,7 +26,9 @@ A post's `external_id` is unique within its platform across every kind of conten
 If the source platform does not provide a native media identifier, the client must compute a **Pseudo-ID** using the following steps:
 
 1. **URL Cleaning**: Extract the resource URL's base path, **stripping all dynamic query parameters** (such as `?x-expires=...`, tokens, or anti-leech signatures).
-2. **Hash Computation**: Calculate a **BLAKE3** hash of the cleaned URL. Use the resulting 32-character hexadecimal string as the `external_id`.
+2. **Hash Computation**: Calculate the **MD5** hash of the cleaned URL encoded as UTF-8. Use the resulting 32-character lowercase hexadecimal string as the `external_id`.
+
+MD5 serves only to derive a stable identifier from a URL, not as a security measure. Every Pseudo-ID stored so far was computed with MD5, and changing the algorithm would give the same media a new `external_id`, so the server would treat it as a different item.
 
 ### 2.2 Composite Asset Anchoring
 
@@ -35,11 +37,11 @@ For logical assets composed of multiple physical files (like a Live Photo or a v
 - **Live Photo (`type: "LIVE_PHOTO"`)**
     - **Primary Asset**: Static image.
     - **Secondary Asset**: Dynamic video Track.
-    - **Rule**: `external_id = BLAKE3(cleaned static image URL)`. The dynamic video Track URL is ignored during ID calculation.
+    - **Rule**: `external_id = MD5(cleaned static image URL)`. The dynamic video Track URL is ignored during ID calculation.
 - **Video (`type: "VIDEO"`)**
     - **Primary Asset**: Video file.
     - **Secondary Asset**: Cover image Track.
-    - **Rule**: `external_id = BLAKE3(cleaned video URL)`. The cover Track URL is ignored during ID calculation.
+    - **Rule**: `external_id = MD5(cleaned video URL)`. The cover Track URL is ignored during ID calculation.
 
 > [!IMPORTANT]
 > **Why this matters**: If an anti-leech token changes on a secondary asset (such as the dynamic video track of a Live Photo), the primary asset's `external_id` remains unchanged. This allows the server to perform a clean update (updating only the video URL) without deleting and re-downloading the entire Live Photo asset.
