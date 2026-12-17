@@ -52,9 +52,10 @@ worker 运行在服务端进程里（`SERVER_ROLE=all`，默认值，也是单�
 | `infra/queue/policy.ts`                                                                  | 常量：租约、心跳、重试次数和退避、超时、扫描页大小、巡检间隔、优先级                                                                                                                   |
 | `infra/queue/status.ts`                                                                  | 任务页用的状态、失败列表和"重试失败"                                                                                                                                                   |
 | `infra/queue/handlers.ts`                                                                | 流水线名到处理器的注册表                                                                                                                                                               |
-| `features/ingest/download-pipeline.ts`                                                   | `download`                                                                                                                                                                             |
+| `features/ingest/download-pipeline.ts`                                                   | `download`：拉取和复制文件、错误分类、记录失败和重试，所有对象类型共用                                                                                                                 |
+| `features/media/preview-pipeline.ts`                                                     | `preview`：打开源文件和渲染、记录失败，所有对象类型共用                                                                                                                                |
+| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 一种类型交给 `download` 或 `preview` 的那部分（"对象类型"）                                                                                                                            |
 | `features/author/avatar-pipeline.ts`                                                     | `avatar`                                                                                                                                                                               |
-| `features/media/preview-pipeline.ts`                                                     | `preview`                                                                                                                                                                              |
 | `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（两者共用一个文件）                                                                                                                  |
 | `features/ai/rate-limit.ts`                                                              | Redis 限流器和熔断器                                                                                                                                                                   |
 | `features/ai/embedding-spaces.ts`                                                        | 向量空间的提升和删除                                                                                                                                                                   |
@@ -79,16 +80,17 @@ job_queue(
 
 `pipeline` 列存的是队列名，不只是流水线名：
 
-- 普通流水线用它的名字，比如 `preview`。
-- 按向量空间拆分的流水线带上空间行的 ID，比如 `ai.text:<空间 ID>`，每个空间单独补齐、单独计数。
-- 库的扫描带 `scan:` 前缀，对象是库 ID，比如 `scan:preview` 或 `scan:ai.text:<空间 ID>`。
+- 只有一种对象类型的流水线用它的名字，比如 `ai.describe`。
+- 有多种对象类型的流水线带上类型，比如 `download:media_original` 或 `preview:inline_image`（"对象类型"），每种类型单独扫描、单独计数，对象 ID 仍然是这种类型那张表里的行 ID。
+- 按向量空间拆分的流水线带上空间行的 ID，比如 `ai.text:<空间 ID>`，每个空间单独补齐、单独计数。一条流水线要么按空间拆，要么按类型拆，不会两者都有。
+- 库的扫描带 `scan:` 前缀，对象是库 ID，比如 `scan:download:inline_image` 或 `scan:ai.text:<空间 ID>`。
 
 ### 操作
 
 语义和 client-go 的 workqueue 一致：
 
 - **enqueue**：`INSERT … ON CONFLICT DO UPDATE`。已有的行，`priority` 取两者中较高的；正在运行的行标为 `dirty`。一个对象无论变多少次，队列里只有一行。
-- **claim**：选出到期、没有租约或租约已过期的行，用 `FOR NO KEY UPDATE SKIP LOCKED` 锁住，写入租约，`attempts` 加 1。过期的租约就在这里回收，所以没有单独的清扫程序。认领跳过暂停的库，只取这个版本认识的队列名。
+- **claim**：选出到期、没有租约或租约已过期的行，用 `FOR NO KEY UPDATE SKIP LOCKED` 锁住，写入租约，`attempts` 加 1。过期的租约就在这里回收，所以没有单独的清扫程序。认领跳过暂停的库，只取这个版本认识的队列名：已声明类型的确切名字（`download:media_original` 等），从不用 `download:%` 这样的模式，所以滚动发布时旧 worker 不会碰新版本才加的类型。只有按空间分的流水线用模式匹配（`ai.text:_%`），因为空间是运行时创建的。
 - **finish**：核对 `lease_token` 后删除这一行。标了 `dirty` 的行会被释放并马上再跑一次。
 - **defer**：失败后按指数退避加抖动设置新的 `available_at`，释放租约。
 - **postpone**：被限流时像 `defer` 一样释放租约，但退还这次认领计入的尝试次数。
@@ -96,20 +98,20 @@ job_queue(
 
 worker 同时最多运行 8 个任务，所有流水线共用。有工作时每秒轮询一次；一次认领什么都没拿到，间隔翻倍，最长 10 秒，认领成功后回到 1 秒。一个任务结束后立刻再认领，它产生的工作不必等下一次轮询。不用 `LISTEN/NOTIFY`：空闲时新工作最多晚 10 秒开始，换来不需要专用的监听连接，也不依赖连接池的模式。
 
-流水线可以声明 `concurrency`，即一个 worker 里它最多同时运行几个。这只是上限，不增加槽位；它的任务仍然占用 8 个里的位置。
+流水线可以声明 `concurrency`，即一个 worker 里它最多同时运行几个。这只是上限，不增加槽位；它的任务仍然占用 8 个里的位置。上限覆盖这条流水线的所有对象类型：上限保护的是一种资源（网络、渲染的内存），一条流水线的工作不管为谁做，用的都是同一种资源。
 
-| 流水线     | 上限 | 原因                                                                                  |
-| ---------- | ---- | ------------------------------------------------------------------------------------- |
-| `download` | 4    | 单次运行最长 2 小时。不加上限的话，一批慢下载会占满 8 个槽位，`preview` 和 AI 都饿死  |
-| `preview`  | 2    | 一次渲染可能要约 800 MiB；上限保护容器的内存（[media.md](media.zh-Hans.md) "预览图"） |
+| 流水线     | 上限 | 原因                                                                                                        |
+| ---------- | ---- | ----------------------------------------------------------------------------------------------------------- |
+| `download` | 4    | 一次运行拉取一个文件，最长 2 小时。不加上限的话，一批慢下载会占满 8 个槽位，`preview` 和 AI 都饿死          |
+| `preview`  | 2    | 一次渲染可能要约 800 MiB，媒体和正文插图都一样；上限保护容器的内存（[media.md](media.zh-Hans.md) "预览图"） |
 
-有上限的流水线单独认领，最多认领到上限。通用认领跳过它们的行，所以排队中的下载和预览图不会占着空闲槽位，AI 流水线始终至少有 8 个中的 2 个。上限按进程计算，每个副本各有一份。扫描行不受上限约束。
+有上限的流水线单独认领，在它所有类型的队列里合计最多认领到上限。通用认领跳过它们的行，所以排队中的下载和预览图不会占着空闲槽位，AI 流水线始终至少有 8 个中的 2 个。上限按进程计算，每个副本各有一份。扫描行不受上限约束。
 
 ### 租约和 fence
 
 - 租约 60 秒，任务运行期间每 20 秒续一次。续约失败会中止任务。
-- 写结果的事务在写完结果之后、`markChanged` 之前调用 `fence`，确认队列行的 `lease_token` 仍然是自己的。租约已过期的 worker 写不进去：它的事务会回滚。每个 `(pipeline, subject)` 只有一行、一个租约，所以不会有两个 worker 同时描述同一个媒体。
-- **所有地方的加锁顺序都一样：先结果行，后队列行。** 所以 `fence` 放在写结果之后。`enqueue` 写多行时按 `queueLockOrder` 排序（扫描在它的流水线之前，流水线在读它产出的流水线之前），因此 `PIPELINES` 的顺序必须是依赖顺序，有测试保证。压测（8 个写入方对 16 个并发任务，15 秒）中，写之前 fence 出现了 108 次死锁，写之后 fence 一次都没有，吞吐约高 10 倍，所以不对 40P01 做重试。
+- 写结果的事务在写完结果之后、`markChanged` 之前调用 `fence`，事务里也没有任何代码在 `fence` 之前调用 `markChanged`，确认队列行的 `lease_token` 仍然是自己的。租约已过期的 worker 写不进去：它的事务会回滚。每个 `(pipeline, subject)` 只有一行、一个租约，所以不会有两个 worker 同时描述同一个媒体。
+- **所有地方的加锁顺序都一样：先结果行，后队列行。** 所以 `fence` 放在写结果之后。`enqueue` 写多行时按 `queueLockOrder` 排序（扫描在它的流水线之前，流水线在读它产出的流水线之前），因此 `PIPELINES` 的顺序必须是依赖顺序，有测试保证。同一条流水线各类型的队列，按类型声明的顺序排。压测（8 个写入方对 16 个并发任务，15 秒）中，写之前 fence 出现了 108 次死锁，写之后 fence 一次都没有，吞吐约高 10 倍，所以不对 40P01 做重试。
 - `giveUp` 保持同样的顺序：先写结果行，再删除队列行（标了 `dirty` 的除外）。一行都没删掉，整个事务回滚：`dirty` 的行会再跑一次，租约丢了的什么都不做。
 
 ### 至少一次
@@ -118,17 +120,67 @@ worker 同时最多运行 8 个任务，所有流水线共用。有工作时每�
 
 ## 流水线
 
+### 流水线按工作划分
+
+一条流水线是一种工作，比如拉取文件或渲染预览图，而不是一种所有者。拥有文件的东西（媒体、帖子，以后还有作者）接入做这件事的流水线，所以多一种文件的所有者，不会多一条流水线，也不会多出第二份拉取、渲染、失败记录、重试、扫描和任务页的代码。
+
+一次运行的对象，是有一个输入、一份结果的最小单位：
+
+| 流水线     | 对象                                   | 一次运行                         |
+| ---------- | -------------------------------------- | -------------------------------- |
+| `download` | 一条来源行：一个要导入或复制进来的文件 | 拉取或复制这一个文件，完成这一行 |
+| `preview`  | 一个可渲染的东西：有一个预览源的对象   | 从这一个源渲染各档预览图         |
+| AI         | 一个媒体                               | 描述、索引或向量化这个媒体       |
+
+所以一个慢的或失败的文件不会拖住它所在媒体或帖子的其他文件，退避和重试也都只针对它自己。
+
+### 对象类型
+
+一条流水线声明一种或多种对象类型。一种类型是一张表，表里的行就是这条流水线的对象；它的队列是 `<流水线>:<类型>`（"表"），对象 ID 是这张表里的 ID。
+
+| 流水线     | 类型             | 行                           |
+| ---------- | ---------------- | ---------------------------- |
+| `download` | `media_original` | 媒体的原件                   |
+|            | `media_caption`  | 媒体的字幕文件               |
+|            | `media_cover`    | 媒体的封面                   |
+|            | `inline_image`   | 帖子的正文插图               |
+|            | `post_cover`     | 帖子的封面                   |
+| `preview`  | `media`          | 媒体，从封面或内容渲染       |
+|            | `inline_image`   | 正文插图，从它自己的文件渲染 |
+|            | `post_cover`     | 帖子封面，从它自己的文件渲染 |
+
+机制归流水线，类型只提供不同的部分：
+
+- **`download`** 负责拉取（有 `copy_file_id` 时先复制，再按顺序试各个地址，403 再试一次）、错误分类、来源行的状态以及这些状态对地址的条件（[ingest.md](ingest.zh-Hans.md) "来源行的状态"）、`recordFailure`、重试、扫描、失败计数和列表。每种类型的表都有来源行的那些列。类型提供：
+    - `prepare`，在任何事务之外、带着这次运行的中止信号：处理拉到的文件里所有慢的事，比如探测原件并和声明的类型核对、把字幕转成 WebVTT、读图片尺寸、上传派生文件；
+    - `commit`，在事务里、锁住所有者之后：写这一行和属于整个所有者的东西（流汇总、默认音轨和字幕），返回变了的方面。它自己从不调用 `markChanged`；
+    - 它的所有者：要锁和刷新哪些，以及从所有者 ID 找到它的行（"所有者和同步状态"）；
+    - 任务页怎样称呼一条失败的行和它的所有者（`failedSubject`）。
+- **`preview`** 负责打开源文件、渲染、写预览图行，以及和 `source_file_id`、`recipe_version` 绑定的失败行，还有扫描和失败列表。类型提供它的预览源、各档尺寸及参数、配方版本、预览图表、和 `download` 一样的所有者，以及运行时报告的方面。
+
+渲染就是 `preview` 的 `prepare`。两条流水线接下来都开一个事务：锁住所有者，`commit`，刷新所有者的 `sync_status`（`download` 才刷新，预览图不计入它），`fence`，再用 `commit` 返回的方面调用 `markChanged`。一次运行里只有流水线调用 `markChanged`，所以加锁顺序（"租约和 fence"）对每种类型都成立，不靠每种类型自己做对。
+
+### 所有者和同步状态
+
+来源行属于一个所有者，所有者的 `sync_status` 汇总它（[ingest.md](ingest.zh-Hans.md) "来源行的状态"）：媒体的几种类型属于媒体，再经媒体汇总到帖子；`inline_image` 和 `post_cover` 直接属于帖子。帖子的状态按同一规则汇总它未删除的媒体、它的正文插图和封面。
+
+每个写来源行的事务都先按同一顺序锁住所有者：先帖子（`lockPosts`），再按 ID 顺序用 `FOR UPDATE` 锁媒体行，然后重新读每个媒体的 `post_id`。如果某个媒体现在属于一个没锁的帖子（期间被绑定到帖子或移走了），事务回滚，这次运行重试；这时再去锁那个帖子，就是先媒体后帖子，和其他所有写入方相反。所以同一个媒体的两个文件完成时，比如实况照片的图片和视频，会一个接一个执行，后一个在推导属于整个媒体的东西时能读到前一个已经提交的行。没有帖子的媒体靠它自己的行锁串行。
+
+所有者在它的文件都落定后才报告方面，而不是每个文件报告一次。媒体的 `media.content` 由这样的事务报告：它最后一个还在 `PENDING` 或 `IN_PROGRESS` 的原件或封面变成 `COMPLETED` 或 `FAILED`。这样实况照片、带导入封面的视频只渲染、只描述一次，用的是它所有的文件。字幕不报告媒体的方面：没有流水线读字幕。正文插图和帖子封面不渲染它们的所有者，所以各自报告自己的 `inline_image.content` 或 `post_cover.content`。
+
+类型从所有者 ID 找到自己的行（`subjectsOf`）。每条作用于所有者的路径都经过它，而不是把所有者 ID 往下传：移到另一个库（对各类型的队列行 `relocate`）、从回收站恢复和重试同步（对每种类型的 `.source` 调用 `markChanged`）、复制、永久删除。所有者已删除或在回收站里时，运行直接结束，扫描、失败计数和失败列表也跳过这样的对象；所有者恢复时重新报告它的行。
+
 ### 声明表
 
-| 流水线            | 对象 | 读                                                    | 产出                                                     | 失败记在哪里                                                                                                                                                                                                |
-| ----------------- | ---- | ----------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `download`        | 媒体 | `media.source`                                        | `media.content`、`media.cover`（原件、字幕和封面的文件） | 来源行（`media_original`、`media_caption`、`media_cover`）上的 `status`、`last_error`、`error_kind`、`error_source_urls`，汇总到媒体和帖子的 `sync_status`（[ingest.md](ingest.zh-Hans.md) "来源行的状态"） |
-| `avatar`          | 作者 | `author.avatar_source`                                | `author.avatar_file_id`                                  | `author.avatar_error`、`avatar_error_origin`                                                                                                                                                                |
-| `preview`         | 媒体 | `media.content`、`media.cover`                        | `media.preview`（`media_preview`，三档）                 | `media_preview.last_error`，加上失败时的 `source_file_id` 和 `recipe_version`                                                                                                                               |
-| `ai.describe`     | 媒体 | `media.preview`、`media.library`、`library.ai_config` | `media.description`（`asset_ai_metadata`）               | `asset_ai_metadata.last_error`、`error_input_hash`                                                                                                                                                          |
-| `ai.index`        | 媒体 | `media.description`、`media.meta`、`media.library`    | `media.search_doc`（`asset_search_document`）            | 不调用供应商；只记日志                                                                                                                                                                                      |
-| `ai.text:<空间>`  | 媒体 | `media.search_doc`、`media.library`、`library.spaces` | `asset_embedding`                                        | `asset_embedding.last_error`、`error_input_hash`                                                                                                                                                            |
-| `ai.image:<空间>` | 媒体 | `media.preview`、`media.library`、`library.spaces`    | `asset_embedding`                                        | `asset_embedding.last_error`、`error_input_hash`                                                                                                                                                            |
+| 流水线            | 对象                                                                           | 读                                                                           | 产出                                                                                                     | 失败记在哪里                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `download`        | `media_original`、`media_caption`、`media_cover`、`inline_image`、`post_cover` | 各类型的 `<类型>.source`                                                     | `media.content`（媒体的原件和封面都落定后）、`inline_image.content`、`post_cover.content`                | 来源行自己的 `status`、`last_error`、`error_kind`、`error_source_urls`，汇总到它所属媒体和帖子的 `sync_status`（[ingest.md](ingest.zh-Hans.md) "来源行的状态"） |
+| `avatar`          | `author`                                                                       | `author.avatar_source`                                                       | `author.avatar_file_id`                                                                                  | `author.avatar_error`、`avatar_error_origin`                                                                                                                    |
+| `preview`         | `media`、`inline_image`、`post_cover`                                          | `media.content`、`media.cover`；`inline_image.content`；`post_cover.content` | `media.preview`（`media_preview`，三档）；`inline_image_preview` 和 `post_cover_preview`，没有流水线读它 | 预览图行的 `last_error`，加上失败时的 `source_file_id` 和 `recipe_version`                                                                                      |
+| `ai.describe`     | 媒体                                                                           | `media.preview`、`media.library`、`library.ai_config`                        | `media.description`（`asset_ai_metadata`）                                                               | `asset_ai_metadata.last_error`、`error_input_hash`                                                                                                              |
+| `ai.index`        | 媒体                                                                           | `media.description`、`media.meta`、`media.library`                           | `media.search_doc`（`asset_search_document`）                                                            | 不调用供应商；只记日志                                                                                                                                          |
+| `ai.text:<空间>`  | 媒体                                                                           | `media.search_doc`、`media.library`、`library.spaces`                        | `asset_embedding`                                                                                        | `asset_embedding.last_error`、`error_input_hash`                                                                                                                |
+| `ai.image:<空间>` | 媒体                                                                           | `media.preview`、`media.library`、`library.spaces`                           | `asset_embedding`                                                                                        | `asset_embedding.last_error`、`error_input_hash`                                                                                                                |
 
 - `ai.describe` 和 `ai.image` 只读大预览图，从不直接读原件或封面。
 - 每个失败都和失败时的输入一起存（`error_input_hash`、预览图的 `source_file_id` 和 `recipe_version`、来源行的 `error_source_urls`、`avatar_error_origin` 等）。输入变了，扫描会重新捡起这个对象。描述的哈希由图片、模型、prompt 版本和语言算出；向量的哈希是搜索文档或图片的哈希。
@@ -141,11 +193,11 @@ worker 同时最多运行 8 个任务，所有流水线共用。有工作时每�
 markChanged(tx, aspect, ids, priority);
 ```
 
-- 对象方面（`media.*`、`author.*`）：ids 就是读这个方面的流水线的对象，直接入队。`ai.text` / `ai.image` 展开成库当前在写的每个空间各一行。
+- 对象方面（`media.*`、`media_original.*`、`inline_image.*`、`author.*` 等）属于一种对象类型，就是点号前面的名字，ids 是这种类型的行：`media_original.source` 传来源变了的原件 ID，`media.content` 传内容变了的媒体 ID。它们直接排进每条读这个方面的流水线里这种类型的队列。`ai.text` / `ai.image` 展开成库当前在写的每个空间各一行。
 - 优先级必填，由调用方给出：用户操作（API、导入、配置）报告的变化用 `Priority.CHANGE`；任务运行中报告的变化用这次运行自己的优先级（`ctx.priority`），原因见"调度"。
 - 库方面（`library.*`）：为每条读这个方面的流水线排入一行扫描，对象是库 ID。扫描行不管传什么都是 CHANGE；扫描找到的对象是 BACKFILL。
-- 只在产出**真的变了**时调用 `markChanged`；发现一切已是最新的 reconcile 不往下传。例外是预览图：AI 流水线在等它，所以最终失败（`recordFailure`）和无事可做的运行（返回 `{ kind: "done", changed }`，在删除队列行的事务里报告）也会报告 `media.preview`。否则等着它的 `ai.describe` 和 `ai.image` 永远不会被唤醒。
-- 每次 reconcile 先检查前提条件。比如媒体还在 `preview` 队列里时，`ai.describe` 直接结束，不记失败；预览图写好后报告的 `media.preview` 会把它重新排入。
+- 只在产出**真的变了**时调用 `markChanged`；发现一切已是最新的 reconcile 不往下传。例外是媒体的预览图：AI 流水线在等它，所以 `preview` 的 `media` 类型在最终失败（`recordFailure`）和无事可做的运行（返回 `{ kind: "done", changed }`，在删除队列行的事务里报告）时也报告 `media.preview`。其他预览类型没有读者，这些情况下什么都不报告。否则等着它的 `ai.describe` 和 `ai.image` 永远不会被唤醒。
+- 每次 reconcile 先检查前提条件。比如媒体还在 `preview:media` 队列里时，`ai.describe` 直接结束，不记失败；预览图写好后报告的 `media.preview` 会把它重新排入。
 
 ### 扫描和巡检
 
@@ -172,7 +224,7 @@ markChanged(tx, aspect, ids, priority);
 | 被限流（`deferred`）            | 供应商到达上限、熔断打开                                                  | `postpone` 到限流器给出的时间；不消耗次数                                        |
 
 - 拿不准的错误按可以重试处理；只有确定是输入问题的才拒绝。供应商在配置错误时也会返回 400 / 422，所以这些算其他失败。
-- `download` 按来源分类错误（[ingest.md](ingest.zh-Hans.md) "错误类别"）：400 / 403 / 404 / 410 和读不了的文件让那个来源立即失败，其他来源继续下载，运行结束时媒体失败；只要还有来源可以重试，整个媒体就返回 `retry`。CDN 有时会临时返回 403，所以 403 在同一次运行里隔几秒再试一次。"重试失败"只重置网络错误和内部错误的来源；媒体编辑器还可以单独重试某个来源。
+- `download` 给它那一个文件的错误分类（[ingest.md](ingest.zh-Hans.md) "错误类别"）：400 / 403 / 404 / 410 和读不了的文件让这一行立即失败，运行以 `done` 结束；可以重试的错误让这一行带着错误回到 `PENDING`，运行返回 `retry`，只有这个文件退避。CDN 有时会临时返回 403，所以 403 在同一次运行里隔几秒再试一次。"重试失败"只重置网络错误和内部错误的行；媒体编辑器还可以单独重试某个来源。
 - 用完次数的失败同样记下输入，巡检不再捡起它。否则一个一直失败的对象每次巡检都会重试 5 次，白白消耗供应商的额度。代价见"接受的代价"。
 - 仍带着失败的结果行不算最新：把输入改回去再跑一次，失败就会清掉。
 - "重试失败"清掉记录的失败并重新入队（`requeue`），优先级和编辑相同。
@@ -244,18 +296,17 @@ markChanged(tx, aspect, ids, priority);
 
 | 显示            | 怎么算                                               |
 | --------------- | ---------------------------------------------------- |
-| 总数            | 库里未删除的媒体                                     |
-| 剩余            | `job_queue` 里这个库、这条流水线的行                 |
-| 已完成          | 总数 − 剩余（成立的前提是扫描只排入需要处理的对象）  |
-| 运行中 / 重试中 | 剩余行中租约有效的 / `attempts > 0` 且没有有效租约的 |
+| 排队            | `job_queue` 里这个库、这条流水线所有类型队列的行     |
+| 运行中 / 重试中 | 排队行中租约有效的 / `attempts > 0` 且没有有效租约的 |
+| 失败            | `countFailures`：记在结果行上、仍然适用的失败        |
+| 扫描中          | 这个库、这条流水线有扫描行，排队数还可能增加         |
 
-- 库的扫描行存在时，页面显示"统计中…"，因为剩余数会偏低。
 - `enqueued_at` 只在建行时写入；重试、`postpone` 和再次入队都不改它，所以它反映真实的等待时间。流水线状态接口返回最长的等待时间（含扫描行）和供应商还要被阻断多久（`blocked_seconds`，含 429 冷却）。
 - 不保留任务历史；日志就是记录。
 
 ### 界面
 
-- 任务页（`jobs.vue`）按库和流水线显示排队、运行和失败的数量及原因，每 5 秒轮询一次，提供"全部重试"、按组和单条重试，以及暂停开关。设置页每 2 秒轮询预览图和 AI 的进度，暂停时显示"已暂停"。
+- 任务页（`jobs.vue`）按库和流水线显示排队、运行和失败的数量及原因，每 5 秒轮询一次，提供"全部重试"、按组和单条重试，以及暂停开关。有多种对象类型的流水线只占一项；每条失败写明它的对象和对象的所有者，比如某个媒体的一个原件，或某个帖子的一张正文插图，并链接到所有者的编辑处：媒体的几种类型到媒体编辑器，正文插图和帖子封面到帖子。设置页每 2 秒轮询预览图和 AI 的进度，暂停时显示"已暂停"。
 - 横幅（`GlobalProviderNotice.vue`）在当前库的供应商被阻断至少 2 分钟时出现，一个持续失败的供应商在第三次阻断时达到。它每 60 秒读一次 `blocked_seconds`，标签页隐藏或打开任务页时不轮询。关掉后，直到这次阻断结束都不再出现。
 
 ### 接口
@@ -264,18 +315,31 @@ markChanged(tx, aspect, ids, priority);
 
 - `GET pipelines?library_id=`：每条流水线的状态、暂停状态、等待和阻断时长。
 - 暂停开关，请求体 `{ paused }`。
-- `GET pipelines/:library_id/:pipeline/failures`：当前的失败按 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量多的组在前。`limit` 是每组的条数；`kind` 和 `offset` 取某一组的下一页。
-- `POST pipelines/:library_id/:pipeline/retry-failed`，请求体为空、`{ kind }` 或 `{ subject_ids }`：重新排入全部、一组或点名的失败，只取重试能解决的。由流水线的 `retryable(kind, targeted)` 决定，点名时 `targeted` 为真；有 `resetFailures` 的流水线自己重置它的行。见 [ingest.md](ingest.zh-Hans.md) "修复和视图"。
+- `GET pipelines/:library_id/:pipeline/failures`：这条流水线所有对象类型当前的失败，按错误的 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量多的组在前。每一条带着它的 `subject_kind`、`subject_id` 和所有者（`media_id`、`post_id`），只有一种类型的流水线也一样，所以流水线新增类型时接口不变。`limit` 是每组的条数；`kind` 和 `offset` 取某一组的下一页。
+- `POST pipelines/:library_id/:pipeline/retry-failed`，请求体为空、`{ kind }` 或 `{ subjects: [{ subject_kind, subject_id }] }`：重新排入全部、一组或点名的失败，只取重试能解决的。由流水线的 `retryable(kind, targeted)` 决定，点名时 `targeted` 为真；有 `resetFailures` 的流水线自己重置它的行。见 [ingest.md](ingest.zh-Hans.md) "修复和视图"。
 - `POST /api/internal/ai/media/process`：重试记录的失败，并为四条 AI 流水线各请求一次扫描。
 
+### 新增对象类型
+
+有新的东西拥有要拉取的文件或要渲染的图片时，给 `download` 或 `preview` 加一种类型，而不是加流水线（"流水线按工作划分"）：
+
+1. 给它的表加上流水线要用的列：`download` 是来源行的那些列（[ingest.md](ingest.zh-Hans.md) "来源行的状态"）；`preview` 是一张预览图表，每档一行，带 `source_file_id`、`recipe_version`、`file_id`、`width`、`height` 和 `last_error`。
+2. 在 `PIPELINES` 里这条流水线下声明这种类型，写明它读的方面（`download` 是 `<类型>.source`）和产出。
+3. 在它的表旁边写它的适配（"对象类型"）：`prepare`、`commit`、它的所有者和 `subjectsOf`，以及任务页怎样称呼它的失败。
+4. 按扫描和计数过滤的条件给它的表建部分索引，以所有者为键：需要处理的行和失败的行。媒体的来源表没有 `library_id`，它们的扫描和计数 join `media` 取库和是否在用。
+5. 让每个写它来源的地方对写过的行报告 `<类型>.source`。所有者的生命周期操作（永久删除、跨库移动、恢复、重试、复制）通过 `subjectsOf` 找到它的行（[delete_engine.zh-Hans.md](delete_engine.zh-Hans.md)）。
+6. 发布要改名或拆分队列时，在发布的迁移里转换旧行：`job_queue` 只存键，所以改名是一条 `UPDATE`，拆分把每行展开成新的对象，保留优先级和 `enqueued_at`。没有任何版本认识的队列名永远不会被认领，会一直留着。
+
 ### 新增流水线
+
+新流水线是一种新的工作。先确认这件工作不是拉取或渲染，那两件事是 `download` 和 `preview` 的类型。
 
 1. 在 `pipelines.ts` 的 `PIPELINES` 里声明：对象、读和产出的方面，按依赖顺序放（读它产出的流水线放在它后面）。新的方面加到 `Aspect` 里。
 2. 实现处理器（`types.ts`）：
     - `reconcile`：读当前状态，只做差异部分。在写结果的事务里，先写，再 `ctx.fence(tx)`，再对产出的方面 `markChanged`（只在真的变了时，用 `ctx.priority`）。
     - `recordFailure`：把失败和它的输入写到结果行上。结果行没地方记失败的话，先加列。
     - `scanPage`：按 ID 翻页，只返回需要处理、并且失败对当前输入不成立的对象。
-    - `countFailures`、`listFailures`：给任务页用。`listFailures` 可以给每条失败设 `kind`（页面按它分组），媒体类对象还可以带上 `media` 和 `post`（通过 `features/media/failure-subject.ts`）；不分类的流水线不设 `kind`。按时间排序时加上对象 ID，翻页才稳定。任务页（每 5 秒）和横幅（每 60 秒）会对每条流水线计算 `countFailures`，所以它必须走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`、`media_library_failed_idx`），不要扫全表。
+    - `countFailures`、`listFailures`：给任务页用。`listFailures` 可以给每条失败设 `kind`（页面按它分组），媒体类对象还可以带上 `media` 和 `post`（通过 `features/media/failure-subject.ts`）；不分类的流水线不设 `kind`。按时间排序时加上对象 ID，翻页才稳定。任务页（每 5 秒）和横幅（每 60 秒）会对每条流水线计算 `countFailures`，所以它必须走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`），不要扫全表。
     - 分类的流水线还要实现 `retryable(kind, targeted)`：批量重试（`targeted` 为假）或点名重试能否越过这类失败。不实现的话全部可以重试。重试前要先改结果行的，再实现 `resetFailures`。
     - 可选：`maxAttempts`、`timeoutMs`、`blockedMs`、`patrol`、`settled`。
 3. 在 `handlers.ts` 里注册。
@@ -300,6 +364,8 @@ markChanged(tx, aspect, ids, priority);
 **调度**
 
 - **所有流水线共用 8 个槽位。** `download` 最多 4 个，`preview` 最多 2 个，AI 流水线至少剩 2 个。这些上限是按单次运行的时间和内存估的，没有在真实负载下测过。
+- **每个文件一行队列。** 一个带 60 张插图的知乎回答，会排入 60 行 `download` 和 60 行 `preview`，每行单独认领、单独 fence。每个文件一次运行，才能让一个文件单独失败、退避和重试；认领的开销和其他行一样。
+- **同一上限里的各类型先到先得。** 在 `download` 或 `preview` 里，各类型的行只按优先级和等待时间认领，所以一个回答的 60 张图可能占住下载的 4 个位置，排在稍后导入的视频前面。真看到这会造成问题时，再加类型之间的轮转。
 - **不提高总并发。** 每个进程的数据库连接池默认 10 个连接。提高并发之前，要按所有进程核对数据库（以及前面的连接池）的连接上限：连接用光过一次，每次认领都失败，看起来就像队列卡住了。
 - **通用认领要跳过有上限流水线的行。** `job_queue_claim_idx` 没有 `pipeline` 列，所以前面的大量积压（比如 1.8 万行预览图）每次通用认领都会读一遍再丢掉。同样形状的查询在"暂停"里测过：跳过 20 万行约 17.6 ms，每秒一次可以接受。真成了慢查询，再加带 `pipeline` 的索引。
 - **没人报告的变化最多晚一天补上。** 每次巡检都要读每个库的每个对象和它的结果行，3 万个媒体的库约 75 MB。每小时巡检让托管数据库的出站流量涨到约 30 倍，所以改为每天一次。变化由写入方报告，巡检只是兜底，晚一天可以接受。
@@ -338,7 +404,8 @@ markChanged(tx, aspect, ids, priority);
     - 每次 reconcile 跳过还在批处理中的媒体；没有结果的媒体保持过期状态，由实时路径补上，所以部分结果和降级不需要特殊处理。
     - 取消操作也取消供应商那边的任务。
     - 协议差异放在供应商适配器里（`submit / poll / cancel`）：OpenAI 和百炼兼容模式用 Files + Batches，Gemini 的 Batch Mode 是另一种格式。
-- **把帖子或媒体复制到另一个库**：在目标库里新建帖子和媒体行，再对新媒体 `markChanged("media.source")`。目前文件是一对一拥有的，所以复制就是复制文件，量大时会变成一个操作；有了共享的文件引用（[delete_engine.zh-Hans.md](delete_engine.zh-Hans.md)），就是一次同步请求。
+- **头像作为 `download` 的一种类型。** `avatar` 流水线是另一套更简单的拉取文件的实现：没有地址回退，没有 403 重试，也没有错误类别。届时 `author_avatar` 表带上来源行的列，成为 `download` 的一种类型，`author` 上的头像列和 `avatar` 流水线删除，`ingest.md` "头像" 改写成那时的样子。
+- **把帖子或媒体复制到另一个库**：在目标库里新建帖子和媒体行，再对它们拿到的来源行报告 `<类型>.source`。目前文件是一对一拥有的，所以复制就是复制文件，量大时会变成一个操作；有了共享的文件引用（[delete_engine.zh-Hans.md](delete_engine.zh-Hans.md)），就是一次同步请求。
 - **库之间轮转、按供应商分槽位、通知、指标和告警**：见"接受的代价"，需要时再做。
 - **推送进度。** 客户端现在轮询；需要时，`finish` 可以 `NOTIFY` 到服务器推送事件。
 
@@ -348,14 +415,16 @@ markChanged(tx, aspect, ids, priority);
 
 **同类产品：Immich（带 AI 搜索的自托管相册）**
 
-|                | Immich                                                                                 | Stationary                                                               |
-| -------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 执行           | BullMQ（Redis），每类工作一个队列：缩略图、CLIP 搜索、人脸、OCR、转码                  | PostgreSQL 里的一张 `job_queue` 表，每条流水线一个队列名（向量按空间分） |
-| 下一步怎么开始 | `JobService.onDone` 里的集中开关：缩略图完成后排入搜索、人脸和 OCR。入队在业务事务之外 | 上游只报告哪个方面变了；由声明表决定谁跟进；入队和业务写入共用事务       |
-| 状态           | 每个资产一行 `asset_job_status`，记完成时间；"缺失"查空的时间，"全部"加 `force`        | 结果行记录来源和失败时的输入；期望状态是算出来的，不另存完成时间         |
-| 界面           | 每个队列的运行、等待和失败数，"缺失 / 全部"按钮，没有按操作的任务记录                  | 按库 × 流水线，进度即覆盖率；同样没有任务历史                            |
+|                | Immich                                                                                 | Stationary                                                                             |
+| -------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 执行           | BullMQ（Redis），每类工作一个队列：缩略图、CLIP 搜索、人脸、OCR、转码                  | PostgreSQL 里的一张 `job_queue` 表，每条流水线一个队列名（按对象类型分，向量按空间分） |
+| 下一步怎么开始 | `JobService.onDone` 里的集中开关：缩略图完成后排入搜索、人脸和 OCR。入队在业务事务之外 | 上游只报告哪个方面变了；由声明表决定谁跟进；入队和业务写入共用事务                     |
+| 状态           | 每个资产一行 `asset_job_status`，记完成时间；"缺失"查空的时间，"全部"加 `force`        | 结果行记录来源和失败时的输入；期望状态是算出来的，不另存完成时间                       |
+| 界面           | 每个队列的运行、等待和失败数，"缺失 / 全部"按钮，没有按操作的任务记录                  | 按库 × 流水线，进度即覆盖率；同样没有任务历史                                          |
 
 Stationary 借鉴了 Immich 的界面和"补齐缺失"的思路，但没有在完成回调里串联下一步。让下游过期的入口很多（改标签、改信息、换文件、换库、从回收站恢复），没有一个是"上一步完成了"；一个产出还有多个消费者（新封面意味着新的描述，以及每个空间里新的图片向量）。在回调里串联的话，每加一条流水线都要回头改每个上游。
+
+**流水线按工作划分（2026-12 定）。** 在那之前 `download` 和 `preview` 只服务媒体，一个媒体一次运行，`avatar` 又用自己的方式拉头像。正文插图和帖子封面（[content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"）本来要再加 `inline_image.download` 和 `inline_image.preview`：第三份、第四份拉取、渲染、失败记录、重试、扫描和失败列表，外加两个要和媒体流水线分享网络与渲染内存的上限。这些问题都出自同一个选择：按所有者切分流水线。所以改为按工作切分，和 Immich 一样，它的缩略图队列服务所有资产。对象变成有一个输入、一份结果的最小单位，这也顺带解决了一个媒体的文件在同一次运行里互相等待，以及失败按媒体计数、实际却发生在单个文件上的问题。把类型的工作分成 `prepare` 和 `commit`、只让流水线调用 `markChanged`，来自对这份设计的评审：当时的媒体代码在 `fence` 之前就报告 `media.content`（`settleAfterOriginalChange`，以及预览的 `recordFailure`），违反加锁顺序，按文件运行会让它死锁的机会成倍增加。
 
 **reconcile 和依赖声明：Kubernetes、Dagster、Dropbox Cape**
 
@@ -388,18 +457,23 @@ Stationary 借鉴了 Immich 的界面和"补齐缺失"的思路，但没有在�
 
 ## 否决的方案
 
-| 方案                                | 能提供什么                                                                                                                          | 为什么不用                                                                                                                                                                                                                                                       |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| pg-boss                             | PostgreSQL、支持 Bun、有 Drizzle 适配器、事务性入队；`singletonKey` 加 `stately` 可以做到"运行一个时排队一个"；`batchSize`、`group` | 消费端没有节流（节流作用于发送端），`groupConcurrency` 是限制每组而不是轮转，所以表达不了按供应商的并发上限；`stately` 下一个键只能有一个重试中的任务；`flow()` 只能连接同一次调用里创建的任务。按供应商的限流和熔断、按库暂停、按空间批处理，仍然得手写进认领里 |
-| graphile-worker                     | PostgreSQL、`job_key` 去重和替换、合并数组载荷                                                                                      | 运行中的任务不受影响，另建一个新的；组间公平和限流没有文档                                                                                                                                                                                                       |
-| BullMQ                              | Node 的标准方案，Immich 在用，Redis 也已经部署了                                                                                    | 入队不能和业务事务共用；状态在 Redis 里，需要持久化；组间公平在付费的 Pro 版里                                                                                                                                                                                   |
-| DBOS                                | PostgreSQL、持久化工作流                                                                                                            | 对排队中或运行中的去重 ID 再次入队会报错，运行期间的变化会丢；为几十万个媒体各建一个带步骤检查点的持久化工作流太重；没有官方的 Bun 支持，社区小                                                                                                                  |
-| Temporal、Hatchet、Inngest、Restate | 完整的工作流编排                                                                                                                    | 要多部署一个服务，对自托管的媒体应用太重；衍生状态不需要分支、汇合或补偿                                                                                                                                                                                         |
-| 在完成回调里串联下一步（Immich）    | 线性链条很简单                                                                                                                      | 让下游过期的入口很多，一个产出有多个消费者（见"为什么这样设计"）                                                                                                                                                                                                 |
-| 尝试和中断用一个计数器              | 少一列，少几处清零                                                                                                                  | 把无关的崩溃算到对象头上，记下"被中断"而不是真正的错误（见"为什么这样设计"）                                                                                                                                                                                     |
-| 每小时巡检                          | 漏掉的变化一小时内补上                                                                                                              | 每次都要读每个对象和结果行；在托管数据库上出站流量涨到约 30 倍                                                                                                                                                                                                   |
-| 用 `LISTEN/NOTIFY` 代替轮询         | 新工作立刻开始                                                                                                                      | 需要专用的监听连接，在事务模式的连接池后面不能用                                                                                                                                                                                                                 |
-| 把帖子状态也做成流水线              | 帖子状态和其他衍生状态一样计算                                                                                                      | 暂停库会冻结帖子状态，新帖子会闪一下 PENDING，还需要自己的对象类型和槽位。帖子状态不进队列：`refreshPostSyncStatus` 锁住帖子行再计算，规则写在它的注释里                                                                                                         |
-| 下游变化一律提升为 CHANGE           | `markChanged` 更简单                                                                                                                | 一次迁移请求了 BACKFILL 的 `download` 扫描后，每个完成的下载都以 CHANGE 排入预览图，新的导入在 1.8 万个预览图后面等了好几天。现在下游继承运行的优先级                                                                                                            |
+| 方案                                                                                                         | 能提供什么                                                                                                                          | 为什么不用                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pg-boss                                                                                                      | PostgreSQL、支持 Bun、有 Drizzle 适配器、事务性入队；`singletonKey` 加 `stately` 可以做到"运行一个时排队一个"；`batchSize`、`group` | 消费端没有节流（节流作用于发送端），`groupConcurrency` 是限制每组而不是轮转，所以表达不了按供应商的并发上限；`stately` 下一个键只能有一个重试中的任务；`flow()` 只能连接同一次调用里创建的任务。按供应商的限流和熔断、按库暂停、按空间批处理，仍然得手写进认领里 |
+| graphile-worker                                                                                              | PostgreSQL、`job_key` 去重和替换、合并数组载荷                                                                                      | 运行中的任务不受影响，另建一个新的；组间公平和限流没有文档                                                                                                                                                                                                       |
+| BullMQ                                                                                                       | Node 的标准方案，Immich 在用，Redis 也已经部署了                                                                                    | 入队不能和业务事务共用；状态在 Redis 里，需要持久化；组间公平在付费的 Pro 版里                                                                                                                                                                                   |
+| DBOS                                                                                                         | PostgreSQL、持久化工作流                                                                                                            | 对排队中或运行中的去重 ID 再次入队会报错，运行期间的变化会丢；为几十万个媒体各建一个带步骤检查点的持久化工作流太重；没有官方的 Bun 支持，社区小                                                                                                                  |
+| Temporal、Hatchet、Inngest、Restate                                                                          | 完整的工作流编排                                                                                                                    | 要多部署一个服务，对自托管的媒体应用太重；衍生状态不需要分支、汇合或补偿                                                                                                                                                                                         |
+| 在完成回调里串联下一步（Immich）                                                                             | 线性链条很简单                                                                                                                      | 让下游过期的入口很多，一个产出有多个消费者（见"为什么这样设计"）                                                                                                                                                                                                 |
+| 尝试和中断用一个计数器                                                                                       | 少一列，少几处清零                                                                                                                  | 把无关的崩溃算到对象头上，记下"被中断"而不是真正的错误（见"为什么这样设计"）                                                                                                                                                                                     |
+| 每小时巡检                                                                                                   | 漏掉的变化一小时内补上                                                                                                              | 每次都要读每个对象和结果行；在托管数据库上出站流量涨到约 30 倍                                                                                                                                                                                                   |
+| 用 `LISTEN/NOTIFY` 代替轮询                                                                                  | 新工作立刻开始                                                                                                                      | 需要专用的监听连接，在事务模式的连接池后面不能用                                                                                                                                                                                                                 |
+| 把帖子状态也做成流水线                                                                                       | 帖子状态和其他衍生状态一样计算                                                                                                      | 暂停库会冻结帖子状态，新帖子会闪一下 PENDING，还需要自己的对象类型和槽位。帖子状态不进队列：`refreshPostSyncStatus` 锁住帖子行再计算，规则写在它的注释里                                                                                                         |
+| 下游变化一律提升为 CHANGE                                                                                    | `markChanged` 更简单                                                                                                                | 一次迁移请求了 BACKFILL 的 `download` 扫描后，每个完成的下载都以 CHANGE 排入预览图，新的导入在 1.8 万个预览图后面等了好几天。现在下游继承运行的优先级                                                                                                            |
+| 每种文件所有者一条流水线（`download` 和 `preview` 之外再加 `inline_image.download`、`inline_image.preview`） | 每条流水线只为一张表写，不需要类型适配                                                                                              | 每种所有者都要重复拉取、渲染、失败记录、重试、扫描和失败列表，每条新流水线的上限都要手工和别的流水线分享（见"为什么这样设计"里的"流水线按工作划分"）                                                                                                             |
+| 跨流水线按资源分组共享上限                                                                                   | 保留按所有者分的流水线，同时保护网络和渲染内存                                                                                      | 上限之外的第二套机制，只因为工作按所有者切分才需要；按工作切分后，每条流水线一个上限就覆盖了它的资源                                                                                                                                                             |
+| 一个媒体一次运行，拉取它的所有文件                                                                           | 一个媒体一个对象，和预览图、AI 一样                                                                                                 | 慢的原件拖住封面，一个文件可以重试的错误让整个媒体重来，失败只能记到所有还在等的文件上                                                                                                                                                                           |
+| 把类型放进 `subject_id`（`inline_image:<id>`），每条流水线一个队列                                           | 每条流水线一个队列名                                                                                                                | 各类型不能再单独扫描和计数，每个读 `subject_id` 的地方都要解析它；把类型放进队列名，沿用已有的按空间分的队列                                                                                                                                                     |
+| 所有要拉取的文件放进一张 `source` 表，原件、字幕、封面、正文插图和帖子封面引用它                             | 来源行的列只声明一次                                                                                                                | 构成、播放和状态的每个查询都多一个 join，各角色自己的列和约束（`declared_kind`、`origin`、`language`）还是留在角色表上；每种类型的表各有一组列、配一个适配，同样只有一套机制                                                                                     |
 
 自己写队列也为以后用 Go 写后端留了余地：没有哪个引擎能跨语言接管运行中的工作（pg-boss 和 BullMQ 把任务格式绑在库上；Temporal 和 DBOS 有 Go SDK，但运行中的工作流只能靠重放同一份代码恢复）。这个队列只存键，所以可以对同一张表写一个 Go 的 worker，River 仍是候选（它的去重可以限定在等待中的任务上，加一个 advisory lock 就能得到同样的语义）。
