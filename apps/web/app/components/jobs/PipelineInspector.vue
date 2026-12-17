@@ -5,7 +5,16 @@ import { Button } from "@/components/ui/button";
 import TechnicalErrorToggle from "@/components/TechnicalErrorToggle.vue";
 import { fetchPipelineFailureGroupPage, usePipelineFailures, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import type { PipelineFailure, PipelineFailureGroup, PipelineStatus } from "@/types/pipeline";
-import { PIPELINE_STATE_DOT, formatWait, hasWork, pipelineState, subjectKey, waitingCount } from "@/utils/pipelines";
+import {
+    PIPELINE_STATE_DOT,
+    failedFileRole,
+    failureEditMediaId,
+    formatWait,
+    hasWork,
+    pipelineState,
+    subjectKey,
+    waitingCount,
+} from "@/utils/pipelines";
 import type { SourceErrorKind } from "@/types/post";
 import { aiSuggestedAction, suggestedAction } from "@/utils/source-errors";
 import { formatTemporalRelative } from "@/utils/temporal";
@@ -99,15 +108,12 @@ const aiSettingsPath = (kind: string | null): string | null => {
     return kind === "AUTHENTICATION" ? "/settings/ai" : "/settings/library";
 };
 
-/** The file of a media a download failed on, named as the media editor names it. */
-const FILE_ROLE = { media_original: "original", media_caption: "caption", media_cover: "cover" } as const;
-
 /**
  * A failed media without a title is named by its type and place in its post; a failed file of a media adds which file
  * it is, since one media can have several.
  */
 const failureTitle = (failure: PipelineFailure): string => {
-    const role = failure.subject_kind in FILE_ROLE ? FILE_ROLE[failure.subject_kind as keyof typeof FILE_ROLE] : null;
+    const role = failedFileRole(failure);
     const file = role ? t(`media.roles.${role}`) : null;
     const label = failure.label?.trim();
     if (label) return file ? `${label} · ${file}` : label;
@@ -305,10 +311,10 @@ const stats = computed(() => [
                                             {{ $t("sync.retry") }}
                                         </button>
                                         <button
-                                            v-if="failure.media"
+                                            v-if="failureEditMediaId(failure)"
                                             type="button"
                                             class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
-                                            @click="emit('edit', failure.media.id)"
+                                            @click="emit('edit', failureEditMediaId(failure)!)"
                                         >
                                             <Pencil class="size-3" />
                                             {{ $t("sync.edit") }}
