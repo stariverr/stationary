@@ -5,6 +5,7 @@ import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markMediaMetaChanged, markPostMetaChanged } from "@/features/media/meta-changes";
 import { renumberPostMedia } from "@/features/media/sort-order";
 import { changedFields, withValues } from "@/features/media/ownership";
+import { reconcileBodyImages } from "./body-images";
 
 export type PostServiceErrorKind = "NOT_FOUND" | "INVALID_PARAMETER";
 
@@ -116,6 +117,8 @@ export const PostService = {
                 .set({ ...updateFields, user_edited_fields: withValues(Post.user_edited_fields, edited) })
                 .where(active)
                 .returning();
+            // An image the edit stops referencing is dropped: the user removed it on purpose.
+            if (edited.includes("description")) await reconcileBodyImages(tx, updated);
             await markPostMetaChanged(tx, [id]);
             return updated;
         });

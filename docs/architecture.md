@@ -82,12 +82,12 @@ erDiagram
 
 - **Library**: the boundary for content and access. Every post, media, author and tag belongs to exactly one library.
 - **Author**: a platform account, unique per `(library_id, platform, eid)`, with nickname, signature and avatar.
-- **Post**: one item saved from a platform: `source` (the platform), `eid` (its id there), title, description, tags, `published_time` and the URL of the original page.
+- **Post**: one item saved from a platform: `source` (the platform), `eid` (its id there), `kind` (post, question, answer or article), title, description with its `format` (plain text or Markdown), tags, `published_time` and the URL of the original page.
 - **Media**: one image, video, Live Photo, audio file or PDF. It belongs to a post, or stands alone (`post_id` is null), which is a normal state, not an orphan. It holds its type, title, description, position in the post (`sort_order`), and the display size and duration probed from its originals. It holds no file addresses: its files hang off the asset tables.
 - **Tag**: per library, with aliases; a post or media links to tags with the source of each link (user or importer).
 - **Rating** and **Note**: a user's own 1–5 stars, and plain-text notes that editors write on a post or media. Relations between posts (quotes, replies, threads, questions and answers), collections, annotations and the planned access model are in [content_model.zh-Hans.md](content_model.zh-Hans.md).
 
-**Assets.** A `File` row points at one object in S3 (`bucket`, `path`, `size`, `mime_type`, an optional hash). A File is never shared: each original, cover, preview, caption, lyrics file, avatar, library cover and draft upload owns its own. A media's files hang off one table per role (`media_original`, `media_cover`, `media_preview`, `media_caption`, `media_lyrics`, with `av_file` and `av_stream` describing audio and video originals); [media.md](media.md) defines them.
+**Assets.** A `File` row points at one object in S3 (`bucket`, `path`, `size`, `mime_type`, an optional hash). A File is never shared: each original, cover, preview, caption, lyrics file, avatar, library cover and draft upload owns its own. A media's files hang off one table per role (`media_original`, `media_cover`, `media_preview`, `media_caption`, `media_lyrics`, with `av_file` and `av_stream` describing audio and video originals); [media.md](media.md) defines them. The inline images of a post's Markdown description are not media: they are `inline_image` rows with their `inline_image_preview` renditions ([content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图").
 
 **Identity**
 
@@ -97,6 +97,7 @@ erDiagram
 | Media in a post  | `(post_id, source, eid)` among live rows                                                                   |
 | Media on its own | `(library_id, source, eid)` among live rows                                                                |
 | Author           | `(library_id, platform, eid)`                                                                              |
+| Inline image     | `(post_id, eid)`                                                                                           |
 
 `eid` is never empty once stored. A sync program sends a stable id for every post and media; a request without one is rejected rather than given a random id, which would duplicate the item on the next sync. A media uploaded by hand takes its own UUIDv7 as its `eid`. `sort_order` is only the display order and never identifies a media.
 

@@ -4,9 +4,9 @@
 
 How a post sent by a sync program is saved, how its files are downloaded, how download failures are classified and shown, and why a sync never undoes what the user fixed.
 
-- **Governs**: `apps/server/src/features/ingest` (`pipeline.ts`, `persistence.ts`, `media-sources.ts`, `download-pipeline.ts`, `source-errors.ts`, `tag-sync.ts`), `features/media/source-rows.ts`, `features/media/ownership.ts`, `features/sync/retry-sync.ts`, the media editor's repair endpoints in `api/media.ts`, and `api/v1/post.ts`.
+- **Governs**: `apps/server/src/features/ingest` (`pipeline.ts`, `persistence.ts`, `media-sources.ts`, `download-pipeline.ts`, `source-errors.ts`, `tag-sync.ts`), `features/media/source-rows.ts`, `features/media/ownership.ts`, `features/post/body-images.ts`, `lib/markdown/body.ts`, `features/sync/retry-sync.ts`, the media editor's repair endpoints in `api/media.ts`, and `api/v1/post.ts`.
 - **Read before**: changing the sync payload, how imported posts and media are matched, the `download` pipeline, source row status, or anything that writes user-edited fields.
-- **Not covered**: the payload schema itself ([external_api.contract.md](external_api.contract.md)), the media tables and probing ([media.md](media.md)), the queue mechanics ([job_queue.md](job_queue.md)), manual uploads through drafts (`features/import`, which probe before they write and never go through `download`).
+- **Not covered**: the payload schema itself ([external_api.contract.md](external_api.contract.md)), what inline images are ([content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"), the media tables and probing ([media.md](media.md)), the queue mechanics ([job_queue.md](job_queue.md)), manual uploads through drafts (`features/import`, which probe before they write and never go through `download`).
 
 ## Flow
 
@@ -14,13 +14,14 @@ How a post sent by a sync program is saved, how its files are downloaded, how do
 2. `IngestPipeline.processPostIngest` opens one transaction per post and calls `saveIngestMetadata(postData, targetLibraryId, tx)`:
     1. Locks the library for writing and normalizes every `external_id`; duplicate media ids in one post are rejected.
     2. Upserts the author on `(library_id, platform, eid)`. A new avatar URL replaces the wanted avatar source; if the avatar origin changed, it reports `author.avatar_source`.
-    3. Finds the live post on `(library_id, source, eid)`. An existing post is updated (fields in `user_edited_fields` are kept, `recycle_time` is cleared, which restores it from the recycle bin, and `is_context` is cleared unless the import sends it); otherwise a new post is inserted as `PENDING`. A deleted post is history, so the import creates a new one.
-    4. Syncs post tags as importer tags, and writes the post's `refs` when the import sends them (`syncPostRefs`).
-    5. Deletes live media the import no longer lists (their ratings, notes and assets go with them).
-    6. Inserts new media or updates listed ones (user-edited fields kept, the user's type wins), syncs their tags, and calls `syncImportedSources` to insert, refresh or skip each original, caption and cover by its `source_key`.
-    7. Renumbers the post's media and refreshes the media and post `sync_status`.
+    3. Finds the live post on `(library_id, source, eid)`. An existing post is updated (fields in `user_edited_fields` are kept, `recycle_time` is cleared, which restores it from the recycle bin, and `is_context` is cleared unless the import sends it); otherwise a new post is inserted as `PENDING`. A deleted post is history, so the import creates a new one. `kind` is written as sent; `format` goes with the description, so a description the user edited keeps its format.
+    4. Reconciles the inline images with the description as now saved (`reconcileBodyImages`): it reads the `inline:<eid>` references with the same comark parser the web renders with (`lib/markdown/body.ts`; a reference in code is code), deletes the `inline_image` rows the description no longer references, and gives each offered image it references a row or its new addresses ("Source row state"). Images the description does not reference are ignored; a referenced one without an offer gets no row.
+    5. Syncs post tags as importer tags, and writes the post's `refs` when the import sends them (`syncPostRefs`).
+    6. Deletes live media the import no longer lists (their ratings, notes and assets go with them).
+    7. Inserts new media or updates listed ones (user-edited fields kept, the user's type wins), syncs their tags, and calls `syncImportedSources` to insert, refresh or skip each original, caption and cover by its `source_key`.
+    8. Renumbers the post's media and refreshes the media and post `sync_status`.
 
-    A partial import (`partial: true`) of a post that exists takes another path in steps 3–6: it fills only empty fields, leaves tags, `is_context` and the recycle bin alone, keeps every media as it is, and only adds new media after them and new references ([external_api.contract.md](external_api.contract.md) "Partial data").
+    A partial import (`partial: true`) of a post that exists takes another path in steps 3–7: it fills only empty fields, and an empty description together with its format and inline images (otherwise it leaves all three alone, and ignores the offered images); it leaves `kind`, tags, `is_context` and the recycle bin alone, keeps every media as it is, and only adds new media after them and new references ([external_api.contract.md](external_api.contract.md) "Partial data").
 
     When two syncs create the same post at once, the later insert fails on the unique index once the earlier commits; the pipeline runs that post's transaction once more, and it updates the post instead.
 
@@ -29,7 +30,7 @@ How a post sent by a sync program is saved, how its files are downloaded, how do
 
 ## Source row state
 
-Applies to `media_original`, `media_caption` and `media_cover`.
+Applies to `media_original`, `media_caption` and `media_cover`. The import writes the addresses of `inline_image` rows by the same rules.
 
 | Column              | Meaning                                                                     |
 | ------------------- | --------------------------------------------------------------------------- |
@@ -82,7 +83,8 @@ When unsure, an error is classed as retryable. The UI words its message from `er
 ## The sync never undoes the user's fixes
 
 - **Excluded source keys.** `media.excluded_source_keys` holds prefixed keys (`original:video`, `caption:zh-CN`, `cover:cover`). Deleting an imported source removes its row and excludes its key; replacing one excludes the old key and inserts an uploaded row that inherits `language`, `label` and `is_default`. Syncs skip excluded keys.
-- **User-edited fields.** `user_edited_fields` on media (`type`, `title`, `description`, `published_time`) and posts (`title`, `description`, `published_time`) records what the user changed; imports leave those fields alone. Tags are separated by their source instead.
+- **User-edited fields.** `user_edited_fields` on media (`type`, `title`, `description`, `published_time`) and posts (`title`, `description`, `published_time`) records what the user changed; imports leave those fields alone. A post's `description` covers its `format` too. Tags are separated by their source instead.
+- **Inline images follow the user's description.** An edit of the description deletes the inline images it stops referencing, in the same transaction, files left to the purge; the user removed them on purpose. Imports then still refresh the addresses of the images the edited description references, so a broken image can be repaired, and never bring back the others.
 - **The effective type decides the sources.** `syncImportedSources` uses the effective type (the user's if edited). An imported original is taken only if its declared kind still has a free place in that type; places held by uploaded originals are not filled by imports. An uploaded cover is never replaced by an imported one.
 - **Matching by key and kind.** An original is matched on `source_key` and `kind`; the same key with another kind is a new original, and the old one is deleted with what was extracted from it.
 - A media the user deleted stays deleted; one the source lists again comes back as a new media.

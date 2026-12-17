@@ -82,12 +82,12 @@ erDiagram
 
 - **Library**：内容和访问的边界。每个帖子、媒体、作者和标签都只属于一个库。
 - **Author**：平台上的一个账号，按 `(library_id, platform, eid)` 唯一，带昵称、签名和头像。
-- **Post**：从平台保存下来的一条内容：`source`（平台）、`eid`（在平台上的 ID）、标题、描述、标签、`published_time` 和原始页面的 URL。
+- **Post**：从平台保存下来的一条内容：`source`（平台）、`eid`（在平台上的 ID）、`kind`（帖子、问题、回答或文章）、标题、描述及其 `format`（纯文本或 Markdown）、标签、`published_time` 和原始页面的 URL。
 - **Media**：一张图片、一个视频、一张 Live Photo、一个音频或一个 PDF。它属于一个帖子，或者独立存在（`post_id` 为空），这是正常状态，不是孤儿数据。它记录类型、标题、描述、在帖子里的位置（`sort_order`），以及从原件探测出的显示尺寸和时长。它不存文件地址：文件挂在各资产表上。
 - **Tag**：按库区分，有别名；帖子或媒体链接到标签时，记录这条链接的来源（用户或采集端）。
 - **Rating** 和 **Note**：用户自己的 1–5 星评分，以及可编辑的成员写在帖子或媒体上的纯文本备注。帖子之间的关系（引用、回复、串推、问答）、合集、标注和规划中的访问模型见 [content_model.zh-Hans.md](content_model.zh-Hans.md)。
 
-**资产。** 一行 `File` 指向 S3 里的一个对象（`bucket`、`path`、`size`、`mime_type`、可选的哈希）。File 从不共享：每个原件、封面、预览图、字幕、歌词、头像、库封面和草稿上传都有自己的 File。媒体的文件按用途分表挂载（`media_original`、`media_cover`、`media_preview`、`media_caption`、`media_lyrics`，以及描述音视频原件的 `av_file` 和 `av_stream`），定义见 [media.md](media.zh-Hans.md)。
+**资产。** 一行 `File` 指向 S3 里的一个对象（`bucket`、`path`、`size`、`mime_type`、可选的哈希）。File 从不共享：每个原件、封面、预览图、字幕、歌词、头像、库封面和草稿上传都有自己的 File。媒体的文件按用途分表挂载（`media_original`、`media_cover`、`media_preview`、`media_caption`、`media_lyrics`，以及描述音视频原件的 `av_file` 和 `av_stream`），定义见 [media.md](media.zh-Hans.md)。帖子 Markdown 正文的插图不是媒体，存在 `inline_image` 里，预览存在 `inline_image_preview` 里（[content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"）。
 
 **身份**
 
@@ -97,6 +97,7 @@ erDiagram
 | 帖子里的媒体 | 在未删除的行里按 `(post_id, source, eid)` 唯一                                           |
 | 独立媒体     | 在未删除的行里按 `(library_id, source, eid)` 唯一                                        |
 | Author       | `(library_id, platform, eid)`                                                            |
+| 正文插图     | `(post_id, eid)`                                                                         |
 
 `eid` 存进去之后永远不为空。同步程序给每个帖子和媒体发一个稳定的 ID；没有 ID 的请求会被拒绝，而不是给它一个随机 ID，否则下次同步就会重复。手动上传的媒体用自己的 UUIDv7 作为 `eid`。`sort_order` 只是展示顺序，从不用来识别媒体。
 

@@ -1,5 +1,5 @@
 import { type Transaction } from "@/global/db";
-import { Post, Media, Author, DeleteStatus, EntityType, SyncStatus, TagSource } from "@/db/schema";
+import { Post, Media, Author, DeleteStatus, EntityType, PostFormat, SyncStatus, TagSource } from "@/db/schema";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { avatarOrigin } from "@/features/author/avatar-pipeline";
 import { lockActiveLibraryForWrite } from "@/features/library/access";
@@ -13,6 +13,7 @@ import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { normalizeExternalId, assertUniqueExternalIds } from "@/lib/utils/media-identity";
 import { unedited } from "@/features/media/ownership";
+import { reconcileBodyImages } from "@/features/post/body-images";
 import { syncPostRefs } from "@/features/post/refs";
 import { syncImportedSources, type ImportTarget } from "./media-sources";
 import type { PostItemData, MediaItemData } from "./schema";
@@ -84,20 +85,28 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
     // Partial data only fills what is missing and never removes anything (docs/external_api.contract.md "Partial data").
     const partial = postData.partial;
 
+    // The description as saved once this import is written, and the inline images the import offers for it; null
+    // when the import leaves the description and its images alone.
+    let body: { description: string; format: PostFormat; offered: PostItemData["inline_images"] } | null = null;
+
     if (existingPost && partial) {
         postId = existingPost.id;
         const filled = unedited(
             {
                 ...(existingPost.title === "" ? { title: postData.title } : {}),
-                ...(existingPost.description === "" ? { description: postData.description } : {}),
                 ...(!existingPost.published_time && postData.published_time ? { published_time: postData.published_time } : {}),
             },
             existingPost.user_edited_fields,
         );
+        // An empty description is filled with its format and inline images; otherwise partial data leaves all three alone.
+        if (existingPost.description === "" && postData.description !== "" && !existingPost.user_edited_fields.includes("description")) {
+            body = { description: postData.description, format: postData.format, offered: postData.inline_images };
+        }
         await tx
             .update(Post)
             .set({
                 ...filled,
+                ...(body ? { description: body.description, format: body.format } : {}),
                 ...(!existingPost.url ? { url: postData.url } : {}),
                 ...(existingPost.author_name === "" ? { author_name: postData.author.name } : {}),
                 ...(!existingPost.author_external_id ? { author_external_id: postData.author.external_id || "" } : {}),
@@ -107,6 +116,12 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             .where(eq(Post.id, postId));
     } else if (existingPost) {
         postId = existingPost.id;
+        // The description and its format are one: once the user edited the description, imports keep both. The images
+        // the edited description still references take the offered addresses, so a broken one can be repaired.
+        const bodyEdited = existingPost.user_edited_fields.includes("description");
+        body = bodyEdited
+            ? { description: existingPost.description, format: existingPost.format, offered: postData.inline_images }
+            : { description: postData.description, format: postData.format, offered: postData.inline_images };
         // Fields the user edited stay as they set them (docs/ingest.md "The sync never undoes the user's fixes").
         const postUpdateData: Partial<typeof Post.$inferInsert> = {
             ...unedited(
@@ -117,6 +132,8 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
                 },
                 existingPost.user_edited_fields,
             ),
+            format: body.format,
+            kind: postData.kind,
             url: postData.url,
             tags: postData.tags,
             author_name: postData.author.name,
@@ -137,6 +154,8 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             source: postData.platform,
             title: postData.title,
             description: postData.description,
+            kind: postData.kind,
+            format: postData.format,
             published_time: postData.published_time,
             tags: postData.tags,
             author_name: postData.author.name,
@@ -151,6 +170,15 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         };
         const results = await tx.insert(Post).values(postInsertData).returning({ id: Post.id, eid: Post.eid });
         postId = results[0].id;
+        body = { description: postData.description, format: postData.format, offered: postData.inline_images };
+    }
+
+    if (body) {
+        await reconcileBodyImages(
+            tx,
+            { id: postId, library_id: targetLibraryId, description: body.description, format: body.format },
+            body.offered,
+        );
     }
 
     const tagLookup =

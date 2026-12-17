@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
-import { MediaType, ORIGINAL_KINDS, PostRefKind, PostSource } from "@/db/schema";
+import { MediaType, ORIGINAL_KINDS, PostFormat, PostKind, PostRefKind, PostSource } from "@/db/schema";
+import { INLINE_IMAGE_EID } from "@/lib/markdown/body";
 import { compositionError } from "@/lib/validation/media-composition";
 
 const isHttpUrl = (value: string) => {
@@ -162,6 +163,21 @@ export const PostRefSchema = v.object({
     url: OptionalHttpUrlSchema,
 });
 
+/**
+ * An image a Markdown description shows as `inline:<external_id>` (docs/external_api.contract.md "Rich-text bodies and
+ * inline images"). The id travels inside a link destination, so it is checked as sent, never trimmed.
+ */
+export const InlineImageSchema = v.pipe(
+    v.object({
+        external_id: v.pipe(
+            v.string(),
+            v.regex(INLINE_IMAGE_EID, "inline_images[].external_id may only use A-Z, a-z, 0-9, '-', '.', '_' and '~'"),
+        ),
+        url: SourceUrlsSchema,
+    }),
+    v.transform(withUrls),
+);
+
 /** A post has one parent, one conversation root and one question at most; quotes may be several. */
 const SINGLE_REF_KINDS = new Set<PostRefKind>([PostRefKind.REPLY, PostRefKind.REPLY_ROOT, PostRefKind.ANSWER_OF]);
 
@@ -174,6 +190,10 @@ export const PostItemSchema = v.pipe(
         tags: v.optional(v.array(v.string()), []),
         author: AuthorSchema,
         platform: v.enum(PostSource),
+        kind: v.optional(v.enum(PostKind), PostKind.POST),
+        format: v.optional(v.enum(PostFormat), PostFormat.TEXT),
+        // Left out, the addresses of the post's inline images stay as they are; `null` is rejected.
+        inline_images: v.optional(v.array(InlineImageSchema)),
         media: v.array(MediaItemSchema),
         create_time: v.optional(TimestampSchema),
         published_time: v.optional(TimestampSchema),
@@ -198,6 +218,18 @@ export const PostItemSchema = v.pipe(
             if (ref.platform === post.platform && ref.external_id === post.external_id) {
                 addIssue({ message: `Post ${post.external_id}: a post cannot refer to itself` });
             }
+        }
+    }),
+    v.rawCheck(({ dataset, addIssue }) => {
+        if (!dataset.typed) return;
+        const post = dataset.value;
+        if (!post.inline_images) return;
+        if (post.format !== PostFormat.MARKDOWN) {
+            addIssue({ message: `Post ${post.external_id}: inline_images needs format MARKDOWN` });
+        }
+        const ids = post.inline_images.map((image) => image.external_id);
+        if (new Set(ids).size !== ids.length) {
+            addIssue({ message: `Post ${post.external_id}: inline_images[].external_id must be unique within the post` });
         }
     }),
     // The declared kinds have to make up each media (docs/media.md "Composition"); the download checks each
@@ -250,5 +282,6 @@ export type AuthorData = v.InferOutput<typeof AuthorSchema>;
 export type MediaItemData = v.InferOutput<typeof MediaItemSchema>;
 export type PostItemData = v.InferOutput<typeof PostItemSchema>;
 export type PostRefData = v.InferOutput<typeof PostRefSchema>;
+export type InlineImageData = v.InferOutput<typeof InlineImageSchema>;
 export type SyncPostsPayload = v.InferOutput<typeof SyncPostsSchema>;
 export type WorkflowPayload = v.InferOutput<typeof WorkflowPayloadSchema>;

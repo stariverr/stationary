@@ -68,6 +68,7 @@ export enum PostSource {
     DOUYIN = "DOUYIN",
     TIKTOK = "TIKTOK",
     INSTAGRAM = "INSTAGRAM",
+    ZHIHU = "ZHIHU",
 }
 export const PostSourceEnum = pgEnum("post_source", [
     PostSource.UNKNOWN,
@@ -77,7 +78,24 @@ export const PostSourceEnum = pgEnum("post_source", [
     PostSource.DOUYIN,
     PostSource.TIKTOK,
     PostSource.INSTAGRAM,
+    PostSource.ZHIHU,
 ]);
+
+/** What a post is on its platform, which decides how clients lay it out (docs/content_model.zh-Hans.md "2.1"). */
+export enum PostKind {
+    POST = "POST",
+    QUESTION = "QUESTION",
+    ANSWER = "ANSWER",
+    ARTICLE = "ARTICLE",
+}
+export const PostKindEnum = pgEnum("post_kind", [PostKind.POST, PostKind.QUESTION, PostKind.ANSWER, PostKind.ARTICLE]);
+
+/** How a post's `description` is read (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"). */
+export enum PostFormat {
+    TEXT = "TEXT",
+    MARKDOWN = "MARKDOWN",
+}
+export const PostFormatEnum = pgEnum("post_format", [PostFormat.TEXT, PostFormat.MARKDOWN]);
 
 /** How a post refers to another (docs/content_model.zh-Hans.md "2.2 `post_ref`"). */
 export enum PostRefKind {
@@ -374,6 +392,13 @@ export const Post = pgTable(
         /** Original published time on the source platform */
         published_time: temporal("published_time"),
         media_count: integer("media_count").notNull(),
+        /** What the post is on its platform; the client declares it, the server never infers it. */
+        kind: PostKindEnum("kind").default(PostKind.POST).notNull(),
+        /**
+         * How `description` is read. It belongs to the description: a user edit of the description keeps both from imports
+         * (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图").
+         */
+        format: PostFormatEnum("format").default(PostFormat.TEXT).notNull(),
         /** Source Platform URL */
         url: text("url").default(""),
         sync_status: SyncStatusEnum("sync_status").default(SyncStatus.PENDING).notNull(),
@@ -662,6 +687,102 @@ export const MediaPreview = pgTable(
         check("media_preview_result_or_failure", sql`(${table.file_id} IS NOT NULL) <> (${table.last_error} IS NOT NULL)`),
         check(
             "media_preview_size_with_file",
+            sql`(${table.file_id} IS NULL) = (${table.width} IS NULL) AND (${table.file_id} IS NULL) = (${table.height} IS NULL)`,
+        ),
+    ],
+);
+
+/**
+ * An image the Markdown description of a post shows inline as `inline:<eid>` (docs/content_model.zh-Hans.md
+ * "3.6 富文本正文与正文插图"). Only images the current description references have rows; a row only fetches the
+ * original, and its previews are `inline_image_preview` rows.
+ * - [Hard Delete] A row goes in the transaction that writes a description no longer referencing its `eid`, with its
+ *   previews; its files are soft deleted. Every row goes when its post is deleted for good; the trash keeps them.
+ */
+export const InlineImage = pgTable(
+    "inline_image",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        library_id: uuid("library_id").notNull(),
+        post_id: uuid("post_id").notNull(),
+        /** The image's id within the post, as the import sends it and the description references it. */
+        eid: text("eid").notNull(),
+        /** Where the original is downloaded from, in order of preference. */
+        source_urls: text("source_urls").array().notNull(),
+        /**
+         * A file of another post's image to copy before trying any URL: set when a context post is copied into another
+         * library (docs/content_model.zh-Hans.md "4.5 跨库移动"), cleared once the row completes.
+         */
+        copy_file_id: uuid("copy_file_id"),
+        /** The original, set once downloaded. */
+        file_id: uuid("file_id"),
+        /** The original's size, read when it is downloaded, so a reader can reserve its place before it loads. */
+        width: integer("width"),
+        height: integer("height"),
+        status: SyncStatusEnum("status").notNull(),
+        last_error: text("last_error"),
+        ...sourceErrorColumns(),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("inline_image_post_eid_unique").on(table.post_id, table.eid),
+        // The characters an import may use (lib/markdown/body.ts INLINE_IMAGE_EID).
+        check("inline_image_eid_valid", sql`${table.eid} ~ '^[A-Za-z0-9._~-]+$'`),
+        check("inline_image_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
+        check("inline_image_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),
+        check("inline_image_size_pair", sql`(${table.width} IS NULL) = (${table.height} IS NULL)`),
+        ...sourceErrorChecks("inline_image", table),
+    ],
+);
+
+/** A rendition of an `inline_image` (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"). */
+export enum InlineImagePreviewSize {
+    /** The reading size: at most 1440 wide, never enlarged, any height. */
+    READING = "READING",
+}
+export const InlineImagePreviewSizeEnum = pgEnum("inline_image_preview_size", [InlineImagePreviewSize.READING]);
+
+/**
+ * A preview of an `inline_image`, or the final failure to render it, under the same rules as `media_preview`: current
+ * while `source_file_id` and `recipe_version` match the image's original and the current recipe.
+ * - [Hard Delete] Replaced in place, a superseded file soft deleted; goes with its `inline_image` row.
+ */
+export const InlineImagePreview = pgTable(
+    "inline_image_preview",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        inline_image_id: uuid("inline_image_id").notNull(),
+        size: InlineImagePreviewSizeEnum("size").notNull(),
+        /** The original the preview was rendered from (or failed on). */
+        source_file_id: uuid("source_file_id").notNull(),
+        recipe_version: integer("recipe_version").notNull(),
+        file_id: uuid("file_id"),
+        width: integer("width"),
+        height: integer("height"),
+        last_error: text("last_error"),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("inline_image_preview_image_size_unique").on(table.inline_image_id, table.size),
+        check("inline_image_preview_result_or_failure", sql`(${table.file_id} IS NOT NULL) <> (${table.last_error} IS NOT NULL)`),
+        check(
+            "inline_image_preview_size_with_file",
             sql`(${table.file_id} IS NULL) = (${table.width} IS NULL) AND (${table.file_id} IS NULL) = (${table.height} IS NULL)`,
         ),
     ],
