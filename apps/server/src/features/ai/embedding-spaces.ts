@@ -80,7 +80,7 @@ export function pipelineOfRole(role: EmbeddingBindingRole): PipelineName {
 /** The queues of one space: its subject rows and its library scan. */
 export function spaceQueues(space: Pick<SpaceRow, "id" | "role">): string[] {
     const pipeline = pipelineOfRole(space.role);
-    return [queueName(pipeline, space.id), scanQueueName(pipeline, space.id)];
+    return [queueName(pipeline, { space: space.id }), scanQueueName(pipeline, { space: space.id })];
 }
 
 async function modelSpaceId(tx: Transaction, modelId: string): Promise<string> {

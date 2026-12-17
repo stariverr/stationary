@@ -404,7 +404,7 @@ router.post("/:id/regenerate-previews", requireAuth, validate("param", MediaIdPa
 
     await db.transaction(async (tx) => {
         await clearPreviews(tx, [id]);
-        await requeue(tx, ["preview"], [id]);
+        await requeue(tx, ["preview"], "media", [id]);
     });
     return c.json(success(Code.SUCCESS, { mediaId: id, status: "queued" }));
 });
@@ -469,7 +469,7 @@ router.post("/regenerate-previews", requireAuth, validate("json", BatchRegenerat
     const mediaIds = mediaList.map((m) => m.id);
     await db.transaction(async (tx) => {
         await clearPreviews(tx, mediaIds);
-        await requeue(tx, ["preview"], mediaIds);
+        await requeue(tx, ["preview"], "media", mediaIds);
     });
 
     return c.json(success(Code.SUCCESS, { queued_media_count: mediaIds.length }));

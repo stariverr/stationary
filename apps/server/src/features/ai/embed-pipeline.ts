@@ -393,7 +393,7 @@ function embeddingPipeline(role: EmbeddingBindingRole): BatchPipelineHandler {
                 });
         },
 
-        async scanPage(libraryId, cursor, limit, spaceRowId) {
+        async scanPage(libraryId, cursor, limit, { space: spaceRowId }) {
             const page = await db
                 .select({ id: Media.id })
                 .from(Media)
@@ -454,6 +454,7 @@ function embeddingPipeline(role: EmbeddingBindingRole): BatchPipelineHandler {
             const query = db.select().from(latest).orderBy(desc(latest.time), asc(latest.subjectId)).$dynamic();
             const rows = limit === undefined ? await query : await query.limit(limit);
             return rows.map((row) => ({
+                subjectKind: "media" as const,
                 subjectId: row.subjectId,
                 kind: row.kind,
                 time: row.time,

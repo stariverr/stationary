@@ -128,6 +128,12 @@ export const previewPipeline: SubjectPipelineHandler = {
             .as("latest");
         const query = db.select().from(latest).orderBy(desc(latest.time), asc(latest.subjectId)).$dynamic();
         const rows = limit === undefined ? await query : await query.limit(limit);
-        return rows.map((row) => ({ subjectId: row.subjectId, time: row.time, error: row.error ?? "", ...failedMediaSubject(row) }));
+        return rows.map((row) => ({
+            subjectKind: "media" as const,
+            subjectId: row.subjectId,
+            time: row.time,
+            error: row.error ?? "",
+            ...failedMediaSubject(row),
+        }));
     },
 };

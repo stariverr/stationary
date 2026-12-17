@@ -131,6 +131,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         const lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
         try {
             const ctx: ReconcileContext = {
+                subjectKind: "author",
                 subjectId: author!.id,
                 libraryId,
                 space: null,
@@ -194,6 +195,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         const lookupSpy = spyOn(dns, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
         try {
             await avatarPipeline.reconcile({
+                subjectKind: "author",
                 subjectId: author!.id,
                 libraryId,
                 space: null,

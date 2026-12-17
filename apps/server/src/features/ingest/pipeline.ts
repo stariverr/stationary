@@ -4,6 +4,7 @@ import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import type { PostItemData } from "./schema";
 import { saveIngestMetadata } from "./persistence";
+import { reportSources } from "./download-kinds";
 
 export interface IngestPostCommand {
     postData: PostItemData;
@@ -37,7 +38,7 @@ async function ingestOnce({ postData, targetLibraryId }: IngestPostCommand): Pro
     return await db.transaction(async (tx) => {
         const saved = await saveIngestMetadata(postData, targetLibraryId, tx);
         if (saved.mediaIds.length > 0) {
-            await markChanged(tx, Aspect.MEDIA_SOURCE, saved.mediaIds, Priority.CHANGE);
+            await reportSources(tx, { mediaIds: saved.mediaIds }, Priority.CHANGE);
             // The post's metadata describes its media in search.
             await markChanged(tx, Aspect.MEDIA_META, saved.mediaIds, Priority.CHANGE);
         }

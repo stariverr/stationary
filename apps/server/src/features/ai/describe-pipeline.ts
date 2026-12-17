@@ -239,6 +239,7 @@ export const describePipeline: SubjectPipelineHandler = {
             .$dynamic();
         const rows = limit === undefined ? await query : await query.limit(limit);
         return rows.map((row) => ({
+            subjectKind: "media" as const,
             subjectId: row.subjectId,
             kind: row.kind,
             time: row.time,

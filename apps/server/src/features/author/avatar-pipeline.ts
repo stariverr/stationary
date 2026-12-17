@@ -179,6 +179,6 @@ export const avatarPipeline: SubjectPipelineHandler = {
             .orderBy(desc(Author.update_time))
             .$dynamic();
         const rows = limit === undefined ? await query : await query.limit(limit);
-        return rows.map((row) => ({ ...row, error: row.error ?? "" }));
+        return rows.map((row) => ({ ...row, subjectKind: "author" as const, error: row.error ?? "" }));
     },
 };

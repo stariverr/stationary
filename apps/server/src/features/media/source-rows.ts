@@ -2,7 +2,7 @@
  * Shared state rules of the imported sources of a media: originals, captions and the cover
  * (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
  */
-import { and, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, SourceErrorKind, SyncStatus } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 
@@ -14,6 +14,20 @@ type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCove
  */
 export function hasSource(table: SourceTable): SQL {
     return or(isNotNull(table.source_urls), isNotNull(table.copy_file_id))!;
+}
+
+/**
+ * A source still waiting for its download or copy. A FAILED one failed on its current URLs and waits for new URLs or a
+ * retry, which make it PENDING again (docs/ingest.md "Source row state"). Written out in SQL, as is `failedSource`, so
+ * the partial indexes declared with the same expressions (`sourceIndexes`) can be proven to cover the queries.
+ */
+export function needsDownload(table: SourceTable): SQL {
+    return sql`(${table.source_urls} IS NOT NULL OR ${table.copy_file_id} IS NOT NULL) AND ${table.status} IN ('PENDING', 'IN_PROGRESS')`;
+}
+
+/** A source whose download failed for good on its current URLs. */
+export function failedSource(table: SourceTable): SQL {
+    return sql`(${table.source_urls} IS NOT NULL OR ${table.copy_file_id} IS NOT NULL) AND ${table.status} = 'FAILED'`;
 }
 
 /** Clears the error of a source row. */
@@ -67,28 +81,21 @@ export function isRetryable(
 }
 
 /**
- * Puts the imported sources of `mediaIds` that failed for a retryable reason back to PENDING, for the next download.
- * Returns the media that had one.
+ * Puts the rows `ids` of a source table that failed for a retryable reason back to PENDING, for the next download.
+ * Returns those rows with their media.
  */
-export async function resetRetryableSources(client: DbClient, mediaIds: readonly string[], targeted: boolean): Promise<string[]> {
-    if (mediaIds.length === 0) return [];
-    const reset = new Set<string>();
-    for (const table of [MediaOriginal, MediaCaption, MediaCover]) {
-        const rows = await client
-            .update(table)
-            .set({ status: SyncStatus.PENDING, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
-            .where(
-                and(
-                    inArray(table.media_id, [...mediaIds]),
-                    hasSource(table),
-                    eq(table.status, SyncStatus.FAILED),
-                    inArray(table.error_kind, [...retryableKinds(targeted)]),
-                ),
-            )
-            .returning({ mediaId: table.media_id });
-        for (const row of rows) reset.add(row.mediaId);
-    }
-    return [...reset];
+export async function resetRetryableRows(
+    client: DbClient,
+    table: SourceTable,
+    ids: readonly string[],
+    targeted: boolean,
+): Promise<Array<{ id: string; mediaId: string }>> {
+    if (ids.length === 0) return [];
+    return client
+        .update(table)
+        .set({ status: SyncStatus.PENDING, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
+        .where(and(inArray(table.id, [...ids]), failedSource(table), inArray(table.error_kind, [...retryableKinds(targeted)])))
+        .returning({ id: table.id, mediaId: table.media_id });
 }
 
 /**

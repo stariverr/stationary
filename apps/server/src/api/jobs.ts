@@ -4,7 +4,7 @@ import { success, error } from "@/lib/response";
 import { Code } from "@/lib/code";
 import * as v from "valibot";
 import { validate } from "@/lib/validation/validator";
-import { PIPELINE_NAMES, type PipelineName } from "@/infra/queue/pipelines";
+import { PIPELINE_NAMES, SUBJECT_KINDS, type PipelineName } from "@/infra/queue/pipelines";
 import { listFailureGroups, pipelineStatus, retryFailures } from "@/infra/queue/status";
 import { setLibraryPaused } from "@/infra/queue/store";
 
@@ -54,7 +54,17 @@ const RetryFailedBodySchema = v.strictObject({
     /** Only the failures of this group; `""` or null for the group of a pipeline that does not classify its failures. */
     kind: v.optional(v.union([v.null(), GroupKindSchema])),
     /** Only these subjects, which the user chose; a pipeline may retry more kinds of failure for them. */
-    subject_ids: v.optional(v.pipe(v.array(v.pipe(v.string(), v.uuid("Invalid subject ID format"))), v.minLength(1))),
+    subjects: v.optional(
+        v.pipe(
+            v.array(
+                v.strictObject({
+                    subject_kind: v.picklist(SUBJECT_KINDS),
+                    subject_id: v.pipe(v.string(), v.uuid("Invalid subject ID format")),
+                }),
+            ),
+            v.minLength(1),
+        ),
+    ),
 });
 
 // GET /api/internal/jobs/pipelines?library_id - Whether the library is paused and, per pipeline, its queued, running, retrying and failed subjects
@@ -120,6 +130,7 @@ jobsApp.get(
                     retryable: group.retryable,
                     item_retryable: group.itemRetryable,
                     items: group.failures.map((failure) => ({
+                        subject_kind: failure.subjectKind,
                         subject_id: failure.subjectId,
                         label: failure.label,
                         error: failure.error,
@@ -148,7 +159,10 @@ jobsApp.post(
         if (!target) return c.json(error(Code.NOT_FOUND, "Library or pipeline not found"), 404);
 
         const body = c.req.valid("json");
-        const retried = await retryFailures(target.library.id, target.pipeline, { kind: body.kind, subjectIds: body.subject_ids });
+        const retried = await retryFailures(target.library.id, target.pipeline, {
+            kind: body.kind,
+            subjects: body.subjects?.map((subject) => ({ subjectKind: subject.subject_kind, subjectId: subject.subject_id })),
+        });
         return c.json(success(Code.SUCCESS, { retried }));
     },
 );

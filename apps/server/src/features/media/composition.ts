@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import type { DbClient, Transaction } from "@/global/db";
+import { RestartTransaction, type DbClient, type Transaction } from "@/global/db";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, SyncStatus } from "@/db/schema";
 import { hasSource } from "./source-rows";
 
@@ -78,6 +78,51 @@ export async function lockPosts(
         if (mediaIds.length === 0) return [...locked].sort();
         wanted = new Set(locked);
     }
+}
+
+/** The owners of source rows: what a transaction that writes them locks first and refreshes after. */
+export interface Owners {
+    readonly postIds?: readonly string[];
+    readonly mediaIds?: readonly string[];
+}
+
+/**
+ * A media joined a post, or moved to another one, after the transaction locked the posts it read; the transaction must
+ * start over (restartableTransaction) rather than lock that post now, after the media.
+ */
+export class OwnersMovedError extends RestartTransaction {
+    constructor() {
+        super("A media changed post while its owners were being locked");
+        this.name = "OwnersMovedError";
+    }
+}
+
+/**
+ * Locks the owners of source rows in the one order every writer of them uses (docs/job_queue.md "Owners and sync
+ * status"): the posts (lockPosts), then the media rows in id order, then checks that each media is still in a post that
+ * was locked. A media bound to a post in between throws OwnersMovedError, which starts the transaction over; locking
+ * that post now would take a post after a media, the reverse of every other writer. So every transaction that calls
+ * this runs in restartableTransaction. Holding the media rows serializes the writes of one media's files, so each reads
+ * the others' committed rows when it derives what belongs to the whole media; a media without a post has only this lock.
+ */
+export async function lockOwners(tx: Transaction, { postIds = [], mediaIds = [] }: Owners): Promise<string[]> {
+    const posts = await lockPosts(tx, { postIds, mediaIds });
+    if (mediaIds.length === 0) return posts;
+    const locked = new Set(posts);
+    const medias = await tx
+        .select({ post_id: Media.post_id })
+        .from(Media)
+        .where(inArray(Media.id, [...mediaIds]))
+        .orderBy(asc(Media.id))
+        .for("update");
+    if (medias.some((media) => media.post_id !== null && !locked.has(media.post_id))) throw new OwnersMovedError();
+    return posts;
+}
+
+/** Refreshes the sync status of the owners of source rows that were written, after lockOwners. */
+export async function refreshOwners(tx: Transaction, { postIds = [], mediaIds = [] }: Owners): Promise<void> {
+    await refreshMediaSyncStatus(tx, mediaIds);
+    await refreshPostSyncStatus(tx, postIds);
 }
 
 /**

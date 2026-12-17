@@ -306,8 +306,11 @@ describe("media ownership", () => {
             error_kind: SourceErrorKind.UNREADABLE,
         });
         expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.PENDING);
-        const queued = await db.select().from(JobQueue).where(eq(JobQueue.subject_id, mediaId));
-        expect(queued.map((row) => row.pipeline)).toContain("download");
+        const queued = await db
+            .select()
+            .from(JobQueue)
+            .where(inArray(JobQueue.subject_id, [image!.id, video!.id]));
+        expect(queued.map((row) => [row.pipeline, row.subject_id])).toEqual([["download:media_original", image!.id]]);
     });
 
     databaseTest("what the user edits of a media or post, imports leave alone", async () => {

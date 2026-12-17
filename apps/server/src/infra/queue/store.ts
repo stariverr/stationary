@@ -1,8 +1,8 @@
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { JobQueue, Library, QueuePatrol } from "@/db/schema";
-import { db, type DbClient, type Transaction } from "@/global/db";
-import { KNOWN_QUEUE_PATTERNS, queueLockOrder, subjectQueuePattern, type PipelineName } from "@/infra/queue/pipelines";
+import { db, restartableTransaction, type DbClient, type Transaction } from "@/global/db";
+import { KNOWN_QUEUES, queueLockOrder, queuesOf, type PipelineName } from "@/infra/queue/pipelines";
 import { LEASE_SECONDS } from "@/infra/queue/policy";
 
 export interface EnqueueRow {
@@ -117,10 +117,15 @@ type ClaimedRecord = {
     interruptions: number;
 };
 
-/** Due rows of a pipeline this version knows that no worker holds, outside the libraries put on hold. */
+/** Rows of the given queues: exact names, and patterns only for the spaces of per-space pipelines. */
+function inQueues(queues: { names: readonly string[]; patterns: readonly string[] }): SQL {
+    return sql`(pipeline = ANY (${sql.param([...queues.names])}::text[]) OR pipeline LIKE ANY (${sql.param([...queues.patterns])}::text[]))`;
+}
+
+/** Due rows of a queue this version knows that no worker holds, outside the libraries put on hold. */
 const claimable = (filter: SQL) => sql`
     available_at <= now() AND (lease_token IS NULL OR lease_expires_at < now()) AND ${filter}
-    AND pipeline LIKE ANY (${sql.param(KNOWN_QUEUE_PATTERNS)}::text[])
+    AND ${inQueues(KNOWN_QUEUES)}
     AND library_id NOT IN (SELECT id FROM library WHERE jobs_paused)
 `;
 
@@ -163,12 +168,15 @@ async function claimWhere(filter: SQL, limit: number): Promise<ClaimedRow[]> {
  */
 export function claim(limit: number, except: readonly PipelineName[] = []): Promise<ClaimedRow[]> {
     if (except.length === 0) return claimWhere(sql`true`, limit);
-    return claimWhere(sql`NOT (pipeline LIKE ANY (${sql.param(except.map(subjectQueuePattern))}::text[]))`, limit);
+    return claimWhere(sql`NOT ${inQueues(queuesOf(except, false))}`, limit);
 }
 
-/** Leases up to `limit` due subject rows of one pipeline, for a pipeline that limits how many of its runs go at once. */
+/**
+ * Leases up to `limit` due subject rows of one pipeline, across all its kinds, for a pipeline that limits how many of
+ * its runs go at once.
+ */
 export function claimSubjects(pipeline: PipelineName, limit: number): Promise<ClaimedRow[]> {
-    return claimWhere(sql`pipeline LIKE ${subjectQueuePattern(pipeline)}`, limit);
+    return claimWhere(inQueues(queuesOf([pipeline], false)), limit);
 }
 
 /**
@@ -289,7 +297,8 @@ export async function giveUp(
 ): Promise<boolean> {
     if (await rerun(db, lease)) return true;
     try {
-        return await db.transaction(async (tx) => {
+        // recordFailure may need to start over (RestartTransaction); the queue row is only touched after it.
+        return await restartableTransaction(async (tx) => {
             await record(tx);
             const deleted = await tx
                 .delete(JobQueue)
@@ -323,7 +332,10 @@ export async function advance(lease: Lease, cursor: string, client: DbClient = d
     return rows.length > 0;
 }
 
-/** Moves the queued rows of subjects that moved to another library, so they count towards it. */
+/**
+ * Moves the queued rows of subjects that moved to another library, so they count towards it. Takes the subjects of
+ * every kind the move reaches (subjectsOf), as ids are unique across kinds.
+ */
 export async function relocate(client: DbClient, subjectIds: readonly string[], libraryId: string): Promise<void> {
     if (subjectIds.length === 0) return;
     await client.update(JobQueue).set({ library_id: libraryId }).where(isAnyOf(JobQueue.subject_id, subjectIds));

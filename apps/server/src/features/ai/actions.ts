@@ -47,6 +47,7 @@ export async function queueMediaAi(input: QueueAiInput, auth: LibraryAuth): Prom
         requeue(
             tx,
             AI_PIPELINES,
+            "media",
             mediaList.map((media) => media.id),
         ),
     );

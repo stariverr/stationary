@@ -1,14 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { and, inArray } from "drizzle-orm";
-import { Author, LibraryEmbeddingSpace, LibraryEmbeddingSpaceStatus, Media } from "@/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import { Author, LibraryEmbeddingSpace, LibraryEmbeddingSpaceStatus, Media, MediaCaption, MediaCover, MediaOriginal } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { Priority } from "@/infra/queue/policy";
 import { enqueue, isAnyOf, type EnqueueMode, type EnqueueRow } from "@/infra/queue/store";
 import {
-    PIPELINES,
     isLibraryAspect,
-    pipelinesReading,
+    kindOfAspect,
+    kindsOf,
     queueName,
+    readersOf,
     scanQueueName,
     spaceRoleOf,
     type Aspect,
@@ -25,9 +26,21 @@ export function insideRun<T>(fn: () => T): T {
     return runScope.run(true, fn);
 }
 
+const SOURCE_TABLES = { media_original: MediaOriginal, media_caption: MediaCaption, media_cover: MediaCover } as const;
+
+/** The library of each subject of a kind; a media's source rows are in the library of their media. */
 async function librariesOf(client: DbClient, kind: SubjectKind, ids: readonly string[]): Promise<Map<string, string>> {
-    const table = kind === "media" ? Media : Author;
-    const rows = await client.select({ id: table.id, libraryId: table.library_id }).from(table).where(isAnyOf(table.id, ids));
+    if (kind === "media" || kind === "author") {
+        const table = kind === "media" ? Media : Author;
+        const rows = await client.select({ id: table.id, libraryId: table.library_id }).from(table).where(isAnyOf(table.id, ids));
+        return new Map(rows.map((row) => [row.id, row.libraryId]));
+    }
+    const table = SOURCE_TABLES[kind];
+    const rows = await client
+        .select({ id: table.id, libraryId: Media.library_id })
+        .from(table)
+        .innerJoin(Media, eq(Media.id, table.media_id))
+        .where(isAnyOf(table.id, ids));
     return new Map(rows.map((row) => [row.id, row.libraryId]));
 }
 
@@ -63,7 +76,8 @@ async function spacesIn(
 }
 
 /**
- * Reports that `aspect` changed for `ids` (subject ids, or library ids for `library.*` aspects). Call it inside the
+ * Reports that `aspect` changed for `ids`: rows of the kind the aspect belongs to (`media_original.source` takes
+ * original ids, `media.content` media ids), or library ids for `library.*` aspects. Call it inside the
  * transaction that made the change, so the follow-up work is queued exactly when the change commits.
  *
  * `priority` is what the subject rows are queued at: `Priority.CHANGE` for a change the user made, and the run's own
@@ -89,65 +103,82 @@ export async function reportRunChanges(client: DbClient, changes: readonly Chang
 
 async function report(client: DbClient, aspect: Aspect, ids: readonly string[], priority: number): Promise<void> {
     const uniqueIds = [...new Set(ids)];
-    const pipelines = pipelinesReading(aspect);
-    if (uniqueIds.length === 0 || pipelines.length === 0) return;
+    const readers = readersOf(aspect);
+    if (uniqueIds.length === 0 || readers.length === 0) return;
 
     if (isLibraryAspect(aspect)) {
-        for (const pipeline of pipelines) await requestScan(client, pipeline, uniqueIds);
+        for (const { pipeline, subjectKind } of readers) await requestScan(client, pipeline, uniqueIds, "change", [subjectKind]);
         return;
     }
 
-    await enqueueSubjects(client, pipelines, uniqueIds, priority);
+    await enqueueSubjects(
+        client,
+        readers.map((reader) => reader.pipeline),
+        kindOfAspect(aspect) as SubjectKind,
+        uniqueIds,
+        priority,
+    );
 }
 
 /**
- * Queues subjects for specific pipelines without reporting a change, for when the user asks to redo or retry a
- * pipeline's own results (regenerate previews, retry failures). A user action, so it goes at `Priority.CHANGE`.
+ * Queues subjects of one kind for specific pipelines without reporting a change, for when the user asks to redo or retry
+ * a pipeline's own results (regenerate previews, retry failures). A user action, so it goes at `Priority.CHANGE`.
  */
-export function requeue(client: DbClient, pipelines: readonly PipelineName[], subjectIds: readonly string[]): Promise<void> {
-    return enqueueSubjects(client, pipelines, subjectIds, Priority.CHANGE);
+export function requeue(
+    client: DbClient,
+    pipelines: readonly PipelineName[],
+    subjectKind: SubjectKind,
+    subjectIds: readonly string[],
+): Promise<void> {
+    return enqueueSubjects(client, pipelines, subjectKind, subjectIds, Priority.CHANGE);
 }
 
 async function enqueueSubjects(
     client: DbClient,
     pipelines: readonly PipelineName[],
+    subjectKind: SubjectKind,
     subjectIds: readonly string[],
     priority: number,
 ): Promise<void> {
-    if (subjectIds.length === 0) return;
+    if (subjectIds.length === 0 || pipelines.length === 0) return;
+    const byId = await librariesOf(client, subjectKind, subjectIds);
     const rows: EnqueueRow[] = [];
-    const libraries = new Map<SubjectKind, Map<string, string>>();
     for (const pipeline of pipelines) {
-        const kind = PIPELINES[pipeline].subject;
-        let byId = libraries.get(kind);
-        if (!byId) {
-            byId = await librariesOf(client, kind, subjectIds);
-            libraries.set(kind, byId);
-        }
         const spaces = await spacesIn(client, pipeline, [...new Set(byId.values())]);
         for (const subjectId of subjectIds) {
             const libraryId = byId.get(subjectId);
             if (!libraryId) continue;
             for (const space of spaces.get(libraryId) ?? []) {
-                rows.push({ pipeline: queueName(pipeline, space), subjectId, libraryId, priority });
+                rows.push({ pipeline: queueName(pipeline, { subjectKind, space }), subjectId, libraryId, priority });
             }
         }
     }
     await enqueue(client, rows);
 }
 
-/** Queues a scan of each library for a pipeline (in every space it writes, for a per-space pipeline). */
-export async function requestScan(client: DbClient, pipeline: PipelineName, libraryIds: readonly string[], mode: EnqueueMode = "change") {
+/**
+ * Queues a scan of each library for a pipeline: for each of `kinds` (all of them by default), in every space it writes
+ * for a per-space pipeline.
+ */
+export async function requestScan(
+    client: DbClient,
+    pipeline: PipelineName,
+    libraryIds: readonly string[],
+    mode: EnqueueMode = "change",
+    kinds: readonly SubjectKind[] = kindsOf(pipeline),
+) {
     const spaces = await spacesIn(client, pipeline, libraryIds);
     await enqueue(
         client,
         libraryIds.flatMap((libraryId) =>
-            (spaces.get(libraryId) ?? []).map((space) => ({
-                pipeline: scanQueueName(pipeline, space),
-                subjectId: libraryId,
-                libraryId,
-                priority: Priority.CHANGE,
-            })),
+            (spaces.get(libraryId) ?? []).flatMap((space) =>
+                kinds.map((subjectKind) => ({
+                    pipeline: scanQueueName(pipeline, { subjectKind, space }),
+                    subjectId: libraryId,
+                    libraryId,
+                    priority: Priority.CHANGE,
+                })),
+            ),
         ),
         mode,
     );

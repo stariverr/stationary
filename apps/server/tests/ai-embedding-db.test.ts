@@ -322,7 +322,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         const spaceId = "qwen3-vl-embedding:1024:plain";
         const before = await rowsIn(spaceId);
         const hashOf = (rows: typeof before, id: string) => rows.find((row) => row.entity_id === id)!.content_hash;
-        const textQueue = queueName("ai.text", (await spaces()).find((row) => row.space_id === spaceId)!.id);
+        const textQueue = queueName("ai.text", { space: (await spaces()).find((row) => row.space_id === spaceId)!.id });
         const dogRow = and(eq(JobQueue.pipeline, textQueue), eq(JobQueue.subject_id, mediaIds.dog));
 
         rejectedText = "dog edited";
@@ -364,7 +364,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
 
         // A change no writer reported.
         await db.update(Media).set({ title: "cat renamed" }).where(eq(Media.id, mediaIds.cat));
-        const page = await pipelineHandlers["ai.index"].scanPage(libraryId, null, 100, null);
+        const page = await pipelineHandlers["ai.index"].scanPage(libraryId, null, 100, { subjectKind: "media", space: null });
         expect(page.subjectIds).toEqual([mediaIds.cat]);
 
         await requestScan(db, "ai.index", [libraryId]);
@@ -380,12 +380,13 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         const describe = spyOn(pipelineHandlers["ai.describe"] as SubjectPipelineHandler, "reconcile");
         try {
             // Nothing to render: this media has no content to make previews from.
-            await requeue(db, ["preview"], [mediaIds.cat]);
+            await requeue(db, ["preview"], "media", [mediaIds.cat]);
             await drain(libraryId);
             expect(describe).toHaveBeenCalledTimes(1);
 
             await db.transaction(async (tx) => {
                 const changes = await previewPipeline.recordFailure(tx, {
+                    subjectKind: "media",
                     subjectId: mediaIds.cat,
                     space: null,
                     priority: Priority.CHANGE,
@@ -412,7 +413,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         await store.coolDown(otherProviderId, 60_000);
         expect((await statusOfText()).blockedSeconds).toBe(0);
 
-        await requeue(db, ["ai.text"], [mediaIds.cat]);
+        await requeue(db, ["ai.text"], "media", [mediaIds.cat]);
         await db
             .update(JobQueue)
             .set({ enqueued_at: sql`now() - interval '10 minutes'` })
@@ -453,14 +454,14 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         // A scan skips the failure while its input is unchanged, and so does processing the library: a bulk retry leaves
         // input failures. A retry aimed at the media runs it again.
         const spaceRow = (await spaces()).find((row) => row.space_id === spaceId)!;
-        const scanned = await pipelineHandlers["ai.text"].scanPage(libraryId, null, 100, spaceRow.id);
+        const scanned = await pipelineHandlers["ai.text"].scanPage(libraryId, null, 100, { subjectKind: "media", space: spaceRow.id });
         expect(scanned.subjectIds).not.toContain(mediaIds.dog);
         const requestsBefore = requests.length;
         rejectedText = null;
         await processLibraryAi(libraryId);
         await drain(libraryId);
         expect(requests.length).toBe(requestsBefore);
-        await retryFailures(libraryId, "ai.text", { subjectIds: [mediaIds.dog] });
+        await retryFailures(libraryId, "ai.text", { subjects: [{ subjectKind: "media", subjectId: mediaIds.dog }] });
         await drain(libraryId);
         expect(requests.length).toBe(requestsBefore + 1);
         const retried = await vectorOf(mediaIds.dog);
@@ -473,6 +474,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
         await db.update(AssetEmbedding).set({ content_hash: "an older input" }).where(dogVector);
         await db.transaction((tx) =>
             pipelineHandlers["ai.text"].recordFailure(tx, {
+                subjectKind: "media",
                 subjectId: mediaIds.dog,
                 space: spaceRow.id,
                 priority: Priority.CHANGE,
@@ -481,7 +483,7 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
             }),
         );
         expect(await vectorOf(mediaIds.dog)).toMatchObject({ last_error: "provider is down", error_input_hash: currentHash });
-        const rescanned = await pipelineHandlers["ai.text"].scanPage(libraryId, null, 100, spaceRow.id);
+        const rescanned = await pipelineHandlers["ai.text"].scanPage(libraryId, null, 100, { subjectKind: "media", space: spaceRow.id });
         expect(rescanned.subjectIds).not.toContain(mediaIds.dog);
         await db
             .update(AssetEmbedding)
@@ -899,11 +901,14 @@ describe("AI description (PostgreSQL + Redis)", () => {
         expect(metadata?.error_input_hash).not.toBeNull();
 
         // A scan leaves the failure alone while the image is unchanged; processing the library queues it again.
-        expect((await pipelineHandlers["ai.describe"].scanPage(enrichLibraryId, null, 100, null)).subjectIds).toEqual([]);
+        expect(
+            (await pipelineHandlers["ai.describe"].scanPage(enrichLibraryId, null, 100, { subjectKind: "media", space: null })).subjectIds,
+        ).toEqual([]);
 
         // So does a failure that is not about the image, once its attempts are used up.
         await db.transaction((tx) =>
             pipelineHandlers["ai.describe"].recordFailure(tx, {
+                subjectKind: "media",
                 subjectId: mediaId,
                 space: null,
                 priority: Priority.CHANGE,
@@ -911,7 +916,9 @@ describe("AI description (PostgreSQL + Redis)", () => {
                 errorKind: "TRANSIENT",
             }),
         );
-        expect((await pipelineHandlers["ai.describe"].scanPage(enrichLibraryId, null, 100, null)).subjectIds).toEqual([]);
+        expect(
+            (await pipelineHandlers["ai.describe"].scanPage(enrichLibraryId, null, 100, { subjectKind: "media", space: null })).subjectIds,
+        ).toEqual([]);
 
         await processLibraryAi(enrichLibraryId);
         expect(await db.$count(JobQueue, and(eq(JobQueue.library_id, enrichLibraryId), eq(JobQueue.pipeline, "ai.describe")))).toBe(1);

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import TechnicalErrorToggle from "@/components/TechnicalErrorToggle.vue";
 import { fetchPipelineFailureGroupPage, usePipelineFailures, type RetryFailuresOptions } from "@/composables/useLibraryPipelines";
 import type { PipelineFailure, PipelineFailureGroup, PipelineStatus } from "@/types/pipeline";
-import { PIPELINE_STATE_DOT, formatWait, hasWork, pipelineState, waitingCount } from "@/utils/pipelines";
+import { PIPELINE_STATE_DOT, formatWait, hasWork, pipelineState, subjectKey, waitingCount } from "@/utils/pipelines";
 import type { SourceErrorKind } from "@/types/post";
 import { aiSuggestedAction, suggestedAction } from "@/utils/source-errors";
 import { formatTemporalRelative } from "@/utils/temporal";
@@ -14,7 +14,7 @@ const props = defineProps<{
     libraryId: string;
     status: PipelineStatus;
     paused: boolean;
-    /** Active retry target key: `all`, `group:<kind>`, `item:<subject_id>`, or null. */
+    /** Active retry target key: `all`, `group:<kind>`, `item:<subject_kind>:<subject_id>`, or null. */
     retryingKey: string | null;
 }>();
 
@@ -53,8 +53,8 @@ const groupStorageKey = (kind: string | null) => kind ?? "__unclassified__";
 const mergedItems = (group: PipelineFailureGroup): PipelineFailure[] => {
     const extra = extraByGroup.value[groupStorageKey(group.kind)] ?? [];
     if (extra.length === 0) return group.items;
-    const seen = new Set(group.items.map((item) => item.subject_id));
-    return [...group.items, ...extra.filter((item) => !seen.has(item.subject_id))];
+    const seen = new Set(group.items.map(subjectKey));
+    return [...group.items, ...extra.filter((item) => !seen.has(subjectKey(item)))];
 };
 
 const loadMore = async (group: PipelineFailureGroup) => {
@@ -99,14 +99,20 @@ const aiSettingsPath = (kind: string | null): string | null => {
     return kind === "AUTHENTICATION" ? "/settings/ai" : "/settings/library";
 };
 
-const canEditMedia = computed(() => props.status.pipeline !== "avatar");
+/** The file of a media a download failed on, named as the media editor names it. */
+const FILE_ROLE = { media_original: "original", media_caption: "caption", media_cover: "cover" } as const;
 
-/** A failed media without a title is named by its type and place in its post. */
+/**
+ * A failed media without a title is named by its type and place in its post; a failed file of a media adds which file
+ * it is, since one media can have several.
+ */
 const failureTitle = (failure: PipelineFailure): string => {
+    const role = failure.subject_kind in FILE_ROLE ? FILE_ROLE[failure.subject_kind as keyof typeof FILE_ROLE] : null;
+    const file = role ? t(`media.roles.${role}`) : null;
     const label = failure.label?.trim();
-    if (label) return label;
+    if (label) return file ? `${label} · ${file}` : label;
     if (!failure.media) return t("jobs.inspector.untitled_item");
-    const media = `#${failure.media.position} ${getMediaTypeLabel(failure.media.type, t)}`;
+    const media = [`#${failure.media.position} ${getMediaTypeLabel(failure.media.type, t)}`, file].filter(Boolean).join(" · ");
     return failure.post?.title ? `${failure.post.title} · ${media}` : media;
 };
 
@@ -258,7 +264,7 @@ const stats = computed(() => [
                         </div>
 
                         <ul>
-                            <li v-for="failure in mergedItems(group)" :key="failure.subject_id" class="px-4 py-3 border-b space-y-2">
+                            <li v-for="failure in mergedItems(group)" :key="subjectKey(failure)" class="px-4 py-3 border-b space-y-2">
                                 <div class="flex items-baseline justify-between gap-3">
                                     <span
                                         class="min-w-0 truncate font-medium text-foreground"
@@ -288,17 +294,21 @@ const stats = computed(() => [
                                             type="button"
                                             :disabled="isBusy"
                                             class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.96]"
-                                            @click="emit('retry', { subjectIds: [failure.subject_id] })"
+                                            @click="
+                                                emit('retry', {
+                                                    subjects: [{ subject_kind: failure.subject_kind, subject_id: failure.subject_id }],
+                                                })
+                                            "
                                         >
-                                            <Loader2 v-if="retryingKey === `item:${failure.subject_id}`" class="size-3 animate-spin" />
+                                            <Loader2 v-if="retryingKey === `item:${subjectKey(failure)}`" class="size-3 animate-spin" />
                                             <RotateCcw v-else class="size-3" />
                                             {{ $t("sync.retry") }}
                                         </button>
                                         <button
-                                            v-if="canEditMedia"
+                                            v-if="failure.media"
                                             type="button"
                                             class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border bg-background text-[11px] font-medium text-foreground hover:bg-accent hover:text-foreground shadow-2xs transition-colors cursor-pointer active:scale-[0.96]"
-                                            @click="emit('edit', failure.subject_id)"
+                                            @click="emit('edit', failure.media.id)"
                                         >
                                             <Pencil class="size-3" />
                                             {{ $t("sync.edit") }}

@@ -251,6 +251,7 @@ describe("avatarPipeline URL guard rejection", () => {
         })) as never);
 
         const result = await avatarPipeline.reconcile({
+            subjectKind: "author",
             subjectId: "author-1",
             libraryId: "lib-1",
             space: null,

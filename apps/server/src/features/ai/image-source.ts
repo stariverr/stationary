@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { File as DbFile, FileStatus, MediaPreview, PreviewSize } from "@/db/schema";
 import { db } from "@/global/db";
+import { queueName } from "@/infra/queue/pipelines";
 import { isQueued } from "@/infra/queue/store";
 import { s3, S3ObjectTooLargeError } from "@/global/s3";
 import { AiProviderError } from "./errors";
@@ -72,7 +73,7 @@ export async function loadAiImageSources(mediaIds: readonly string[]): Promise<M
  * waits, and the preview run reports its change when it ends, which queues the work again.
  */
 export async function resolveAiImageSource(mediaId: string): Promise<{ source: AiImageSource | null; waiting: boolean }> {
-    if (await isQueued("preview", mediaId)) return { source: null, waiting: true };
+    if (await isQueued(queueName("preview", { subjectKind: "media" }), mediaId)) return { source: null, waiting: true };
     return { source: (await loadAiImageSources([mediaId])).get(mediaId) ?? null, waiting: false };
 }
 

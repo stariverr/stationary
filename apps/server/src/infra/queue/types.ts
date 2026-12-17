@@ -1,5 +1,5 @@
 import type { Transaction } from "@/global/db";
-import type { Aspect, PipelineName } from "@/infra/queue/pipelines";
+import type { Aspect, PipelineName, QueueScope, SubjectKind } from "@/infra/queue/pipelines";
 
 /** What a run reports: `aspect` changed for `ids`. */
 export interface Change {
@@ -7,7 +7,14 @@ export interface Change {
     readonly ids: readonly string[];
 }
 
+/** A subject of a pipeline: a row of a subject kind's table. */
+export interface SubjectRef {
+    readonly subjectKind: SubjectKind;
+    readonly subjectId: string;
+}
+
 export interface ReconcileContext {
+    readonly subjectKind: SubjectKind;
     readonly subjectId: string;
     readonly libraryId: string;
     /** Space row id of a per-space pipeline; null otherwise. */
@@ -47,6 +54,7 @@ export type ReconcileResult =
  * that keeps failing.
  */
 export interface FailureRecord {
+    readonly subjectKind: SubjectKind;
     readonly subjectId: string;
     readonly space: string | null;
     /** As ReconcileContext.priority: a failure that reports a change queues it at this priority. */
@@ -64,17 +72,19 @@ export interface ScanPage {
 }
 
 /** A failure recorded on a subject's result rows that still applies to its current input. */
-export interface PipelineFailure {
-    readonly subjectId: string;
+export interface PipelineFailure extends SubjectRef {
     /** What the subject is called in the UI (media title, author nickname). */
     readonly label: string | null;
     readonly error: string;
     readonly time: Temporal.Instant | null;
     /** Why it failed, for pipelines that classify their failures; the failures page groups by it. */
     readonly kind?: string | null;
-    /** For a media subject, its type and 1-based place in its post, which name it when it has no title. */
-    readonly media?: { readonly type: string; readonly position: number } | null;
-    /** The post the subject belongs to, for pipelines whose subject is a media. */
+    /**
+     * The media that owns the subject (the subject itself for a media), with its type and 1-based place in its post,
+     * which name it when it has no title. The jobs page opens its editor.
+     */
+    readonly media?: { readonly id: string; readonly type: string; readonly position: number } | null;
+    /** The post the subject belongs to, through its media or directly. */
     readonly post?: { readonly id: string; readonly url: string | null; readonly title: string | null } | null;
 }
 
@@ -84,17 +94,17 @@ interface PipelineHandlerBase {
     readonly timeoutMs?: number;
     /**
      * Stores the failure on the result rows and returns what that changed, which is reported once the queue row is gone,
-     * in the same transaction.
+     * in the same transaction. That transaction is restartable: this may throw RestartTransaction, and then runs again.
      */
     recordFailure(tx: Transaction, failure: FailureRecord): Promise<readonly Change[] | void>;
     /**
      * One page of a library scan, in subject id order after `cursor`. Leaves out subjects with a failure recorded on
      * their current input.
      */
-    scanPage(libraryId: string, cursor: string | null, limit: number, space: string | null): Promise<ScanPage>;
-    /** Number of current failures per library id (libraries without failures may be missing). */
+    scanPage(libraryId: string, cursor: string | null, limit: number, scope: QueueScope): Promise<ScanPage>;
+    /** Number of current failures per library id, over all the pipeline's kinds (libraries without failures may be missing). */
     countFailures(libraryIds: readonly string[]): Promise<Map<string, number>>;
-    /** Current failures of one library, most recent first; all of them when `limit` is omitted. */
+    /** Current failures of one library, of all the pipeline's kinds, most recent first; all of them when `limit` is omitted. */
     listFailures(libraryId: string, limit?: number): Promise<PipelineFailure[]>;
     /**
      * Whether a retry may get a failure of `kind` past; `targeted` when the user aims it at chosen subjects rather than
@@ -102,10 +112,11 @@ interface PipelineHandlerBase {
      */
     retryable?(kind: string | null, targeted: boolean): boolean;
     /**
-     * Clears the failures of `subjectIds` that a retry may get past (as `retryable` tells), and returns those subjects to
-     * run again. Without it, every failure is retried by running its subject on unchanged input.
+     * Clears the failures of `subjects` that a retry may get past (as `retryable` tells), and returns those subjects to
+     * run again. Without it, every failure is retried by running its subject on unchanged input. Its transaction is
+     * restartable, as for `recordFailure`.
      */
-    resetFailures?(tx: Transaction, subjectIds: readonly string[], targeted: boolean): Promise<readonly string[]>;
+    resetFailures?(tx: Transaction, subjects: readonly SubjectRef[], targeted: boolean): Promise<readonly SubjectRef[]>;
     /** How long the provider this pipeline calls in a library stays out of reach, in milliseconds; 0 when it can be called. */
     blockedMs?(libraryId: string): Promise<number>;
     /** Called after a run or a finished scan of a per-space pipeline, to act on the space once its queue drains. */
@@ -129,6 +140,7 @@ export interface SubjectPipelineHandler extends PipelineHandlerBase {
 }
 
 export interface BatchContext {
+    readonly subjectKind: SubjectKind;
     readonly libraryId: string;
     readonly space: string | null;
     /** The claimed subject the batch starts from. */

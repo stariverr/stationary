@@ -1,9 +1,9 @@
-import { db } from "@/global/db";
+import { restartableTransaction } from "@/global/db";
 import { requeue } from "@/infra/queue/changes";
 import { pipelineHandlers } from "@/infra/queue/handlers";
-import { PIPELINE_NAMES, parseQueueName, type PipelineName } from "@/infra/queue/pipelines";
+import { PIPELINE_NAMES, kindsOf, parseQueueName, type PipelineName } from "@/infra/queue/pipelines";
 import { countQueue } from "@/infra/queue/store";
-import type { PipelineFailure } from "@/infra/queue/types";
+import type { PipelineFailure, SubjectRef } from "@/infra/queue/types";
 
 export interface PipelineStatus {
     readonly pipeline: PipelineName;
@@ -116,25 +116,30 @@ export async function listFailureGroups(
 
 /**
  * Queues current failures of a pipeline in a library again, the ones a retry may get past: all of them, those of one
- * `kind`, or the `subjectIds` the user chose, which a pipeline may retry more of (`retryable`). Returns how many.
+ * `kind`, or the `subjects` the user chose, which a pipeline may retry more of (`retryable`). Returns how many.
  */
 export async function retryFailures(
     libraryId: string,
     pipeline: PipelineName,
-    options: { kind?: string | null; subjectIds?: readonly string[] } = {},
+    options: { kind?: string | null; subjects?: readonly SubjectRef[] } = {},
 ): Promise<number> {
     const handler = pipelineHandlers[pipeline];
-    const targeted = options.subjectIds !== undefined;
-    const chosen = new Set(options.subjectIds);
-    const subjectIds = (await handler.listFailures(libraryId))
+    const targeted = options.subjects !== undefined;
+    const key = (subject: SubjectRef) => `${subject.subjectKind}:${subject.subjectId}`;
+    const chosen = new Set(options.subjects?.map(key));
+    const subjects = (await handler.listFailures(libraryId))
         .filter((failure) => options.kind === undefined || (failure.kind ?? null) === options.kind)
-        .filter((failure) => !targeted || chosen.has(failure.subjectId))
+        .filter((failure) => !targeted || chosen.has(key(failure)))
         .filter((failure) => handler.retryable?.(failure.kind ?? null, targeted) ?? true)
-        .map((failure) => failure.subjectId);
-    if (subjectIds.length === 0) return 0;
-    return db.transaction(async (tx) => {
-        const retried = handler.resetFailures ? await handler.resetFailures(tx, subjectIds, targeted) : subjectIds;
-        await requeue(tx, [pipeline], retried);
+        .map(({ subjectKind, subjectId }) => ({ subjectKind, subjectId }));
+    if (subjects.length === 0) return 0;
+    return restartableTransaction(async (tx) => {
+        const retried = handler.resetFailures ? await handler.resetFailures(tx, subjects, targeted) : subjects;
+        // Kind by kind in the order they are declared, the order their queues are locked in.
+        for (const subjectKind of kindsOf(pipeline)) {
+            const ids = retried.filter((subject) => subject.subjectKind === subjectKind).map((subject) => subject.subjectId);
+            await requeue(tx, [pipeline], subjectKind, ids);
+        }
         return retried.length;
     });
 }

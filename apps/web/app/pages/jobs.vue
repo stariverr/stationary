@@ -13,7 +13,7 @@ import { pipelineKeys } from "@/queries/keys";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useActiveLibrary } from "@/queries/libraries";
 import type { PipelineName } from "@/types/pipeline";
-import { hasWork } from "@/utils/pipelines";
+import { hasWork, subjectKey } from "@/utils/pipelines";
 
 const { t } = useI18n();
 useHead({ title: () => t("jobs.nav_title") });
@@ -77,7 +77,8 @@ const refreshFailures = () => {
 const retryingKey = ref<string | null>(null);
 async function retrySelected(options?: RetryFailuresOptions) {
     if (!selected.value || retryingKey.value) return;
-    if (options?.subjectIds?.length === 1) retryingKey.value = `item:${options.subjectIds[0]}`;
+    const [subject] = options?.subjects ?? [];
+    if (options?.subjects?.length === 1 && subject) retryingKey.value = `item:${subjectKey(subject)}`;
     else if (options?.kind !== undefined) retryingKey.value = `group:${options.kind ?? "__unclassified__"}`;
     else retryingKey.value = "all";
 

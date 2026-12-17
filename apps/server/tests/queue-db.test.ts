@@ -456,7 +456,8 @@ describe("job_queue store", () => {
         }
 
         // None of these exist, so this only proves the lookup of their libraries runs.
-        await requeue(db, ["avatar", "preview"], ids);
+        await requeue(db, ["avatar"], "author", ids);
+        await requeue(db, ["preview"], "media", ids);
         expect(await db.$count(JobQueue, eq(JobQueue.library_id, otherLibrary))).toBe(0);
     });
 
@@ -508,18 +509,18 @@ describe("priority", () => {
         const report = (priority: number) => db.transaction((tx) => markChanged(tx, Aspect.MEDIA_CONTENT, [mediaId], priority));
 
         await report(Priority.BACKFILL);
-        expect((await rowOf("preview", mediaId))?.priority).toBe(Priority.BACKFILL);
+        expect((await rowOf("preview:media", mediaId))?.priority).toBe(Priority.BACKFILL);
         await report(Priority.CHANGE);
-        expect((await rowOf("preview", mediaId))?.priority).toBe(Priority.CHANGE);
+        expect((await rowOf("preview:media", mediaId))?.priority).toBe(Priority.CHANGE);
         await report(Priority.BACKFILL);
-        expect((await rowOf("preview", mediaId))?.priority).toBe(Priority.CHANGE);
+        expect((await rowOf("preview:media", mediaId))?.priority).toBe(Priority.CHANGE);
     });
 
     databaseTest("retrying failures is a user action", async () => {
         const mediaId = await testMedia();
         await db.transaction((tx) => markChanged(tx, Aspect.MEDIA_CONTENT, [mediaId], Priority.BACKFILL));
-        await requeue(db, ["preview"], [mediaId]);
-        expect((await rowOf("preview", mediaId))?.priority).toBe(Priority.CHANGE);
+        await requeue(db, ["preview"], "media", [mediaId]);
+        expect((await rowOf("preview:media", mediaId))?.priority).toBe(Priority.CHANGE);
     });
 });
 
@@ -687,7 +688,7 @@ describe("QueueWorker", () => {
                 return { kind: "done" };
             },
         };
-        await queue("preview", previews);
+        await queue("preview:media", previews);
         worker({ ...everyPipeline(idleHandler), preview, avatar }, 3).start();
         await until(() => running === 1);
 
@@ -698,7 +699,9 @@ describe("QueueWorker", () => {
         const leased = await db
             .select({ subject: JobQueue.subject_id })
             .from(JobQueue)
-            .where(and(eq(JobQueue.library_id, libraryId), eq(JobQueue.pipeline, "preview"), sql`${JobQueue.lease_token} IS NOT NULL`));
+            .where(
+                and(eq(JobQueue.library_id, libraryId), eq(JobQueue.pipeline, "preview:media"), sql`${JobQueue.lease_token} IS NOT NULL`),
+            );
         expect(leased).toHaveLength(1);
 
         for (let left = previews.length; left > 0; left--) {
@@ -756,7 +759,7 @@ describe("QueueWorker", () => {
                 },
             },
         };
-        await enqueue(db, [{ pipeline: "download", subjectId: mediaId, libraryId, priority }]);
+        await enqueue(db, [{ pipeline: "download:media_original", subjectId: mediaId, libraryId, priority }]);
         const running = worker(handlers, 1);
         running.start();
         await reachedEnd;
@@ -800,7 +803,7 @@ describe("QueueWorker", () => {
                     },
                 },
             };
-            await enqueue(db, [{ pipeline: "download", subjectId: mediaId, libraryId, priority: TEST_PRIORITY }]);
+            await enqueue(db, [{ pipeline: "download:media_original", subjectId: mediaId, libraryId, priority: TEST_PRIORITY }]);
             const running = worker(handlers, 1);
             running.start();
             await reachedPreview;
@@ -809,7 +812,7 @@ describe("QueueWorker", () => {
             await draining;
 
             expect(insideError).toContain("inside a run");
-            expect(await rowOf("download", mediaId)).toBeUndefined();
+            expect(await rowOf("download:media_original", mediaId)).toBeUndefined();
         },
     );
 
@@ -845,7 +848,7 @@ describe("QueueWorker", () => {
                 },
             },
         };
-        await queue("download", downloads);
+        await queue("download:media_original", downloads);
         await queue("avatar", others);
         const running = worker(handlers, limit + 1);
         running.start();
@@ -855,7 +858,13 @@ describe("QueueWorker", () => {
         const leased = await db
             .select({ subject: JobQueue.subject_id })
             .from(JobQueue)
-            .where(and(eq(JobQueue.library_id, libraryId), eq(JobQueue.pipeline, "download"), sql`${JobQueue.lease_token} IS NOT NULL`));
+            .where(
+                and(
+                    eq(JobQueue.library_id, libraryId),
+                    eq(JobQueue.pipeline, "download:media_original"),
+                    sql`${JobQueue.lease_token} IS NOT NULL`,
+                ),
+            );
         expect(leased).toHaveLength(limit);
         expect(mostAtOnce).toBe(limit);
 
@@ -873,7 +882,9 @@ describe("QueueWorker", () => {
         );
 
         expect(reconciled.sort()).toEqual([...ok, bad].sort());
-        expect(failures).toEqual([{ subjectId: bad, space: null, priority: TEST_PRIORITY, error: "unrenderable", errorKind: null }]);
+        expect(failures).toEqual([
+            { subjectKind: "author", subjectId: bad, space: null, priority: TEST_PRIORITY, error: "unrenderable", errorKind: null },
+        ]);
     });
 
     databaseTest("records a failure without blaming the input once its attempts run out", async () => {
@@ -881,7 +892,9 @@ describe("QueueWorker", () => {
         const { reconciled, failures } = await runWorker(() => ({ kind: "retry", error: "bad gateway", errorKind: "TRANSIENT" }), [id], 1);
 
         expect(reconciled).toEqual([id]);
-        expect(failures).toEqual([{ subjectId: id, space: null, priority: TEST_PRIORITY, error: "bad gateway", errorKind: "TRANSIENT" }]);
+        expect(failures).toEqual([
+            { subjectKind: "author", subjectId: id, space: null, priority: TEST_PRIORITY, error: "bad gateway", errorKind: "TRANSIENT" },
+        ]);
     });
 
     databaseTest("gives up on a subject interrupted too many times in a row, and never runs it again", async () => {
@@ -897,6 +910,7 @@ describe("QueueWorker", () => {
         expect(reconciled).toEqual([]);
         expect(failures).toEqual([
             {
+                subjectKind: "author",
                 subjectId: id,
                 space: null,
                 priority: TEST_PRIORITY,
@@ -940,7 +954,9 @@ describe("QueueWorker", () => {
         const { reconciled, failures } = await runWorker(() => ({ kind: "retry", error: "bad gateway" }), []);
 
         expect(reconciled).toEqual([id]);
-        expect(failures).toEqual([{ subjectId: id, space: null, priority: TEST_PRIORITY, error: "bad gateway", errorKind: null }]);
+        expect(failures).toEqual([
+            { subjectKind: "author", subjectId: id, space: null, priority: TEST_PRIORITY, error: "bad gateway", errorKind: null },
+        ]);
     });
 
     databaseTest("patrols when it starts, as the timer starts over with the process", async () => {
@@ -983,7 +999,7 @@ describe("QueueWorker", () => {
             await withoutRecordedPatrol(async () => {
                 await patrolling.patrol();
                 expect(ran).toEqual(["preview"]);
-                expect(await rowOf(scanQueueName("download"), libraryId)).toBeDefined();
+                expect(await rowOf(scanQueueName("download", { subjectKind: "media_original" }), libraryId)).toBeDefined();
             });
         } finally {
             await db.delete(Library).where(eq(Library.id, libraryId));
@@ -1004,11 +1020,11 @@ describe("QueueWorker", () => {
                 await second.patrol();
                 await first.patrol();
                 expect(ran).toEqual(["upkeep", "upkeep", "upkeep"]);
-                expect(await rowOf(scanQueueName("download"), libraryId)).toBeUndefined();
+                expect(await rowOf(scanQueueName("download", { subjectKind: "media_original" }), libraryId)).toBeUndefined();
 
                 await db.update(QueuePatrol).set({ patrolled_at: sql`now() - interval '25 hours'` });
                 await second.patrol();
-                expect(await rowOf(scanQueueName("download"), libraryId)).toBeDefined();
+                expect(await rowOf(scanQueueName("download", { subjectKind: "media_original" }), libraryId)).toBeDefined();
             });
         } finally {
             await db.delete(Library).where(eq(Library.id, libraryId));
@@ -1354,7 +1370,7 @@ describe("pausing a library", () => {
 });
 
 describe("download pipeline", () => {
-    databaseTest("a media whose attempts are used up waits for a retry instead of the next scan", async () => {
+    databaseTest("a file whose attempts are used up waits for a retry instead of the next scan", async () => {
         const mediaId = crypto.randomUUID();
         await db.insert(Library).values({ id: libraryId, name: "test", description: "", owner_id: crypto.randomUUID() });
         await db.insert(Media).values({
@@ -1366,19 +1382,24 @@ describe("download pipeline", () => {
             type: MediaType.IMAGE,
             sort_order: 0,
         });
-        await db.insert(MediaOriginal).values({
-            media_id: mediaId,
-            source_urls: ["https://cdn.test/a.jpg"],
-            source_key: "image",
-            declared_kind: "IMAGE",
-            status: SyncStatus.PENDING,
-        });
+        const [original] = await db
+            .insert(MediaOriginal)
+            .values({
+                media_id: mediaId,
+                source_urls: ["https://cdn.test/a.jpg"],
+                source_key: "image",
+                declared_kind: "IMAGE",
+                status: SyncStatus.PENDING,
+            })
+            .returning({ id: MediaOriginal.id });
+        const scope = { subjectKind: "media_original", space: null } as const;
         try {
-            expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([mediaId]);
+            expect((await downloadPipeline.scanPage(libraryId, null, 100, scope)).subjectIds).toEqual([original!.id]);
 
             await db.transaction((tx) =>
                 downloadPipeline.recordFailure(tx, {
-                    subjectId: mediaId,
+                    subjectKind: "media_original",
+                    subjectId: original!.id,
                     space: null,
                     priority: Priority.CHANGE,
                     error: "503 from the CDN",
@@ -1386,7 +1407,7 @@ describe("download pipeline", () => {
                 }),
             );
 
-            expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([]);
+            expect((await downloadPipeline.scanPage(libraryId, null, 100, scope)).subjectIds).toEqual([]);
             expect(await downloadPipeline.countFailures([libraryId])).toEqual(new Map([[libraryId, 1]]));
         } finally {
             await db.delete(MediaOriginal).where(eq(MediaOriginal.media_id, mediaId));

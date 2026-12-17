@@ -43,3 +43,27 @@ export type DB = typeof db;
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Transaction = Tx;
 export type DbClient = DB | Tx;
+
+/**
+ * Thrown inside a transaction that cannot go on with the locks it holds, such as a writer that finds a row it locked
+ * belongs to an owner it should have locked first (docs/job_queue.md "Owners and sync status"). The transaction rolls
+ * back, and restartableTransaction runs it again from the start.
+ */
+export class RestartTransaction extends Error {}
+
+/** How many times a transaction starts over before its RestartTransaction is let through. */
+const TRANSACTION_ATTEMPTS = 3;
+
+/**
+ * Runs `write` in a transaction, starting over when it throws RestartTransaction. Every transaction whose writes may
+ * throw it runs through here, so `write` must be safe to run again: it rolls back each time.
+ */
+export async function restartableTransaction<T>(write: (tx: Transaction) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+        try {
+            return await db.transaction(write);
+        } catch (error) {
+            if (!(error instanceof RestartTransaction) || attempt >= TRANSACTION_ATTEMPTS) throw error;
+        }
+    }
+}

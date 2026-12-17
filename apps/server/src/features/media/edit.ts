@@ -23,10 +23,11 @@ import {
     MediaType,
     SyncStatus,
 } from "@/db/schema";
-import { db, type Transaction } from "@/global/db";
+import { db, restartableTransaction, type Transaction } from "@/global/db";
 import { env } from "@/global/env";
 import { s3 } from "@/global/s3";
 import { consumeDraftFile } from "@/features/import/draft-file";
+import { DOWNLOAD_KINDS } from "@/features/ingest/download-kinds";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { getFileCategories } from "@/lib/utils/file";
@@ -40,7 +41,7 @@ import {
     uploadVtt,
     type CaptionDeclaration,
 } from "./captions";
-import { lockPosts, refreshMediaSyncStatus } from "./composition";
+import { lockOwners, refreshMediaSyncStatus } from "./composition";
 import { CoverNotAllowedError, CoverService, type UploadedCoverFile } from "./cover";
 import { FileActivationError, markFileUploaded } from "./storage";
 import {
@@ -85,17 +86,16 @@ async function loadDraftFile(libraryId: string, draftFileId: string) {
 }
 
 /**
- * Runs an edit of one media: locks its post, then the media, hands the edit the media as it is now, and refreshes the
- * sync status of the media and its post from the sources the edit left (docs/ingest.md "Source row state").
+ * Runs an edit of one media: locks its post, then the media (lockOwners), hands the edit the media as it is now, and
+ * refreshes the sync status of the media and its post from the sources the edit left (docs/ingest.md "Source row state").
  */
 function editMedia<T>(mediaId: string, edit: (tx: Transaction, media: MediaRow) => Promise<T>): Promise<T> {
-    return db.transaction(async (tx) => {
-        await lockPosts(tx, { mediaIds: [mediaId] });
+    return restartableTransaction(async (tx) => {
+        await lockOwners(tx, { mediaIds: [mediaId] });
         const [media] = await tx
             .select()
             .from(Media)
-            .where(and(eq(Media.id, mediaId), eq(Media.delete_status, DeleteStatus.ACTIVE)))
-            .for("update");
+            .where(and(eq(Media.id, mediaId), eq(Media.delete_status, DeleteStatus.ACTIVE)));
         if (!media) throw new MediaEditError(404, "Media not found");
         const result = await edit(tx, media);
         await refreshMediaSyncStatus(tx, [mediaId]);
@@ -340,6 +340,7 @@ export async function removeCover(media: MediaRow): Promise<void> {
 }
 
 const SOURCE_TABLES = { original: MediaOriginal, caption: MediaCaption, cover: MediaCover } as const;
+const DOWNLOAD_KIND_OF = { original: "media_original", caption: "media_caption", cover: "media_cover" } as const;
 
 /**
  * Retries one imported source the user chose: it waits for the download again (docs/ingest.md "Source row state",
@@ -360,7 +361,7 @@ export async function retrySource(media: MediaRow, kind: SourceKind, sourceId?: 
             .update(table)
             .set({ status: SyncStatus.PENDING, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
             .where(eq(table.id, row.id));
-        await markChanged(tx, Aspect.MEDIA_SOURCE, [current.id], Priority.CHANGE);
+        await markChanged(tx, DOWNLOAD_KINDS[DOWNLOAD_KIND_OF[kind]].sourceAspect, [row.id], Priority.CHANGE);
     });
 }
 

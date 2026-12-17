@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
 import { JobQueue, Library, Media, MediaCover, MediaOriginal, MediaType, Post, SourceErrorKind, SyncStatus } from "@/db/schema";
+import type { DownloadKindName } from "@/features/ingest/download-kinds";
 import { downloadPipeline } from "@/features/ingest/download-pipeline";
 import { syncImportedSources } from "@/features/ingest/media-sources";
 import { refreshMediaSyncStatus } from "@/features/media/composition";
@@ -92,9 +93,10 @@ async function imageMedia(originalUrl: string | string[], extra: { cover?: strin
     return mediaId;
 }
 
-function reconcile(mediaId: string) {
+function reconcileRow(subjectKind: DownloadKindName, subjectId: string) {
     const ctx: ReconcileContext = {
-        subjectId: mediaId,
+        subjectKind,
+        subjectId,
         libraryId,
         space: null,
         priority: Priority.CHANGE,
@@ -106,6 +108,13 @@ function reconcile(mediaId: string) {
 
 const originalOf = async (mediaId: string) => (await db.select().from(MediaOriginal).where(eq(MediaOriginal.media_id, mediaId)))[0]!;
 const coverOf = async (mediaId: string) => (await db.select().from(MediaCover).where(eq(MediaCover.media_id, mediaId)))[0]!;
+
+/** Downloads the original of a media, which these tests give one each. */
+const reconcile = async (mediaId: string) => reconcileRow("media_original", (await originalOf(mediaId)).id);
+const reconcileCover = async (mediaId: string) => reconcileRow("media_cover", (await coverOf(mediaId)).id);
+const original = (id: string) => ({ subjectKind: "media_original", subjectId: id }) as const;
+const originalsOf = async (...mediaIds: string[]) => Promise.all(mediaIds.map(async (mediaId) => original((await originalOf(mediaId)).id)));
+const ORIGINALS = { subjectKind: "media_original", space: null } as const;
 const mediaOf = async (mediaId: string) => (await db.select().from(Media).where(eq(Media.id, mediaId)))[0]!;
 
 /** Puts the media into a new post of the library and returns the post. */
@@ -177,7 +186,7 @@ describe("download failures", () => {
             error_source_urls: [gone],
         });
         expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.FAILED);
-        expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([]);
+        expect((await downloadPipeline.scanPage(libraryId, null, 100, ORIGINALS)).subjectIds).toEqual([]);
     });
 
     databaseTest("a URL that fails gives way to the next, and the source fails only when every one does", async () => {
@@ -233,7 +242,7 @@ describe("download failures", () => {
     );
 
     databaseTest(
-        "a server error keeps the source waiting with its error and retries the media",
+        "a server error keeps the source waiting with its error and retries it",
         async () => {
             const broken = url(500);
             const mediaId = await imageMedia(broken);
@@ -249,19 +258,25 @@ describe("download failures", () => {
                 error_source_urls: [broken],
             });
             expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.PENDING);
-            expect((await downloadPipeline.scanPage(libraryId, null, 100, null)).subjectIds).toEqual([mediaId]);
+            expect((await downloadPipeline.scanPage(libraryId, null, 100, ORIGINALS)).subjectIds).toEqual([(await originalOf(mediaId)).id]);
         },
         15_000,
     );
 
-    databaseTest("a final failure does not stop the other sources", async () => {
+    databaseTest("each file of a media downloads on its own, and the media fails once none is still waiting", async () => {
         const gone = url(404);
         const cover = url(410);
         const mediaId = await imageMedia(gone, { cover });
 
         expect(await reconcile(mediaId)).toEqual({ kind: "done" });
 
-        expect(hits.get(new URL(gone).pathname)).toBe(1);
+        expect((await originalOf(mediaId)).status).toBe(SyncStatus.FAILED);
+        expect(hits.get(new URL(cover).pathname)).toBeUndefined();
+        expect((await coverOf(mediaId)).status).toBe(SyncStatus.PENDING);
+        expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.PENDING);
+
+        expect(await reconcileCover(mediaId)).toEqual({ kind: "done" });
+
         expect(await coverOf(mediaId)).toMatchObject({
             status: SyncStatus.FAILED,
             error_kind: SourceErrorKind.SOURCE_UNAVAILABLE,
@@ -295,7 +310,7 @@ describe("download failures", () => {
         expect(await status()).toBe(SyncStatus.FAILED);
     });
 
-    databaseTest("used-up attempts fail the sources, which keep their own error", async () => {
+    databaseTest("used-up attempts fail the file, which keeps its own error, and leave the media's other files alone", async () => {
         const mediaId = await imageMedia(url(500), { cover: url(200) });
         await db
             .update(MediaOriginal)
@@ -305,22 +320,30 @@ describe("download failures", () => {
                 error_source_urls: sql`source_urls`,
             })
             .where(eq(MediaOriginal.media_id, mediaId));
+        const giveUp = (subjectKind: DownloadKindName, subjectId: string) =>
+            db.transaction((tx) =>
+                downloadPipeline.recordFailure(tx, {
+                    subjectKind,
+                    subjectId,
+                    space: null,
+                    priority: Priority.CHANGE,
+                    error: "The run timed out",
+                    errorKind: null,
+                }),
+            );
 
-        await db.transaction((tx) =>
-            downloadPipeline.recordFailure(tx, {
-                subjectId: mediaId,
-                space: null,
-                priority: Priority.CHANGE,
-                error: "The run timed out",
-                errorKind: null,
-            }),
-        );
+        await giveUp("media_original", (await originalOf(mediaId)).id);
 
         expect(await originalOf(mediaId)).toMatchObject({
             status: SyncStatus.FAILED,
             last_error: "503 from the CDN",
             error_kind: SourceErrorKind.NETWORK,
         });
+        expect((await coverOf(mediaId)).status).toBe(SyncStatus.PENDING);
+        expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.PENDING);
+
+        await giveUp("media_cover", (await coverOf(mediaId)).id);
+
         expect(await coverOf(mediaId)).toMatchObject({
             status: SyncStatus.FAILED,
             last_error: "The run timed out",
@@ -329,18 +352,19 @@ describe("download failures", () => {
         expect((await mediaOf(mediaId)).sync_status).toBe(SyncStatus.FAILED);
     });
 
-    databaseTest("a failed media is listed with the error of its source", async () => {
+    databaseTest("a failed file is listed with its error and its media", async () => {
         const mediaId = await imageMedia(url(404));
         await reconcile(mediaId);
 
         expect(await downloadPipeline.listFailures(libraryId)).toEqual([
             {
-                subjectId: mediaId,
+                subjectKind: "media_original",
+                subjectId: (await originalOf(mediaId)).id,
                 label: "",
                 time: expect.anything(),
                 kind: SourceErrorKind.SOURCE_UNAVAILABLE,
                 error: expect.stringContaining(": 404"),
-                media: { type: MediaType.IMAGE, position: expect.any(Number) },
+                media: { id: mediaId, type: MediaType.IMAGE, position: expect.any(Number) },
                 post: null,
             },
         ]);
@@ -396,12 +420,12 @@ describe("download failures", () => {
         });
     });
 
-    databaseTest("retrying failures only runs media a retry can get past", async () => {
+    databaseTest("retrying failures only runs files a retry can get past", async () => {
         const retryable = await imageMedia(url(500));
         const gone = await imageMedia(url(404));
-        await db.transaction((tx) =>
+        await db.transaction(async (tx) =>
             downloadPipeline.recordFailure(tx, {
-                subjectId: retryable,
+                ...original((await originalOf(retryable)).id),
                 space: null,
                 priority: Priority.CHANGE,
                 error: "503",
@@ -410,9 +434,10 @@ describe("download failures", () => {
         );
         await reconcile(gone);
 
-        const retried = await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [retryable, gone], false));
+        const subjects = await originalsOf(retryable, gone);
+        const retried = await db.transaction((tx) => downloadPipeline.resetFailures!(tx, subjects, false));
 
-        expect(retried).toEqual([retryable]);
+        expect(retried).toEqual([subjects[0]!]);
         expect(await originalOf(retryable)).toMatchObject({
             status: SyncStatus.PENDING,
             last_error: null,
@@ -470,7 +495,7 @@ describe("download failures", () => {
         ]);
         expect(groups[0]!.failures).toHaveLength(1);
         const [listedGone] = (await listFailureGroups(libraryId, "download", 2))[0]!.failures.filter(
-            (failure) => failure.subjectId === gone,
+            (failure) => failure.media?.id === gone,
         );
         expect(listedGone).toMatchObject({
             error: "SOURCE_UNAVAILABLE error",
@@ -487,15 +512,16 @@ describe("download failures", () => {
             [{ kind: SourceErrorKind.SOURCE_UNAVAILABLE, count: 2 }],
             [{ kind: SourceErrorKind.SOURCE_UNAVAILABLE, count: 2 }],
         ]);
-        expect(pages.map((page) => page[0]!.failures[0]!.subjectId).sort()).toEqual([gone, goneToo].sort());
+        expect(pages.map((page) => page[0]!.failures[0]!.media?.id).sort()).toEqual([gone, goneToo].sort());
     });
 
     databaseTest("only a targeted reset retries a source that was unavailable", async () => {
         const gone = await imageMedia(url(404));
         await failOriginal(gone, SourceErrorKind.SOURCE_UNAVAILABLE);
 
-        expect(await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [gone], false))).toEqual([]);
-        expect(await db.transaction((tx) => downloadPipeline.resetFailures!(tx, [gone], true))).toEqual([gone]);
+        const subjects = await originalsOf(gone);
+        expect(await db.transaction((tx) => downloadPipeline.resetFailures!(tx, subjects, false))).toEqual([]);
+        expect(await db.transaction((tx) => downloadPipeline.resetFailures!(tx, subjects, true))).toEqual(subjects);
         expect(await originalOf(gone)).toMatchObject({ status: SyncStatus.PENDING, error_kind: null });
     });
 

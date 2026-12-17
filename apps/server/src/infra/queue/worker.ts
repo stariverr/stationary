@@ -326,6 +326,7 @@ export class QueueWorker {
         try {
             const run = insideRun(() =>
                 handler.reconcile({
+                    subjectKind: name.subjectKind,
                     subjectId: row.subjectId,
                     libraryId: row.libraryId,
                     space: name.space,
@@ -355,8 +356,8 @@ export class QueueWorker {
     private async runScan(handler: PipelineHandler, row: ClaimedRow, name: QueueName): Promise<void> {
         const { abort, stop } = this.watch([row], DEFAULT_RUN_TIMEOUT_MS);
         const step = async () => {
-            const page = await insideRun(() => handler.scanPage(row.libraryId, row.cursor, SCAN_PAGE_SIZE, name.space));
-            const pipeline = queueName(name.pipeline, name.space);
+            const page = await insideRun(() => handler.scanPage(row.libraryId, row.cursor, SCAN_PAGE_SIZE, name));
+            const pipeline = queueName(name.pipeline, name);
             await db.transaction(async (tx) => {
                 await fence(tx, row);
                 await enqueue(
@@ -391,6 +392,7 @@ export class QueueWorker {
         try {
             const run = insideRun(() =>
                 handler.reconcileBatch({
+                    subjectKind: name.subjectKind,
                     libraryId: head.libraryId,
                     space: name.space,
                     head: head.subjectId,
@@ -470,6 +472,7 @@ export class QueueWorker {
             row,
             async (tx) => {
                 const failure = {
+                    subjectKind: name.subjectKind,
                     subjectId: row.subjectId,
                     space: name.space,
                     priority: row.priority,

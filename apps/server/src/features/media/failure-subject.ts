@@ -1,5 +1,7 @@
 /**
- * How the pipelines whose subject is a media name a failed one on the jobs page (docs/ingest.md "Repairs and views"): its title, and for one without a title its type, its place in its post and the post's title.
+ * How the pipelines whose subject is a media, or a row of a media, name a failed one on the jobs page (docs/ingest.md
+ * "Repairs and views"): the media's title, and for one without a title its type, its place in its post and the post's
+ * title. The media and post ids are the owners the page links to.
  */
 import { sql } from "drizzle-orm";
 import { Media, Post, type MediaType } from "@/db/schema";
@@ -9,6 +11,7 @@ import { Media, Post, type MediaType } from "@/db/schema";
  * stay distinct when the query is a subquery that also selects another `id` or `title`.
  */
 export const failedMediaColumns = () => ({
+    mediaId: sql<string>`${Media.id}`.as("failed_media_id"),
     label: sql<string | null>`${Media.title}`.as("failed_media_title"),
     mediaType: sql<MediaType>`${Media.type}`.as("failed_media_type"),
     sortOrder: sql<number>`${Media.sort_order}`.as("failed_media_sort_order"),
@@ -18,6 +21,7 @@ export const failedMediaColumns = () => ({
 });
 
 interface FailedMediaRow {
+    mediaId: string;
     label: string | null;
     mediaType: MediaType;
     sortOrder: number;
@@ -30,7 +34,7 @@ interface FailedMediaRow {
 export function failedMediaSubject(row: FailedMediaRow) {
     return {
         label: row.label,
-        media: { type: row.mediaType, position: row.sortOrder + 1 },
+        media: { id: row.mediaId, type: row.mediaType, position: row.sortOrder + 1 },
         post: row.postId ? { id: row.postId, url: row.postUrl || null, title: row.postTitle || null } : null,
     };
 }

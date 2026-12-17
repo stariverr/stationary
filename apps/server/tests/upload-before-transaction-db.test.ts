@@ -206,7 +206,8 @@ describe.skipIf(!runDbTests)("S3 uploads before the transaction (DB)", () => {
             })
             .returning({ id: MediaCaption.id });
         await downloadPipeline.reconcile({
-            subjectId: media!.id,
+            subjectKind: "media_caption",
+            subjectId: caption!.id,
             libraryId,
             space: null,
             priority: Priority.CHANGE,

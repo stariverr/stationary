@@ -4,7 +4,7 @@
 
 How a post sent by a sync program is saved, how its files are downloaded, how download failures are classified and shown, and why a sync never undoes what the user fixed.
 
-- **Governs**: `apps/server/src/features/ingest` (`pipeline.ts`, `persistence.ts`, `media-sources.ts`, `download-pipeline.ts`, `source-errors.ts`, `tag-sync.ts`), `features/media/source-rows.ts`, `features/media/ownership.ts`, `features/post/body-images.ts`, `lib/markdown/body.ts`, `features/sync/retry-sync.ts`, the media editor's repair endpoints in `api/media.ts`, and `api/v1/post.ts`.
+- **Governs**: `apps/server/src/features/ingest` (`pipeline.ts`, `persistence.ts`, `media-sources.ts`, `download-pipeline.ts`, `download-kinds.ts`, `source-errors.ts`, `tag-sync.ts`), `features/media/source-rows.ts`, `features/media/download-kinds.ts`, `features/media/ownership.ts`, `features/post/body-images.ts`, `lib/markdown/body.ts`, `features/sync/retry-sync.ts`, the media editor's repair endpoints in `api/media.ts`, and `api/v1/post.ts`.
 - **Read before**: changing the sync payload, how imported posts and media are matched, the `download` pipeline, source row status, or anything that writes user-edited fields.
 - **Not covered**: the payload schema itself ([external_api.contract.md](external_api.contract.md)), what inline images are ([content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"), the media tables and probing ([media.md](media.md)), the queue mechanics ([job_queue.md](job_queue.md)), manual uploads through drafts (`features/import`, which probe before they write and never go through `download`).
 
@@ -25,12 +25,12 @@ How a post sent by a sync program is saved, how its files are downloaded, how do
 
     When two syncs create the same post at once, the later insert fails on the unique index once the earlier commits; the pipeline runs that post's transaction once more, and it updates the post instead.
 
-3. In the same transaction it reports `media.source` and `media.meta` for every media, which queues `download` and the search document ([job_queue.md](job_queue.md) "markChanged").
-4. The `download` pipeline fetches each pending source, probes it, checks it against its declared kind and marks it `COMPLETED` or records the failure.
+3. In the same transaction it reports `<kind>.source` for every source row it inserted or gave new addresses (`media_original.source`, `media_caption.source`, `media_cover.source`, `inline_image.source` for a post's inline images and `post_cover.source` for its cover), and `media.meta` for every media, which queues `download` and the search document ([job_queue.md](job_queue.md) "markChanged").
+4. The `download` pipeline fetches each pending source row in a run of its own, completes it (an original is probed and checked against its declared kind, outside the transaction that writes it) and marks it `COMPLETED`, or records the failure on that row. Once the last original or cover of a media settles, the media's previews follow ([job_queue.md](job_queue.md) "Subject kinds", "Owners and sync status").
 
 ## Source row state
 
-Applies to `media_original`, `media_caption` and `media_cover`. The import writes the addresses of `inline_image` rows by the same rules.
+Applies to the table of every kind of `download` ([job_queue.md](job_queue.md) "Subject kinds"): `media_original`, `media_caption`, `media_cover`, `inline_image` and `post_cover`. A run of `download` works on one row, so everything below is about that row alone.
 
 | Column              | Meaning                                                                     |
 | ------------------- | --------------------------------------------------------------------------- |
@@ -47,20 +47,20 @@ Constraints:
 - `FAILED` ⇒ the error columns are set. The error columns are all set or all empty.
 - An error ⇒ `error_source_urls = source_urls`. An error therefore always belongs to the current addresses; an import that changes the addresses must clear it or the database rejects the write. Every statement that records a failure is conditioned on the addresses it used, so a failure on addresses replaced meanwhile is dropped.
 
-| When                                              | Write                                                                                         |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| A new key is imported                             | Insert `PENDING`, no error                                                                    |
-| An existing key with new addresses, not completed | Update `source_urls`, set `PENDING`, clear the error                                          |
-| An existing key, already completed                | Update `source_urls` only; never download again                                               |
-| A run starts on the source                        | `IN_PROGRESS`                                                                                 |
-| A retryable error                                 | `PENDING` with the error columns; the queue backs off                                         |
-| A rejected error                                  | `FAILED` with the error columns                                                               |
-| Retries run out (`recordFailure`)                 | Rows still pending become `FAILED`, keeping their own error or taking the run's as `INTERNAL` |
-| Downloaded, probed and checked                    | `COMPLETED`, file set, error cleared                                                          |
-| The user retries                                  | `PENDING`, error cleared, `markChanged(media.source)`                                         |
-| A context post is copied into another library     | Insert `PENDING` with `copy_file_id` and the original's addresses, no error                   |
+| When                                                               | Write                                                                             |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| A new key is imported                                              | Insert `PENDING`, no error                                                        |
+| An existing key with new addresses, not completed                  | Update `source_urls`, set `PENDING`, clear the error                              |
+| An existing key, already completed                                 | Update `source_urls` only; never download again                                   |
+| A run starts on the source                                         | `IN_PROGRESS`                                                                     |
+| A retryable error                                                  | `PENDING` with the error columns; the queue backs off                             |
+| A rejected error                                                   | `FAILED` with the error columns                                                   |
+| Retries run out (`recordFailure`)                                  | The row becomes `FAILED`, keeping its own error or taking the run's as `INTERNAL` |
+| Fetched and completed by its kind (an original probed and checked) | `COMPLETED`, file set, error cleared                                              |
+| The user retries                                                   | `PENDING`, error cleared, `markChanged(<kind>.source)`                            |
+| A context post is copied into another library                      | Insert `PENDING` with `copy_file_id` and the original's addresses, no error       |
 
-`media.sync_status` and `post.sync_status` are summaries, computed in the same transaction as every source write: any source `IN_PROGRESS` ⇒ `IN_PROGRESS`; else any `PENDING` ⇒ `PENDING`; else any `FAILED` ⇒ `FAILED`; else `COMPLETED`. Failure details are read from the source rows, never copied up.
+`media.sync_status` and `post.sync_status` are summaries, computed in the same transaction as every source write: any source `IN_PROGRESS` ⇒ `IN_PROGRESS`; else any `PENDING` ⇒ `PENDING`; else any `FAILED` ⇒ `FAILED`; else `COMPLETED`. A media sums up its originals, captions and cover; a post sums up its active media, its inline images and its cover. That transaction locks the post and then the media before it writes the row ([job_queue.md](job_queue.md) "Owners and sync status"). Failure details are read from the source rows, never copied up.
 
 A row with `copy_file_id` is fetched by copying that file inside S3 first: it is the archived content, which the platform may no longer serve. Once the file is gone (no longer `ACTIVE`), the row downloads from `source_urls`; with none, it fails as `SOURCE_UNAVAILABLE`. Completing a row clears `copy_file_id`. A row counts as a source while it has addresses or a file to copy, so a copied upload holds its media back until the copy lands. Copies come from moving posts between libraries ([content_model.zh-Hans.md](content_model.zh-Hans.md) "4.5 跨库移动").
 
@@ -93,20 +93,20 @@ When unsure, an error is classed as retryable. The UI words its message from `er
 
 The media editor offers, each probed and checked in one transaction and rejected with 400 if the composition breaks: replace a source (original, caption, cover), delete a source, change the type (with the originals to delete, as one request), retry one source, move to the recycle bin. There is no way to type a source URL: signed URLs expire, and uploading solves the same problem.
 
-| View                        | Reads                                            | Offers                                                                                                               |
-| --------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Media editor                | Each source's status, `error_kind`, `last_error` | Every repair above                                                                                                   |
-| Media card, bulk action bar | The media's summary and its main `error_kind`    | One line of reason; "Retry" only for retryable failures                                                              |
-| Post details                | The post's summary and each media's state        | A link to the platform page for `SOURCE_UNAVAILABLE`; links to the media for the rest                                |
-| Jobs page (`/jobs`)         | Current failures grouped by kind                 | Bulk retry for `NETWORK` and `INTERNAL`; one-by-one retry for `SOURCE_UNAVAILABLE`; editor links for the other kinds |
+| View                        | Reads                                                                               | Offers                                                                                                                                                                                 |
+| --------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Media editor                | Each source's status, `error_kind`, `last_error`                                    | Every repair above                                                                                                                                                                     |
+| Media card, bulk action bar | The media's summary and its main `error_kind`                                       | One line of reason; "Retry" only for retryable failures                                                                                                                                |
+| Post details                | The post's summary, each media's state and the state of its inline images and cover | A link to the platform page for `SOURCE_UNAVAILABLE`; links to the media for the rest; retry for a failed inline image or cover                                                        |
+| Jobs page (`/jobs`)         | Current failures grouped by error kind, one per file, each naming its owner         | Bulk retry for `NETWORK` and `INTERNAL`; one-by-one retry for `SOURCE_UNAVAILABLE`; links to the owner for the other kinds: the media editor, or the post for inline images and covers |
 
-- **Main error kind** of a media or post is computed when read (`mainErrorKind`), from imported sources with an error, in the order `SOURCE_UNAVAILABLE` > `KIND_MISMATCH` > `UNREADABLE` > `INTERNAL` > `NETWORK`: what a retry cannot fix comes first, so a retryable main kind means every failure below it is retryable.
+- **Main error kind** of a media or post is computed when read (`mainErrorKind`), from the source rows with an error that the media or post sums up ("Source row state"), in the order `SOURCE_UNAVAILABLE` > `KIND_MISMATCH` > `UNREADABLE` > `INTERNAL` > `NETWORK`: what a retry cannot fix comes first, so a retryable main kind means every failure below it is retryable.
 - **Retry** only resets retryable failures to `PENDING` and requeues them. Bulk retries take `NETWORK` and `INTERNAL`; a retry the user aims at one item also takes `SOURCE_UNAVAILABLE`, since only the user knows the platform is back (`retryableKinds(targeted)`).
 - A source that is pending with an error shows "retrying" and its reason, with no button.
 
 ## Avatars
 
-Avatars are landed once like downloads and follow the same rules later: a stable key for which avatar is wanted instead of the URL itself (a signed URL changes on every sync and would download the avatar again), and failures tied to the URL with the same error kinds. Today the importer writes `avatar_source_url` and the `avatar` pipeline records `avatar_error` with its origin.
+Avatars are landed once like downloads but are still fetched by their own `avatar` pipeline: the importer writes `avatar_source_url` and the pipeline records `avatar_error` with its origin, with no address fallback, no 403 retry and no error kinds. They are to become a kind of `download`, with an `author_avatar` table holding the source row columns and a stable key for which avatar is wanted instead of the URL itself, since a signed URL changes on every sync and would download the avatar again ([job_queue.md](job_queue.md) "Not built yet").
 
 ## Why it is this way
 
@@ -114,15 +114,17 @@ Avatars are landed once like downloads and follow the same rules later: a stable
 - **Failures belong to their input.** A failure only holds for the addresses it happened on. A new signed URL from the importer clears it without any key change.
 - **One fact, many views.** The failure lives on the source row; media, post, card, editor and jobs page are summaries of it, so they never disagree.
 - **Bad content stops at the original.** Checking the declared kind at download time turns vague media-level composition errors into a precise reason on the one file at fault.
+- **One run per file.** A run fetches one source row, so a slow original does not hold back the cover, one file's network error backs off that file alone, and a failure is recorded on the file it happened to, never spread over the files still waiting. The owners' statuses stay right because each write locks them and sums up their rows again.
 - **403 gets one short retry.** CDNs sometimes return 403 briefly; an expired signature should not wait through five backoffs either.
 
 ## Rejected alternatives
 
-| Alternative                                      | Why not                                                                                                   |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Retrying 403 like any network error              | Expired signed URLs never succeed; five backoffs waste hours                                              |
-| Checking composition only after every download   | Bad files were stored as completed and the media showed one vague error                                   |
-| Tombstone rows for removed sources               | Playback and composition queries would all have to skip them; a key list on the media is enough           |
-| Letting the user type a source URL               | Signed URLs expire quickly; uploading a file solves the same problem                                      |
-| Copying failure details onto media and post rows | Two places to keep in sync; summaries are computed instead                                                |
-| An "import record" owning download state         | A record of what happened may be added later on top of downloads, but never a second copy of source state |
+| Alternative                                                        | Why not                                                                                                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Retrying 403 like any network error                                | Expired signed URLs never succeed; five backoffs waste hours                                                                                                 |
+| Checking composition only after every download                     | Bad files were stored as completed and the media showed one vague error                                                                                      |
+| Tombstone rows for removed sources                                 | Playback and composition queries would all have to skip them; a key list on the media is enough                                                              |
+| Letting the user type a source URL                                 | Signed URLs expire quickly; uploading a file solves the same problem                                                                                         |
+| Copying failure details onto media and post rows                   | Two places to keep in sync; summaries are computed instead                                                                                                   |
+| An "import record" owning download state                           | A record of what happened may be added later on top of downloads, but never a second copy of source state                                                    |
+| One `download` run per media, fetching its files one after another | A slow file held back the others, a retryable error on one file retried them all, and giving up could only fail every file still waiting with the same error |

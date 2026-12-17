@@ -5,9 +5,13 @@
  */
 
 export const Aspect = {
-    /** Remote source URLs of a media's content tracks. */
-    MEDIA_SOURCE: "media.source",
-    /** Content track files of a media are ready or replaced. */
+    /** Where an original of a media is fetched from: its URLs or the file to copy. */
+    MEDIA_ORIGINAL_SOURCE: "media_original.source",
+    /** Where a caption file of a media is fetched from. */
+    MEDIA_CAPTION_SOURCE: "media_caption.source",
+    /** Where the imported cover of a media is fetched from. */
+    MEDIA_COVER_SOURCE: "media_cover.source",
+    /** Content track files of a media are ready or replaced, or its last pending original or cover settled. */
     MEDIA_CONTENT: "media.content",
     /** A media moved to another library. */
     MEDIA_LIBRARY: "media.library",
@@ -30,48 +34,67 @@ export const Aspect = {
 } as const;
 export type Aspect = (typeof Aspect)[keyof typeof Aspect];
 
-export type SubjectKind = "media" | "author";
+/**
+ * A table whose rows are the subjects of a pipeline (docs/job_queue.md "Subject kinds"). A subject aspect belongs to the
+ * kind named before its dot, and the ids it is reported for are rows of that kind.
+ */
+export const SUBJECT_KINDS = ["media", "author", "media_original", "media_caption", "media_cover"] as const;
+export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
 /** Embedding role whose spaces a per-space pipeline writes. */
 export type SpaceRole = "textEmbedding" | "imageEmbedding";
 
 export interface PipelineDeclaration {
-    readonly subject: SubjectKind;
+    /**
+     * Its subject kinds, each with the aspects that queue it: aspects of that kind queue the subject, library aspects
+     * (`library.*`) queue a scan of the library for that kind.
+     */
+    readonly kinds: { readonly [kind in SubjectKind]?: readonly Aspect[] };
+    /**
+     * Its queues carry the subject kind, `<pipeline>:<kind>`, so each kind is scanned and counted on its own. For the
+     * pipelines named for the work, which more kinds plug into ("Pipelines are named for the work").
+     */
+    readonly queuePerKind?: true;
     /**
      * Runs once per embedding space of this role that the library writes (ACTIVE and BUILDING). Each space has its
-     * own queue, named `<pipeline>:<space row id>`, so a space is filled and counted on its own.
+     * own queue, named `<pipeline>:<space row id>`, so a space is filled and counted on its own. Never with
+     * `queuePerKind`.
      */
     readonly perSpace?: SpaceRole;
-    /** Subject-level aspects enqueue the subject; library-level aspects (`library.*`) enqueue a scan of the library. */
-    readonly inputs: readonly Aspect[];
     readonly outputs: readonly Aspect[];
 }
 
 export const PIPELINES = {
-    download: { subject: "media", inputs: [Aspect.MEDIA_SOURCE], outputs: [Aspect.MEDIA_CONTENT, Aspect.MEDIA_COVER] },
-    avatar: { subject: "author", inputs: [Aspect.AUTHOR_AVATAR_SOURCE], outputs: [] },
-    preview: { subject: "media", inputs: [Aspect.MEDIA_CONTENT, Aspect.MEDIA_COVER], outputs: [Aspect.MEDIA_PREVIEW] },
+    download: {
+        queuePerKind: true,
+        // Declared in the order their queues are locked in.
+        kinds: {
+            media_original: [Aspect.MEDIA_ORIGINAL_SOURCE],
+            media_caption: [Aspect.MEDIA_CAPTION_SOURCE],
+            media_cover: [Aspect.MEDIA_COVER_SOURCE],
+        },
+        // Once the last original or cover of a media settles (docs/job_queue.md "Owners and sync status").
+        outputs: [Aspect.MEDIA_CONTENT],
+    },
+    avatar: { kinds: { author: [Aspect.AUTHOR_AVATAR_SOURCE] }, outputs: [] },
+    preview: { queuePerKind: true, kinds: { media: [Aspect.MEDIA_CONTENT, Aspect.MEDIA_COVER] }, outputs: [Aspect.MEDIA_PREVIEW] },
     "ai.describe": {
-        subject: "media",
         // AI looks at the large preview, never at the content or the cover directly.
-        inputs: [Aspect.MEDIA_PREVIEW, Aspect.MEDIA_LIBRARY, Aspect.LIBRARY_AI_CONFIG],
+        kinds: { media: [Aspect.MEDIA_PREVIEW, Aspect.MEDIA_LIBRARY, Aspect.LIBRARY_AI_CONFIG] },
         outputs: [Aspect.MEDIA_DESCRIPTION],
     },
     "ai.index": {
-        subject: "media",
-        inputs: [Aspect.MEDIA_DESCRIPTION, Aspect.MEDIA_META, Aspect.MEDIA_LIBRARY],
+        kinds: { media: [Aspect.MEDIA_DESCRIPTION, Aspect.MEDIA_META, Aspect.MEDIA_LIBRARY] },
         outputs: [Aspect.MEDIA_SEARCH_DOC],
     },
     "ai.text": {
-        subject: "media",
         perSpace: "textEmbedding",
-        inputs: [Aspect.MEDIA_SEARCH_DOC, Aspect.MEDIA_LIBRARY, Aspect.LIBRARY_SPACES],
+        kinds: { media: [Aspect.MEDIA_SEARCH_DOC, Aspect.MEDIA_LIBRARY, Aspect.LIBRARY_SPACES] },
         outputs: [],
     },
     "ai.image": {
-        subject: "media",
         perSpace: "imageEmbedding",
-        inputs: [Aspect.MEDIA_PREVIEW, Aspect.MEDIA_LIBRARY, Aspect.LIBRARY_SPACES],
+        kinds: { media: [Aspect.MEDIA_PREVIEW, Aspect.MEDIA_LIBRARY, Aspect.LIBRARY_SPACES] },
         outputs: [],
     },
 } as const satisfies Record<string, PipelineDeclaration>;
@@ -79,80 +102,156 @@ export const PIPELINES = {
 export type PipelineName = keyof typeof PIPELINES;
 export const PIPELINE_NAMES = Object.keys(PIPELINES) as PipelineName[];
 
+function declarationOf(pipeline: PipelineName): PipelineDeclaration {
+    return PIPELINES[pipeline];
+}
+
+/** The subject kinds of a pipeline, in the order they are declared. */
+export function kindsOf(pipeline: PipelineName): SubjectKind[] {
+    return Object.keys(declarationOf(pipeline).kinds) as SubjectKind[];
+}
+
 export function spaceRoleOf(pipeline: PipelineName): SpaceRole | null {
-    const declaration: PipelineDeclaration = PIPELINES[pipeline];
-    return declaration.perSpace ?? null;
+    return declarationOf(pipeline).perSpace ?? null;
+}
+
+/** The kind an aspect belongs to, named before its dot; `library` for library aspects. */
+export function kindOfAspect(aspect: Aspect): SubjectKind | "library" {
+    return aspect.slice(0, aspect.indexOf(".")) as SubjectKind | "library";
+}
+
+/** Which queue of a pipeline: the subject kind, and the space of a per-space pipeline. */
+export interface QueueScope {
+    readonly subjectKind: SubjectKind;
+    /** Space row id of a per-space pipeline; null otherwise. */
+    readonly space: string | null;
 }
 
 const SCAN_PREFIX = "scan:";
 
-/** Queue name of a pipeline's subject rows; per-space pipelines name the space row. */
-export function queueName(pipeline: PipelineName, space: string | null = null): string {
-    return space ? `${pipeline}:${space}` : pipeline;
-}
-
-/** Queue name of the library scan of a pipeline (in one space); its subject is the library id. */
-export function scanQueueName(pipeline: PipelineName, space: string | null = null): string {
-    return `${SCAN_PREFIX}${queueName(pipeline, space)}`;
-}
-
-/** LIKE pattern matching the queue names of a pipeline's subject rows, in every space of a per-space pipeline. */
-export function subjectQueuePattern(pipeline: PipelineName): string {
-    return spaceRoleOf(pipeline) ? `${pipeline}:_%` : pipeline;
+function scopeOf(pipeline: PipelineName, scope: Partial<QueueScope>): QueueScope {
+    const kinds = kindsOf(pipeline);
+    const subjectKind = scope.subjectKind ?? (kinds.length === 1 ? kinds[0]! : undefined);
+    if (!subjectKind || !kinds.includes(subjectKind)) {
+        throw new Error(`Pipeline ${pipeline} has no subject kind ${String(scope.subjectKind)}`);
+    }
+    return { subjectKind, space: scope.space ?? null };
 }
 
 /**
- * LIKE patterns matching exactly the queue names parseQueueName accepts. Claims use them so a worker of an older
- * version, briefly running beside a newer one, leaves the rows of a pipeline it does not know alone.
+ * Queue name of a pipeline's subject rows: `<pipeline>:<kind>` for a pipeline with a queue per kind,
+ * `<pipeline>:<space row id>` for a per-space pipeline, otherwise the pipeline's name. A pipeline with one kind may
+ * leave the kind out.
  */
-export const KNOWN_QUEUE_PATTERNS = PIPELINE_NAMES.flatMap((pipeline) => {
-    const own = subjectQueuePattern(pipeline);
-    return [own, `${SCAN_PREFIX}${own}`];
-});
-
-export interface QueueName {
-    readonly pipeline: PipelineName;
-    readonly scan: boolean;
-    /** Space row id of a per-space pipeline. */
-    readonly space: string | null;
+export function queueName(pipeline: PipelineName, scope: Partial<QueueScope> = {}): string {
+    const { subjectKind, space } = scopeOf(pipeline, scope);
+    if (declarationOf(pipeline).queuePerKind) return `${pipeline}:${subjectKind}`;
+    return space ? `${pipeline}:${space}` : pipeline;
 }
 
-/** Splits a queue row's pipeline column into the pipeline it serves, its space, and whether it is a library scan. */
+/** Queue name of the library scan of a pipeline (for one kind, in one space); its subject is the library id. */
+export function scanQueueName(pipeline: PipelineName, scope: Partial<QueueScope> = {}): string {
+    return `${SCAN_PREFIX}${queueName(pipeline, scope)}`;
+}
+
+/**
+ * The queues of `pipelines`, subject rows only or with their scans: exact names, and LIKE patterns for per-space
+ * pipelines, whose spaces are created at runtime. Claims match these, never a pattern such as `download:%`, so a worker
+ * of an older version, briefly running beside a newer one, leaves the queues of a kind or pipeline it does not know alone.
+ */
+export function queuesOf(pipelines: readonly PipelineName[], withScans: boolean): { names: string[]; patterns: string[] } {
+    const names: string[] = [];
+    const patterns: string[] = [];
+    for (const pipeline of pipelines) {
+        const own = spaceRoleOf(pipeline)
+            ? { list: patterns, values: [`${pipeline}:_%`] }
+            : { list: names, values: kindsOf(pipeline).map((subjectKind) => queueName(pipeline, { subjectKind })) };
+        for (const value of own.values) {
+            own.list.push(value);
+            if (withScans) own.list.push(`${SCAN_PREFIX}${value}`);
+        }
+    }
+    return { names, patterns };
+}
+
+/** The queues this version claims: every pipeline's subject rows and scans. */
+export const KNOWN_QUEUES = queuesOf(PIPELINE_NAMES, true);
+
+export interface QueueName extends QueueScope {
+    readonly pipeline: PipelineName;
+    readonly scan: boolean;
+}
+
+/** Splits a queue row's pipeline column into the pipeline it serves, its kind and space, and whether it is a library scan. */
 export function parseQueueName(name: string): QueueName | null {
     const scan = name.startsWith(SCAN_PREFIX);
     const rest = scan ? name.slice(SCAN_PREFIX.length) : name;
     const separator = rest.indexOf(":");
-    const pipeline = separator < 0 ? rest : rest.slice(0, separator);
-    const space = separator < 0 ? null : rest.slice(separator + 1);
+    const pipeline = (separator < 0 ? rest : rest.slice(0, separator)) as PipelineName;
+    const suffix = separator < 0 ? null : rest.slice(separator + 1);
     if (!(pipeline in PIPELINES)) return null;
-    if ((spaceRoleOf(pipeline as PipelineName) !== null) !== (space !== null)) return null;
-    return { pipeline: pipeline as PipelineName, scan, space };
+    const declaration = declarationOf(pipeline);
+    const kinds = kindsOf(pipeline);
+    if (declaration.queuePerKind) {
+        if (suffix === null || !kinds.includes(suffix as SubjectKind)) return null;
+        return { pipeline, subjectKind: suffix as SubjectKind, space: null, scan };
+    }
+    if ((declaration.perSpace !== undefined) !== (suffix !== null) || suffix === "") return null;
+    return { pipeline, subjectKind: kinds[0]!, space: suffix, scan };
 }
+
+/** Every queue of every pipeline, in the order they are declared: pipelines in dependency order, then their kinds. */
+const QUEUE_ORDER = PIPELINE_NAMES.flatMap((pipeline) => kindsOf(pipeline).map((subjectKind) => `${pipeline}\u0000${subjectKind}`));
 
 /**
  * Where a queue comes in the order transactions lock queue rows: a pipeline before those that read its outputs, as a
- * run holds its own row when it queues them, and a scan before its pipeline, as a scan step holds its row when it
- * queues subjects. PIPELINES is declared in dependency order.
+ * run holds its own row when it queues them, and a scan before its queue, as a scan step holds its row when it queues
+ * subjects. PIPELINES is declared in dependency order, and the queues of one pipeline in the order of its kinds.
  */
 export function queueLockOrder(name: string): number {
     const parsed = parseQueueName(name);
-    return parsed ? PIPELINE_NAMES.indexOf(parsed.pipeline) * 2 + (parsed.scan ? 0 : 1) : -1;
+    if (!parsed) return -1;
+    return QUEUE_ORDER.indexOf(`${parsed.pipeline}\u0000${parsed.subjectKind}`) * 2 + (parsed.scan ? 0 : 1);
 }
 
 export function isLibraryAspect(aspect: Aspect): boolean {
-    return aspect.startsWith("library.");
+    return kindOfAspect(aspect) === "library";
 }
 
+/** The pipelines that read `aspect`, each with the kinds of it that the aspect queues. */
+export function readersOf(aspect: Aspect): Array<{ pipeline: PipelineName; subjectKind: SubjectKind }> {
+    return PIPELINE_NAMES.flatMap((pipeline) =>
+        kindsOf(pipeline)
+            .filter((subjectKind) => (declarationOf(pipeline).kinds[subjectKind] ?? []).includes(aspect))
+            .map((subjectKind) => ({ pipeline, subjectKind })),
+    );
+}
+
+/** The pipelines that read `aspect`, for any of their kinds. */
 export function pipelinesReading(aspect: Aspect): PipelineName[] {
-    return PIPELINE_NAMES.filter((name) => (PIPELINES[name].inputs as readonly Aspect[]).includes(aspect));
+    return [...new Set(readersOf(aspect).map((reader) => reader.pipeline))];
 }
 
-/** Throws when following outputs to the pipelines that read them can lead back to the start. */
-export function assertAcyclic(pipelines: Record<string, PipelineDeclaration>): void {
+/**
+ * Throws when a declaration is inconsistent: a kind reading an aspect of another kind, a pipeline with both a queue
+ * per kind and a queue per space, or outputs that lead back, through the pipelines that read them, to where they started.
+ */
+export function assertDeclarations(pipelines: Record<string, PipelineDeclaration>): void {
     const names = Object.keys(pipelines);
-    const next = (name: string) =>
-        names.filter((candidate) => pipelines[name]!.outputs.some((aspect) => pipelines[candidate]!.inputs.includes(aspect)));
+    const inputs = (name: string) => Object.values(pipelines[name]!.kinds).flatMap((aspects) => [...(aspects ?? [])]);
+    for (const name of names) {
+        const declaration = pipelines[name]!;
+        if (declaration.queuePerKind && declaration.perSpace) throw new Error(`Pipeline ${name} has a queue per kind and per space`);
+        for (const [kind, aspects] of Object.entries(declaration.kinds)) {
+            for (const aspect of aspects ?? []) {
+                const owner = kindOfAspect(aspect);
+                if (owner !== "library" && owner !== kind) throw new Error(`Pipeline ${name} queues its ${kind} rows on ${aspect}`);
+            }
+        }
+    }
 
+    const next = (name: string) =>
+        names.filter((candidate) => pipelines[name]!.outputs.some((aspect) => inputs(candidate).includes(aspect)));
     const done = new Set<string>();
     const visit = (name: string, path: string[]) => {
         if (path.includes(name)) throw new Error(`Pipeline declarations form a cycle: ${[...path, name].join(" -> ")}`);
@@ -163,4 +262,4 @@ export function assertAcyclic(pipelines: Record<string, PipelineDeclaration>): v
     for (const name of names) visit(name, []);
 }
 
-assertAcyclic(PIPELINES);
+assertDeclarations(PIPELINES);

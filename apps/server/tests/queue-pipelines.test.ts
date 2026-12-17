@@ -4,30 +4,46 @@ import {
     Aspect,
     PIPELINES,
     PIPELINE_NAMES,
-    assertAcyclic,
+    assertDeclarations,
     parseQueueName,
     pipelinesReading,
     queueLockOrder,
     queueName,
+    readersOf,
     scanQueueName,
 } from "@/infra/queue/pipelines";
 
 describe("pipeline declarations", () => {
-    test("the declared pipelines form no cycle", () => {
-        expect(() => assertAcyclic(PIPELINES)).not.toThrow();
+    test("the declared pipelines are consistent", () => {
+        expect(() => assertDeclarations(PIPELINES)).not.toThrow();
     });
 
     test("a cycle through outputs and inputs is rejected", () => {
         expect(() =>
-            assertAcyclic({
-                a: { subject: "media", inputs: [Aspect.MEDIA_COVER], outputs: [Aspect.MEDIA_CONTENT] },
-                b: { subject: "media", inputs: [Aspect.MEDIA_CONTENT], outputs: [Aspect.MEDIA_COVER] },
+            assertDeclarations({
+                a: { kinds: { media: [Aspect.MEDIA_COVER] }, outputs: [Aspect.MEDIA_CONTENT] },
+                b: { kinds: { media: [Aspect.MEDIA_CONTENT] }, outputs: [Aspect.MEDIA_COVER] },
             }),
         ).toThrow("cycle");
     });
 
-    test("aspects route to the pipelines that read them", () => {
-        expect(pipelinesReading(Aspect.MEDIA_SOURCE)).toEqual(["download"]);
+    test("a kind reads only its own aspects and the library's", () => {
+        expect(() => assertDeclarations({ a: { kinds: { media_original: [Aspect.MEDIA_CONTENT] }, outputs: [] } })).toThrow(
+            "queues its media_original rows on media.content",
+        );
+        expect(() => assertDeclarations({ a: { kinds: { media: [Aspect.LIBRARY_SPACES] }, outputs: [] } })).not.toThrow();
+    });
+
+    test("a pipeline has a queue per kind or per space, not both", () => {
+        expect(() =>
+            assertDeclarations({ a: { kinds: { media: [] }, queuePerKind: true, perSpace: "textEmbedding", outputs: [] } }),
+        ).toThrow("per kind and per space");
+    });
+
+    test("aspects route to the kinds that read them", () => {
+        expect(readersOf(Aspect.MEDIA_ORIGINAL_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "media_original" }]);
+        expect(readersOf(Aspect.MEDIA_CAPTION_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "media_caption" }]);
+        expect(readersOf(Aspect.MEDIA_COVER_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "media_cover" }]);
         expect(pipelinesReading(Aspect.MEDIA_CONTENT)).toEqual(["preview"]);
         expect(pipelinesReading(Aspect.MEDIA_COVER)).toEqual(["preview"]);
         expect(pipelinesReading(Aspect.MEDIA_PREVIEW)).toEqual(["ai.describe", "ai.image"]);
@@ -44,23 +60,60 @@ describe("pipeline declarations", () => {
         });
     });
 
-    test("a scan locks before its pipeline, and a pipeline before the ones that read it", () => {
-        const order = [scanQueueName("preview"), queueName("preview", null), scanQueueName("ai.text", "s"), queueName("ai.text", "s")];
+    test("a scan locks before its queue, a kind's queue in declaration order, and a pipeline before its readers", () => {
+        const order = [
+            scanQueueName("download", { subjectKind: "media_original" }),
+            queueName("download", { subjectKind: "media_original" }),
+            scanQueueName("download", { subjectKind: "media_caption" }),
+            queueName("download", { subjectKind: "media_caption" }),
+            queueName("download", { subjectKind: "media_cover" }),
+            scanQueueName("preview"),
+            queueName("preview"),
+            scanQueueName("ai.text", { space: "s" }),
+            queueName("ai.text", { space: "s" }),
+        ];
         expect(order.map(queueLockOrder)).toEqual(order.map(queueLockOrder).toSorted((a, b) => a - b));
         expect(new Set(order.map(queueLockOrder)).size).toBe(order.length);
     });
 
     test("queue names round-trip", () => {
-        expect(parseQueueName("preview")).toEqual({ pipeline: "preview", scan: false, space: null });
-        expect(parseQueueName(scanQueueName("avatar"))).toEqual({ pipeline: "avatar", scan: true, space: null });
-        expect(parseQueueName(queueName("ai.text", "s1"))).toEqual({ pipeline: "ai.text", scan: false, space: "s1" });
-        expect(parseQueueName(scanQueueName("ai.image", "s2"))).toEqual({ pipeline: "ai.image", scan: true, space: "s2" });
+        expect(queueName("preview")).toBe("preview:media");
+        expect(queueName("download", { subjectKind: "media_cover" })).toBe("download:media_cover");
+        expect(queueName("avatar")).toBe("avatar");
+        expect(parseQueueName("preview:media")).toEqual({ pipeline: "preview", subjectKind: "media", scan: false, space: null });
+        expect(parseQueueName("scan:download:media_caption")).toEqual({
+            pipeline: "download",
+            subjectKind: "media_caption",
+            scan: true,
+            space: null,
+        });
+        expect(parseQueueName(scanQueueName("avatar"))).toEqual({ pipeline: "avatar", subjectKind: "author", scan: true, space: null });
+        expect(parseQueueName(queueName("ai.text", { space: "s1" }))).toEqual({
+            pipeline: "ai.text",
+            subjectKind: "media",
+            scan: false,
+            space: "s1",
+        });
+        expect(parseQueueName(scanQueueName("ai.image", { space: "s2" }))).toEqual({
+            pipeline: "ai.image",
+            subjectKind: "media",
+            scan: true,
+            space: "s2",
+        });
         expect(parseQueueName("scan:unknown")).toBeNull();
         // A per-space pipeline always names its space, and only those do.
         expect(parseQueueName("ai.text")).toBeNull();
-        expect(parseQueueName("preview:s1")).toBeNull();
-        // The removed cover pipeline is not a queue any more.
+        expect(parseQueueName("avatar:s1")).toBeNull();
+        // A pipeline with a queue per kind always names a kind it has; the names before kinds are not queues any more.
+        expect(parseQueueName("download")).toBeNull();
+        expect(parseQueueName("preview")).toBeNull();
+        expect(parseQueueName("preview:media_cover")).toBeNull();
         expect(parseQueueName("cover")).toBeNull();
+    });
+
+    test("a kind the pipeline does not have has no queue", () => {
+        expect(() => queueName("download")).toThrow("no subject kind");
+        expect(() => queueName("preview", { subjectKind: "author" })).toThrow("no subject kind");
     });
 });
 

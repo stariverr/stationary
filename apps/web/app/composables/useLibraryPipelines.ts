@@ -8,6 +8,7 @@ import {
     type LibraryPipelines,
     type PipelineFailureGroup,
     type PipelineName,
+    type SubjectRef,
 } from "@/types/pipeline";
 import { apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApi, useApiClient } from "./useApi";
 
@@ -43,7 +44,7 @@ export function usePipelineStatusQuery<T = LibraryPipelines>(
 }
 
 export interface RetryFailuresOptions {
-    subjectIds?: string[];
+    subjects?: SubjectRef[];
     kind?: string | null;
 }
 
@@ -71,7 +72,7 @@ export function useLibraryPipelines(libraryId: Ref<string | null>) {
     /** Queues failures of a pipeline again (all retryable failures, one group, or specific subjects); resolves to how many were queued. */
     const retryFailed = async (pipeline: PipelineName, options?: RetryFailuresOptions) => {
         const body: Record<string, unknown> = {};
-        if (options?.subjectIds?.length) body.subject_ids = options.subjectIds;
+        if (options?.subjects?.length) body.subjects = options.subjects;
         if (options?.kind !== undefined) body.kind = options.kind;
         const res = await useApi(`/jobs/pipelines/${libraryId.value}/${pipeline}/retry-failed`, {
             method: "POST",

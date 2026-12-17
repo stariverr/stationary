@@ -147,9 +147,12 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("moving posts with their conte
         return { media: media!, file };
     };
 
-    const reconcile = (mediaId: string, libraryId: string) => {
+    /** Runs the download of a media's cover, the one file these tests copy. */
+    const reconcile = async (mediaId: string, libraryId: string) => {
+        const [cover] = await db.select({ id: MediaCover.id }).from(MediaCover).where(eq(MediaCover.media_id, mediaId));
         const ctx: ReconcileContext = {
-            subjectId: mediaId,
+            subjectKind: "media_cover",
+            subjectId: cover!.id,
             libraryId,
             space: null,
             priority: Priority.CHANGE,
@@ -241,7 +244,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("moving posts with their conte
         const queued = await db
             .select({ library_id: JobQueue.library_id })
             .from(JobQueue)
-            .where(and(eq(JobQueue.subject_id, copiedMedia!.id), eq(JobQueue.pipeline, "download")));
+            .where(and(eq(JobQueue.subject_id, copiedOriginal!.id), eq(JobQueue.pipeline, "download:media_original")));
         expect(queued).toEqual([{ library_id: b }]);
 
         const refs = await loadPostContextRefs(m1);

@@ -8,6 +8,7 @@ import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { relocate } from "@/infra/queue/store";
+import { reportSources, subjectsOf } from "@/features/ingest/download-kinds";
 import { lockActiveLibraryForWrite, type LibraryAuth } from "./access";
 import { copyPostsTx } from "./copy-posts";
 import { LibraryMoveError, LibraryNotFoundError } from "./errors";
@@ -215,14 +216,15 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
         if (newMediaTags.length > 0) await tx.insert(MediaTag).values(newMediaTags);
 
         // Queued work follows its subjects into the target library.
-        await relocate(tx, movedMediaIds, input.target_library_id);
+        const movedSources = await subjectsOf(tx, { mediaIds: movedMediaIds }, "all");
+        await relocate(tx, [...movedMediaIds, ...movedSources.map((subject) => subject.subjectId)], input.target_library_id);
         await markChanged(tx, Aspect.MEDIA_LIBRARY, movedMediaIds, Priority.CHANGE);
 
         // The copies' files are copied by the download pipeline once this commits.
         const copiedMediaIds = [...copies.media.values()];
         await refreshMediaSyncStatus(tx, copiedMediaIds, now);
         await refreshPostSyncStatus(tx, [...copies.posts.values()], now);
-        await markChanged(tx, Aspect.MEDIA_SOURCE, copiedMediaIds, Priority.CHANGE);
+        await reportSources(tx, { mediaIds: copiedMediaIds }, Priority.CHANGE);
 
         // Neither library keeps a context post nothing reaches any more: in the source, those that could not go
         // because the target already had them; in the target, those that only a replaced post or a skipped one led to.

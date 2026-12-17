@@ -191,6 +191,27 @@ function sourceErrorChecks(
     ];
 }
 
+/**
+ * Partial indexes on the rows a download kind works on (docs/job_queue.md "Subject kinds"): the rows that still need
+ * a download, which its scan finds, and the rows whose download failed, which the jobs page counts every few seconds.
+ * Both are few. The conditions are written exactly as `needsDownload` and `failedSource` in
+ * `features/media/source-rows.ts`, so the planner can prove the queries match them.
+ */
+function sourceIndexes(
+    name: string,
+    table: { media_id: AnyPgColumn; status: AnyPgColumn; source_urls: AnyPgColumn; copy_file_id: AnyPgColumn },
+) {
+    const hasSource = sql`(${table.source_urls} IS NOT NULL OR ${table.copy_file_id} IS NOT NULL)`;
+    return [
+        index(`${name}_needs_download_idx`)
+            .on(table.media_id)
+            .where(sql`${hasSource} AND ${table.status} IN ('PENDING', 'IN_PROGRESS')`),
+        index(`${name}_failed_idx`)
+            .on(table.media_id)
+            .where(sql`${hasSource} AND ${table.status} = 'FAILED'`),
+    ];
+}
+
 export enum AccessRole {
     VIEWER = "VIEWER",
     EDITOR = "EDITOR",
@@ -591,9 +612,6 @@ export const Media = pgTable(
         check("media_duration_by_type", sql`${table.type} NOT IN ('IMAGE', 'PDF') OR ${table.duration} IS NULL`),
         index("media_library_delete_time_idx").on(table.library_id, table.delete_time),
         index("media_post_delete_time_idx").on(table.post_id, table.delete_time),
-        index("media_library_failed_idx")
-            .on(table.library_id)
-            .where(sql`${table.sync_status} = 'FAILED'`),
     ],
 );
 
@@ -632,6 +650,7 @@ export const MediaCover = pgTable(
     },
     (table) => [
         uniqueIndex("media_cover_media_unique").on(table.media_id),
+        ...sourceIndexes("media_cover", table),
         ...sourceErrorChecks("media_cover", table),
         check("media_cover_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
         check(
@@ -834,6 +853,7 @@ export const MediaOriginal = pgTable(
     },
     (table) => [
         index("media_original_media_idx").on(table.media_id),
+        ...sourceIndexes("media_original", table),
         uniqueIndex("media_original_media_source_key_unique")
             .on(table.media_id, table.source_key)
             .where(sql`${table.source_key} IS NOT NULL`),
@@ -986,6 +1006,7 @@ export const MediaCaption = pgTable(
     },
     (table) => [
         index("media_caption_media_idx").on(table.media_id),
+        ...sourceIndexes("media_caption", table),
         uniqueIndex("media_caption_media_default_unique")
             .on(table.media_id)
             .where(sql`${table.is_default}`),
