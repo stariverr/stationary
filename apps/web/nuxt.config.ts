@@ -30,11 +30,6 @@ export default defineNuxtConfig({
             link: [{ rel: "icon", type: "image/svg+xml", href: "/logo.svg" }],
         },
     },
-    experimental: {
-        // Nuxt 5 drops Nitro's built-in auto-imports, but @nuxtjs/i18n's server runtime
-        // still imports useRuntimeConfig from "#imports".
-        nitroAutoImports: true,
-    },
     compatibilityDate: "2026-10-27",
     ssr: true,
     vue: {

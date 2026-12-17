@@ -58,10 +58,10 @@ export function createApiClient(fetcher: ReturnType<typeof useNuxtApp>["$api"]):
     async function requestApi<T = unknown>(request: string, opts?: BaseFetchOptions): Promise<T>;
     async function requestApi(request: string, opts?: BaseFetchOptions & { schema?: v.GenericSchema }): Promise<unknown> {
         if (!opts?.schema) {
-            return fetcher<unknown, string, AnyServerRouteMethod>(request, opts);
+            return fetcher<unknown, string, AnyServerRouteMethod, string>(request, opts);
         }
         const { schema, ...fetchOpts } = opts;
-        const raw = await fetcher<unknown, string, AnyServerRouteMethod>(request, fetchOpts);
+        const raw = await fetcher<unknown, string, AnyServerRouteMethod, string>(request, fetchOpts);
         return parseApiPayload(request, schema, raw);
     }
     return requestApi;
