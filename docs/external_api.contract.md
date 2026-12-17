@@ -178,6 +178,7 @@ A post with a Markdown body and inline images is shown in "Rich-text bodies and 
 | `posts[].kind`                   | String | No       | One of `POST`, `QUESTION`, `ANSWER`, `ARTICLE`; default `POST` ("Post kinds").                                                                    |
 | `posts[].format`                 | String | No       | Format of `description`: `TEXT` or `MARKDOWN`; default `TEXT` ("Rich-text bodies and inline images").                                             |
 | `posts[].inline_images`          | Array  | No       | Images a Markdown `description` shows inline `{ external_id, url }`; only with `format: "MARKDOWN"`.                                              |
+| `posts[].cover`                  | Object | No       | The post's own cover `{ external_id, url }`, or `null` for none ("Post covers").                                                                  |
 | `posts[].media[].external_id`    | String | Yes      | Stable identity of the media on its platform; unique within the post.                                                                             |
 | `posts[].media[].type`           | String | Yes      | One of `IMAGE`, `VIDEO`, `LIVE_PHOTO`, `AUDIO`, `PDF`.                                                                                            |
 | `posts[].media[].originals`      | Array  | Yes      | At least one original `{ url, source_key, kind, language?, label?, is_default? }`.                                                                |
@@ -267,7 +268,7 @@ The Markdown dialect is [CommonMark](https://spec.commonmark.org/) with these ad
 - When the user has edited the post's description in Stationary, an import changes neither of them.
 - A partial import that fills an empty description writes its `format` too. When it leaves the description alone, it leaves the format alone.
 
-`inline_images` lists the images a Markdown description shows within its text, as `{ external_id, url }`. They are part of the body, not media: they do not appear in `media`, have no title or tags of their own, and are never the post's cover.
+`inline_images` lists the images a Markdown description shows within its text, as `{ external_id, url }`. They are part of the body, not media: they do not appear in `media` and have no title or tags of their own. The server never picks one as the post's cover; a cover is sent in `cover` ("Post covers").
 
 | Field         | Constraints                                                                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -323,15 +324,37 @@ A Zhihu answer with its question as context:
 ]
 ```
 
+#### Post covers
+
+`cover` is an image the platform names as the face of the post, such as the title image of a Zhihu column article or the cover of an X Article. It is neither media nor an inline image: it is not in `media`, has no title or tags of its own, and need not appear in the description. Boards show it in place of the post's first media. The server never picks a cover on its own; a post has one only when an import sends it.
+
+```json
+"cover": { "external_id": "v2-0123456789abcdef0123456789abcdef", "url": "https://picx.zhimg.com/v2-0123456789abcdef0123456789abcdef_720w.jpg" }
+```
+
+| Field         | Constraints                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| `external_id` | Stable identity of the image within the post, with the same characters as an inline image's. |
+| `url`         | One http(s) URL, or an array of them in order of preference, as for an original.             |
+
+- Leaving `cover` out keeps the post's cover as it is. `null` means the post has no cover, and removes the one it had.
+- An `external_id` equal to the current cover's only refreshes its address: an image the server has already downloaded is not downloaded again. A different `external_id` replaces the cover.
+- The cover is kept apart from the inline images: when its `external_id` equals an inline image's, the two are still stored and downloaded separately.
+- A cover does not depend on `format`; a `TEXT` post may have one.
+- In a partial import of a post already in the library, a cover is taken only when the post has none, and `null` is ignored.
+- Only raster images are kept, as for inline images.
+
+For a Zhihu column article, `cover` is the article's `title_image`, left out when that is empty. Its `external_id` is the image's file name without the size suffix and the extension, such as `v2-0123456789abcdef0123456789abcdef` from `https://picx.zhimg.com/v2-0123456789abcdef0123456789abcdef_720w.jpg?source=…`; when the URL has no such name, it is the Pseudo-ID of the cleaned URL ("Fallback Pseudo-ID Generation").
+
 #### Partial data
 
 Set `partial: true` when what the client got of a post is incomplete, such as a question that came with an answer and has only its title. Partial data never overwrites what is already saved:
 
-| Case                           | Result                                                                                                                                                                                                                          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The post is not in the library | Created as sent.                                                                                                                                                                                                                |
-| The post is in the library     | Only empty fields are filled, and an empty description is filled together with its format and inline images; `kind` and tags are left alone; new media and references are added, existing ones are neither changed nor removed. |
-| The post is in the recycle bin | Left there; a full import restores it.                                                                                                                                                                                          |
+| Case                           | Result                                                                                                                                                                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The post is not in the library | Created as sent.                                                                                                                                                                                                                                                            |
+| The post is in the library     | Only empty fields are filled, and an empty description is filled together with its format and inline images; a cover is set only when the post has none; `kind` and tags are left alone; new media and references are added, existing ones are neither changed nor removed. |
+| The post is in the recycle bin | Left there; a full import restores it.                                                                                                                                                                                                                                      |
 
 ---
 
@@ -346,3 +369,4 @@ Set `partial: true` when what the client got of a post is incomplete, such as a 
 - [ ] Is `kind` set for questions, answers and articles, and does every answer carry an `ANSWER_OF` reference?
 - [ ] Is `format: "MARKDOWN"` set on every post whose description is Markdown, and is plain text left as `TEXT`?
 - [ ] Does every `inline:<external_id>` in a description have an entry in `inline_images`, with an `external_id` made only of the allowed characters?
+- [ ] Is a cover the platform names for a post, such as a Zhihu column's title image, sent in `cover` rather than as media or an inline image?
