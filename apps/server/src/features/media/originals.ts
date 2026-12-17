@@ -260,7 +260,7 @@ export async function settleDefaultAudio(client: DbClient, mediaId: string, pref
 
 /**
  * Completes an original with its stored and probed file. The caller has checked the composition; this records the
- * probe, refreshes the media summary and reports the content change.
+ * probe and refreshes the media summary. The caller, a download run, reports the content change through its fence.
  */
 export async function completeOriginal(
     client: DbClient,
@@ -268,7 +268,6 @@ export async function completeOriginal(
     originalId: string,
     fileId: string,
     probe: UploadedProbe,
-    priority: number,
 ): Promise<void> {
     const [original] = await client
         .update(MediaOriginal)
@@ -283,7 +282,7 @@ export async function completeOriginal(
     });
     // A declared default takes over from whatever audio track was the default before.
     const declaredDefault = original.declared_default ? streams.find((stream) => stream.type === AvStreamType.AUDIO)?.id : undefined;
-    await settleAfterOriginalChange(client, media, priority, declaredDefault);
+    await settleAfterOriginalChange(client, media, declaredDefault);
 }
 
 /**
@@ -304,19 +303,15 @@ export async function insertUploadedOriginal(
         .returning({ id: MediaOriginal.id });
     const streams = await storeProbe(client, media, { id: original!.id, file_id: fileId }, probe, declared);
     const declaredDefault = declared.is_default ? streams.find((stream) => stream.type === AvStreamType.AUDIO)?.id : undefined;
-    await settleAfterOriginalChange(client, media, priority, declaredDefault);
+    await settleAfterOriginalChange(client, media, declaredDefault);
+    await markChanged(client, Aspect.MEDIA_CONTENT, [media.id], priority);
     return original!.id;
 }
 
-async function settleAfterOriginalChange(
-    client: DbClient,
-    media: { id: string; type: MediaType },
-    priority: number,
-    preferredAudio?: string,
-) {
+/** Derives what belongs to the whole media from its originals. Reporting the content change is left to the caller. */
+async function settleAfterOriginalChange(client: DbClient, media: { id: string; type: MediaType }, preferredAudio?: string) {
     await refreshAvSummary(client, media);
     await settleDefaultAudio(client, media.id, preferredAudio);
-    await markChanged(client, Aspect.MEDIA_CONTENT, [media.id], priority);
 }
 
 /**
@@ -386,6 +381,7 @@ export async function removeOriginal(
     if (kindOfState(state) === "IMAGE") {
         await client.update(Media).set({ display_width: null, display_height: null }).where(eq(Media.id, media.id));
     }
-    await settleAfterOriginalChange(client, media, priority);
+    await settleAfterOriginalChange(client, media);
+    await markChanged(client, Aspect.MEDIA_CONTENT, [media.id], priority);
     return true;
 }

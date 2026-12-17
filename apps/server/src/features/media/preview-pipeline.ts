@@ -2,7 +2,6 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle
 import { DeleteStatus, Media, MediaPreview, Post } from "@/db/schema";
 import { db } from "@/global/db";
 import { s3 } from "@/global/s3";
-import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
 import { openPreviewSource, UndecodableSourceError, type PreparedPreviewSource } from "@/lib/utils/preview_renderer";
@@ -77,10 +76,10 @@ export const previewPipeline: SubjectPipelineHandler = {
     },
 
     /** Records the failure on every size still missing, for the source it failed on. AI work goes on without previews. */
-    async recordFailure(tx, { subjectId: mediaId, priority, error }) {
-        await markChanged(tx, Aspect.MEDIA_PREVIEW, [mediaId], priority);
+    async recordFailure(tx, { subjectId: mediaId, error }) {
         const [state] = await loadPreviewStates(tx, [mediaId]);
         if (state) await storePreviewFailure(tx, state, error);
+        return [{ aspect: Aspect.MEDIA_PREVIEW, ids: [mediaId] }];
     },
 
     async scanPage(libraryId, cursor, limit) {

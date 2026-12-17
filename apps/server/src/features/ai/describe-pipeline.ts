@@ -63,8 +63,7 @@ async function dropForeignDescription(tx: Transaction, mediaId: string, libraryI
         .delete(AssetAiMetadata)
         .where(and(metadataOf([mediaId]), sql`${AssetAiMetadata.library_id} <> ${libraryId}`))
         .returning({ id: AssetAiMetadata.id });
-    await ctx.fence(tx);
-    if (deleted.length > 0) await markChanged(tx, Aspect.MEDIA_DESCRIPTION, [mediaId], ctx.priority);
+    await ctx.fence(tx, deleted.length > 0 ? [{ aspect: Aspect.MEDIA_DESCRIPTION, ids: [mediaId] }] : []);
 }
 
 const failedDescriptions = (libraryIds: readonly string[]) =>
@@ -137,8 +136,7 @@ export const describePipeline: SubjectPipelineHandler = {
                     target: [AssetAiMetadata.entity_type, AssetAiMetadata.entity_id],
                     set: { ...result, library_id: media.libraryId, update_time: sql`now()` },
                 });
-            await ctx.fence(tx);
-            await markChanged(tx, Aspect.MEDIA_DESCRIPTION, [media.id], ctx.priority);
+            await ctx.fence(tx, [{ aspect: Aspect.MEDIA_DESCRIPTION, ids: [media.id] }]);
         });
         return { kind: "done" };
     },

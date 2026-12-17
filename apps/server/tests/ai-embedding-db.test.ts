@@ -35,7 +35,7 @@ import { createRedisRateLimitStore } from "@/features/ai/rate-limit";
 import { HybridSearchService } from "@/features/ai/search";
 import { AiService } from "@/features/ai/service";
 import { previewPipeline } from "@/features/media/preview-pipeline";
-import { markChanged, requestScan, requeue } from "@/infra/queue/changes";
+import { markChanged, reportRunChanges, requestScan, requeue } from "@/infra/queue/changes";
 import { pipelineHandlers } from "@/infra/queue/handlers";
 import { Aspect, queueName } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
@@ -384,15 +384,17 @@ describe("AI embedding pipelines (PostgreSQL + Redis)", () => {
             await drain(libraryId);
             expect(describe).toHaveBeenCalledTimes(1);
 
-            await db.transaction((tx) =>
-                previewPipeline.recordFailure(tx, {
+            await db.transaction(async (tx) => {
+                const changes = await previewPipeline.recordFailure(tx, {
                     subjectId: mediaIds.cat,
                     space: null,
                     priority: Priority.CHANGE,
                     error: "cannot render",
                     errorKind: null,
-                }),
-            );
+                });
+                // As the worker does once the run's queue row is gone.
+                await reportRunChanges(tx, changes ?? [], Priority.CHANGE);
+            });
             await drain(libraryId);
             expect(describe).toHaveBeenCalledTimes(2);
         } finally {

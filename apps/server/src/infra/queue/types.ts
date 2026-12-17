@@ -1,12 +1,18 @@
 import type { Transaction } from "@/global/db";
 import type { Aspect, PipelineName } from "@/infra/queue/pipelines";
 
+/** What a run reports: `aspect` changed for `ids`. */
+export interface Change {
+    readonly aspect: Aspect;
+    readonly ids: readonly string[];
+}
+
 export interface ReconcileContext {
     readonly subjectId: string;
     readonly libraryId: string;
     /** Space row id of a per-space pipeline; null otherwise. */
     readonly space: string | null;
-    /** Priority of this run's queue row. Pass it to markChanged for what the run reports, so downstream work keeps it. */
+    /** Priority of this run's queue row. What the run reports is queued at it, so a backfill stays a backfill down the chain. */
     readonly priority: number;
     /**
      * Aborted when the lease is lost, the run is past its deadline or the worker shuts down. A run that does not return
@@ -14,11 +20,12 @@ export interface ReconcileContext {
      */
     readonly signal: AbortSignal;
     /**
-     * Call in every transaction that writes results, after those writes and before markChanged. Throws LeaseLostError if
-     * the lease is gone, which rolls them back. It comes after them because everyone locks in this order, result rows
-     * then queue rows, and because a run has no other reason to hold its queue row while it writes.
+     * Call in every transaction that writes results, after those writes, with what they changed. Throws LeaseLostError
+     * if the lease is gone, which rolls them back; otherwise reports `changes` at the run's priority. Everyone locks in
+     * this order, result rows, then the run's own queue row, then the queue rows of the work that follows, so a run never
+     * calls markChanged itself (it throws inside a run): only the fence reports, and only once it holds its row.
      */
-    readonly fence: (tx: Transaction) => Promise<void>;
+    readonly fence: (tx: Transaction, changes?: readonly Change[]) => Promise<void>;
 }
 
 export type ReconcileResult =
@@ -75,7 +82,11 @@ interface PipelineHandlerBase {
     readonly maxAttempts?: number;
     /** How long a run may take. Past it the run is aborted and counts as a failed attempt. */
     readonly timeoutMs?: number;
-    recordFailure(tx: Transaction, failure: FailureRecord): Promise<void>;
+    /**
+     * Stores the failure on the result rows and returns what that changed, which is reported once the queue row is gone,
+     * in the same transaction.
+     */
+    recordFailure(tx: Transaction, failure: FailureRecord): Promise<readonly Change[] | void>;
     /**
      * One page of a library scan, in subject id order after `cursor`. Leaves out subjects with a failure recorded on
      * their current input.
@@ -129,7 +140,7 @@ export interface BatchContext {
      */
     readonly claimMore: (limit: number) => Promise<string[]>;
     /** As ReconcileContext.fence, for one subject of the batch. */
-    readonly fence: (tx: Transaction, subjectId: string) => Promise<void>;
+    readonly fence: (tx: Transaction, subjectId: string, changes?: readonly Change[]) => Promise<void>;
 }
 
 /**

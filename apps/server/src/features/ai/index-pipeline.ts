@@ -1,7 +1,6 @@
 import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { AssetEmbedding, AssetSearchDocument, DeleteStatus, EntityType, Media } from "@/db/schema";
 import { db } from "@/global/db";
-import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { SubjectPipelineHandler } from "@/infra/queue/types";
 import { buildSearchDocuments } from "./search-document";
@@ -62,8 +61,7 @@ export const indexPipeline: SubjectPipelineHandler = {
                         set: { ...document, content_hash: contentHash, update_time: sql`now()` },
                     });
             }
-            await ctx.fence(tx);
-            if (stale) await markChanged(tx, Aspect.MEDIA_SEARCH_DOC, [ctx.subjectId], ctx.priority);
+            await ctx.fence(tx, stale ? [{ aspect: Aspect.MEDIA_SEARCH_DOC, ids: [ctx.subjectId] }] : []);
         });
         return { kind: "done" };
     },

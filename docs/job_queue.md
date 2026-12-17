@@ -34,7 +34,7 @@ flowchart TD
     P[Daily patrol] -->|enqueue scans| B
     W[QueueWorker] -->|claim FOR NO KEY UPDATE SKIP LOCKED| B
     W -->|reconcile one subject or a batch| H[Pipeline handler]
-    H -->|write results, then fence, then markChanged| B
+    H -->|write results, then fence, which reports the changes| B
 ```
 
 The worker runs inside the server process (`SERVER_ROLE=all`, the default and what the single Docker image runs) or as its own process (`src/worker.ts`, the `worker` Deployment of the Helm chart, with the API pods set to `SERVER_ROLE=api`).
@@ -92,7 +92,7 @@ The semantics match client-go's workqueue:
 - **finish**: checks `lease_token` and deletes the row. A row marked `dirty` is released and runs again at once.
 - **defer**: after a failure, sets a new `available_at` with exponential backoff and jitter, and releases the lease.
 - **postpone**: when rate limited, releases the lease like `defer` but gives back the attempt this claim counted.
-- **giveUp**: when retries run out, the pipeline's `recordFailure` first writes the failure to the result rows, then the queue row is deleted.
+- **giveUp**: when retries run out, the pipeline's `recordFailure` first writes the failure to the result rows, then the queue row is deleted, then what `recordFailure` returned as changed is reported.
 
 The worker runs at most 8 runs at a time, shared by all pipelines. While there is work it polls every second; after a claim that finds nothing the interval doubles up to 10 seconds, and returns to one second after a successful claim. A run that ends claims again immediately, so the work it produces does not wait for the next poll. `LISTEN/NOTIFY` is not used: new work can start up to 10 seconds late when idle, in exchange for no dedicated listening connection and no dependence on the connection pool mode.
 
@@ -108,9 +108,9 @@ Capped pipelines are claimed separately, up to their cap. The general claim skip
 ### Leases and fencing
 
 - A lease lasts 60 seconds and is renewed every 20 seconds while the run lasts. A failed renewal aborts the run.
-- The transaction that writes results calls `fence` after writing the results and before `markChanged`, to confirm that the queue row's `lease_token` is still its own. A worker whose lease expired cannot write: its transaction rolls back. Each `(pipeline, subject)` has one row and one lease, so two workers never describe the same media at once.
-- **Lock order is the same everywhere: result rows first, then queue rows.** That is why `fence` comes after the result writes. When `enqueue` writes several rows it sorts them by `queueLockOrder` (a scan before its pipeline, a pipeline before the pipelines that read its output), so the order of `PIPELINES` must be the dependency order; a test enforces it. Under load (8 writers against 16 concurrent runs for 15 seconds), fencing before the writes produced 108 deadlocks and fencing after them produced none, with about 10 times the throughput, so there is no retry on 40P01.
-- `giveUp` keeps the same order: it writes the result rows first, then deletes the queue row unless it is marked `dirty`. If no row was deleted the whole transaction rolls back: a `dirty` row runs again, and a lost lease does nothing.
+- The transaction that writes results calls `ctx.fence(tx, changes)` after writing the results, to confirm that the queue row's `lease_token` is still its own; the fence then reports `changes` at the run's priority. A worker whose lease expired cannot write: its transaction rolls back. Each `(pipeline, subject)` has one row and one lease, so two workers never describe the same media at once.
+- **Lock order is the same everywhere: result rows first, then the run's own queue row, then the queue rows of the work that follows.** That is why `fence` comes after the result writes, and why the worker, not the pipeline, reports a run's changes: only after `fence`, or after `giveUp` or `finish` deleted the row. `markChanged` throws when called inside a run (the worker marks its runs with an `AsyncLocalStorage` scope), so a pipeline cannot report before it holds its row. When `enqueue` writes several rows it sorts them by `queueLockOrder` (a scan before its pipeline, a pipeline before the pipelines that read its output), so the order of `PIPELINES` must be the dependency order; a test enforces it. Under load (8 writers against 16 concurrent runs for 15 seconds), fencing before the writes produced 108 deadlocks and fencing after them produced none, with about 10 times the throughput, so there is no retry on 40P01.
+- `giveUp` keeps the same order: it writes the result rows first, then deletes the queue row unless it is marked `dirty`, then reports what the failure changed. If no row was deleted the whole transaction rolls back: a `dirty` row runs again, and a lost lease does nothing.
 
 ### At least once
 
@@ -142,9 +142,9 @@ markChanged(tx, aspect, ids, priority);
 ```
 
 - Subject aspects (`media.*`, `author.*`): the ids are the subjects of the pipelines that read the aspect, enqueued directly. `ai.text` / `ai.image` expand into one row per space the library is currently writing.
-- The priority is required and given by the caller: changes reported by user actions (API, import, settings) use `Priority.CHANGE`; changes reported inside a run use that run's own priority (`ctx.priority`), as "Scheduling" explains.
+- The priority is required and given by the caller: changes reported by user actions (API, import, settings) use `Priority.CHANGE`. A run does not call `markChanged`: what it passes to `ctx.fence`, returns from `recordFailure` or returns as `changed` is reported by the worker at the run's own priority, as "Scheduling" explains.
 - Library aspects (`library.*`): enqueue one scan row per pipeline that reads the aspect, with the library id as subject. A scan row is always CHANGE, whatever priority is passed; the subjects a scan finds are BACKFILL.
-- Call `markChanged` only when an output **really changed**; a reconcile that finds everything current does not propagate. The exception is previews: AI pipelines wait for them, so a final failure (`recordFailure`) and a run with nothing to do (returning `{ kind: "done", changed }`, reported in the transaction that deletes the queue row) also report `media.preview`. Otherwise `ai.describe` and `ai.image` waiting on it would never wake.
+- Report a change only when an output **really changed**; a reconcile that finds everything current does not propagate. The exception is previews: AI pipelines wait for them, so a final failure (`recordFailure`) and a run with nothing to do (returning `{ kind: "done", changed }`, reported in the transaction that deletes the queue row) also report `media.preview`. Otherwise `ai.describe` and `ai.image` waiting on it would never wake.
 - Every reconcile first checks its preconditions. For example, while a media is still in the `preview` queue, `ai.describe` ends without recording a failure; the `media.preview` reported once the preview is written queues it again.
 
 ### Scans and the patrol
@@ -272,8 +272,8 @@ All under `/api/internal/jobs`, checking that the library belongs to the caller 
 
 1. Declare it in `PIPELINES` in `pipelines.ts`: subject, aspects read and produced, placed in dependency order (pipelines that read its output come after it). Add any new aspect to `Aspect`.
 2. Implement the handler (`types.ts`):
-    - `reconcile`: read the current state and do only the difference. In the transaction that writes results, write first, then `ctx.fence(tx)`, then `markChanged` the produced aspects (only when they really changed, with `ctx.priority`).
-    - `recordFailure`: write the failure and its input to the result rows. If the result rows have nowhere to record a failure, add the columns first.
+    - `reconcile`: read the current state and do only the difference. In the transaction that writes results, write first, then call `ctx.fence(tx, changes)` with the produced aspects that really changed. Never call `markChanged` in a run; it throws.
+    - `recordFailure`: write the failure and its input to the result rows, and return what that changed, if anything. If the result rows have nowhere to record a failure, add the columns first.
     - `scanPage`: page through subjects by id and return only those that need work and whose failure does not apply to the current input.
     - `countFailures`, `listFailures`: for the jobs page. `listFailures` may set `kind` on each failure (the page groups by it), and for media subjects also `media` and `post` (via `features/media/failure-subject.ts`); a pipeline without classification leaves `kind` unset. Add the subject id when sorting by time so paging is stable. The jobs page (every 5 seconds) and the banner (every 60 seconds) compute `countFailures` for every pipeline, so it must use an index: failed rows are few, so give the failure condition a partial index (such as `media_preview_failed_idx`, `media_library_failed_idx`) instead of scanning the table.
     - A classifying pipeline also implements `retryable(kind, targeted)`: whether a bulk retry (`targeted` false) or a named retry can get past that kind of failure. Without it, everything is retryable. If a retry must change the result rows first, implement `resetFailures` too.

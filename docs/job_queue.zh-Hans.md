@@ -34,7 +34,7 @@ flowchart TD
     P[每日巡检] -->|排入扫描| B
     W[QueueWorker] -->|FOR NO KEY UPDATE SKIP LOCKED 认领| B
     W -->|reconcile 一个对象或一批| H[流水线处理器]
-    H -->|写结果，再 fence，再 markChanged| B
+    H -->|写结果，再 fence，由它报告变化| B
 ```
 
 worker 运行在服务端进程里（`SERVER_ROLE=all`，默认值，也是单镜像的运行方式），或者作为独立进程运行（`src/worker.ts`，即 Helm chart 的 `worker` Deployment，此时 API 的 Pod 设为 `SERVER_ROLE=api`）。
@@ -92,7 +92,7 @@ job_queue(
 - **finish**：核对 `lease_token` 后删除这一行。标了 `dirty` 的行会被释放并马上再跑一次。
 - **defer**：失败后按指数退避加抖动设置新的 `available_at`，释放租约。
 - **postpone**：被限流时像 `defer` 一样释放租约，但退还这次认领计入的尝试次数。
-- **giveUp**：重试次数用完时，先由流水线的 `recordFailure` 把失败写到结果行上，再删除队列行。
+- **giveUp**：重试次数用完时，先由流水线的 `recordFailure` 把失败写到结果行上，再删除队列行，最后报告 `recordFailure` 返回的变化。
 
 worker 同时最多运行 8 个任务，所有流水线共用。有工作时每秒轮询一次；一次认领什么都没拿到，间隔翻倍，最长 10 秒，认领成功后回到 1 秒。一个任务结束后立刻再认领，它产生的工作不必等下一次轮询。不用 `LISTEN/NOTIFY`：空闲时新工作最多晚 10 秒开始，换来不需要专用的监听连接，也不依赖连接池的模式。
 
@@ -108,9 +108,9 @@ worker 同时最多运行 8 个任务，所有流水线共用。有工作时每�
 ### 租约和 fence
 
 - 租约 60 秒，任务运行期间每 20 秒续一次。续约失败会中止任务。
-- 写结果的事务在写完结果之后、`markChanged` 之前调用 `fence`，确认队列行的 `lease_token` 仍然是自己的。租约已过期的 worker 写不进去：它的事务会回滚。每个 `(pipeline, subject)` 只有一行、一个租约，所以不会有两个 worker 同时描述同一个媒体。
-- **所有地方的加锁顺序都一样：先结果行，后队列行。** 所以 `fence` 放在写结果之后。`enqueue` 写多行时按 `queueLockOrder` 排序（扫描在它的流水线之前，流水线在读它产出的流水线之前），因此 `PIPELINES` 的顺序必须是依赖顺序，有测试保证。压测（8 个写入方对 16 个并发任务，15 秒）中，写之前 fence 出现了 108 次死锁，写之后 fence 一次都没有，吞吐约高 10 倍，所以不对 40P01 做重试。
-- `giveUp` 保持同样的顺序：先写结果行，再删除队列行（标了 `dirty` 的除外）。一行都没删掉，整个事务回滚：`dirty` 的行会再跑一次，租约丢了的什么都不做。
+- 写结果的事务在写完结果之后调用 `ctx.fence(tx, changes)`，确认队列行的 `lease_token` 仍然是自己的；然后由 fence 按这次运行的优先级报告 `changes`。租约已过期的 worker 写不进去：它的事务会回滚。每个 `(pipeline, subject)` 只有一行、一个租约，所以不会有两个 worker 同时描述同一个媒体。
+- **所有地方的加锁顺序都一样：先结果行，再这次运行自己的队列行，最后是后续工作的队列行。** 所以 `fence` 放在写结果之后，运行的变化也由 worker 而不是流水线报告：只在 `fence` 之后，或者 `giveUp`、`finish` 删掉队列行之后。在运行里调用 `markChanged` 会抛错（worker 用 `AsyncLocalStorage` 标记它的运行），所以流水线不可能在锁住自己的队列行之前报告。`enqueue` 写多行时按 `queueLockOrder` 排序（扫描在它的流水线之前，流水线在读它产出的流水线之前），因此 `PIPELINES` 的顺序必须是依赖顺序，有测试保证。压测（8 个写入方对 16 个并发任务，15 秒）中，写之前 fence 出现了 108 次死锁，写之后 fence 一次都没有，吞吐约高 10 倍，所以不对 40P01 做重试。
+- `giveUp` 保持同样的顺序：先写结果行，再删除队列行（标了 `dirty` 的除外），最后报告失败带来的变化。一行都没删掉，整个事务回滚：`dirty` 的行会再跑一次，租约丢了的什么都不做。
 
 ### 至少一次
 
@@ -142,9 +142,9 @@ markChanged(tx, aspect, ids, priority);
 ```
 
 - 对象方面（`media.*`、`author.*`）：ids 就是读这个方面的流水线的对象，直接入队。`ai.text` / `ai.image` 展开成库当前在写的每个空间各一行。
-- 优先级必填，由调用方给出：用户操作（API、导入、配置）报告的变化用 `Priority.CHANGE`；任务运行中报告的变化用这次运行自己的优先级（`ctx.priority`），原因见"调度"。
+- 优先级必填，由调用方给出：用户操作（API、导入、配置）报告的变化用 `Priority.CHANGE`；任务运行不调用 `markChanged`：它传给 `ctx.fence`、从 `recordFailure` 返回或作为 `changed` 返回的变化，由 worker 按这次运行自己的优先级报告，原因见"调度"。
 - 库方面（`library.*`）：为每条读这个方面的流水线排入一行扫描，对象是库 ID。扫描行不管传什么都是 CHANGE；扫描找到的对象是 BACKFILL。
-- 只在产出**真的变了**时调用 `markChanged`；发现一切已是最新的 reconcile 不往下传。例外是预览图：AI 流水线在等它，所以最终失败（`recordFailure`）和无事可做的运行（返回 `{ kind: "done", changed }`，在删除队列行的事务里报告）也会报告 `media.preview`。否则等着它的 `ai.describe` 和 `ai.image` 永远不会被唤醒。
+- 只在产出**真的变了**时报告变化；发现一切已是最新的 reconcile 不往下传。例外是预览图：AI 流水线在等它，所以最终失败（`recordFailure`）和无事可做的运行（返回 `{ kind: "done", changed }`，在删除队列行的事务里报告）也会报告 `media.preview`。否则等着它的 `ai.describe` 和 `ai.image` 永远不会被唤醒。
 - 每次 reconcile 先检查前提条件。比如媒体还在 `preview` 队列里时，`ai.describe` 直接结束，不记失败；预览图写好后报告的 `media.preview` 会把它重新排入。
 
 ### 扫描和巡检
@@ -272,8 +272,8 @@ markChanged(tx, aspect, ids, priority);
 
 1. 在 `pipelines.ts` 的 `PIPELINES` 里声明：对象、读和产出的方面，按依赖顺序放（读它产出的流水线放在它后面）。新的方面加到 `Aspect` 里。
 2. 实现处理器（`types.ts`）：
-    - `reconcile`：读当前状态，只做差异部分。在写结果的事务里，先写，再 `ctx.fence(tx)`，再对产出的方面 `markChanged`（只在真的变了时，用 `ctx.priority`）。
-    - `recordFailure`：把失败和它的输入写到结果行上。结果行没地方记失败的话，先加列。
+    - `reconcile`：读当前状态，只做差异部分。在写结果的事务里，先写，再用真的变了的产出方面调用 `ctx.fence(tx, changes)`。运行里不要调用 `markChanged`，它会抛错。
+    - `recordFailure`：把失败和它的输入写到结果行上，并返回这带来的变化（如果有）。结果行没地方记失败的话，先加列。
     - `scanPage`：按 ID 翻页，只返回需要处理、并且失败对当前输入不成立的对象。
     - `countFailures`、`listFailures`：给任务页用。`listFailures` 可以给每条失败设 `kind`（页面按它分组），媒体类对象还可以带上 `media` 和 `post`（通过 `features/media/failure-subject.ts`）；不分类的流水线不设 `kind`。按时间排序时加上对象 ID，翻页才稳定。任务页（每 5 秒）和横幅（每 60 秒）会对每条流水线计算 `countFailures`，所以它必须走索引：失败的行很少，给失败条件建部分索引（比如 `media_preview_failed_idx`、`media_library_failed_idx`），不要扫全表。
     - 分类的流水线还要实现 `retryable(kind, targeted)`：批量重试（`targeted` 为假）或点名重试能否越过这类失败。不实现的话全部可以重试。重试前要先改结果行的，再实现 `resetFailures`。

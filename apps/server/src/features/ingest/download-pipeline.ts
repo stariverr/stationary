@@ -21,7 +21,6 @@ import { probeOriginal } from "@/features/media/probe";
 import { failedMediaColumns, failedMediaSubject } from "@/features/media/failure-subject";
 import { hasSource, mainErrorKind, NO_SOURCE_ERROR, resetRetryableSources, retryableKinds } from "@/features/media/source-rows";
 import { activateFile, copyToNewFile, createPendingFile, markFileUploaded } from "@/features/media/storage";
-import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { ReconcileContext, ReconcileResult, SubjectPipelineHandler } from "@/infra/queue/types";
 import { BlockedUrlError } from "@/infra/url-fetch-guard";
@@ -210,9 +209,9 @@ async function downloadOriginal(ctx: ReconcileContext, media: MediaRow, original
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
-        await completeOriginal(tx, media, original.id, file.id, uploaded, ctx.priority);
+        await completeOriginal(tx, media, original.id, file.id, uploaded);
         await refreshMediaSyncStatus(tx, [media.id]);
-        await ctx.fence(tx);
+        await ctx.fence(tx, [{ aspect: Aspect.MEDIA_CONTENT, ids: [media.id] }]);
     });
 }
 
@@ -244,8 +243,7 @@ async function downloadCaption(ctx: ReconcileContext, media: MediaRow, caption: 
             .where(eq(MediaCaption.id, caption.id));
         if (current.is_default) await makeDefaultCaption(tx, media.id, caption.id);
         await refreshMediaSyncStatus(tx, [media.id]);
-        await ctx.fence(tx);
-        await markChanged(tx, Aspect.MEDIA_CONTENT, [media.id], ctx.priority);
+        await ctx.fence(tx, [{ aspect: Aspect.MEDIA_CONTENT, ids: [media.id] }]);
     });
 }
 
@@ -274,8 +272,7 @@ async function downloadCover(ctx: ReconcileContext, media: MediaRow, cover: Cove
             })
             .where(eq(MediaCover.id, current.id));
         await refreshMediaSyncStatus(tx, [media.id]);
-        await ctx.fence(tx);
-        await markChanged(tx, Aspect.MEDIA_COVER, [media.id], ctx.priority);
+        await ctx.fence(tx, [{ aspect: Aspect.MEDIA_COVER, ids: [media.id] }]);
     });
 }
 

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { and, inArray } from "drizzle-orm";
 import { Author, LibraryEmbeddingSpace, LibraryEmbeddingSpaceStatus, Media } from "@/db/schema";
 import type { DbClient } from "@/global/db";
@@ -14,6 +15,15 @@ import {
     type PipelineName,
     type SubjectKind,
 } from "@/infra/queue/pipelines";
+import type { Change } from "@/infra/queue/types";
+
+/** Set while the worker runs a pipeline's code for one row: its reconcile, scan page or failure record. */
+const runScope = new AsyncLocalStorage<true>();
+
+/** For the queue worker: runs `fn` as part of a run, where markChanged throws. */
+export function insideRun<T>(fn: () => T): T {
+    return runScope.run(true, fn);
+}
 
 async function librariesOf(client: DbClient, kind: SubjectKind, ids: readonly string[]): Promise<Map<string, string>> {
     const table = kind === "media" ? Media : Author;
@@ -61,6 +71,23 @@ async function spacesIn(
  * queue scans, which always go at `Priority.CHANGE`; the subjects a scan finds are backfill.
  */
 export async function markChanged(client: DbClient, aspect: Aspect, ids: readonly string[], priority: number): Promise<void> {
+    // A run's own queue row has to be locked before the rows of the work that follows, or two transactions can each
+    // hold what the other waits for. Only the worker knows when the run holds it, so it does the reporting.
+    if (runScope.getStore()) {
+        throw new Error(`markChanged(${aspect}) inside a run: report through ctx.fence, recordFailure's result or the run's result`);
+    }
+    await report(client, aspect, ids, priority);
+}
+
+/**
+ * For the queue worker: reports what a run changed, once the run's transaction holds its queue row (after fence, or
+ * after giveUp or finish deleted it).
+ */
+export async function reportRunChanges(client: DbClient, changes: readonly Change[], priority: number): Promise<void> {
+    for (const change of changes) await report(client, change.aspect, change.ids, priority);
+}
+
+async function report(client: DbClient, aspect: Aspect, ids: readonly string[], priority: number): Promise<void> {
     const uniqueIds = [...new Set(ids)];
     const pipelines = pipelinesReading(aspect);
     if (uniqueIds.length === 0 || pipelines.length === 0) return;

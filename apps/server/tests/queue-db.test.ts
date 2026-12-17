@@ -725,15 +725,12 @@ describe("QueueWorker", () => {
         // No concurrency limits: a limited pipeline is claimed on its own and could pick up another library's row.
         const handlers: PipelineHandlers = {
             ...everyPipeline(idleHandler),
-            // Reports from inside the run, as the download pipeline does.
+            // Reports through its fence, as the download pipeline does.
             download: {
                 ...idleHandler,
                 async reconcile(ctx) {
                     seen.download = ctx.priority;
-                    await db.transaction(async (tx) => {
-                        await ctx.fence(tx);
-                        await markChanged(tx, Aspect.MEDIA_CONTENT, [ctx.subjectId], ctx.priority);
-                    });
+                    await db.transaction((tx) => ctx.fence(tx, [{ aspect: Aspect.MEDIA_CONTENT, ids: [ctx.subjectId] }]));
                     return { kind: "done" };
                 },
             },
@@ -770,6 +767,51 @@ describe("QueueWorker", () => {
         expect(seen).toEqual({ download: priority, preview: priority, "ai.describe": priority });
         expect(failedAt).toBe(priority);
     });
+
+    databaseTest(
+        "a run reports only through the worker: markChanged inside it throws, and a failure reports once its row is gone",
+        async () => {
+            const mediaId = await testMedia();
+            let insideError: string | undefined;
+            const { promise: reachedPreview, resolve: reached } = Promise.withResolvers<void>();
+            const { promise: released, resolve: release } = Promise.withResolvers<void>();
+            const handlers: PipelineHandlers = {
+                ...everyPipeline(idleHandler),
+                download: {
+                    ...idleHandler,
+                    async reconcile(ctx) {
+                        // Reporting before the run holds its own queue row would lock the rows downstream first.
+                        await db
+                            .transaction((tx) => markChanged(tx, Aspect.MEDIA_CONTENT, [ctx.subjectId], ctx.priority))
+                            .catch((error: unknown) => {
+                                insideError = error instanceof Error ? error.message : String(error);
+                            });
+                        return { kind: "rejected", error: "unreadable" };
+                    },
+                    recordFailure: async (_tx, failure) => [{ aspect: Aspect.MEDIA_CONTENT, ids: [failure.subjectId] }],
+                },
+                // Queued by the change the recorded failure reports. Holds the only slot until the worker drains.
+                preview: {
+                    ...idleHandler,
+                    async reconcile() {
+                        reached();
+                        await released;
+                        return { kind: "done" };
+                    },
+                },
+            };
+            await enqueue(db, [{ pipeline: "download", subjectId: mediaId, libraryId, priority: TEST_PRIORITY }]);
+            const running = worker(handlers, 1);
+            running.start();
+            await reachedPreview;
+            const draining = running.drain(5_000);
+            release();
+            await draining;
+
+            expect(insideError).toContain("inside a run");
+            expect(await rowOf("download", mediaId)).toBeUndefined();
+        },
+    );
 
     databaseTest("downloads take at most four slots, and the rest go to other pipelines", async () => {
         const limit = downloadPipeline.concurrency!;

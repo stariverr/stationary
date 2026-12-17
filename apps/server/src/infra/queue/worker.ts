@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { DeleteStatus, Library } from "@/db/schema";
 import { db } from "@/global/db";
 import { getErrorMessage } from "@/lib/utils/error";
-import { markChanged, requestScan } from "@/infra/queue/changes";
+import { insideRun, reportRunChanges, requestScan } from "@/infra/queue/changes";
 import { PIPELINE_NAMES, parseQueueName, queueName, type PipelineName, type QueueName } from "@/infra/queue/pipelines";
 import {
     DEFAULT_MAX_ATTEMPTS,
@@ -33,7 +33,14 @@ import {
     renew,
     type ClaimedRow,
 } from "@/infra/queue/store";
-import type { BatchPipelineHandler, PipelineHandler, PipelineHandlers, ReconcileResult, SubjectPipelineHandler } from "@/infra/queue/types";
+import type {
+    BatchPipelineHandler,
+    Change,
+    PipelineHandler,
+    PipelineHandlers,
+    ReconcileResult,
+    SubjectPipelineHandler,
+} from "@/infra/queue/types";
 
 export interface QueueWorkerOptions {
     readonly concurrency?: number;
@@ -317,14 +324,19 @@ export class QueueWorker {
         const { abort, stop } = this.watch([row], handler.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS);
         let result: ReconcileResult;
         try {
-            const run = handler.reconcile({
-                subjectId: row.subjectId,
-                libraryId: row.libraryId,
-                space: name.space,
-                priority: row.priority,
-                signal: abort.signal,
-                fence: (tx) => fence(tx, row),
-            });
+            const run = insideRun(() =>
+                handler.reconcile({
+                    subjectId: row.subjectId,
+                    libraryId: row.libraryId,
+                    space: name.space,
+                    priority: row.priority,
+                    signal: abort.signal,
+                    fence: async (tx, changes = []) => {
+                        await fence(tx, row);
+                        await reportRunChanges(tx, changes, row.priority);
+                    },
+                }),
+            );
             result = await this.supervise(run, abort.signal, `${row.pipeline}/${row.subjectId}`);
         } catch (error) {
             if (error instanceof StuckRunError) return;
@@ -343,7 +355,7 @@ export class QueueWorker {
     private async runScan(handler: PipelineHandler, row: ClaimedRow, name: QueueName): Promise<void> {
         const { abort, stop } = this.watch([row], DEFAULT_RUN_TIMEOUT_MS);
         const step = async () => {
-            const page = await handler.scanPage(row.libraryId, row.cursor, SCAN_PAGE_SIZE, name.space);
+            const page = await insideRun(() => handler.scanPage(row.libraryId, row.cursor, SCAN_PAGE_SIZE, name.space));
             const pipeline = queueName(name.pipeline, name.space);
             await db.transaction(async (tx) => {
                 await fence(tx, row);
@@ -377,23 +389,26 @@ export class QueueWorker {
         const { abort, stop } = this.watch(rows, handler.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS);
         let results: Map<string, ReconcileResult>;
         try {
-            const run = handler.reconcileBatch({
-                libraryId: head.libraryId,
-                space: name.space,
-                head: head.subjectId,
-                signal: abort.signal,
-                claimMore: async (limit) => {
-                    if (head.interruptions > 0 || abort.signal.aborted) return [];
-                    const more = await claimBatch(head.pipeline, limit);
-                    rows.push(...more);
-                    return more.map((row) => row.subjectId);
-                },
-                fence: (tx, subjectId) => {
-                    const row = rows.find((candidate) => candidate.subjectId === subjectId);
-                    if (!row) throw new Error(`${subjectId} is not part of this batch`);
-                    return fence(tx, row);
-                },
-            });
+            const run = insideRun(() =>
+                handler.reconcileBatch({
+                    libraryId: head.libraryId,
+                    space: name.space,
+                    head: head.subjectId,
+                    signal: abort.signal,
+                    claimMore: async (limit) => {
+                        if (head.interruptions > 0 || abort.signal.aborted) return [];
+                        const more = await claimBatch(head.pipeline, limit);
+                        rows.push(...more);
+                        return more.map((row) => row.subjectId);
+                    },
+                    fence: async (tx, subjectId, changes = []) => {
+                        const row = rows.find((candidate) => candidate.subjectId === subjectId);
+                        if (!row) throw new Error(`${subjectId} is not part of this batch`);
+                        await fence(tx, row);
+                        await reportRunChanges(tx, changes, row.priority);
+                    },
+                }),
+            );
             results = await this.supervise(run, abort.signal, `${head.pipeline} batch of ${head.subjectId}`);
         } catch (error) {
             if (error instanceof StuckRunError) return;
@@ -433,7 +448,7 @@ export class QueueWorker {
                 if (!changed) await finish(row);
                 else
                     await db.transaction(async (tx) => {
-                        if (await finish(row, tx)) await markChanged(tx, changed, [row.subjectId], row.priority);
+                        if (await finish(row, tx)) await reportRunChanges(tx, [{ aspect: changed, ids: [row.subjectId] }], row.priority);
                     });
                 return;
             }
@@ -450,14 +465,20 @@ export class QueueWorker {
             case "rejected":
                 break;
         }
-        await giveUp(row, (tx) =>
-            handler.recordFailure(tx, {
-                subjectId: row.subjectId,
-                space: name.space,
-                priority: row.priority,
-                error: result.error,
-                errorKind: result.errorKind ?? null,
-            }),
+        let changes: readonly Change[] = [];
+        await giveUp(
+            row,
+            async (tx) => {
+                const failure = {
+                    subjectId: row.subjectId,
+                    space: name.space,
+                    priority: row.priority,
+                    error: result.error,
+                    errorKind: result.errorKind ?? null,
+                };
+                changes = (await insideRun(() => handler.recordFailure(tx, failure))) ?? [];
+            },
+            (tx) => reportRunChanges(tx, changes, row.priority),
         );
     }
 

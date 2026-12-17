@@ -279,9 +279,14 @@ class NotGivenUp extends Error {}
 /**
  * The run failed for good: `record` stores the failure on the result rows, and the queue row is deleted in the same
  * transaction. A row marked dirty meanwhile reruns instead and nothing is recorded. The result rows are written
- * before the queue row is touched, keeping the lock order every other writer uses.
+ * before the queue row is touched, keeping the lock order every other writer uses; `afterDelete` then reports what the
+ * failure changed, which locks the queue rows of the work that follows.
  */
-export async function giveUp(lease: Lease, record: (tx: Transaction) => Promise<void>): Promise<boolean> {
+export async function giveUp(
+    lease: Lease,
+    record: (tx: Transaction) => Promise<void>,
+    afterDelete?: (tx: Transaction) => Promise<void>,
+): Promise<boolean> {
     if (await rerun(db, lease)) return true;
     try {
         return await db.transaction(async (tx) => {
@@ -291,6 +296,7 @@ export async function giveUp(lease: Lease, record: (tx: Transaction) => Promise<
                 .where(and(holds(lease), eq(JobQueue.dirty, false)))
                 .returning({ pipeline: JobQueue.pipeline });
             if (deleted.length === 0) throw new NotGivenUp();
+            await afterDelete?.(tx);
             return true;
         });
     } catch (error) {
