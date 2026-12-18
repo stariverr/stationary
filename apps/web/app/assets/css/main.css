@@ -144,14 +144,6 @@
 @layer base {
     * {
         @apply border-border outline-ring/50;
-        font-family:
-            ui-sans-serif,
-            Inter Variable,
-            Inter,
-            Google Sans,
-            MiSans VF,
-            MiSans,
-            sans-serif;
         -webkit-touch-callout: none; /* Disable default touch callout (link/image preview popup) on iOS by default */
     }
 
@@ -184,6 +176,14 @@
     html,
     body {
         @apply bg-background text-foreground antialiased;
+        font-family:
+            ui-sans-serif,
+            Inter Variable,
+            Inter,
+            Google Sans,
+            MiSans VF,
+            MiSans,
+            sans-serif;
         width: 100%;
         margin: 0;
         padding: 0;
