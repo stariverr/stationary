@@ -185,7 +185,14 @@
             "open": "Öffnen",
             "open_post": "Beitrag von {author} öffnen",
             "unknown_author": "Unbekannter Autor",
-            "thread": "Thread"
+            "thread": "Thread",
+            "open_inline_image": "Eingebettetes Bild ansehen",
+            "inline_image_loading": "Bild wird heruntergeladen…",
+            "inline_image_failed": "Bild konnte nicht geladen werden",
+            "inline_image_preview_missing": "Vorschau nicht verfügbar",
+            "inline_image_missing": "Bild nicht verfügbar",
+            "inline_image_unavailable": "Bild ist nicht verfügbar",
+            "inline_image_not_downloaded": "Das Originalbild wurde noch nicht fertig heruntergeladen."
         },
         "download_original": "Original herunterladen",
         "media_fullscreen": "Medium im Vollbild anzeigen",

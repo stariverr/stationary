@@ -185,7 +185,14 @@
             "open": "Abrir",
             "open_post": "Abrir la publicación de {author}",
             "unknown_author": "Autor desconocido",
-            "thread": "Hilo"
+            "thread": "Hilo",
+            "open_inline_image": "Ver imagen integrada",
+            "inline_image_loading": "Descargando imagen…",
+            "inline_image_failed": "No se pudo cargar la imagen",
+            "inline_image_preview_missing": "Vista previa no disponible",
+            "inline_image_missing": "Imagen no disponible",
+            "inline_image_unavailable": "La imagen no está disponible",
+            "inline_image_not_downloaded": "La imagen original aún no se ha terminado de descargar."
         },
         "download_original": "Descargar original",
         "media_fullscreen": "Ver contenido a pantalla completa",

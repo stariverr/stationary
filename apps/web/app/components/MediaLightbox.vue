@@ -2,13 +2,16 @@
 import { ref, computed, watch, nextTick, onUnmounted } from "vue";
 import { X, ChevronLeft, ChevronRight, Info, Loader2, Download } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
+import { toast } from "vue-sonner";
 import { useMediaFilters, useMediaViewState } from "@/composables/useMediaFilters";
 import { useMediaDownload } from "@/composables/useMediaDownload";
 import { useOriginalImageControl } from "@/composables/useOriginalImageControl";
 import OriginalImageControl from "@/components/OriginalImageControl.vue";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
-import type { SeedMedia } from "@/queries/posts";
+import { fetchInlineImageOriginalUrl, type SeedMedia } from "@/queries/posts";
 import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
+import { useLayoutStore } from "@/stores/layout";
+import type { InlineImageLightboxItem } from "@/utils/markdown";
 import {
     MediaType,
     type MediaDetail,
@@ -21,7 +24,7 @@ import { mainOriginal, previewLargestUrl, previewPosterUrl, previewThumbnailUrl 
 import { ratingForKey } from "@/utils/rating-keys";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
-import { useApi } from "@/composables/useApi";
+import { useApi, useApiClient } from "@/composables/useApi";
 import MediaInspector from "@/components/MediaInspector.vue";
 import MediaContextMenu from "@/components/MediaContextMenu.vue";
 import UniversalMediaViewer from "@/components/UniversalMediaViewer.vue";
@@ -39,27 +42,42 @@ const props = defineProps<{
         /** What the caller already knows of the post's media, shown until the full items load. */
         previewMedia?: SeedMedia[];
     };
+    /** Post inline images: viewed like media previews, with the original fetched on demand via `/inline-image/:eid/original-url`. */
+    inline?: {
+        postId: string;
+        eid: string;
+        items: InlineImageLightboxItem[];
+    };
 }>();
 const emit = defineEmits<{ close: []; changed: []; search: [term: string] }>();
 
+const api = useApiClient();
+const layoutStore = useLayoutStore();
 const { displayMode, keyword } = useMediaFilters();
 const { selectedMediaId, selectMedia } = useMediaViewState();
-// The library list only drives the media page; a lightbox for one post never reads it.
-const { medias, refetch: refetchMedia } = useMediaListQuery({ enabled: () => !props.post });
-const selectedMedia = computed(() => (props.post ? null : (medias.value.find((media) => media.id === selectedMediaId.value) ?? null)));
+const isInlineMode = computed(() => Boolean(props.inline));
+// The library list only drives the media page; a lightbox for one post or inline images never reads it.
+const { medias, refetch: refetchMedia } = useMediaListQuery({ enabled: () => !props.post && !props.inline });
+const selectedMedia = computed(() =>
+    props.post || props.inline ? null : (medias.value.find((media) => media.id === selectedMediaId.value) ?? null),
+);
 
 const { t } = useI18n();
 const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 const isSidebarOpen = ref(true);
 
 /** The item the lightbox opened on. */
-const openedId = computed(() => props.post?.mediaId ?? selectedMediaId.value);
+const openedId = computed(() =>
+    props.inline ? `inline:${props.inline.postId}:${props.inline.eid}` : (props.post?.mediaId ?? selectedMediaId.value),
+);
 const isVisible = computed(() => !!openedId.value);
 /** The post whose media the lightbox moves through, or null when it moves through the library's list. */
-const postScopeId = computed(() => props.post?.id ?? (displayMode.value === "stacked" ? (selectedMedia.value?.post_id ?? null) : null));
+const postScopeId = computed(
+    () => props.inline?.postId ?? props.post?.id ?? (displayMode.value === "stacked" ? (selectedMedia.value?.post_id ?? null) : null),
+);
 
 const closeLightbox = () => {
-    if (props.post) emit("close");
+    if (props.post || props.inline) emit("close");
     else selectMedia(null);
 };
 
@@ -212,11 +230,63 @@ const loadPostSiblings = async (postId: string, focusId: string) => {
     postSiblings.value = sibling ? [sibling] : [];
 };
 
+const inlineOriginalUrls = ref<Record<string, string | null>>({});
+const inlineFetchingKeys = ref<Record<string, boolean>>({});
+const inlineFailedKeys = ref<Record<string, boolean>>({});
+
+const inlineKey = (postId: string, eid: string) => `${postId}:${eid}`;
+
+const fromInlineItem = (postId: string, item: InlineImageLightboxItem): MappedSiblingMedia => {
+    const preview = item.image.preview;
+    return {
+        id: inlineKey(postId, item.eid),
+        eid: item.eid,
+        type: MediaType.IMAGE,
+        title: item.alt || null,
+        url: null,
+        previews: { small: null, medium: null, large: preview },
+        thumbnail: preview?.url ?? null,
+        poster: preview?.url ?? null,
+        width: item.image.width ?? preview?.width ?? undefined,
+        height: item.image.height ?? preview?.height ?? undefined,
+    };
+};
+
+const ensureInlineOriginalUrl = async (postId: string, eid: string): Promise<string | null> => {
+    const key = inlineKey(postId, eid);
+    const cached = inlineOriginalUrls.value[key];
+    if (cached !== undefined) return cached;
+    if (inlineFetchingKeys.value[key]) return null;
+
+    inlineFetchingKeys.value = { ...inlineFetchingKeys.value, [key]: true };
+    inlineFailedKeys.value = { ...inlineFailedKeys.value, [key]: false };
+    try {
+        const url = await fetchInlineImageOriginalUrl(api, postId, eid);
+        inlineOriginalUrls.value = { ...inlineOriginalUrls.value, [key]: url };
+        return url;
+    } catch {
+        inlineFailedKeys.value = { ...inlineFailedKeys.value, [key]: true };
+        return null;
+    } finally {
+        const next = { ...inlineFetchingKeys.value };
+        delete next[key];
+        inlineFetchingKeys.value = next;
+    }
+};
+
 watch(
     openedId,
     async (newId) => {
         if (!newId) {
             postSiblings.value = [];
+            return;
+        }
+
+        if (props.inline) {
+            const items = props.inline.items.map((item) => fromInlineItem(props.inline!.postId, item));
+            postSiblings.value = items;
+            const index = props.inline.items.findIndex((item) => item.eid === props.inline!.eid);
+            showSibling(index >= 0 ? index : 0);
             return;
         }
 
@@ -318,6 +388,11 @@ const currentMediaItem = computed(() => {
 });
 
 const currentMediaId = computed(() => {
+    if (isInlineMode.value) return null;
+    const item = currentMediaItem.value;
+    return !item || ("isPlaceholder" in item && item.isPlaceholder) ? null : item.id;
+});
+const currentViewerKey = computed(() => {
     const item = currentMediaItem.value;
     return !item || ("isPlaceholder" in item && item.isPlaceholder) ? null : item.id;
 });
@@ -341,7 +416,7 @@ watch(
     { immediate: true },
 );
 
-watch(currentMediaId, () => {
+watch(currentViewerKey, () => {
     inspectorTab.value = "details";
     zoomLevel.value = 1;
     fitScale.value = null;
@@ -412,6 +487,20 @@ const isNearSlide = (index: number) => {
 
 const toViewerMedia = (media: MappedSiblingMedia): MediaViewerItem | null => {
     if (media.isPlaceholder) return null;
+    if (isInlineMode.value && props.inline && media.eid) {
+        const key = inlineKey(props.inline.postId, media.eid);
+        const fetchedUrl = inlineOriginalUrls.value[key];
+        return {
+            id: media.id,
+            type: MediaType.IMAGE,
+            title: media.title,
+            url: typeof fetchedUrl === "string" ? fetchedUrl : null,
+            hasDeferredOriginal: fetchedUrl === undefined && !inlineFailedKeys.value[key],
+            previews: media.previews,
+            width: media.width ?? null,
+            height: media.height ?? null,
+        };
+    }
     const detail = currentDetail.value?.id === media.id ? currentDetail.value : null;
     return {
         id: media.id,
@@ -427,11 +516,55 @@ const toViewerMedia = (media: MappedSiblingMedia): MediaViewerItem | null => {
     };
 };
 
-const { originalRequested, showOriginalButton, isOriginalLoading, formattedOriginalSize, requestOriginal, handleOriginalStateChange } =
-    useOriginalImageControl(currentMediaId, () => currentOriginal.value?.size);
+const {
+    originalRequested,
+    showOriginalButton,
+    isOriginalLoading: isViewerOriginalLoading,
+    formattedOriginalSize,
+    requestOriginal,
+    handleOriginalStateChange,
+} = useOriginalImageControl(currentViewerKey, () => currentOriginal.value?.size);
+
+const currentInlineFetching = computed(() => {
+    if (!isInlineMode.value || !props.inline || !currentMediaItem.value?.eid) return false;
+    return Boolean(inlineFetchingKeys.value[inlineKey(props.inline.postId, currentMediaItem.value.eid)]);
+});
+const isOriginalLoading = computed(() => isViewerOriginalLoading.value || currentInlineFetching.value);
+
+watch(
+    [isInlineMode, () => props.inline?.postId, currentMediaItem, originalRequested, () => layoutStore.imageDisplayMode],
+    ([inlineActive, postId, item, requested, displayPref]) => {
+        if (!inlineActive || !postId || !item?.eid) return;
+        const hasPreview = Boolean(item.previews?.large);
+        if (requested || displayPref === "original" || !hasPreview) {
+            void ensureInlineOriginalUrl(postId, item.eid);
+        }
+    },
+    { immediate: true },
+);
 
 const { isDownloading, downloadOriginal } = useMediaDownload();
+const isInlineDownloading = ref(false);
 const downloadCurrentMedia = async () => {
+    if (isInlineMode.value && props.inline && currentMediaItem.value?.eid) {
+        if (isInlineDownloading.value) return;
+        isInlineDownloading.value = true;
+        try {
+            const url = await ensureInlineOriginalUrl(props.inline.postId, currentMediaItem.value.eid);
+            if (!url) {
+                toast.info(t("post_detail.reading.inline_image_not_downloaded"));
+                return;
+            }
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "";
+            link.rel = "noopener";
+            link.click();
+        } finally {
+            isInlineDownloading.value = false;
+        }
+        return;
+    }
     const mediaId = currentMediaId.value;
     const original = currentOriginal.value;
     if (!mediaId || !original) return;
@@ -470,21 +603,22 @@ const downloadCurrentMedia = async () => {
                         <div class="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex items-center gap-2 z-[210]">
                             <!-- Download Original Button (visible on desktop and mobile) -->
                             <button
-                                v-if="currentOriginal"
+                                v-if="currentOriginal || isInlineMode"
                                 type="button"
-                                :disabled="isDownloading"
+                                :disabled="isDownloading || isInlineDownloading"
                                 @pointerdown.stop
                                 @click="downloadCurrentMedia"
                                 class="flex size-10 md:size-9 items-center justify-center rounded-full bg-white/5 border border-white/10 text-white backdrop-blur-md hover:bg-white/10 hover:scale-102 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed transition-[background-color,transform,opacity] cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                                 :title="$t('post_detail.download_original')"
                                 :aria-label="$t('post_detail.download_original')"
                             >
-                                <Loader2 v-if="isDownloading" class="w-5 h-5 animate-spin" aria-hidden="true" />
+                                <Loader2 v-if="isDownloading || isInlineDownloading" class="w-5 h-5 animate-spin" aria-hidden="true" />
                                 <Download v-else class="w-5 h-5" aria-hidden="true" />
                             </button>
 
-                            <!-- Sidebar Toggle Button (desktop only; sidebar is hidden below md) -->
+                            <!-- Sidebar Toggle Button (desktop only; sidebar is hidden below md and for inline images) -->
                             <button
+                                v-if="!isInlineMode"
                                 type="button"
                                 @pointerdown.stop
                                 @click="isSidebarOpen = !isSidebarOpen"
@@ -527,7 +661,7 @@ const downloadCurrentMedia = async () => {
                                     class="flex items-center justify-center"
                                 >
                                     <MediaContextMenu
-                                        :enabled="isImageContextMenuMedia(media)"
+                                        :enabled="!isInlineMode && isImageContextMenuMedia(media)"
                                         :media-id="media.isPlaceholder ? null : media.id"
                                         :original-id="originalOf(media)?.id"
                                         :original-url="originalOf(media)?.url"
@@ -545,6 +679,7 @@ const downloadCurrentMedia = async () => {
                                             <UniversalMediaViewer
                                                 v-else-if="isNearSlide(index)"
                                                 :media="toViewerMedia(media)"
+                                                :is-loading="index === currentIndex && currentInlineFetching"
                                                 :preview="index !== currentIndex"
                                                 :interactive="index === currentIndex && isImageContextMenuMedia(media)"
                                                 :zoom="index === currentIndex ? zoomLevel : 1"
@@ -645,7 +780,7 @@ const downloadCurrentMedia = async () => {
 
                     <!-- Resize Drag Handle -->
                     <div
-                        v-if="isSidebarOpen"
+                        v-if="isSidebarOpen && !isInlineMode"
                         @pointerdown="startResize"
                         class="w-1 hover:w-1.5 bg-border hover:bg-info/50 cursor-col-resize h-full shrink-0 relative z-[220] transition-[width,background-color] hidden md:block"
                         :class="isResizing ? 'bg-info/70 w-1.5 border-x border-border' : 'border-x border-background'"
@@ -653,7 +788,7 @@ const downloadCurrentMedia = async () => {
 
                     <!-- Right Sidebar (Info & Provenance) -->
                     <div
-                        v-if="isSidebarOpen"
+                        v-if="isSidebarOpen && !isInlineMode"
                         :style="{ width: `${sidebarWidth}px` }"
                         class="bg-background border-l h-full shrink-0 flex flex-col shadow-2xl relative z-[210] overflow-hidden hidden md:flex"
                     >

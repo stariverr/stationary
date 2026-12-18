@@ -1141,7 +1141,14 @@
             "open": "打开",
             "open_post": "打开 {author} 的帖子",
             "unknown_author": "未知作者",
-            "thread": "作者的后续"
+            "thread": "作者的后续",
+            "open_inline_image": "查看正文插图",
+            "inline_image_loading": "正在下载图片…",
+            "inline_image_failed": "图片下载失败",
+            "inline_image_preview_missing": "暂无预览图",
+            "inline_image_missing": "图片不可用",
+            "inline_image_unavailable": "图片不可用",
+            "inline_image_not_downloaded": "原图尚未下载完成。"
         },
         "media_fullscreen": "全屏查看媒体",
         "exit_fullscreen": "退出全屏"

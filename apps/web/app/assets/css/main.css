@@ -210,3 +210,156 @@
         }
     }
 }
+
+@layer components {
+    .post-prose .comark-content > :first-child {
+        margin-top: 0;
+    }
+
+    .post-prose .comark-content > :last-child {
+        margin-bottom: 0;
+    }
+
+    .post-prose p {
+        margin-block: 0.75em;
+    }
+
+    .post-prose :is(h1, h2, h3, h4, h5, h6) {
+        margin-top: 1.35em;
+        margin-bottom: 0.5em;
+        font-weight: 600;
+        line-height: 1.35;
+        letter-spacing: -0.015em;
+        color: var(--foreground);
+    }
+
+    .post-prose-muted :is(h1, h2, h3, h4, h5, h6) {
+        color: inherit;
+    }
+
+    .post-prose h1 {
+        font-size: 1.375em;
+    }
+
+    .post-prose h2 {
+        font-size: 1.2em;
+    }
+
+    .post-prose h3 {
+        font-size: 1.1em;
+    }
+
+    .post-prose h4 {
+        font-size: 1em;
+    }
+
+    .post-prose :is(h5, h6) {
+        font-size: 0.9375em;
+    }
+
+    .post-prose :is(ul, ol) {
+        margin-block: 0.75em;
+        padding-inline-start: 1.5em;
+    }
+
+    .post-prose ul {
+        list-style-type: disc;
+    }
+
+    .post-prose ul ul {
+        list-style-type: circle;
+    }
+
+    .post-prose ol {
+        list-style-type: decimal;
+    }
+
+    .post-prose li {
+        margin-block: 0.25em;
+    }
+
+    .post-prose li > p {
+        margin-block: 0.25em;
+    }
+
+    .post-prose blockquote {
+        margin-block: 0.9em;
+        border-inline-start: 3px solid var(--border);
+        padding-inline-start: 1em;
+        color: var(--muted-foreground);
+    }
+
+    .post-prose :not(pre) > code {
+        border-radius: calc(var(--radius) - 6px);
+        background: var(--muted);
+        padding: 0.125em 0.35em;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.875em;
+        color: var(--foreground);
+    }
+
+    .post-prose pre {
+        margin-block: 0.9em;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--muted);
+        padding: 0.75rem 1rem;
+        font-size: 0.8125rem;
+        line-height: 1.6;
+    }
+
+    .post-prose pre > code {
+        background: transparent;
+        padding: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: inherit;
+    }
+
+    .post-prose hr {
+        margin-block: 1.25em;
+        border: 0;
+        border-top: 1px solid var(--border);
+    }
+
+    .post-prose strong {
+        font-weight: 600;
+    }
+
+    .post-prose del {
+        text-decoration: line-through;
+        opacity: 0.75;
+    }
+
+    .post-prose-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875em;
+        line-height: 1.5;
+    }
+
+    .post-prose-table thead {
+        background: color-mix(in oklab, var(--muted) 40%, transparent);
+    }
+
+    .post-prose-table :is(th, td) {
+        border-bottom: 1px solid var(--border);
+        padding: 0.5rem 0.75rem;
+        text-align: start;
+        vertical-align: top;
+    }
+
+    .post-prose-table :is(th + th, td + td) {
+        border-inline-start: 1px solid var(--border);
+    }
+
+    .post-prose-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .post-prose-table th {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--muted-foreground);
+    }
+}

@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { ExternalLink } from "@lucide/vue";
 import type { ConversationPost, MediaDetail, Post, PostContextNode } from "@/types/post";
 import { MAX_CONVERSATION_INDENT, type ConversationNode } from "@/utils/post-context";
+import type { InlineImageLightboxItem } from "@/utils/markdown";
 import PostArticle from "./PostArticle.vue";
 
 /**
@@ -19,7 +20,10 @@ const props = defineProps<{
     railAbove: boolean;
     opened: { post: Post; media: MediaDetail[]; mediaTotal: number; quotes: PostContextNode[] };
 }>();
-const emit = defineEmits<{ "open-media": [post: ConversationPost | null, mediaId: string] }>();
+const emit = defineEmits<{
+    "open-media": [post: ConversationPost | null, mediaId: string];
+    "open-inline-image": [postId: string, eid: string, items: InlineImageLightboxItem[]];
+}>();
 const route = useRoute();
 
 const isOpened = computed(() => props.node.kind === "opened");
@@ -50,6 +54,7 @@ const railBelowClass = "pointer-events-none absolute top-12 bottom-0 left-8 w-px
                     :media-total="opened.mediaTotal"
                     :quotes="opened.quotes"
                     @open-media="(mediaId) => emit('open-media', null, mediaId)"
+                    @open-inline-image="(eid, items) => emit('open-inline-image', opened.post.id, eid, items)"
                 />
             </div>
 
@@ -60,6 +65,7 @@ const railBelowClass = "pointer-events-none absolute top-12 bottom-0 left-8 w-px
                     :to="postLink(node.post.id)"
                     :muted="node.post.is_context"
                     @open-media="(mediaId) => node.kind === 'post' && emit('open-media', node.post, mediaId)"
+                    @open-inline-image="(eid, items) => node.kind === 'post' && emit('open-inline-image', node.post.id, eid, items)"
                 />
             </div>
 
@@ -91,6 +97,7 @@ const railBelowClass = "pointer-events-none absolute top-12 bottom-0 left-8 w-px
             rail-above
             :opened="opened"
             @open-media="(post, mediaId) => emit('open-media', post, mediaId)"
+            @open-inline-image="(postId, eid, items) => emit('open-inline-image', postId, eid, items)"
         />
         <!-- Several replies indent, each joined to the guide that comes down from this post. -->
         <ol v-else-if="children.length > 1 && indents" class="ml-8">
@@ -107,6 +114,7 @@ const railBelowClass = "pointer-events-none absolute top-12 bottom-0 left-8 w-px
                     :rail-above="false"
                     :opened="opened"
                     @open-media="(post, mediaId) => emit('open-media', post, mediaId)"
+                    @open-inline-image="(postId, eid, items) => emit('open-inline-image', postId, eid, items)"
                 />
             </li>
         </ol>
@@ -120,6 +128,7 @@ const railBelowClass = "pointer-events-none absolute top-12 bottom-0 left-8 w-px
                 :rail-above="index === 0"
                 :opened="opened"
                 @open-media="(post, mediaId) => emit('open-media', post, mediaId)"
+                @open-inline-image="(postId, eid, items) => emit('open-inline-image', postId, eid, items)"
             />
         </template>
     </div>

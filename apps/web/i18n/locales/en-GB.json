@@ -292,7 +292,14 @@
             "open": "Open",
             "open_post": "Open the post by {author}",
             "unknown_author": "Unknown author",
-            "thread": "Thread"
+            "thread": "Thread",
+            "open_inline_image": "View inline image",
+            "inline_image_loading": "Downloading image…",
+            "inline_image_failed": "Failed to load image",
+            "inline_image_preview_missing": "Preview unavailable",
+            "inline_image_missing": "Image unavailable",
+            "inline_image_unavailable": "Image is not available",
+            "inline_image_not_downloaded": "The original image has not finished downloading yet."
         },
         "download_original": "Download original",
         "media_fullscreen": "View media full screen",

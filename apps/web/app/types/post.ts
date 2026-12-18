@@ -198,6 +198,8 @@ export interface MediaViewerItem {
     type: MediaType;
     title?: string | null;
     url?: string | null;
+    /** True when the original URL is fetched on demand (e.g. inline images) rather than included in `url`. */
+    hasDeferredOriginal?: boolean;
     mime_type?: string | null;
     originals?: MediaOriginal[];
     previews?: MediaPreviews;
@@ -387,6 +389,8 @@ export const PostSchema = v.object({
     title: v.string(),
     excerpt: v.optional(v.nullable(v.string())),
     description: v.optional(v.nullable(v.string())),
+    format: v.optional(PostFormatSchema),
+    inline_images: v.optional(v.record(v.string(), InlineImageSchema)),
     source: v.string(),
     tags: v.optional(v.array(v.string())),
     author_name: v.optional(v.nullable(v.string())),

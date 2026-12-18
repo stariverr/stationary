@@ -185,7 +185,14 @@
             "open": "Openen",
             "open_post": "Bericht van {author} openen",
             "unknown_author": "Onbekende auteur",
-            "thread": "Thread"
+            "thread": "Thread",
+            "open_inline_image": "Ingesloten afbeelding bekijken",
+            "inline_image_loading": "Afbeelding downloaden…",
+            "inline_image_failed": "Afbeelding laden mislukt",
+            "inline_image_preview_missing": "Voorvertoning niet beschikbaar",
+            "inline_image_missing": "Afbeelding niet beschikbaar",
+            "inline_image_unavailable": "Afbeelding is niet beschikbaar",
+            "inline_image_not_downloaded": "De originele afbeelding is nog niet klaar met downloaden."
         },
         "download_original": "Origineel downloaden",
         "media_fullscreen": "Media op volledig scherm bekijken",

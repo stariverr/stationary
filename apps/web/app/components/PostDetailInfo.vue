@@ -7,9 +7,11 @@ import type { ApiPostDetail, Post } from "@/types/post";
 import { usePostDetailQuery, useReplacePostTags, useUpdatePostInfo } from "@/queries/posts";
 import { useSetRating } from "@/queries/ratings";
 import RatingControl from "@/components/rating/RatingControl.vue";
+import PostBody from "@/components/PostBody.vue";
 import { Button } from "@/components/ui/button";
 import { postKeys } from "@/queries/keys";
 import { apiErrorMessage } from "@/composables/useApi";
+import type { InlineImageLightboxItem } from "@/utils/markdown";
 
 const props = withDefaults(
     defineProps<{
@@ -19,6 +21,9 @@ const props = withDefaults(
     }>(),
     { showDescription: true },
 );
+const emit = defineEmits<{
+    "open-inline-image": [eid: string, items: InlineImageLightboxItem[]];
+}>();
 const queryClient = useQueryClient();
 const { isLoading: isLoadingDetail } = usePostDetailQuery(() => props.post.id);
 const { mutateAsync: replacePostTags } = useReplacePostTags();
@@ -171,8 +176,16 @@ watch(
                 <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
                 <div class="h-3 w-4/5 animate-pulse rounded bg-muted"></div>
             </div>
+            <PostBody
+                v-else-if="!isEditing && post.description"
+                :description="post.description"
+                :format="post.format"
+                :inline-images="post.inline_images"
+                muted
+                @open-inline-image="(eid, items) => emit('open-inline-image', eid, items)"
+            />
             <p v-else-if="!isEditing" class="whitespace-pre-line text-xs md:text-sm leading-relaxed text-muted-foreground">
-                {{ post.description || $t("common.no_description") }}
+                {{ $t("common.no_description") }}
             </p>
             <div v-else class="space-y-1.5">
                 <label class="text-xs font-medium text-muted-foreground" for="post-detail-description">{{

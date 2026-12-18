@@ -999,7 +999,14 @@
             "open": "開啟",
             "open_post": "開啟 {author} 的貼文",
             "unknown_author": "未知作者",
-            "thread": "作者的後續"
+            "thread": "作者的後續",
+            "open_inline_image": "檢視內文插圖",
+            "inline_image_loading": "正在下載圖片…",
+            "inline_image_failed": "圖片下載失敗",
+            "inline_image_preview_missing": "暫無預覽圖",
+            "inline_image_missing": "圖片無法使用",
+            "inline_image_unavailable": "圖片無法使用",
+            "inline_image_not_downloaded": "原圖尚未下載完成。"
         },
         "download_original": "下載原始檔案",
         "media_fullscreen": "全螢幕檢視媒體",

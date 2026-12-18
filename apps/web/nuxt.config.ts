@@ -75,9 +75,10 @@ export default defineNuxtConfig({
         worker: { format: "es" },
         optimizeDeps: {
             include: ["@vueuse/core", "@tanstack/vue-query", "@lucide/vue", "swiper/vue"],
+            exclude: ["ratex-wasm"],
         },
     },
-    css: ["@/assets/css/main.css"],
+    css: ["ratex-wasm/fonts.css", "@/assets/css/main.css"],
     pinia: {
         storesDirs: ["./app/stores"],
     },

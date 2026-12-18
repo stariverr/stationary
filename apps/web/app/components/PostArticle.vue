@@ -2,8 +2,10 @@
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { Play, User } from "@lucide/vue";
-import { MediaType, type MediaPreviews, type PostContextNode } from "@/types/post";
+import { MediaType, type InlineImage, type MediaPreviews, type PostContextNode, type PostFormat } from "@/types/post";
 import { formatMediaDuration, previewSrcset, previewThumbnailUrl } from "@/utils/media";
+import type { InlineImageLightboxItem } from "@/utils/markdown";
+import PostBody from "./PostBody.vue";
 import PostQuoteCard from "./PostQuoteCard.vue";
 
 /**
@@ -22,6 +24,8 @@ const props = withDefaults(
             create_time?: string | null;
             title?: string | null;
             description?: string | null;
+            format?: PostFormat | null;
+            inline_images?: Record<string, InlineImage> | null;
         };
         /** The post's media in order; the first four show. */
         media?: { id: string; type: string; previews: MediaPreviews; duration?: number | null }[];
@@ -37,12 +41,16 @@ const props = withDefaults(
     }>(),
     { media: () => [], mediaTotal: undefined, quotes: () => [], muted: false, to: undefined, clamp: false },
 );
-const emit = defineEmits<{ "open-media": [mediaId: string] }>();
+const emit = defineEmits<{
+    "open-media": [mediaId: string];
+    "open-inline-image": [eid: string, items: InlineImageLightboxItem[]];
+}>();
 
 const MAX_TILES = 4;
 const tiles = computed(() => props.media.slice(0, MAX_TILES));
 const hidden = computed(() => Math.max(0, (props.mediaTotal ?? props.media.length) - tiles.value.length));
 const body = computed(() => props.post.description || props.post.title || "");
+const bodyFormat = computed<PostFormat>(() => (props.post.description ? (props.post.format ?? "TEXT") : "TEXT"));
 const time = computed(() => props.post.published_time ?? props.post.create_time ?? null);
 const isTimed = (type: string) => type === MediaType.VIDEO || type === MediaType.AUDIO;
 
@@ -92,16 +100,15 @@ const tileClass = (index: number) => {
         </header>
 
         <div class="col-start-2 min-w-0 space-y-3 pt-1">
-            <p
+            <PostBody
                 v-if="body"
-                class="whitespace-pre-line break-words"
-                :class="[
-                    muted ? 'text-sm leading-6 text-muted-foreground' : 'text-[15px] leading-7 text-foreground',
-                    clamp ? 'line-clamp-4' : '',
-                ]"
-            >
-                {{ body }}
-            </p>
+                :description="body"
+                :format="bodyFormat"
+                :inline-images="post.inline_images"
+                :muted="muted"
+                :clamp="clamp"
+                @open-inline-image="(eid, items) => emit('open-inline-image', eid, items)"
+            />
 
             <div
                 v-if="tiles.length"

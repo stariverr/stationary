@@ -83,7 +83,9 @@ const originalMimeType = computed(() => {
     }
     return undefined;
 });
-const hasDistinctOriginal = computed(() => Boolean(originalUrl.value && previewUrl.value && originalUrl.value !== previewUrl.value));
+const hasDistinctOriginal = computed(() =>
+    Boolean(previewUrl.value && ((originalUrl.value && originalUrl.value !== previewUrl.value) || props.media?.hasDeferredOriginal)),
+);
 
 const requestedOriginalMediaId = ref<string | null>(null);
 const failedOriginalMediaId = ref<string | null>(null);
@@ -118,7 +120,7 @@ const shouldLoadOriginal = computed(
 
 const targetImageUrl = computed(() => {
     if (!isImageOrLivePhoto.value) return "";
-    if (shouldLoadOriginal.value) return originalUrl.value;
+    if (shouldLoadOriginal.value) return originalUrl.value || previewUrl.value;
     return previewUrl.value || originalUrl.value;
 });
 
@@ -215,8 +217,8 @@ const originalState = computed<ImageOriginalState>(() => {
     if (props.preview || !isImageOrLivePhoto.value || !hasDistinctOriginal.value) return "none";
     const isLoaded =
         props.media?.type === "LIVE_PHOTO"
-            ? loadedLivePhotoUrl.value === originalUrl.value
-            : layers.value.some((layer) => layer.url === originalUrl.value && layer.loaded);
+            ? Boolean(originalUrl.value && loadedLivePhotoUrl.value === originalUrl.value)
+            : Boolean(originalUrl.value && layers.value.some((layer) => layer.url === originalUrl.value && layer.loaded));
     if (isLoaded) return "original";
     if (shouldLoadOriginal.value) return "loading";
     return "preview";
@@ -452,6 +454,13 @@ const viewerCursorClass = computed(() => {
                         class="absolute inset-0 w-full h-full object-cover filter blur-3xl opacity-25 scale-110 pointer-events-none select-none"
                         aria-hidden="true"
                     />
+                    <div
+                        v-if="!layers.length && !isLoading"
+                        class="relative z-10 flex flex-col items-center justify-center gap-2 p-8 text-muted-foreground"
+                    >
+                        <FileImage class="h-12 w-12 text-muted-foreground/70" aria-hidden="true" />
+                        <p class="text-sm font-medium">{{ $t("post_detail.reading.inline_image_unavailable") }}</p>
+                    </div>
                     <!-- Image layers, lowest quality first; HeicImage passes other formats straight to <img> -->
                     <HeicImage
                         v-for="(layer, index) in layers"

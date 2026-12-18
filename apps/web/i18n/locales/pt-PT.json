@@ -185,7 +185,14 @@
             "open": "Abrir",
             "open_post": "Abrir a publicação de {author}",
             "unknown_author": "Autor desconhecido",
-            "thread": "Fio"
+            "thread": "Fio",
+            "open_inline_image": "Ver imagem incorporada",
+            "inline_image_loading": "A transferir imagem…",
+            "inline_image_failed": "Falha ao carregar a imagem",
+            "inline_image_preview_missing": "Pré-visualização indisponível",
+            "inline_image_missing": "Imagem indisponível",
+            "inline_image_unavailable": "A imagem não está disponível",
+            "inline_image_not_downloaded": "A imagem original ainda não terminou de transferir."
         },
         "download_original": "Transferir original",
         "media_fullscreen": "Ver multimédia em ecrã inteiro",

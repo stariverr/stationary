@@ -185,7 +185,14 @@
             "open": "Ouvrir",
             "open_post": "Ouvrir la publication de {author}",
             "unknown_author": "Auteur inconnu",
-            "thread": "Fil"
+            "thread": "Fil",
+            "open_inline_image": "Afficher l’image intégrée",
+            "inline_image_loading": "Téléchargement de l’image…",
+            "inline_image_failed": "Échec du chargement de l’image",
+            "inline_image_preview_missing": "Aperçu indisponible",
+            "inline_image_missing": "Image indisponible",
+            "inline_image_unavailable": "L’image n’est pas disponible",
+            "inline_image_not_downloaded": "L’image originale n’a pas encore fini de télécharger."
         },
         "download_original": "Télécharger l'original",
         "media_fullscreen": "Afficher le média en plein écran",

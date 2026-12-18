@@ -63,6 +63,7 @@ import PostContextCards from "./PostContextCards.vue";
 import PostReadingColumn from "./PostReadingColumn.vue";
 import MediaLightbox from "./MediaLightbox.vue";
 import { postLayout } from "@/utils/post-context";
+import type { InlineImageLightboxItem } from "@/utils/markdown";
 
 const { selectedPostId, closePost } = usePostRoute();
 const { t } = useI18n();
@@ -123,8 +124,12 @@ const layout = computed(() => {
 
 /** The post whose media the lightbox shows: the opened post or one in its context (reading layout only). */
 const lightbox = ref<{ postId: string; mediaId: string; previewMedia?: SeedMedia[] } | null>(null);
+const inlineLightbox = ref<{ postId: string; eid: string; items: InlineImageLightboxItem[] } | null>(null);
 const openLightbox = (postId: string, mediaId: string, previewMedia?: SeedMedia[]) => {
     lightbox.value = { postId, mediaId, previewMedia };
+};
+const openInlineLightbox = (postId: string, eid: string, items: InlineImageLightboxItem[]) => {
+    inlineLightbox.value = { postId, eid, items };
 };
 /** An edit in the lightbox changes that post's media, and the previews the opened post's context shows of them. */
 const handleLightboxChanged = async (postId: string) => {
@@ -310,6 +315,7 @@ const handleAiSearch = (term: string) => {
 
 const resetViewState = () => {
     lightbox.value = null;
+    inlineLightbox.value = null;
     currentIndex.value = 0;
     activeMediaId.value = null;
     isManagingMedia.value = false;
@@ -528,7 +534,7 @@ const handleResize = () => {
 
 const handleKeydown = (event: KeyboardEvent) => {
     handleStageActivity();
-    if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value || lightbox.value) return;
+    if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value || lightbox.value || inlineLightbox.value) return;
     const target = event.target;
     // Menus and dialogs opened from the panel are portaled outside it and handle their own keys.
     if (target instanceof Node && target !== document.body && !panelRef.value?.contains(target)) return;
@@ -845,6 +851,7 @@ const confirmTrashMedia = async () => {
                     :context="contextQuery.data.value"
                     :is-context-error="contextQuery.isError.value"
                     @open-media="openLightbox"
+                    @open-inline-image="openInlineLightbox"
                     @retry-context="contextQuery.refetch()"
                 />
             </section>
@@ -1299,7 +1306,11 @@ const confirmTrashMedia = async () => {
                         </div>
 
                         <!-- Post Info Cards -->
-                        <PostDetailInfo :post="selectedPost" :show-description="layout !== 'reading'" />
+                        <PostDetailInfo
+                            :post="selectedPost"
+                            :show-description="layout !== 'reading'"
+                            @open-inline-image="(eid, items) => selectedPost && openInlineLightbox(selectedPost.id, eid, items)"
+                        />
 
                         <NotesPanel
                             v-if="layout !== 'reading'"
@@ -1361,6 +1372,13 @@ const confirmTrashMedia = async () => {
         @close="lightbox = null"
         @changed="handleLightboxChanged(lightbox.postId)"
         @search="handleAiSearch"
+    />
+
+    <MediaLightbox
+        v-if="inlineLightbox"
+        :key="`inline:${inlineLightbox.postId}:${inlineLightbox.eid}`"
+        :inline="inlineLightbox"
+        @close="inlineLightbox = null"
     />
 
     <OrphanMediaPickerDialog

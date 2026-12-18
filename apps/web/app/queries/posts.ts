@@ -1,7 +1,15 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { keepPreviousData, partialMatchKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import * as v from "valibot";
-import { apiErrorStatus, apiResponseSchema, ApiSuccessResponseSchema, ensureData, ensureSuccess, useApiClient } from "@/composables/useApi";
+import {
+    apiErrorStatus,
+    apiResponseSchema,
+    ApiSuccessResponseSchema,
+    ensureData,
+    ensureSuccess,
+    useApiClient,
+    type ApiClient,
+} from "@/composables/useApi";
 import { usePostFilters } from "@/composables/usePostFilters";
 import {
     Platform,
@@ -45,6 +53,15 @@ const PostConversationResponseSchema = apiResponseSchema(PostConversationPageSch
 const PostMediaPageResponseSchema = apiResponseSchema(PostMediaPageSchema);
 const PostAuthorsResponseSchema = apiResponseSchema(v.array(PostAuthorSchema));
 const RetrySyncResponseSchema = apiResponseSchema(v.object({ retriedCount: v.number() }));
+const InlineImageOriginalUrlResponseSchema = apiResponseSchema(v.object({ url: v.nullable(v.string()) }));
+
+/** Fetches the presigned URL of an inline image's original on demand; returns null when not yet downloaded. */
+export async function fetchInlineImageOriginalUrl(api: ApiClient, postId: string, eid: string): Promise<string | null> {
+    const res = await api(`/post/${postId}/inline-image/${encodeURIComponent(eid)}/original-url`, {
+        schema: InlineImageOriginalUrlResponseSchema,
+    });
+    return ensureData(res, "Failed to load the original image").url;
+}
 
 const parsePlatform = (source?: string | null): Platform => v.parse(v.fallback(PlatformSchema, Platform.UNKNOWN), source);
 
@@ -72,7 +89,7 @@ const toPost = (apiPost: ApiPostListItem): Post => ({
     })),
 });
 
-const toPostFromDetail = (detail: ApiPostDetail): Post => ({
+export const toPostFromDetail = (detail: ApiPostDetail): Post => ({
     id: detail.id || "",
     library_id: detail.library_id || "",
     eid: detail.eid || "",
@@ -80,6 +97,8 @@ const toPostFromDetail = (detail: ApiPostDetail): Post => ({
     title: detail.title || "Untitled",
     excerpt: detail.excerpt,
     description: detail.description || "",
+    format: detail.format,
+    inline_images: detail.inline_images,
     source: detail.source || "UNKNOWN",
     tags: detail.tags ?? undefined,
     author_name: detail.author_name ?? null,

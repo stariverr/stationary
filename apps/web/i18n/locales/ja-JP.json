@@ -185,7 +185,14 @@
             "open": "開く",
             "open_post": "{author} の投稿を開く",
             "unknown_author": "不明な作成者",
-            "thread": "スレッド"
+            "thread": "スレッド",
+            "open_inline_image": "本文中の画像を表示",
+            "inline_image_loading": "画像をダウンロード中…",
+            "inline_image_failed": "画像の読み込みに失敗しました",
+            "inline_image_preview_missing": "プレビューを利用できません",
+            "inline_image_missing": "画像を利用できません",
+            "inline_image_unavailable": "画像は利用できません",
+            "inline_image_not_downloaded": "元画像のダウンロードがまだ完了していません。"
         },
         "download_original": "オリジナルをダウンロード",
         "media_fullscreen": "メディアを全画面表示",

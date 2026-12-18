@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { usePostConversationQuery, usePostConversationRepliesQuery, type SeedMedia } from "@/queries/posts";
 import type { ApiPostListItem, ConversationPost, MediaDetail, Post, PostContext } from "@/types/post";
 import { conversationOf, conversationRowKey, conversationTree } from "@/utils/post-context";
+import type { InlineImageLightboxItem } from "@/utils/markdown";
 import PostArticle from "./PostArticle.vue";
 import PostConversationNode from "./PostConversationNode.vue";
 import NotesPanel from "./note/NotesPanel.vue";
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
     "open-media": [postId: string, mediaId: string, previewMedia?: SeedMedia[]];
+    "open-inline-image": [postId: string, eid: string, items: InlineImageLightboxItem[]];
     "retry-context": [];
 }>();
 const route = useRoute();
@@ -86,6 +88,7 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
                 :rail-above="false"
                 :opened="opened"
                 @open-media="openTreeMedia"
+                @open-inline-image="(postId, eid, items) => emit('open-inline-image', postId, eid, items)"
             />
             <Button
                 v-if="treeQuery.hasNextPage.value"
@@ -131,6 +134,7 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
                             :to="postLink(row.node.post.id)"
                             muted
                             @open-media="(mediaId) => openContextMedia(row.node.post!, mediaId)"
+                            @open-inline-image="(eid, items) => emit('open-inline-image', row.node.post!.id, eid, items)"
                         />
                         <!-- A root known only by the reference: a placeholder on the rail, opening on the platform. -->
                         <div v-else class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3">
@@ -159,6 +163,7 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
                     :media-total="mediaTotal"
                     :quotes="quotes"
                     @open-media="(mediaId) => emit('open-media', post.id, mediaId)"
+                    @open-inline-image="(eid, items) => emit('open-inline-image', post.id, eid, items)"
                 />
             </div>
 
@@ -171,6 +176,7 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
                         :media="item.media"
                         :to="postLink(item.id)"
                         @open-media="(mediaId) => openContextMedia(item, mediaId)"
+                        @open-inline-image="(eid, items) => emit('open-inline-image', item.id, eid, items)"
                     />
                 </li>
             </ol>
@@ -191,6 +197,7 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
                         :to="postLink(item.id)"
                         clamp
                         @open-media="(mediaId) => openContextMedia(item, mediaId)"
+                        @open-inline-image="(eid, items) => emit('open-inline-image', item.id, eid, items)"
                     />
                 </li>
             </ol>
