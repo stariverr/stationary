@@ -27,6 +27,7 @@ export const postKeys = {
     list: (params: object) => [...postKeys.lists(), params] as const,
     detail: (id: string | null) => [...postKeys.all, "detail", id] as const,
     context: (id: string | null) => [...postKeys.all, "context", id] as const,
+    answers: (id: string | null) => [...postKeys.all, "answers", id] as const,
     conversationReplies: (id: string | null) => [...postKeys.all, "conversation-replies", id] as const,
     conversation: (id: string | null) => [...postKeys.all, "conversation", id] as const,
     authors: (params: object) => [...postKeys.all, "authors", params] as const,

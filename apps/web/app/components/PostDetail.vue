@@ -43,6 +43,7 @@ import {
     MediaType,
     type AttachMediaResult,
     type MediaDetail,
+    type PostCover,
     type PostMediaPage,
     type ReorderMediaResult,
     type TrashMediaResult,
@@ -111,25 +112,30 @@ const conversationQuery = usePostConversationQuery(selectedPostId);
 useServerPrefetch(detailQuery, mediaQuery, contextQuery, conversationQuery);
 
 /**
- * The reading layout or the stage (DESIGN.md "Post detail"). A post with media waits for its context, since its
- * author's thread can make it a reading post; a failed context load leaves it on the stage.
+ * The reading layout or the stage (DESIGN.md "Post detail"). Zhihu questions, answers and articles always read as
+ * text; a post with media waits for its context, since its author's thread can make it a reading post, and a failed
+ * context load leaves it on the stage.
  */
 const layout = computed(() => {
     const detail = detailQuery.data.value;
+    const kind = detail?.kind ?? listPost.value?.kind;
     const mediaCount = detail?.media_count ?? listPost.value?.media?.length;
-    if (mediaCount === undefined) return null;
     const threadLength = contextQuery.data.value?.thread.length ?? (contextQuery.isError.value ? 0 : null);
-    return postLayout({ mediaCount, threadLength });
+    return postLayout({ kind, mediaCount, threadLength });
 });
 
 /** The post whose media the lightbox shows: the opened post or one in its context (reading layout only). */
 const lightbox = ref<{ postId: string; mediaId: string; previewMedia?: SeedMedia[] } | null>(null);
 const inlineLightbox = ref<{ postId: string; eid: string; items: InlineImageLightboxItem[] } | null>(null);
+const coverLightbox = ref<{ postId: string; cover: PostCover; title?: string | null } | null>(null);
 const openLightbox = (postId: string, mediaId: string, previewMedia?: SeedMedia[]) => {
     lightbox.value = { postId, mediaId, previewMedia };
 };
 const openInlineLightbox = (postId: string, eid: string, items: InlineImageLightboxItem[]) => {
     inlineLightbox.value = { postId, eid, items };
+};
+const openCoverLightbox = (postId: string, cover: PostCover, title?: string | null) => {
+    coverLightbox.value = { postId, cover, title };
 };
 /** An edit in the lightbox changes that post's media, and the previews the opened post's context shows of them. */
 const handleLightboxChanged = async (postId: string) => {
@@ -316,6 +322,7 @@ const handleAiSearch = (term: string) => {
 const resetViewState = () => {
     lightbox.value = null;
     inlineLightbox.value = null;
+    coverLightbox.value = null;
     currentIndex.value = 0;
     activeMediaId.value = null;
     isManagingMedia.value = false;
@@ -534,7 +541,15 @@ const handleResize = () => {
 
 const handleKeydown = (event: KeyboardEvent) => {
     handleStageActivity();
-    if (event.defaultPrevented || isOrphanPickerOpen.value || isCreateMediaOpen.value || lightbox.value || inlineLightbox.value) return;
+    if (
+        event.defaultPrevented ||
+        isOrphanPickerOpen.value ||
+        isCreateMediaOpen.value ||
+        lightbox.value ||
+        inlineLightbox.value ||
+        coverLightbox.value
+    )
+        return;
     const target = event.target;
     // Menus and dialogs opened from the panel are portaled outside it and handle their own keys.
     if (target instanceof Node && target !== document.body && !panelRef.value?.contains(target)) return;
@@ -852,6 +867,7 @@ const confirmTrashMedia = async () => {
                     :is-context-error="contextQuery.isError.value"
                     @open-media="openLightbox"
                     @open-inline-image="openInlineLightbox"
+                    @open-cover="openCoverLightbox"
                     @retry-context="contextQuery.refetch()"
                 />
             </section>
@@ -1380,6 +1396,8 @@ const confirmTrashMedia = async () => {
         :inline="inlineLightbox"
         @close="inlineLightbox = null"
     />
+
+    <MediaLightbox v-if="coverLightbox" :key="`cover:${coverLightbox.postId}`" :cover="coverLightbox" @close="coverLightbox = null" />
 
     <OrphanMediaPickerDialog
         :open="isOrphanPickerOpen"

@@ -80,7 +80,8 @@
         "TIKTOK": "TikTok",
         "INSTAGRAM": "Instagram",
         "INTERNAL": "Stationary",
-        "BILIBILI": "Bilibili"
+        "BILIBILI": "Bilibili",
+        "ZHIHU": "知乎"
     },
     "post_detail": {
         "title": "投稿の詳細",
@@ -192,7 +193,16 @@
             "inline_image_preview_missing": "プレビューを利用できません",
             "inline_image_missing": "画像を利用できません",
             "inline_image_unavailable": "画像は利用できません",
-            "inline_image_not_downloaded": "元画像のダウンロードがまだ完了していません。"
+            "inline_image_not_downloaded": "元画像のダウンロードがまだ完了していません。",
+            "open_cover": "カバー画像を表示",
+            "answers": "保存された回答",
+            "answers_loading": "回答を読み込み中…",
+            "answers_load_error": "保存された回答を読み込めませんでした。",
+            "no_answers": "保存された回答はまだありません。",
+            "show_more": "続きを読む",
+            "show_less": "折りたたむ",
+            "loading_answer": "回答を読み込み中…",
+            "answer_load_error": "この回答を読み込めませんでした。"
         },
         "download_original": "オリジナルをダウンロード",
         "media_fullscreen": "メディアを全画面表示",

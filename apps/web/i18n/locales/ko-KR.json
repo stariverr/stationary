@@ -80,7 +80,8 @@
         "TIKTOK": "틱톡",
         "INSTAGRAM": "인스타그램",
         "INTERNAL": "Stationary",
-        "BILIBILI": "빌리빌리"
+        "BILIBILI": "빌리빌리",
+        "ZHIHU": "즈후"
     },
     "post_detail": {
         "title": "게시물 상세",
@@ -192,7 +193,16 @@
             "inline_image_preview_missing": "미리 보기를 사용할 수 없음",
             "inline_image_missing": "이미지를 사용할 수 없음",
             "inline_image_unavailable": "이미지를 사용할 수 없습니다",
-            "inline_image_not_downloaded": "원본 이미지 다운로드가 아직 완료되지 않았습니다."
+            "inline_image_not_downloaded": "원본 이미지 다운로드가 아직 완료되지 않았습니다.",
+            "open_cover": "표지 이미지 보기",
+            "answers": "저장된 답변",
+            "answers_loading": "답변 불러오는 중…",
+            "answers_load_error": "저장된 답변을 불러오지 못했습니다.",
+            "no_answers": "아직 저장된 답변이 없습니다.",
+            "show_more": "더 보기",
+            "show_less": "접기",
+            "loading_answer": "답변 불러오는 중…",
+            "answer_load_error": "이 답변을 불러오지 못했습니다."
         },
         "download_original": "원본 다운로드",
         "media_fullscreen": "미디어 전체 화면으로 보기",

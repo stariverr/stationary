@@ -9,6 +9,7 @@ export enum Platform {
     INSTAGRAM = "INSTAGRAM",
     INTERNAL = "INTERNAL",
     BILIBILI = "BILIBILI",
+    ZHIHU = "ZHIHU",
     UNKNOWN = "UNKNOWN",
 }
 export enum MediaType {
@@ -327,6 +328,15 @@ export const PostConversationRepliesPageSchema = v.object({
     page_size: v.number(),
 });
 export type PostConversationRepliesPage = v.InferOutput<typeof PostConversationRepliesPageSchema>;
+
+/** A page of the saved answers pointing to a question (docs/content_model.zh-Hans.md "4.1"), oldest first. */
+export const PostAnswersPageSchema = v.object({
+    list: v.array(PostListItemSchema),
+    total: v.number(),
+    page: v.number(),
+    page_size: v.number(),
+});
+export type PostAnswersPage = v.InferOutput<typeof PostAnswersPageSchema>;
 
 /** A post of a conversation tree, read in place: its summary, full text, whether it is context, and where it hangs. */
 export const ConversationPostSchema = v.object({

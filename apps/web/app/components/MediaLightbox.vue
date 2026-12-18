@@ -8,7 +8,7 @@ import { useMediaDownload } from "@/composables/useMediaDownload";
 import { useOriginalImageControl } from "@/composables/useOriginalImageControl";
 import OriginalImageControl from "@/components/OriginalImageControl.vue";
 import { useMediaListQuery, type MappedMediaItem, type MatchedDetails } from "@/queries/media";
-import { fetchInlineImageOriginalUrl, type SeedMedia } from "@/queries/posts";
+import { fetchInlineImageOriginalUrl, fetchPostCoverOriginalUrl, type SeedMedia } from "@/queries/posts";
 import { useMediaDetailQuery, usePrefetchMediaDetail, useSetRating } from "@/queries/ratings";
 import { useLayoutStore } from "@/stores/layout";
 import type { InlineImageLightboxItem } from "@/utils/markdown";
@@ -19,6 +19,7 @@ import {
     type MediaPlayback,
     type MediaPreviews,
     type MediaViewerItem,
+    type PostCover,
 } from "@/types/post";
 import { mainOriginal, previewLargestUrl, previewPosterUrl, previewThumbnailUrl } from "@/utils/media";
 import { ratingForKey } from "@/utils/rating-keys";
@@ -48,6 +49,12 @@ const props = defineProps<{
         eid: string;
         items: InlineImageLightboxItem[];
     };
+    /** Post cover: viewed like media previews, with the original fetched on demand via `/cover/original-url`. */
+    cover?: {
+        postId: string;
+        cover: PostCover;
+        title?: string | null;
+    };
 }>();
 const emit = defineEmits<{ close: []; changed: []; search: [term: string] }>();
 
@@ -55,11 +62,11 @@ const api = useApiClient();
 const layoutStore = useLayoutStore();
 const { displayMode, keyword } = useMediaFilters();
 const { selectedMediaId, selectMedia } = useMediaViewState();
-const isInlineMode = computed(() => Boolean(props.inline));
-// The library list only drives the media page; a lightbox for one post or inline images never reads it.
-const { medias, refetch: refetchMedia } = useMediaListQuery({ enabled: () => !props.post && !props.inline });
+const isInlineMode = computed(() => Boolean(props.inline || props.cover));
+// The library list only drives the media page; a lightbox for one post, inline images or a cover never reads it.
+const { medias, refetch: refetchMedia } = useMediaListQuery({ enabled: () => !props.post && !props.inline && !props.cover });
 const selectedMedia = computed(() =>
-    props.post || props.inline ? null : (medias.value.find((media) => media.id === selectedMediaId.value) ?? null),
+    props.post || props.inline || props.cover ? null : (medias.value.find((media) => media.id === selectedMediaId.value) ?? null),
 );
 
 const { t } = useI18n();
@@ -67,17 +74,23 @@ const formatMediaType = (type?: string | null) => getMediaTypeLabel(type, t);
 const isSidebarOpen = ref(true);
 
 /** The item the lightbox opened on. */
-const openedId = computed(() =>
-    props.inline ? `inline:${props.inline.postId}:${props.inline.eid}` : (props.post?.mediaId ?? selectedMediaId.value),
-);
+const openedId = computed(() => {
+    if (props.inline) return `inline:${props.inline.postId}:${props.inline.eid}`;
+    if (props.cover) return `cover:${props.cover.postId}`;
+    return props.post?.mediaId ?? selectedMediaId.value;
+});
 const isVisible = computed(() => !!openedId.value);
 /** The post whose media the lightbox moves through, or null when it moves through the library's list. */
 const postScopeId = computed(
-    () => props.inline?.postId ?? props.post?.id ?? (displayMode.value === "stacked" ? (selectedMedia.value?.post_id ?? null) : null),
+    () =>
+        props.inline?.postId ??
+        props.cover?.postId ??
+        props.post?.id ??
+        (displayMode.value === "stacked" ? (selectedMedia.value?.post_id ?? null) : null),
 );
 
 const closeLightbox = () => {
-    if (props.post || props.inline) emit("close");
+    if (props.post || props.inline || props.cover) emit("close");
     else selectMedia(null);
 };
 
@@ -235,6 +248,7 @@ const inlineFetchingKeys = ref<Record<string, boolean>>({});
 const inlineFailedKeys = ref<Record<string, boolean>>({});
 
 const inlineKey = (postId: string, eid: string) => `${postId}:${eid}`;
+const COVER_EID = "__cover__";
 
 const fromInlineItem = (postId: string, item: InlineImageLightboxItem): MappedSiblingMedia => {
     const preview = item.image.preview;
@@ -252,6 +266,22 @@ const fromInlineItem = (postId: string, item: InlineImageLightboxItem): MappedSi
     };
 };
 
+const fromCoverItem = (postId: string, cover: PostCover, title?: string | null): MappedSiblingMedia => {
+    const preview = cover.previews.large ?? cover.previews.medium ?? cover.previews.small ?? null;
+    return {
+        id: inlineKey(postId, COVER_EID),
+        eid: COVER_EID,
+        type: MediaType.IMAGE,
+        title: title || null,
+        url: null,
+        previews: cover.previews,
+        thumbnail: previewThumbnailUrl(cover.previews),
+        poster: previewPosterUrl(cover.previews),
+        width: cover.width ?? preview?.width ?? undefined,
+        height: cover.height ?? preview?.height ?? undefined,
+    };
+};
+
 const ensureInlineOriginalUrl = async (postId: string, eid: string): Promise<string | null> => {
     const key = inlineKey(postId, eid);
     const cached = inlineOriginalUrls.value[key];
@@ -261,7 +291,7 @@ const ensureInlineOriginalUrl = async (postId: string, eid: string): Promise<str
     inlineFetchingKeys.value = { ...inlineFetchingKeys.value, [key]: true };
     inlineFailedKeys.value = { ...inlineFailedKeys.value, [key]: false };
     try {
-        const url = await fetchInlineImageOriginalUrl(api, postId, eid);
+        const url = eid === COVER_EID ? await fetchPostCoverOriginalUrl(api, postId) : await fetchInlineImageOriginalUrl(api, postId, eid);
         inlineOriginalUrls.value = { ...inlineOriginalUrls.value, [key]: url };
         return url;
     } catch {
@@ -287,6 +317,12 @@ watch(
             postSiblings.value = items;
             const index = props.inline.items.findIndex((item) => item.eid === props.inline!.eid);
             showSibling(index >= 0 ? index : 0);
+            return;
+        }
+
+        if (props.cover) {
+            postSiblings.value = [fromCoverItem(props.cover.postId, props.cover.cover, props.cover.title)];
+            showSibling(0);
             return;
         }
 
@@ -487,8 +523,9 @@ const isNearSlide = (index: number) => {
 
 const toViewerMedia = (media: MappedSiblingMedia): MediaViewerItem | null => {
     if (media.isPlaceholder) return null;
-    if (isInlineMode.value && props.inline && media.eid) {
-        const key = inlineKey(props.inline.postId, media.eid);
+    const deferredPostId = props.inline?.postId ?? props.cover?.postId;
+    if (isInlineMode.value && deferredPostId && media.eid) {
+        const key = inlineKey(deferredPostId, media.eid);
         const fetchedUrl = inlineOriginalUrls.value[key];
         return {
             id: media.id,
@@ -526,16 +563,23 @@ const {
 } = useOriginalImageControl(currentViewerKey, () => currentOriginal.value?.size);
 
 const currentInlineFetching = computed(() => {
-    if (!isInlineMode.value || !props.inline || !currentMediaItem.value?.eid) return false;
-    return Boolean(inlineFetchingKeys.value[inlineKey(props.inline.postId, currentMediaItem.value.eid)]);
+    const deferredPostId = props.inline?.postId ?? props.cover?.postId;
+    if (!isInlineMode.value || !deferredPostId || !currentMediaItem.value?.eid) return false;
+    return Boolean(inlineFetchingKeys.value[inlineKey(deferredPostId, currentMediaItem.value.eid)]);
 });
 const isOriginalLoading = computed(() => isViewerOriginalLoading.value || currentInlineFetching.value);
 
 watch(
-    [isInlineMode, () => props.inline?.postId, currentMediaItem, originalRequested, () => layoutStore.imageDisplayMode],
+    [
+        isInlineMode,
+        () => props.inline?.postId ?? props.cover?.postId,
+        currentMediaItem,
+        originalRequested,
+        () => layoutStore.imageDisplayMode,
+    ],
     ([inlineActive, postId, item, requested, displayPref]) => {
         if (!inlineActive || !postId || !item?.eid) return;
-        const hasPreview = Boolean(item.previews?.large);
+        const hasPreview = Boolean(item.previews?.large ?? item.previews?.medium ?? item.previews?.small);
         if (requested || displayPref === "original" || !hasPreview) {
             void ensureInlineOriginalUrl(postId, item.eid);
         }
@@ -546,11 +590,12 @@ watch(
 const { isDownloading, downloadOriginal } = useMediaDownload();
 const isInlineDownloading = ref(false);
 const downloadCurrentMedia = async () => {
-    if (isInlineMode.value && props.inline && currentMediaItem.value?.eid) {
+    const deferredPostId = props.inline?.postId ?? props.cover?.postId;
+    if (isInlineMode.value && deferredPostId && currentMediaItem.value?.eid) {
         if (isInlineDownloading.value) return;
         isInlineDownloading.value = true;
         try {
-            const url = await ensureInlineOriginalUrl(props.inline.postId, currentMediaItem.value.eid);
+            const url = await ensureInlineOriginalUrl(deferredPostId, currentMediaItem.value.eid);
             if (!url) {
                 toast.info(t("post_detail.reading.inline_image_not_downloaded"));
                 return;

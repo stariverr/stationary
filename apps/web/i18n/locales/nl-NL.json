@@ -80,7 +80,8 @@
         "TIKTOK": "TikTok",
         "INSTAGRAM": "Instagram",
         "INTERNAL": "Stationary",
-        "BILIBILI": "Bilibili"
+        "BILIBILI": "Bilibili",
+        "ZHIHU": "Zhihu"
     },
     "post_detail": {
         "title": "Berichtdetails",
@@ -192,7 +193,16 @@
             "inline_image_preview_missing": "Voorvertoning niet beschikbaar",
             "inline_image_missing": "Afbeelding niet beschikbaar",
             "inline_image_unavailable": "Afbeelding is niet beschikbaar",
-            "inline_image_not_downloaded": "De originele afbeelding is nog niet klaar met downloaden."
+            "inline_image_not_downloaded": "De originele afbeelding is nog niet klaar met downloaden.",
+            "open_cover": "Omslagafbeelding bekijken",
+            "answers": "Opgeslagen antwoorden",
+            "answers_loading": "Antwoorden laden…",
+            "answers_load_error": "Kon de opgeslagen antwoorden niet laden.",
+            "no_answers": "Nog geen opgeslagen antwoorden.",
+            "show_more": "Meer tonen",
+            "show_less": "Minder tonen",
+            "loading_answer": "Antwoord laden…",
+            "answer_load_error": "Kon dit antwoord niet laden."
         },
         "download_original": "Origineel downloaden",
         "media_fullscreen": "Media op volledig scherm bekijken",

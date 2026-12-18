@@ -141,6 +141,15 @@ describe("postLayout", () => {
         expect(postLayout({ mediaCount: 2, threadLength: 3 })).toBe("reading");
         expect(postLayout({ mediaCount: 2, threadLength: 0 })).toBe("stage");
     });
+
+    test("questions, answers and articles use the reading layout regardless of media or context", () => {
+        for (const kind of ["QUESTION", "ANSWER", "ARTICLE"] as const) {
+            expect(postLayout({ kind, mediaCount: undefined, threadLength: null })).toBe("reading");
+            expect(postLayout({ kind, mediaCount: 3, threadLength: null })).toBe("reading");
+            expect(postLayout({ kind, mediaCount: 3, threadLength: 0 })).toBe("reading");
+        }
+        expect(postLayout({ kind: "POST", mediaCount: 2, threadLength: 0 })).toBe("stage");
+    });
 });
 
 describe("replyLine", () => {

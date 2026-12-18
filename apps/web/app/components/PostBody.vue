@@ -19,7 +19,7 @@ const props = withDefaults(
         format?: PostFormat | null;
         inlineImages?: Record<string, InlineImage> | null;
         muted?: boolean;
-        clamp?: boolean;
+        clamp?: boolean | 3 | 4;
     }>(),
     {
         format: "TEXT",
@@ -85,9 +85,15 @@ const PostMarkdownView = defineComponent({
     },
 });
 
+const clampClass = computed(() => {
+    if (props.clamp === 3) return "line-clamp-3";
+    if (props.clamp === 4 || props.clamp === true) return "line-clamp-4";
+    return "";
+});
+
 const textClass = computed(() => [
     props.muted ? "text-sm leading-6 text-muted-foreground" : "text-[15px] leading-7 text-foreground",
-    props.clamp ? "line-clamp-4" : "",
+    clampClass.value,
 ]);
 </script>
 

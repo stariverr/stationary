@@ -1,4 +1,4 @@
-import type { ConversationPost, PostContext, PostContextNode, PostConversationPage, PostReplyTo } from "@/types/post";
+import type { ConversationPost, PostContext, PostContextNode, PostConversationPage, PostKind, PostReplyTo } from "@/types/post";
 
 /**
  * A row above a reply: a post the conversation names (saved or not), or the gap of replies not saved, linking to the
@@ -93,11 +93,13 @@ export type PostLayout = "reading" | "stage";
 
 /**
  * The layout of the post detail (DESIGN.md "Post detail"). The post's own content decides it, never the context saved
- * around it: a post without media, or one its author continues as a thread, reads as text; every other post shows its
- * media on the stage. `threadLength` is null until the context has loaded, and the answer is null while it decides.
- * Zhihu answers, questions and articles join the reading layout once a post records what kind it is.
+ * around it: Zhihu questions, answers and articles, posts without media, and posts whose author continues them as a
+ * thread read as text; every other post shows its media on the stage. `threadLength` is null until the context has
+ * loaded, and the answer is null while it decides.
  */
-export function postLayout(input: { mediaCount: number; threadLength: number | null }): PostLayout | null {
+export function postLayout(input: { kind?: PostKind | null; mediaCount?: number; threadLength: number | null }): PostLayout | null {
+    if (input.kind === "QUESTION" || input.kind === "ANSWER" || input.kind === "ARTICLE") return "reading";
+    if (input.mediaCount === undefined) return null;
     if (input.mediaCount === 0) return "reading";
     if (input.threadLength === null) return null;
     return input.threadLength > 0 ? "reading" : "stage";

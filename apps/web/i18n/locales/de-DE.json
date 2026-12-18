@@ -80,7 +80,8 @@
         "TIKTOK": "TikTok",
         "INSTAGRAM": "Instagram",
         "INTERNAL": "Stationary",
-        "BILIBILI": "Bilibili"
+        "BILIBILI": "Bilibili",
+        "ZHIHU": "Zhihu"
     },
     "post_detail": {
         "title": "Beitragsdetails",
@@ -192,7 +193,16 @@
             "inline_image_preview_missing": "Vorschau nicht verfügbar",
             "inline_image_missing": "Bild nicht verfügbar",
             "inline_image_unavailable": "Bild ist nicht verfügbar",
-            "inline_image_not_downloaded": "Das Originalbild wurde noch nicht fertig heruntergeladen."
+            "inline_image_not_downloaded": "Das Originalbild wurde noch nicht fertig heruntergeladen.",
+            "open_cover": "Titelbild ansehen",
+            "answers": "Gespeicherte Antworten",
+            "answers_loading": "Antworten werden geladen…",
+            "answers_load_error": "Gespeicherte Antworten konnten nicht geladen werden.",
+            "no_answers": "Noch keine gespeicherten Antworten.",
+            "show_more": "Mehr anzeigen",
+            "show_less": "Weniger anzeigen",
+            "loading_answer": "Antwort wird geladen…",
+            "answer_load_error": "Diese Antwort konnte nicht geladen werden."
         },
         "download_original": "Original herunterladen",
         "media_fullscreen": "Medium im Vollbild anzeigen",

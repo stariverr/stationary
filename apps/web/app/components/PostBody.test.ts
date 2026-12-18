@@ -6,22 +6,52 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, storeToRefs } from "pinia";
 import { h, onMounted, ref } from "vue";
 import { compileScript, compileTemplate, parse } from "vue/compiler-sfc";
-import type { InlineImage, Post, PostContext, PostFormat } from "@/types/post";
+import type { ApiPostDetail, ApiPostListItem, InlineImage, Post, PostContext, PostCover, PostFormat } from "@/types/post";
 
 const APP_ROOT = resolve(import.meta.dir, "..");
 const TEST_POST_ID = "11111111-1111-4111-8111-111111111111";
 const PARENT_POST_ID = "22222222-2222-4222-8222-222222222222";
 const THREAD_POST_ID = "33333333-3333-4333-8333-333333333333";
 const TREE_POST_ID = "44444444-4444-4444-8444-444444444444";
+const QUESTION_POST_ID = "55555555-5555-4555-8555-555555555555";
+const ANSWER_1_ID = "66666666-6666-4666-8666-666666666666";
+const ANSWER_2_ID = "77777777-7777-4777-8777-777777777777";
+const ARTICLE_POST_ID = "88888888-8888-4888-8888-888888888888";
 
 const originalUrlCalls: string[] = [];
+const detailCalls: string[] = [];
 let nextOriginalUrlResponse: string | null = "https://cdn.test/inline/original.png";
+let nextCoverOriginalUrlResponse: string | null = "https://cdn.test/cover/original.png";
+let mockAnswerItems: ApiPostListItem[] = [];
+let mockAnswerDetails: Record<string, ApiPostDetail> = {};
 
 function setupNuxtGlobals() {
-    const mockApiFetcher = async (path: string) => {
+    const mockApiFetcher = async (path: string, opts?: { query?: { page?: number; page_size?: number } }) => {
         if (path.includes("/inline-image/") && path.endsWith("/original-url")) {
             originalUrlCalls.push(path);
             return { success: true, code: 0, message: "ok", data: { url: nextOriginalUrlResponse } };
+        }
+        if (path.endsWith("/cover/original-url")) {
+            originalUrlCalls.push(path);
+            return { success: true, code: 0, message: "ok", data: { url: nextCoverOriginalUrlResponse } };
+        }
+        if (path.endsWith("/answers")) {
+            const page = opts?.query?.page ?? 1;
+            const pageSize = opts?.query?.page_size ?? 20;
+            const slice = mockAnswerItems.slice((page - 1) * pageSize, page * pageSize);
+            return {
+                success: true,
+                code: 0,
+                message: "ok",
+                data: { list: slice, total: mockAnswerItems.length, page, page_size: pageSize },
+            };
+        }
+        if (path.startsWith("/post/detail/")) {
+            const id = path.slice("/post/detail/".length);
+            detailCalls.push(id);
+            const detail = mockAnswerDetails[id];
+            if (!detail) throw new Error(`Missing mock detail for ${id}`);
+            return { success: true, code: 0, message: "ok", data: detail };
         }
         if (path.endsWith("/conversation") || path.endsWith("/conversation-replies")) {
             return { success: true, code: 0, message: "ok", data: { list: [], total: 0, page: 1, page_size: 10 } };
@@ -98,7 +128,8 @@ async function ensureSfcPlugin() {
                 }
                 if (args.path === "virtual:queries-posts") {
                     return {
-                        contents: `import { ref } from "vue";
+                        contents: `import { computed, ref, toValue } from "vue";
+                        import { useInfiniteQuery, useQuery } from "@tanstack/vue-query";
                         export const usePostConversationQuery = () => ({
                             data: ref(undefined), isError: ref(false), isSuccess: ref(true),
                             hasNextPage: ref(false), isFetchingNextPage: ref(false), fetchNextPage: () => {}, refetch: () => {},
@@ -106,8 +137,36 @@ async function ensureSfcPlugin() {
                         export const usePostConversationRepliesQuery = () => ({
                             data: ref(undefined), hasNextPage: ref(false), isFetchingNextPage: ref(false), fetchNextPage: () => {},
                         });
+                        export function usePostAnswersQuery(postId, enabled = true) {
+                            const api = useApiClient();
+                            return useInfiniteQuery({
+                                queryKey: computed(() => ["posts", "answers", toValue(postId)]),
+                                enabled: computed(() => !!toValue(postId) && toValue(enabled)),
+                                initialPageParam: 1,
+                                queryFn: async ({ pageParam }) => {
+                                    const res = await api(\`/post/\${toValue(postId)}/answers\`, { query: { page: pageParam, page_size: 20 } });
+                                    return res.data;
+                                },
+                                getNextPageParam: (last) => (last.page * last.page_size < last.total ? last.page + 1 : undefined),
+                            });
+                        }
+                        export function usePostDetailQuery(postId) {
+                            const api = useApiClient();
+                            return useQuery({
+                                queryKey: computed(() => ["posts", "detail", toValue(postId)]),
+                                enabled: computed(() => !!toValue(postId)),
+                                queryFn: async () => {
+                                    const res = await api(\`/post/detail/\${toValue(postId)}\`);
+                                    return res.data;
+                                },
+                            });
+                        }
                         export async function fetchInlineImageOriginalUrl(api, postId, eid) {
                             const res = await api(\`/post/\${postId}/inline-image/\${encodeURIComponent(eid)}/original-url\`);
+                            return res.data.url;
+                        }
+                        export async function fetchPostCoverOriginalUrl(api, postId) {
+                            const res = await api(\`/post/\${postId}/cover/original-url\`);
                             return res.data.url;
                         }`,
                         loader: "js",
@@ -162,12 +221,18 @@ function makeInlineImage(previewWidth = 1440, previewHeight = 960): InlineImage 
     };
 }
 
-function makeBasePost(id: string, description: string, format: PostFormat, inlineImages: Record<string, InlineImage>): Post {
+function makeBasePost(
+    id: string,
+    description: string,
+    format: PostFormat,
+    inlineImages: Record<string, InlineImage>,
+    kind: Post["kind"] = "POST",
+): Post {
     return {
         id,
         library_id: "lib-1",
         eid: `eid-${id}`,
-        kind: "ANSWER",
+        kind,
         title: "Post Title",
         description,
         format,
@@ -179,6 +244,30 @@ function makeBasePost(id: string, description: string, format: PostFormat, inlin
     } as unknown as Post;
 }
 
+const LightboxStubs = {
+    ...globalStubs,
+    DialogRoot: { props: ["open"], template: '<div v-if="open"><slot /></div>' },
+    DialogPortal: { template: "<div><slot /></div>" },
+    DialogContent: { template: "<div><slot /></div>" },
+    DialogTitle: { template: "<div><slot /></div>" },
+    DialogDescription: { template: "<div><slot /></div>" },
+    Swiper: { template: "<div><slot /></div>" },
+    SwiperSlide: { template: "<div><slot /></div>" },
+    OriginalImageControl: {
+        props: ["show", "isLoading"],
+        emits: ["request"],
+        template: '<button v-if="show" data-view-original @click="$emit(\'request\')">View Original</button>',
+    },
+    UniversalMediaViewer: {
+        props: ["media", "loadOriginal", "preview"],
+        emits: ["update:load-original", "original-state-change", "zoom-change", "fit-scale-change"],
+        setup(props: { media?: { url?: string | null } | null }, { emit }: { emit: (event: string, ...args: unknown[]) => void }) {
+            onMounted(() => emit("original-state-change", "preview"));
+            return () => h("div", { "data-viewer": "", "data-url": props.media?.url || "" });
+        },
+    },
+};
+
 describe("PostBody and reading components (Vue Test Utils)", () => {
     beforeAll(async () => {
         setupNuxtGlobals();
@@ -187,7 +276,11 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
 
     beforeEach(() => {
         originalUrlCalls.length = 0;
+        detailCalls.length = 0;
         nextOriginalUrlResponse = "https://cdn.test/inline/original.png";
+        nextCoverOriginalUrlResponse = "https://cdn.test/cover/original.png";
+        mockAnswerItems = [];
+        mockAnswerDetails = {};
     });
 
     afterAll(() => {
@@ -349,30 +442,6 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
     test("MediaLightbox requests inline original URL only on View Original, zoom, or missing preview", async () => {
         const MediaLightbox = (await import("./MediaLightbox.vue")).default;
 
-        const LightboxStubs = {
-            ...globalStubs,
-            DialogRoot: { props: ["open"], template: '<div v-if="open"><slot /></div>' },
-            DialogPortal: { template: "<div><slot /></div>" },
-            DialogContent: { template: "<div><slot /></div>" },
-            DialogTitle: { template: "<div><slot /></div>" },
-            DialogDescription: { template: "<div><slot /></div>" },
-            Swiper: { template: "<div><slot /></div>" },
-            SwiperSlide: { template: "<div><slot /></div>" },
-            OriginalImageControl: {
-                props: ["show", "isLoading"],
-                emits: ["request"],
-                template: '<button v-if="show" data-view-original @click="$emit(\'request\')">View Original</button>',
-            },
-            UniversalMediaViewer: {
-                props: ["media", "loadOriginal", "preview"],
-                emits: ["update:load-original", "original-state-change", "zoom-change", "fit-scale-change"],
-                setup(props: { media?: { url?: string | null } | null }, { emit }: { emit: (event: string, ...args: unknown[]) => void }) {
-                    onMounted(() => emit("original-state-change", "preview"));
-                    return () => h("div", { "data-viewer": "", "data-url": props.media?.url || "" });
-                },
-            },
-        };
-
         const wrapper = mount(MediaLightbox, {
             props: {
                 inline: { postId: TEST_POST_ID, eid: "inline-1", items: [{ eid: "inline-1", alt: "First", image: makeInlineImage() }] },
@@ -440,14 +509,248 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
             "inline_image_missing",
             "inline_image_unavailable",
             "inline_image_not_downloaded",
+            "open_cover",
+            "answers",
+            "answers_loading",
+            "answers_load_error",
+            "no_answers",
+            "show_more",
+            "show_less",
+            "loading_answer",
+            "answer_load_error",
         ];
 
         for (const file of files) {
             const json = await Bun.file(resolve(localesDir, file)).json();
+            expect(typeof json.platforms?.ZHIHU).toBe("string");
+            expect(json.platforms.ZHIHU.length).toBeGreaterThan(0);
             for (const key of requiredKeys) {
                 expect(typeof json.post_detail?.reading?.[key]).toBe("string");
                 expect(json.post_detail.reading[key].length).toBeGreaterThan(0);
             }
         }
+    });
+
+    test("renders an answer under its saved question with description clamped to three lines, or an external link card when unsaved", async () => {
+        const PostReadingColumn = (await import("./PostReadingColumn.vue")).default;
+
+        const answerPost = makeBasePost(TEST_POST_ID, "Full answer body.", "TEXT", {}, "ANSWER");
+        const savedContext: PostContext = {
+            quotes: [],
+            question: {
+                source: "ZHIHU",
+                eid: "q-1",
+                url: "https://www.zhihu.com/question/1",
+                post: {
+                    ...makeBasePost(QUESTION_POST_ID, "Long question details line one.", "TEXT", {}),
+                    title: "Why does the ocean look blue?",
+                } as never,
+            },
+            root: null,
+            parents: [],
+            thread: [],
+        };
+
+        const savedWrapper = mount(PostReadingColumn, {
+            props: { post: answerPost, media: [], mediaTotal: 0, context: savedContext, isContextError: false },
+            global: { mocks: globalMocks, stubs: globalStubs, plugins: [VueQueryPlugin] },
+        });
+        await flushPromises();
+
+        expect(savedWrapper.text()).toContain("Why does the ocean look blue?");
+        expect(savedWrapper.text()).toContain("Long question details line one.");
+        expect(savedWrapper.text()).toContain("Full answer body.");
+        expect(savedWrapper.find(".line-clamp-3").exists()).toBe(true);
+        const questionLink = savedWrapper.find("a.nuxt-link");
+        expect(questionLink.attributes("data-to")).toContain(QUESTION_POST_ID);
+
+        const unsavedContext: PostContext = {
+            quotes: [],
+            question: {
+                source: "ZHIHU",
+                eid: "q-missing",
+                url: "https://www.zhihu.com/question/999",
+                post: null,
+            },
+            root: null,
+            parents: [],
+            thread: [],
+        };
+
+        const unsavedWrapper = mount(PostReadingColumn, {
+            props: { post: answerPost, media: [], mediaTotal: 0, context: unsavedContext, isContextError: false },
+            global: { mocks: globalMocks, stubs: globalStubs, plugins: [VueQueryPlugin] },
+        });
+        await flushPromises();
+
+        const externalLink = unsavedWrapper.find('a[href="https://www.zhihu.com/question/999"]');
+        expect(externalLink.exists()).toBe(true);
+        expect(externalLink.text()).toContain("post_detail.context.not_saved");
+        expect(unsavedWrapper.text()).toContain("Full answer body.");
+    });
+
+    test("renders a question in full followed by its saved answers, expanding full body in place on Show more", async () => {
+        const PostReadingColumn = (await import("./PostReadingColumn.vue")).default;
+
+        const questionPost: Post = {
+            ...makeBasePost(QUESTION_POST_ID, "Full **question** details.", "MARKDOWN", {}),
+            kind: "QUESTION",
+            title: "How do rainbows form?",
+            author_name: "",
+        };
+
+        mockAnswerItems = [
+            {
+                id: ANSWER_1_ID,
+                library_id: "lib-1",
+                kind: "ANSWER",
+                title: "How do rainbows form?",
+                excerpt: "Clamped excerpt of the first answer.",
+                source: "ZHIHU",
+                tags: [],
+                author_name: "Alice",
+                author_avatar_url: null,
+                create_time: "2026-01-01T00:00:00Z",
+                published_time: "2026-01-01T00:00:00Z",
+                media: [],
+                type: "TEXT",
+                sync_status: "COMPLETED",
+                error_kind: null,
+                rating: null,
+                cover: null,
+                quote_cover: null,
+                reply_to: null,
+            },
+            {
+                id: ANSWER_2_ID,
+                library_id: "lib-1",
+                kind: "ANSWER",
+                title: "How do rainbows form?",
+                excerpt: "Second answer excerpt.",
+                source: "ZHIHU",
+                tags: [],
+                author_name: "Bob",
+                author_avatar_url: null,
+                create_time: "2026-01-02T00:00:00Z",
+                published_time: "2026-01-02T00:00:00Z",
+                media: [],
+                type: "TEXT",
+                sync_status: "COMPLETED",
+                error_kind: null,
+                rating: null,
+                cover: null,
+                quote_cover: null,
+                reply_to: null,
+            },
+        ];
+
+        mockAnswerDetails[ANSWER_1_ID] = {
+            ...mockAnswerItems[0]!,
+            eid: "eid-ans-1",
+            url: "https://www.zhihu.com/question/1/answer/1",
+            author_external_id: "alice",
+            media_count: 0,
+            description: "Expanded body with math $n = 1.33$ and full detail.",
+            format: "MARKDOWN",
+            inline_images: {},
+        };
+
+        const wrapper = mount(PostReadingColumn, {
+            props: { post: questionPost, media: [], mediaTotal: 0, context: undefined, isContextError: false },
+            global: { mocks: globalMocks, stubs: globalStubs, plugins: [VueQueryPlugin] },
+        });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain("How do rainbows form?");
+        expect(wrapper.text()).toContain("Full question details.");
+        expect(wrapper.text()).toContain("Clamped excerpt of the first answer.");
+        expect(wrapper.text()).toContain("Second answer excerpt.");
+        expect(detailCalls).toEqual([]);
+
+        const showMoreButtons = wrapper.findAll("button").filter((btn) => btn.text().includes("post_detail.reading.show_more"));
+        expect(showMoreButtons).toHaveLength(2);
+
+        await showMoreButtons[0]!.trigger("click");
+        await flushPromises();
+
+        expect(detailCalls).toEqual([ANSWER_1_ID]);
+        expect(wrapper.text()).toContain("Expanded body with math");
+        expect(wrapper.findAll(".katex").length).toBeGreaterThanOrEqual(1);
+        expect(wrapper.text()).toContain("post_detail.reading.show_less");
+    });
+
+    test("renders cover preview on articles and answers with reserved aspect ratio, renders nothing when absent, and loads cover original in MediaLightbox on demand", async () => {
+        const PostReadingColumn = (await import("./PostReadingColumn.vue")).default;
+        const MediaLightbox = (await import("./MediaLightbox.vue")).default;
+
+        const cover: PostCover = {
+            status: "COMPLETED",
+            width: 1600,
+            height: 900,
+            previews: {
+                small: { url: "https://cdn.test/cover/small.avif", width: 360, height: 203 },
+                medium: { url: "https://cdn.test/cover/medium.avif", width: 720, height: 405 },
+                large: { url: "https://cdn.test/cover/large.avif", width: 1440, height: 810 },
+            },
+        };
+
+        const articleWithCover: Post = {
+            ...makeBasePost(ARTICLE_POST_ID, "Article content", "TEXT", {}, "ARTICLE"),
+            title: "Article With Cover",
+            cover,
+        };
+
+        const withCoverWrapper = mount(PostReadingColumn, {
+            props: { post: articleWithCover, media: [], mediaTotal: 0, context: undefined, isContextError: false },
+            global: { mocks: globalMocks, stubs: globalStubs, plugins: [VueQueryPlugin] },
+        });
+        await flushPromises();
+
+        const coverBtn = withCoverWrapper.find('button[aria-label="post_detail.reading.open_cover"]');
+        expect(coverBtn.exists()).toBe(true);
+        expect(coverBtn.attributes("style")).toContain("aspect-ratio: 1440 / 810");
+        expect(coverBtn.find("img").attributes("src")).toBe("https://cdn.test/cover/large.avif");
+        expect(originalUrlCalls).toHaveLength(0);
+
+        await coverBtn.trigger("click");
+        expect(withCoverWrapper.emitted("open-cover")?.[0]?.[0]).toBe(ARTICLE_POST_ID);
+
+        const answerWithCover: Post = {
+            ...makeBasePost(ANSWER_1_ID, "Answer content", "TEXT", {}, "ANSWER"),
+            cover,
+        };
+        const answerCoverWrapper = mount(PostReadingColumn, {
+            props: { post: answerWithCover, media: [], mediaTotal: 0, context: undefined, isContextError: false },
+            global: { mocks: globalMocks, stubs: globalStubs, plugins: [VueQueryPlugin] },
+        });
+        await flushPromises();
+        expect(answerCoverWrapper.find('button[aria-label="post_detail.reading.open_cover"]').exists()).toBe(true);
+
+        const articleWithoutCover: Post = {
+            ...makeBasePost(ARTICLE_POST_ID, "Article content", "TEXT", {}, "ARTICLE"),
+            title: "Article Without Cover",
+            cover: null,
+        };
+
+        const withoutCoverWrapper = mount(PostReadingColumn, {
+            props: { post: articleWithoutCover, media: [], mediaTotal: 0, context: undefined, isContextError: false },
+            global: { mocks: globalMocks, stubs: globalStubs, plugins: [VueQueryPlugin] },
+        });
+        await flushPromises();
+
+        expect(withoutCoverWrapper.find('button[aria-label="post_detail.reading.open_cover"]').exists()).toBe(false);
+        expect(withoutCoverWrapper.findAll("img")).toHaveLength(0);
+
+        const lightboxWrapper = mount(MediaLightbox, {
+            props: { cover: { postId: ARTICLE_POST_ID, cover, title: "Article With Cover" } },
+            global: { mocks: globalMocks, stubs: LightboxStubs, plugins: [VueQueryPlugin, createPinia()] },
+        });
+        await flushPromises();
+
+        expect(originalUrlCalls).toHaveLength(0);
+        await lightboxWrapper.find("[data-view-original]").trigger("click");
+        await flushPromises();
+        expect(originalUrlCalls).toEqual([`/post/${ARTICLE_POST_ID}/cover/original-url`]);
+        expect(lightboxWrapper.find("[data-viewer]").attributes("data-url")).toBe("https://cdn.test/cover/original.png");
     });
 });

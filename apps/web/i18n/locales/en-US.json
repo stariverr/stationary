@@ -137,6 +137,7 @@
         "INSTAGRAM": "Instagram",
         "INTERNAL": "Stationary",
         "BILIBILI": "Bilibili",
+        "ZHIHU": "Zhihu",
         "UNKNOWN": "Unknown"
     },
     "settings": {
@@ -1148,7 +1149,16 @@
             "inline_image_preview_missing": "Preview unavailable",
             "inline_image_missing": "Image unavailable",
             "inline_image_unavailable": "Image is not available",
-            "inline_image_not_downloaded": "The original image has not finished downloading yet."
+            "inline_image_not_downloaded": "The original image has not finished downloading yet.",
+            "open_cover": "View cover image",
+            "answers": "Saved answers",
+            "answers_loading": "Loading answers…",
+            "answers_load_error": "Couldn't load the saved answers.",
+            "no_answers": "No saved answers yet.",
+            "show_more": "Show more",
+            "show_less": "Show less",
+            "loading_answer": "Loading answer…",
+            "answer_load_error": "Couldn't load this answer."
         },
         "media_fullscreen": "View media full screen",
         "exit_fullscreen": "Exit fullscreen"

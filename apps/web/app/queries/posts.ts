@@ -14,6 +14,7 @@ import { usePostFilters } from "@/composables/usePostFilters";
 import {
     Platform,
     PlatformSchema,
+    PostAnswersPageSchema,
     PostContextSchema,
     PostConversationPageSchema,
     PostConversationRepliesPageSchema,
@@ -48,19 +49,28 @@ const PostListResponseSchema = apiResponseSchema(
 );
 const PostDetailResponseSchema = apiResponseSchema(PostDetailResponseBodySchema);
 const PostContextResponseSchema = apiResponseSchema(PostContextSchema);
+const PostAnswersResponseSchema = apiResponseSchema(PostAnswersPageSchema);
 const PostConversationRepliesResponseSchema = apiResponseSchema(PostConversationRepliesPageSchema);
 const PostConversationResponseSchema = apiResponseSchema(PostConversationPageSchema);
 const PostMediaPageResponseSchema = apiResponseSchema(PostMediaPageSchema);
 const PostAuthorsResponseSchema = apiResponseSchema(v.array(PostAuthorSchema));
 const RetrySyncResponseSchema = apiResponseSchema(v.object({ retriedCount: v.number() }));
-const InlineImageOriginalUrlResponseSchema = apiResponseSchema(v.object({ url: v.nullable(v.string()) }));
+const PostImageOriginalUrlResponseSchema = apiResponseSchema(v.object({ url: v.nullable(v.string()) }));
 
 /** Fetches the presigned URL of an inline image's original on demand; returns null when not yet downloaded. */
 export async function fetchInlineImageOriginalUrl(api: ApiClient, postId: string, eid: string): Promise<string | null> {
     const res = await api(`/post/${postId}/inline-image/${encodeURIComponent(eid)}/original-url`, {
-        schema: InlineImageOriginalUrlResponseSchema,
+        schema: PostImageOriginalUrlResponseSchema,
     });
     return ensureData(res, "Failed to load the original image").url;
+}
+
+/** Fetches the presigned URL of a post cover's original on demand; returns null when not yet downloaded. */
+export async function fetchPostCoverOriginalUrl(api: ApiClient, postId: string): Promise<string | null> {
+    const res = await api(`/post/${postId}/cover/original-url`, {
+        schema: PostImageOriginalUrlResponseSchema,
+    });
+    return ensureData(res, "Failed to load the cover image").url;
 }
 
 const parsePlatform = (source?: string | null): Platform => v.parse(v.fallback(PlatformSchema, Platform.UNKNOWN), source);
@@ -111,6 +121,9 @@ export const toPostFromDetail = (detail: ApiPostDetail): Post => ({
     sync_status: detail.sync_status || "PENDING",
     error_kind: detail.error_kind,
     rating: detail.rating,
+    cover: detail.cover,
+    quote_cover: detail.quote_cover,
+    reply_to: detail.reply_to,
     platform: parsePlatform(detail.source),
     author: detail.author_name || "Unknown",
     type: detail.type,
@@ -195,6 +208,29 @@ export function usePostContextQuery(postId: MaybeRefOrGetter<string | null>) {
 }
 
 const CONVERSATION_REPLIES_PAGE_SIZE = 10;
+const QUESTION_ANSWERS_PAGE_SIZE = 20;
+
+/**
+ * The saved answers pointing to a question, oldest first and a page at a time (docs/content_model.zh-Hans.md "4.1"):
+ * each item is a summary without the full body, which loads on demand when expanded in place.
+ */
+export function usePostAnswersQuery(postId: MaybeRefOrGetter<string | null>, enabled: MaybeRefOrGetter<boolean> = true) {
+    const api = useApiClient();
+    return useInfiniteQuery({
+        queryKey: computed(() => postKeys.answers(toValue(postId))),
+        enabled: computed(() => !!toValue(postId) && toValue(enabled)),
+        staleTime: 5 * 60 * 1000,
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const res = await api(`/post/${toValue(postId)}/answers`, {
+                query: { page: pageParam, page_size: QUESTION_ANSWERS_PAGE_SIZE },
+                schema: PostAnswersResponseSchema,
+            });
+            return ensureData(res, "Failed to load the question's answers");
+        },
+        getNextPageParam: (last) => (last.page * last.page_size < last.total ? last.page + 1 : undefined),
+    });
+}
 
 /**
  * The other saved replies in the post's conversation, a page at a time (docs/content_model.zh-Hans.md "4.1"): a root

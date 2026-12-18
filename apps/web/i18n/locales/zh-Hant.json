@@ -109,6 +109,7 @@
         "INSTAGRAM": "Instagram",
         "INTERNAL": "本站",
         "BILIBILI": "嗶哩嗶哩",
+        "ZHIHU": "知乎",
         "UNKNOWN": "未知"
     },
     "settings": {
@@ -1006,7 +1007,16 @@
             "inline_image_preview_missing": "暫無預覽圖",
             "inline_image_missing": "圖片無法使用",
             "inline_image_unavailable": "圖片無法使用",
-            "inline_image_not_downloaded": "原圖尚未下載完成。"
+            "inline_image_not_downloaded": "原圖尚未下載完成。",
+            "open_cover": "檢視封面圖",
+            "answers": "已保存的回答",
+            "answers_loading": "正在載入回答…",
+            "answers_load_error": "無法載入已保存的回答。",
+            "no_answers": "還沒有保存的回答。",
+            "show_more": "展開全文",
+            "show_less": "收起",
+            "loading_answer": "正在載入回答…",
+            "answer_load_error": "無法載入這條回答。"
         },
         "download_original": "下載原始檔案",
         "media_fullscreen": "全螢幕檢視媒體",

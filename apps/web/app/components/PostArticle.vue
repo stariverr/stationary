@@ -23,6 +23,7 @@ const props = withDefaults(
             published_time?: string | null;
             create_time?: string | null;
             title?: string | null;
+            excerpt?: string | null;
             description?: string | null;
             format?: PostFormat | null;
             inline_images?: Record<string, InlineImage> | null;
@@ -37,9 +38,22 @@ const props = withDefaults(
         /** Where the post opens on its own. The whole post is then a link; its media and quotes keep their own targets. */
         to?: RouteLocationRaw;
         /** Cut the body to a few lines, for a post listed only to be opened. */
-        clamp?: boolean;
+        clamp?: boolean | 3 | 4;
+        /** Omit the author row when the caller renders a title header above the body (e.g. a question). */
+        hideHeader?: boolean;
+        /** Do not fall back to `post.title` when description and excerpt are both empty. */
+        hideTitleFallback?: boolean;
     }>(),
-    { media: () => [], mediaTotal: undefined, quotes: () => [], muted: false, to: undefined, clamp: false },
+    {
+        media: () => [],
+        mediaTotal: undefined,
+        quotes: () => [],
+        muted: false,
+        to: undefined,
+        clamp: false,
+        hideHeader: false,
+        hideTitleFallback: false,
+    },
 );
 const emit = defineEmits<{
     "open-media": [mediaId: string];
@@ -49,7 +63,7 @@ const emit = defineEmits<{
 const MAX_TILES = 4;
 const tiles = computed(() => props.media.slice(0, MAX_TILES));
 const hidden = computed(() => Math.max(0, (props.mediaTotal ?? props.media.length) - tiles.value.length));
-const body = computed(() => props.post.description || props.post.title || "");
+const body = computed(() => props.post.description || props.post.excerpt || (props.hideTitleFallback ? "" : props.post.title || ""));
 const bodyFormat = computed<PostFormat>(() => (props.post.description ? (props.post.format ?? "TEXT") : "TEXT"));
 const time = computed(() => props.post.published_time ?? props.post.create_time ?? null);
 const isTimed = (type: string) => type === MediaType.VIDEO || type === MediaType.AUDIO;
@@ -64,42 +78,50 @@ const tileClass = (index: number) => {
 </script>
 
 <template>
-    <article class="relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
-        <img
-            v-if="post.author_avatar_url"
-            :src="post.author_avatar_url"
-            alt=""
-            class="size-8 rounded-full border object-cover"
-            loading="lazy"
-        />
-        <span v-else class="flex size-8 items-center justify-center rounded-full border bg-muted text-muted-foreground" aria-hidden="true">
-            <User class="size-4" />
-        </span>
-
-        <header class="flex min-w-0 items-baseline gap-x-2 self-center text-sm">
-            <span class="truncate font-semibold" :class="muted ? 'text-muted-foreground' : 'text-foreground'">
-                {{ post.author_name || $t("post_detail.reading.unknown_author") }}
-            </span>
-            <span class="shrink-0 text-xs text-muted-foreground">{{ $t(`platforms.${post.source}`) }}</span>
-            <!-- The time names the post; on a post that opens elsewhere it is the link, stretched over the whole post. -->
-            <NuxtLink
-                v-if="to"
-                :to="to"
-                class="shrink-0 text-xs text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-lg hover:text-foreground hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
-                :aria-label="$t('post_detail.reading.open_post', { author: post.author_name || $t('post_detail.reading.unknown_author') })"
-            >
-                <LocalTime v-if="time" :value="time" :options="{ dateStyle: 'medium', timeStyle: 'short' }" />
-                <span v-else>{{ $t("post_detail.reading.open") }}</span>
-            </NuxtLink>
-            <LocalTime
-                v-else-if="time"
-                class="shrink-0 text-xs text-muted-foreground"
-                :value="time"
-                :options="{ dateStyle: 'medium', timeStyle: 'short' }"
+    <article :class="hideHeader ? 'relative space-y-3' : 'relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3'">
+        <template v-if="!hideHeader">
+            <img
+                v-if="post.author_avatar_url"
+                :src="post.author_avatar_url"
+                alt=""
+                class="size-8 rounded-full border object-cover"
+                loading="lazy"
             />
-        </header>
+            <span
+                v-else
+                class="flex size-8 items-center justify-center rounded-full border bg-muted text-muted-foreground"
+                aria-hidden="true"
+            >
+                <User class="size-4" />
+            </span>
 
-        <div class="col-start-2 min-w-0 space-y-3 pt-1">
+            <header class="flex min-w-0 items-baseline gap-x-2 self-center text-sm">
+                <span class="truncate font-semibold" :class="muted ? 'text-muted-foreground' : 'text-foreground'">
+                    {{ post.author_name || $t("post_detail.reading.unknown_author") }}
+                </span>
+                <span class="shrink-0 text-xs text-muted-foreground">{{ $t(`platforms.${post.source}`) }}</span>
+                <!-- The time names the post; on a post that opens elsewhere it is the link, stretched over the whole post. -->
+                <NuxtLink
+                    v-if="to"
+                    :to="to"
+                    class="shrink-0 text-xs text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-lg hover:text-foreground hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                    :aria-label="
+                        $t('post_detail.reading.open_post', { author: post.author_name || $t('post_detail.reading.unknown_author') })
+                    "
+                >
+                    <LocalTime v-if="time" :value="time" :options="{ dateStyle: 'medium', timeStyle: 'short' }" />
+                    <span v-else>{{ $t("post_detail.reading.open") }}</span>
+                </NuxtLink>
+                <LocalTime
+                    v-else-if="time"
+                    class="shrink-0 text-xs text-muted-foreground"
+                    :value="time"
+                    :options="{ dateStyle: 'medium', timeStyle: 'short' }"
+                />
+            </header>
+        </template>
+
+        <div :class="hideHeader ? 'min-w-0 space-y-3' : 'col-start-2 min-w-0 space-y-3 pt-1'">
             <PostBody
                 v-if="body"
                 :description="body"
@@ -109,6 +131,8 @@ const tileClass = (index: number) => {
                 :clamp="clamp"
                 @open-inline-image="(eid, items) => emit('open-inline-image', eid, items)"
             />
+
+            <slot name="after-body" />
 
             <div
                 v-if="tiles.length"

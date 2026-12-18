@@ -137,6 +137,7 @@
         "INSTAGRAM": "Instagram",
         "INTERNAL": "本站",
         "BILIBILI": "哔哩哔哩",
+        "ZHIHU": "知乎",
         "UNKNOWN": "未知"
     },
     "settings": {
@@ -1148,7 +1149,16 @@
             "inline_image_preview_missing": "暂无预览图",
             "inline_image_missing": "图片不可用",
             "inline_image_unavailable": "图片不可用",
-            "inline_image_not_downloaded": "原图尚未下载完成。"
+            "inline_image_not_downloaded": "原图尚未下载完成。",
+            "open_cover": "查看封面图",
+            "answers": "已保存的回答",
+            "answers_loading": "正在加载回答…",
+            "answers_load_error": "无法加载已保存的回答。",
+            "no_answers": "还没有保存的回答。",
+            "show_more": "展开全文",
+            "show_less": "收起",
+            "loading_answer": "正在加载回答…",
+            "answer_load_error": "无法加载这条回答。"
         },
         "media_fullscreen": "全屏查看媒体",
         "exit_fullscreen": "退出全屏"
