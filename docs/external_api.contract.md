@@ -257,11 +257,11 @@ The client declares `format` for every post whose body is Markdown; the server n
 
 The Markdown dialect is [CommonMark](https://spec.commonmark.org/) with these additions and limits:
 
-- **Added**: GFM tables and strikethrough (`~~text~~`), and math: `$…$` inline and `$$…$$` as a block, written in TeX. The delimiters are strict: the opening `$` must not be followed by whitespace, the closing `$` must not be preceded by whitespace or followed by a digit, so "from $100 to $200" stays text. Escape a literal `$` as `\$`.
+- **Added**: GFM tables and strikethrough (`~~text~~`), and math: `$…$` inline and `$$…$$` as a block, written in TeX and parsed by `@comark/plugin-katex`. Inline `$…$` cannot span lines or start with a digit (so "from $100 to $200" stays text); escape a literal `$` as `\$`.
 - **Not recognized**: raw HTML and component syntax (such as `::name`). They are shown as literal text.
 - **Images**: only `![caption](inline:<external_id>)` is an image, naming an entry of `inline_images`; its alt text is the caption. An image with any other destination is shown as a link and never loaded.
 - **Links**: only `http`, `https` and `mailto` links are links. Any other destination is shown as text.
-- A reference inside a code span or code block is code, not an image.
+- A reference inside a code span, code block, or math formula is source text, not an image.
 
 `description` and `format` belong together:
 

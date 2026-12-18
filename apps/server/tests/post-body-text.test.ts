@@ -38,7 +38,7 @@ describe("Markdown plain text", () => {
                 "标题",
                 "第一段有加粗、斜体、删除和链接。",
                 "一张图的说明",
-                "质能方程 $E = mc^2$，价格 $5。",
+                "质能方程 E = mc^2，价格 $5。",
                 "列一 列二",
                 "甲 乙",
                 "引用",
@@ -55,6 +55,12 @@ describe("Markdown plain text", () => {
         expect(await inlineImageRefs(markdown)).toEqual(["one", "two"]);
         // Every image shows its caption; code stays code, as the reader sees it.
         expect(await markdownPlainText(markdown)).toBe("a and b and ![c](inline:code) and d");
+    });
+
+    test("keeps TeX source for formulas and ignores inline: inside formulas", async () => {
+        const markdown = "Formula $x^2$ and $![ignored](inline:in_math)$ and:\n\n$$\na + b\n$$";
+        expect(await inlineImageRefs(markdown)).toEqual([]);
+        expect(await markdownPlainText(markdown)).toBe("Formula x^2 and ![ignored](inline:in_math) and:\na + b");
     });
 
     test("raw HTML and component syntax are text, as the reader sees them", async () => {

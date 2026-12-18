@@ -331,6 +331,12 @@
         opacity: 0.75;
     }
 
+    .post-prose .math.block {
+        margin-block: 0.75em;
+        overflow-x: auto;
+        padding-block: 0.125rem;
+    }
+
     .post-prose-table {
         width: 100%;
         border-collapse: collapse;

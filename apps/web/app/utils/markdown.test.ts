@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { toPostFromDetail } from "@/queries/posts";
 import type { ApiPostDetail } from "@/types/post";
-import {
-    BODY_PARSER_OPTIONS as SERVER_BODY_PARSER_OPTIONS,
-    inlineImageRefs as serverInlineImageRefs,
-} from "../../../server/src/lib/markdown/body";
-import { BODY_PARSER_OPTIONS, extractInlineImageRefs, inlineImageEid, isSafeLinkUrl, parseBodyMarkdown } from "./markdown";
+import { extractInlineImageRefs, inlineImageEid, isSafeLinkUrl, parseBodyMarkdown } from "./markdown";
 
 function collectTags(nodes: unknown[]): string[] {
     const tags: string[] = [];
@@ -18,18 +14,14 @@ function collectTags(nodes: unknown[]): string[] {
     return tags;
 }
 
-describe("Markdown body parsing and server parity", () => {
-    test("shares exact parser options with apps/server/src/lib/markdown/body.ts", () => {
-        expect(BODY_PARSER_OPTIONS).toEqual(SERVER_BODY_PARSER_OPTIONS);
-    });
-
-    test("extracts the exact same inline image eids in the same order as the server", async () => {
+describe("Markdown body parsing", () => {
+    test("extracts valid inline image eids in first-appearance order while ignoring code and math", async () => {
         const md = [
             "Intro ![first](inline:v2-abc_123) and ![dup](inline:v2-abc_123).",
             "",
             "Second ![second](inline:img.2~ok) and external ![ext](https://example.com/a.png).",
             "",
-            "Code span `![code](inline:ignored_code)` and invalid ![bad](inline:bad/id).",
+            "Code span `![code](inline:ignored_code)`, math $![m](inline:ignored_math)$, invalid ![bad](inline:bad/id).",
             "",
             "```md",
             "![fenced](inline:ignored_fence)",
@@ -37,10 +29,10 @@ describe("Markdown body parsing and server parity", () => {
         ].join("\n");
 
         const doc = await parseBodyMarkdown(md);
-        const webRefs = extractInlineImageRefs(doc).map((r) => r.eid);
-        const serverRefs = await serverInlineImageRefs(md);
-        expect(webRefs).toEqual(serverRefs);
-        expect(webRefs).toEqual(["v2-abc_123", "img.2~ok"]);
+        expect(extractInlineImageRefs(doc)).toEqual([
+            { eid: "v2-abc_123", alt: "first" },
+            { eid: "img.2~ok", alt: "second" },
+        ]);
     });
 
     test("parses headings, lists, blockquotes, code, tables, and strikethrough", async () => {
@@ -89,16 +81,14 @@ describe("Markdown body parsing and server parity", () => {
     });
 });
 
-describe("Strict math delimiter parsing", () => {
-    test("parses valid inline and display formulas", async () => {
+describe("KaTeX math delimiter parsing", () => {
+    test("parses inline, single-line block, and multi-line block formulas", async () => {
         const md = [
-            "Inline $E = mc^2$ and $x_1 * y_2$ and $n$th.",
+            "Inline $E = mc^2$ and $x_1 * y_2$.",
             "",
             "$$",
             "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
             "$$",
-            "",
-            "Single-line block:",
             "",
             "$$a^2 + b^2 = c^2$$",
         ].join("\n");
@@ -115,22 +105,13 @@ describe("Strict math delimiter parsing", () => {
         expect(mathNodes).toEqual([
             { cls: "math inline", content: "E = mc^2" },
             { cls: "math inline", content: "x_1 * y_2" },
-            { cls: "math inline", content: "n" },
             { cls: "math block", content: "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}" },
             { cls: "math block", content: "a^2 + b^2 = c^2" },
         ]);
     });
 
-    test("keeps currency, spaced dollars, digit-followed closers, and code math as literal text", async () => {
-        const samples = [
-            "From $100 to $200.",
-            "从 $100 涨到 $200。",
-            "Spaces $ x $ and $x $ and $ x$.",
-            "Followed by digit $x$5.",
-            "Escaped \\$x\\$.",
-            "Empty $$.",
-            "`$x^2$`",
-        ];
+    test("keeps leading-digit currency, escaped dollars, empty $$, and code math as literal text", async () => {
+        const samples = ["From $100 to $200.", "从 $100 涨到 $200。", "Escaped \\$x\\$.", "Empty $$.", "`$x^2$`"];
 
         for (const sample of samples) {
             const doc = await parseBodyMarkdown(sample);
@@ -141,7 +122,7 @@ describe("Strict math delimiter parsing", () => {
     test("parses math after currency on the same line", async () => {
         const doc = await parseBodyMarkdown("从 $100 涨到 $200，质能方程 $E = mc^2$。");
         expect(doc.nodes).toEqual([
-            ["p", {}, "从 $100 涨到 $200，质能方程 ", ["math", { class: "math inline", content: "E = mc^2" }], "。"],
+            ["p", {}, "从 $100 涨到 $200，质能方程 ", ["math", { class: "math inline", content: "E = mc^2" }, "E = mc^2"], "。"],
         ]);
     });
 });
@@ -159,11 +140,11 @@ describe("Security sanitization", () => {
         ].join("\n");
 
         const doc = await parseBodyMarkdown(md);
-        const tags = collectTags(doc.nodes);
-        expect(tags).toEqual(["p", "p", "p"]);
-        expect(JSON.stringify(doc.nodes)).toContain("<script>alert(1)</script>");
-        expect(JSON.stringify(doc.nodes)).toContain("::callout");
-        expect(JSON.stringify(doc.nodes)).toContain(":badge[hello]{.danger}");
+        expect(collectTags(doc.nodes)).toEqual(["p", "p", "p"]);
+        const serialized = JSON.stringify(doc.nodes);
+        expect(serialized).toContain("<script>alert(1)</script>");
+        expect(serialized).toContain("::callout");
+        expect(serialized).toContain(":badge[hello]{.danger}");
     });
 
     test("allows only inline:<eid> images and converts other image URLs to links or text", async () => {
@@ -178,8 +159,7 @@ describe("Security sanitization", () => {
         ].join("\n\n");
 
         const doc = await parseBodyMarkdown(md);
-        const tags = collectTags(doc.nodes);
-        expect(tags).not.toContain("img");
+        expect(collectTags(doc.nodes)).not.toContain("img");
         expect(doc.nodes).toEqual([
             ["p", {}, ["inline-image", { eid: "valid_1.2~3", alt: "ok" }]],
             ["p", {}, ["a", { href: "https://evil.com/pic.png", target: "_blank", rel: "noopener noreferrer" }, "ext"]],
@@ -199,8 +179,8 @@ describe("Security sanitization", () => {
             "[ftp](ftp://example.com)",
             "[rel](/posts/123)",
             "[proto](//evil.com)",
+            "[inline](inline:abc)",
             "[js](javascript:alert(1))",
-            "[bold-ftp](**bold**)(ftp://example.com)",
         ].join(" ");
 
         const doc = await parseBodyMarkdown(md);

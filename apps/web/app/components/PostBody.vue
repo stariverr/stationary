@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, defineComponent, h, provide, shallowRef, Suspense, watch, type PropType } from "vue";
+import { computed, defineAsyncComponent, defineComponent, h, provide, shallowRef, Suspense, watch, type PropType } from "vue";
 import { MarkdownDocument } from "@comark/vue";
 import type { InlineImage, PostFormat } from "@/types/post";
 import { extractInlineImageRefs, INLINE_IMAGE_CONTEXT_KEY, parseBodyMarkdown, type InlineImageLightboxItem } from "@/utils/markdown";
 import MarkdownInlineImage from "./MarkdownInlineImage.vue";
 import MarkdownLink from "./MarkdownLink.vue";
-import MarkdownMath from "./MarkdownMath.vue";
 import MarkdownTable from "./MarkdownTable.vue";
+
+// Load KaTeX UI and stylesheet only when a rendered body contains at least one math node.
+const MarkdownMath = defineAsyncComponent(async () => {
+    const [{ Math }] = await Promise.all([import("@comark/plugin-katex/vue"), import("@comark/plugin-katex/katex.css")]);
+    return Math;
+});
 
 const props = withDefaults(
     defineProps<{

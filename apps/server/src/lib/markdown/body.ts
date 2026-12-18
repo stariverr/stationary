@@ -3,18 +3,22 @@
  * The web renders descriptions with the same comark options, so both read the same images out of the same text: keep
  * this module free of server imports so the web can import it as it is.
  */
-import { createMarkdownParser, type Node, type ParserOptions } from "comark";
+import math from "@comark/plugin-katex";
+import { createMarkdownParser, type ComarkPlugin, type Node, type ParserOptions } from "comark";
 
 /**
- * CommonMark with GFM tables and strikethrough, which comark's core parses. Every default plugin is off: raw HTML,
- * component syntax (`::name`), attributes, alerts, task lists, frontmatter and linkify stay plain text.
- * Incomplete syntax is not closed (that is for streamed text) and headings get no ids.
+ * CommonMark with GFM tables and strikethrough (which comark's core parses) plus `@comark/plugin-katex` for math.
+ * Every default plugin is off: raw HTML, component syntax (`::name`), attributes, alerts, task lists, frontmatter and
+ * linkify stay plain text. Incomplete syntax is not closed (that is for streamed text) and headings get no ids.
  */
+export const BODY_PARSER_PLUGINS: ComarkPlugin[] = [math()];
+
 export const BODY_PARSER_OPTIONS = {
     registerDefaultPlugins: false,
     autoClose: false,
     autoUnwrap: false,
     headingIds: false,
+    plugins: BODY_PARSER_PLUGINS,
 } as const satisfies ParserOptions;
 
 export const parseBody = createMarkdownParser(BODY_PARSER_OPTIONS);
@@ -65,10 +69,8 @@ const BLOCK_TAGS = new Set([
  * parser keeps that as text, so it never shows up as an `img` node, and it stays in the plain text as written.
  *
  * The plain text is what a reader sees, without the Markdown: an image becomes its caption (its alt text), a link its
- * text, code its source, and each block a line of its own, with blank lines dropped. Search documents and card
- * excerpts use it, so neither shows `**`, `![` or `inline:` (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图").
- * Math is not parsed yet (see `BODY_PARSER_OPTIONS`), so `$…$` is text and its TeX source stays as written; whoever
- * adds the math plugin must map its nodes to their TeX source here.
+ * text, code and math their source, and each block a line of its own, with blank lines dropped. Search documents and
+ * card excerpts use it, so neither shows `**`, `![` or `inline:` (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图").
  */
 export async function readMarkdownBody(markdown: string): Promise<MarkdownBody> {
     const { nodes } = await parseBody(markdown);
@@ -81,6 +83,10 @@ export async function readMarkdownBody(markdown: string): Promise<MarkdownBody> 
             const eid = inlineImageEid(attrs.src);
             if (eid) refs.add(eid);
             return typeof attrs.alt === "string" ? attrs.alt : "";
+        }
+        if (tag === "math") {
+            const tex = typeof attrs.content === "string" ? attrs.content : children.map(text).join("");
+            return typeof attrs.class === "string" && attrs.class.split(/\s+/).includes("block") ? `\n${tex}\n` : tex;
         }
         if (tag === "br") return "\n";
         // A table row's cells are siblings with nothing between them.
