@@ -229,7 +229,10 @@ watch(
                         />
                     </dd>
                 </div>
-                <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">
+                <div
+                    v-if="post.author || post.author_avatar_url"
+                    class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs"
+                >
                     <dt class="text-muted-foreground font-medium">
                         {{ $t("common.author") }}
                     </dt>
@@ -237,7 +240,7 @@ watch(
                         <img
                             v-if="post.author_avatar_url"
                             :src="post.author_avatar_url"
-                            :alt="post.author"
+                            :alt="post.author || $t('post_detail.reading.unknown_author')"
                             class="h-6 w-6 shrink-0 rounded-full border border-border object-cover animate-fade-in"
                             loading="lazy"
                         />
@@ -246,7 +249,7 @@ watch(
                             class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground"
                             ><User class="h-3.5 w-3.5"
                         /></span>
-                        <span class="truncate">{{ post.author }}</span>
+                        <span v-if="post.author" class="truncate">{{ post.author }}</span>
                     </dd>
                 </div>
                 <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs">

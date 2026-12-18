@@ -51,7 +51,6 @@ const postLink = (postId: string) => ({ path: `/posts/${postId}`, query: route.q
 const openContextMedia = (post: ApiPostListItem, mediaId: string) => emit("open-media", post.id, mediaId, post.media);
 
 const openedPost = computed(() => ({ ...props.post, author_name: props.post.author }));
-const questionAuthor = computed(() => (props.post.author_name !== undefined ? props.post.author_name : props.post.author) || null);
 const questionTime = computed(() => props.post.published_time ?? props.post.create_time ?? null);
 
 /* Conversation queries run only for standard posts; Zhihu questions, answers and articles do not form X reply trees. */
@@ -110,8 +109,10 @@ const railBelow = "pointer-events-none absolute top-12 bottom-0 left-8 w-px -tra
                         {{ post.title || $t("post_detail.untitled_post") }}
                     </h1>
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        <span v-if="questionAuthor" class="font-medium text-foreground">{{ questionAuthor }}</span>
-                        <span v-if="questionAuthor" aria-hidden="true">·</span>
+                        <template v-if="post.author">
+                            <span class="font-medium text-foreground">{{ post.author }}</span>
+                            <span aria-hidden="true">·</span>
+                        </template>
                         <span>{{ $t(`platforms.${post.source}`) }}</span>
                         <template v-if="questionTime">
                             <span aria-hidden="true">·</span>

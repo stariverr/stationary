@@ -801,7 +801,7 @@ const confirmTrashMedia = async () => {
                         <img
                             v-if="selectedPost.author_avatar_url"
                             :src="selectedPost.author_avatar_url"
-                            :alt="selectedPost.author"
+                            :alt="selectedPost.author || $t('post_detail.reading.unknown_author')"
                             class="h-full w-full object-cover"
                         />
                         <User v-else class="h-4 w-4" />
@@ -811,7 +811,10 @@ const confirmTrashMedia = async () => {
                             {{ $t("common.post_info") }}
                         </h2>
                         <p class="truncate text-xs text-muted-foreground">
-                            {{ selectedPost.author }} <span class="text-muted-foreground">·</span> {{ platformLabel }}
+                            <template v-if="selectedPost.author">
+                                {{ selectedPost.author }} <span class="text-muted-foreground">·</span>
+                            </template>
+                            {{ platformLabel }}
                         </p>
                     </div>
                 </div>
@@ -1082,7 +1085,7 @@ const confirmTrashMedia = async () => {
                             <img
                                 v-if="selectedPost.author_avatar_url"
                                 :src="selectedPost.author_avatar_url"
-                                :alt="selectedPost.author"
+                                :alt="selectedPost.author || $t('post_detail.reading.unknown_author')"
                                 class="h-full w-full object-cover"
                             />
                             <User v-else class="h-4 w-4" />
@@ -1092,7 +1095,10 @@ const confirmTrashMedia = async () => {
                                 {{ $t("common.post_info") }}
                             </h2>
                             <p class="truncate text-xs text-muted-foreground">
-                                {{ selectedPost.author }} <span class="text-muted-foreground">·</span> {{ platformLabel }}
+                                <template v-if="selectedPost.author">
+                                    {{ selectedPost.author }} <span class="text-muted-foreground">·</span>
+                                </template>
+                                {{ platformLabel }}
                             </p>
                         </div>
                     </div>

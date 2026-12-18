@@ -596,6 +596,7 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
             ...makeBasePost(QUESTION_POST_ID, "Full **question** details.", "MARKDOWN", {}),
             kind: "QUESTION",
             title: "How do rainbows form?",
+            author: null,
             author_name: "",
         };
 
@@ -662,6 +663,10 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain("How do rainbows form?");
+        const questionMeta = wrapper.find("header div").text();
+        expect(questionMeta).toBe("platforms.ZHIHU");
+        expect(questionMeta).not.toContain("·");
+        expect(questionMeta).not.toContain("Unknown");
         expect(wrapper.text()).toContain("Full question details.");
         expect(wrapper.text()).toContain("Clamped excerpt of the first answer.");
         expect(wrapper.text()).toContain("Second answer excerpt.");
@@ -752,5 +757,23 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
         await flushPromises();
         expect(originalUrlCalls).toEqual([`/post/${ARTICLE_POST_ID}/cover/original-url`]);
         expect(lightboxWrapper.find("[data-viewer]").attributes("data-url")).toBe("https://cdn.test/cover/original.png");
+
+        // An inline image whose eid happens to be "__cover__" must not share the cover's cache key or endpoint.
+        originalUrlCalls.length = 0;
+        await lightboxWrapper.setProps({
+            cover: undefined,
+            inline: {
+                postId: ARTICLE_POST_ID,
+                eid: "__cover__",
+                items: [{ eid: "__cover__", alt: "Inline cover-named", image: makeInlineImage() }],
+            },
+        });
+        await flushPromises();
+        expect(originalUrlCalls).toHaveLength(0);
+        expect(lightboxWrapper.find("[data-viewer]").attributes("data-url")).toBe("");
+        await lightboxWrapper.find("[data-view-original]").trigger("click");
+        await flushPromises();
+        expect(originalUrlCalls).toEqual([`/post/${ARTICLE_POST_ID}/inline-image/__cover__/original-url`]);
+        expect(lightboxWrapper.find("[data-viewer]").attributes("data-url")).toBe("https://cdn.test/inline/original.png");
     });
 });

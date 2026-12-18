@@ -75,8 +75,8 @@ const isSidebarOpen = ref(true);
 
 /** The item the lightbox opened on. */
 const openedId = computed(() => {
-    if (props.inline) return `inline:${props.inline.postId}:${props.inline.eid}`;
-    if (props.cover) return `cover:${props.cover.postId}`;
+    if (props.inline) return deferredSourceKey({ kind: "inline", postId: props.inline.postId, eid: props.inline.eid });
+    if (props.cover) return deferredSourceKey({ kind: "cover", postId: props.cover.postId });
     return props.post?.mediaId ?? selectedMediaId.value;
 });
 const isVisible = computed(() => !!openedId.value);
@@ -103,9 +103,15 @@ const searchFor = (term: string) => {
     closeLightbox();
 };
 
+type DeferredOriginalSource = { kind: "inline"; postId: string; eid: string } | { kind: "cover"; postId: string };
+
+const deferredSourceKey = (source: DeferredOriginalSource): string =>
+    source.kind === "cover" ? `cover:${source.postId}` : `inline:${source.postId}:${source.eid}`;
+
 interface MappedSiblingMedia {
     id: string;
     eid?: string;
+    deferredSource?: DeferredOriginalSource;
     source?: string;
     title?: string | null;
     description?: string | null;
@@ -243,18 +249,19 @@ const loadPostSiblings = async (postId: string, focusId: string) => {
     postSiblings.value = sibling ? [sibling] : [];
 };
 
-const inlineOriginalUrls = ref<Record<string, string | null>>({});
-const inlineFetchingKeys = ref<Record<string, boolean>>({});
-const inlineFailedKeys = ref<Record<string, boolean>>({});
+const deferredOriginalUrls = ref<Record<string, string | null>>({});
+const deferredFetchingKeys = ref<Record<string, boolean>>({});
+const deferredFailedKeys = ref<Record<string, boolean>>({});
 
-const inlineKey = (postId: string, eid: string) => `${postId}:${eid}`;
-const COVER_EID = "__cover__";
+const fetchDeferredOriginalUrl = (source: DeferredOriginalSource): Promise<string | null> =>
+    source.kind === "cover" ? fetchPostCoverOriginalUrl(api, source.postId) : fetchInlineImageOriginalUrl(api, source.postId, source.eid);
 
 const fromInlineItem = (postId: string, item: InlineImageLightboxItem): MappedSiblingMedia => {
     const preview = item.image.preview;
+    const deferredSource: DeferredOriginalSource = { kind: "inline", postId, eid: item.eid };
     return {
-        id: inlineKey(postId, item.eid),
-        eid: item.eid,
+        id: deferredSourceKey(deferredSource),
+        deferredSource,
         type: MediaType.IMAGE,
         title: item.alt || null,
         url: null,
@@ -268,9 +275,10 @@ const fromInlineItem = (postId: string, item: InlineImageLightboxItem): MappedSi
 
 const fromCoverItem = (postId: string, cover: PostCover, title?: string | null): MappedSiblingMedia => {
     const preview = cover.previews.large ?? cover.previews.medium ?? cover.previews.small ?? null;
+    const deferredSource: DeferredOriginalSource = { kind: "cover", postId };
     return {
-        id: inlineKey(postId, COVER_EID),
-        eid: COVER_EID,
+        id: deferredSourceKey(deferredSource),
+        deferredSource,
         type: MediaType.IMAGE,
         title: title || null,
         url: null,
@@ -282,25 +290,25 @@ const fromCoverItem = (postId: string, cover: PostCover, title?: string | null):
     };
 };
 
-const ensureInlineOriginalUrl = async (postId: string, eid: string): Promise<string | null> => {
-    const key = inlineKey(postId, eid);
-    const cached = inlineOriginalUrls.value[key];
+const ensureDeferredOriginalUrl = async (source: DeferredOriginalSource): Promise<string | null> => {
+    const key = deferredSourceKey(source);
+    const cached = deferredOriginalUrls.value[key];
     if (cached !== undefined) return cached;
-    if (inlineFetchingKeys.value[key]) return null;
+    if (deferredFetchingKeys.value[key]) return null;
 
-    inlineFetchingKeys.value = { ...inlineFetchingKeys.value, [key]: true };
-    inlineFailedKeys.value = { ...inlineFailedKeys.value, [key]: false };
+    deferredFetchingKeys.value = { ...deferredFetchingKeys.value, [key]: true };
+    deferredFailedKeys.value = { ...deferredFailedKeys.value, [key]: false };
     try {
-        const url = eid === COVER_EID ? await fetchPostCoverOriginalUrl(api, postId) : await fetchInlineImageOriginalUrl(api, postId, eid);
-        inlineOriginalUrls.value = { ...inlineOriginalUrls.value, [key]: url };
+        const url = await fetchDeferredOriginalUrl(source);
+        deferredOriginalUrls.value = { ...deferredOriginalUrls.value, [key]: url };
         return url;
     } catch {
-        inlineFailedKeys.value = { ...inlineFailedKeys.value, [key]: true };
+        deferredFailedKeys.value = { ...deferredFailedKeys.value, [key]: true };
         return null;
     } finally {
-        const next = { ...inlineFetchingKeys.value };
+        const next = { ...deferredFetchingKeys.value };
         delete next[key];
-        inlineFetchingKeys.value = next;
+        deferredFetchingKeys.value = next;
     }
 };
 
@@ -523,16 +531,15 @@ const isNearSlide = (index: number) => {
 
 const toViewerMedia = (media: MappedSiblingMedia): MediaViewerItem | null => {
     if (media.isPlaceholder) return null;
-    const deferredPostId = props.inline?.postId ?? props.cover?.postId;
-    if (isInlineMode.value && deferredPostId && media.eid) {
-        const key = inlineKey(deferredPostId, media.eid);
-        const fetchedUrl = inlineOriginalUrls.value[key];
+    if (media.deferredSource) {
+        const key = deferredSourceKey(media.deferredSource);
+        const fetchedUrl = deferredOriginalUrls.value[key];
         return {
             id: media.id,
             type: MediaType.IMAGE,
             title: media.title,
             url: typeof fetchedUrl === "string" ? fetchedUrl : null,
-            hasDeferredOriginal: fetchedUrl === undefined && !inlineFailedKeys.value[key],
+            hasDeferredOriginal: fetchedUrl === undefined && !deferredFailedKeys.value[key],
             previews: media.previews,
             width: media.width ?? null,
             height: media.height ?? null,
@@ -562,26 +569,23 @@ const {
     handleOriginalStateChange,
 } = useOriginalImageControl(currentViewerKey, () => currentOriginal.value?.size);
 
-const currentInlineFetching = computed(() => {
-    const deferredPostId = props.inline?.postId ?? props.cover?.postId;
-    if (!isInlineMode.value || !deferredPostId || !currentMediaItem.value?.eid) return false;
-    return Boolean(inlineFetchingKeys.value[inlineKey(deferredPostId, currentMediaItem.value.eid)]);
+const deferredSourceOf = (item: MappedMediaItem | MappedSiblingMedia | null | undefined): DeferredOriginalSource | undefined =>
+    item && "deferredSource" in item ? item.deferredSource : undefined;
+
+const currentDeferredFetching = computed(() => {
+    const source = deferredSourceOf(currentMediaItem.value);
+    return source ? Boolean(deferredFetchingKeys.value[deferredSourceKey(source)]) : false;
 });
-const isOriginalLoading = computed(() => isViewerOriginalLoading.value || currentInlineFetching.value);
+const isOriginalLoading = computed(() => isViewerOriginalLoading.value || currentDeferredFetching.value);
 
 watch(
-    [
-        isInlineMode,
-        () => props.inline?.postId ?? props.cover?.postId,
-        currentMediaItem,
-        originalRequested,
-        () => layoutStore.imageDisplayMode,
-    ],
-    ([inlineActive, postId, item, requested, displayPref]) => {
-        if (!inlineActive || !postId || !item?.eid) return;
-        const hasPreview = Boolean(item.previews?.large ?? item.previews?.medium ?? item.previews?.small);
+    [currentMediaItem, originalRequested, () => layoutStore.imageDisplayMode],
+    ([item, requested, displayPref]) => {
+        const source = deferredSourceOf(item);
+        if (!source) return;
+        const hasPreview = Boolean(item?.previews?.large ?? item?.previews?.medium ?? item?.previews?.small);
         if (requested || displayPref === "original" || !hasPreview) {
-            void ensureInlineOriginalUrl(postId, item.eid);
+            void ensureDeferredOriginalUrl(source);
         }
     },
     { immediate: true },
@@ -590,12 +594,12 @@ watch(
 const { isDownloading, downloadOriginal } = useMediaDownload();
 const isInlineDownloading = ref(false);
 const downloadCurrentMedia = async () => {
-    const deferredPostId = props.inline?.postId ?? props.cover?.postId;
-    if (isInlineMode.value && deferredPostId && currentMediaItem.value?.eid) {
+    const source = deferredSourceOf(currentMediaItem.value);
+    if (source) {
         if (isInlineDownloading.value) return;
         isInlineDownloading.value = true;
         try {
-            const url = await ensureInlineOriginalUrl(deferredPostId, currentMediaItem.value.eid);
+            const url = await ensureDeferredOriginalUrl(source);
             if (!url) {
                 toast.info(t("post_detail.reading.inline_image_not_downloaded"));
                 return;
@@ -724,7 +728,7 @@ const downloadCurrentMedia = async () => {
                                             <UniversalMediaViewer
                                                 v-else-if="isNearSlide(index)"
                                                 :media="toViewerMedia(media)"
-                                                :is-loading="index === currentIndex && currentInlineFetching"
+                                                :is-loading="index === currentIndex && currentDeferredFetching"
                                                 :preview="index !== currentIndex"
                                                 :interactive="index === currentIndex && isImageContextMenuMedia(media)"
                                                 :zoom="index === currentIndex ? zoomLevel : 1"

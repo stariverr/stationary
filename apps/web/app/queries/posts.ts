@@ -81,7 +81,7 @@ const toPost = (apiPost: ApiPostListItem): Post => ({
     // A summary names neither; the detail does.
     eid: "",
     title: apiPost.title || "Untitled",
-    author: apiPost.author_name || "Unknown",
+    author: apiPost.author_name || null,
     tags: apiPost.tags || undefined,
     create_time: apiPost.create_time || undefined,
     published_time: apiPost.published_time || undefined,
@@ -125,7 +125,7 @@ export const toPostFromDetail = (detail: ApiPostDetail): Post => ({
     quote_cover: detail.quote_cover,
     reply_to: detail.reply_to,
     platform: parsePlatform(detail.source),
-    author: detail.author_name || "Unknown",
+    author: detail.author_name || null,
     type: detail.type,
     originalUrl: detail.url || "",
 });

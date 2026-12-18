@@ -474,28 +474,6 @@ router.get(
 );
 
 /**
- * The saved answers pointing to a question (docs/content_model.zh-Hans.md "4.1"), oldest first, as post summaries
- * without the full text: a Zhihu answer can run to tens of thousands of characters, so the list shows excerpts and
- * loads the full detail only when expanded or opened.
- */
-router.get("/:id/answers", requireAuth, validate("param", PostIdParamSchema), validate("query", PostAnswersQuerySchema), async (c) => {
-    const { id } = c.req.valid("param");
-    const { page, page_size } = c.req.valid("query");
-    const access = await checkPostAccess(c, id, true);
-    if (access.errorResponse) return access.errorResponse;
-    const user = c.get("user")!;
-
-    const answers = await loadQuestionAnswers(id, { page, pageSize: page_size });
-    const result: PostAnswersResponse = {
-        list: await loadPostSummaries(user.id, answers.ids),
-        total: answers.total,
-        page,
-        page_size,
-    };
-    return c.json(success(Code.SUCCESS, result));
-});
-
-/**
  * Where an inline image's original loads from, asked only when a reader wants more than its preview: zoomed past it in
  * the lightbox, or the original chosen (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"). The image is the
  * post's, so whoever may read the post may read it, and no one else.

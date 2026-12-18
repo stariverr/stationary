@@ -424,7 +424,7 @@ export const PostSchema = v.object({
     width: v.optional(v.number()),
     height: v.optional(v.number()),
     size: v.optional(v.string()),
-    author: v.string(),
+    author: v.nullable(v.string()),
     type: v.picklist(["TEXT", "MULTI_MEDIA"]),
     originalUrl: v.optional(v.string()),
 });

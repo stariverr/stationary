@@ -308,27 +308,27 @@ const getPlatformBadgeClass = (platform: string) => {
                 <div :class="postLayoutMode === 'list' ? 'flex-1 min-w-0 flex flex-col gap-1 justify-center' : 'flex flex-col px-1 gap-1'">
                     <!-- Author & Platform Info -->
                     <div class="flex items-center justify-between mt-1 gap-2">
-                        <div class="flex items-center gap-1.5 min-w-0">
+                        <div v-if="post.author || post.author_avatar_url" class="flex items-center gap-1.5 min-w-0">
                             <img
                                 v-if="post.author_avatar_url"
                                 :src="post.author_avatar_url"
-                                alt="avatar"
+                                :alt="post.author || $t('post_detail.reading.unknown_author')"
                                 class="w-5 h-5 rounded-full object-cover shrink-0"
                                 loading="lazy"
                             />
                             <div
-                                v-else
+                                v-else-if="post.author"
                                 class="w-5 h-5 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground shrink-0"
                             >
-                                {{ (post.author || "U").charAt(0).toUpperCase() }}
+                                {{ post.author.charAt(0).toUpperCase() }}
                             </div>
-                            <span class="text-xs text-muted-foreground font-medium truncate">
+                            <span v-if="post.author" class="text-xs text-muted-foreground font-medium truncate">
                                 {{ post.author }}
                             </span>
                         </div>
                         <span
                             v-if="post.platform"
-                            class="text-xs px-1.5 py-0.5 rounded font-semibold border shrink-0"
+                            class="ml-auto text-xs px-1.5 py-0.5 rounded font-semibold border shrink-0"
                             :class="getPlatformBadgeClass(post.platform)"
                         >
                             {{ $t("platforms." + post.platform) }}

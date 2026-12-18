@@ -78,4 +78,25 @@ describe("PostDetail header focus switch layout", () => {
 
         expect(mediaBrowser).toContain('v-if="isLoading && list.length === 0"');
     });
+
+    test("omits missing post authors instead of rendering Unknown or a dangling separator", async () => {
+        const postsQuery = await Bun.file("app/queries/posts.ts").text();
+        const postDetail = await Bun.file("app/components/PostDetail.vue").text();
+        const postCard = await Bun.file("app/components/PostCard.vue").text();
+        const postDetailInfo = await Bun.file("app/components/PostDetailInfo.vue").text();
+        const mediaInspector = await Bun.file("app/components/MediaInspector.vue").text();
+
+        expect(postsQuery).not.toContain('|| "Unknown"');
+        expect(postsQuery).toContain("author: apiPost.author_name || null");
+        expect(postsQuery).toContain("author: detail.author_name || null");
+
+        expect(postDetail.match(/v-if="selectedPost\.author"/g)).toHaveLength(2);
+        expect(postDetail).toContain(":alt=\"selectedPost.author || $t('post_detail.reading.unknown_author')\"");
+
+        expect(postCard).toContain('v-if="post.author || post.author_avatar_url"');
+        expect(postCard).not.toContain('post.author || "U"');
+
+        expect(postDetailInfo).toContain('v-if="post.author || post.author_avatar_url"');
+        expect(mediaInspector).toContain('v-if="postQuery.data.value.author || postQuery.data.value.author_avatar_url"');
+    });
 });

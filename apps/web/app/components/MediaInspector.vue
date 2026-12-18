@@ -494,21 +494,23 @@ const handleFilesChanged = () => {
                     :to="`/posts/${postQuery.data.value.id}`"
                     class="group/post-card block rounded-xl border bg-card/60 p-4 shadow-sm transition-colors hover:bg-card"
                 >
-                    <div class="mb-2 flex items-center gap-2">
+                    <div v-if="postQuery.data.value.author || postQuery.data.value.author_avatar_url" class="mb-2 flex items-center gap-2">
                         <img
                             v-if="postQuery.data.value.author_avatar_url"
                             :src="postQuery.data.value.author_avatar_url"
-                            alt=""
+                            :alt="postQuery.data.value.author || t('post_detail.reading.unknown_author')"
                             class="size-6 shrink-0 rounded-full object-cover"
                             loading="lazy"
                         />
                         <div
-                            v-else
+                            v-else-if="postQuery.data.value.author"
                             class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-info"
                         >
                             {{ postQuery.data.value.author.charAt(0) }}
                         </div>
-                        <span class="truncate text-sm font-semibold text-foreground">{{ postQuery.data.value.author }}</span>
+                        <span v-if="postQuery.data.value.author" class="truncate text-sm font-semibold text-foreground">{{
+                            postQuery.data.value.author
+                        }}</span>
                     </div>
                     <p class="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
                         {{ postQuery.data.value.description || postQuery.data.value.title }}
