@@ -138,7 +138,7 @@
 - Markdown 用 CommonMark 加 GFM 的表格和删除线，再加 `$…$`、`$$…$$` 公式，按 `@comark/plugin-katex` 的规则解析：行内 `$…$` 不跨行且内容不以数字开头（所以"从 $100 涨到 $200"仍是文字）；字面的 `$` 写成 `\$`。
 - 不认 HTML 和组件语法，原样显示成文字。图片只认 `inline:<eid>`，其他图片地址显示成链接，不从外站加载。链接只认 `http`、`https`、`mailto`，其余显示成文字。
 - 网页和服务端共用 `apps/server/src/lib/markdown/body.ts` 的 comark 解析选项与公式插件，两边认出来的 `inline:` 插图和公式一致；网页通过 `@comark/plugin-katex/vue` 用 KaTeX 把公式渲染成 DOM（HTML + MathML）并支持 SSR，Flutter 仍用 RaTeX 的 Flutter 版渲染公式。
-- 正文转成的纯文本用在搜索文档和纯文字卡片的摘要里，卡片上不会露出 `##`、`![](inline:…)` 这样的源码。纯文本从提取插图的同一次 comark 解析里取（`lib/markdown/body.ts` 的 `markdownPlainText`），不另写解析器：图片留说明文字，链接留文字，代码和公式（`$…$` / `$$…$$`）留 TeX 原文，每个块占一行，空行去掉；公式里的 `inline:` 不算作插图。`TEXT` 正文本来就是纯文本，原样使用。
+- 正文转成的纯文本用在搜索文档和纯文字卡片的摘要里，卡片上不会露出 `##`、`![](inline:…)` 这样的源码。纯文本从提取插图的同一次 comark 解析里取（`lib/markdown/body.ts` 的 `markdownPlainText`），不另写解析器：图片留说明文字，链接留文字，代码留原文，公式（`$…$` / `$$…$$`）去掉 `$` / `$$` 定界符并保留 TeX 原文，每个块占一行，空行去掉；公式里的 `inline:` 不算作插图。`TEXT` 正文本来就是纯文本，原样使用。
 
 **正文插图不是 Media**
 

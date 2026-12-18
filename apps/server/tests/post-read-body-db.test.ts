@@ -336,7 +336,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Post bodies on the read side"
         const answer = page.list.find((post) => post.id === answerId)!;
         expect(Object.keys(answer).sort()).toEqual(SUMMARY_KEYS);
         expect(answer.kind).toBe("ANSWER");
-        expect(answer.excerpt).toBe("第一段讲蝴蝶效应，见维基。\n一只蝴蝶\n公式 $x^2$ 和 删掉的话。\n第二张");
+        expect(answer.excerpt).toBe("第一段讲蝴蝶效应，见维基。\n一只蝴蝶\n公式 x^2 和 删掉的话。\n第二张");
         for (const symbol of MARKDOWN_SYMBOLS) expect(answer.excerpt).not.toContain(symbol);
     });
 
@@ -347,7 +347,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Post bodies on the read side"
         try {
             const page = await getData<{ list: Summary[] }>(`/post/list?library_id=${libraryId}`);
             expect(page.list.find((post) => post.id === answerId)!.excerpt).toBe(
-                "第一段讲蝴蝶效应，见维基。\n一只蝴蝶\n公式 $x^2$ 和 删掉的话。\n第二张",
+                "第一段讲蝴蝶效应，见维基。\n一只蝴蝶\n公式 x^2 和 删掉的话。\n第二张",
             );
         } finally {
             await db.update(Post).set({ description: before!.description }).where(eq(Post.id, answerId));
