@@ -37,6 +37,7 @@ const { mutateAsync: queueAi, isPending: isQueueingAi } = useQueuePostAi();
 const { postItemAspectRatio, postLayoutMode } = useAppLayout();
 const { t } = useI18n();
 
+const coverUrl = computed(() => previewThumbnailUrl(post.cover));
 const quoteCoverUrl = computed(() => previewThumbnailUrl(post.quote_cover));
 const replyLabel = computed(() => replyLine(post.reply_to, t));
 
@@ -207,9 +208,24 @@ const getPlatformBadgeClass = (platform: string) => {
                         postLayoutMode === 'list' ? 'w-28 sm:w-36 h-20 sm:h-24' : postItemAspectRatio === 'auto' ? 'min-h-36 max-h-80' : '',
                     ]"
                 >
-                    <!-- No media of its own: the quoted post's cover (docs/content_model.zh-Hans.md "4.4"), else the text itself -->
+                    <!-- The post's own cover comes first, before its media (docs/content_model.zh-Hans.md "4.4") -->
                     <img
-                        v-if="post.type === 'TEXT' && quoteCoverUrl"
+                        v-if="coverUrl"
+                        :src="coverUrl"
+                        :srcset="previewSrcset(post.cover) ?? undefined"
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        :alt="post.title"
+                        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                    />
+                    <!-- Its cover has no preview yet -->
+                    <div v-else-if="post.cover" class="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground">
+                        <FileImage class="w-8 h-8" />
+                    </div>
+
+                    <!-- No cover or media of its own: the quoted post's first media, else the text itself -->
+                    <img
+                        v-else-if="post.type === 'TEXT' && quoteCoverUrl"
                         :src="quoteCoverUrl"
                         :srcset="previewSrcset(post.quote_cover) ?? undefined"
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"

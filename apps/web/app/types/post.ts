@@ -240,7 +240,9 @@ export const PostListItemSchema = v.object({
     /** The kind that sums up the errors of its media. */
     error_kind: v.nullable(SourceErrorKindSchema),
     rating: RatingSchema,
-    /** For a post without media of its own, the previews of its first quoted post's cover (docs/content_model.zh-Hans.md "4.4"). */
+    /** The previews of the post's own cover, which its card shows first; null when it has none (docs/content_model.zh-Hans.md "4.4"). */
+    cover: v.nullable(MediaPreviewsSchema),
+    /** For a post with neither a cover nor media of its own, the previews of its first quoted post's first media (docs/content_model.zh-Hans.md "4.4"). */
     quote_cover: v.nullable(MediaPreviewsSchema),
     /** For a post that replies to another; null otherwise. */
     reply_to: v.nullable(PostReplyToSchema),
@@ -368,6 +370,7 @@ export const PostSchema = v.object({
     /** The kind that sums up the errors of its media. */
     error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
     rating: v.optional(RatingSchema),
+    cover: v.optional(v.nullable(MediaPreviewsSchema)),
     quote_cover: v.optional(v.nullable(MediaPreviewsSchema)),
     reply_to: v.optional(v.nullable(PostReplyToSchema)),
 

@@ -813,6 +813,101 @@ export const InlineImagePreview = pgTable(
 );
 
 /**
+ * The cover of a post (docs/content_model.zh-Hans.md "3.7 Post 封面"): an image the platform names as the face of the
+ * post, such as a Zhihu column's title image. Only imports set it; it is never an inline image or a media, and stays a
+ * row of its own even when its `eid` equals an inline image's. A row only fetches the original; its previews are
+ * `post_cover_preview` rows.
+ * - [Hard Delete] The row goes, with its previews, in the transaction that replaces the cover (another `eid`) or removes
+ *   it (`null`), and when its post is deleted for good; its files are soft deleted. The trash keeps it.
+ */
+export const PostCover = pgTable(
+    "post_cover",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        library_id: uuid("library_id").notNull(),
+        post_id: uuid("post_id").notNull(),
+        /** The image's id within the post, as the import sends it; a cover with another eid is another row. */
+        eid: text("eid").notNull(),
+        /** Where the original is downloaded from, in order of preference. */
+        source_urls: text("source_urls").array().notNull(),
+        /**
+         * A file of another post's cover to copy before trying any URL: set when a context post is copied into another
+         * library (docs/content_model.zh-Hans.md "4.5 跨库移动"), cleared once the row completes.
+         */
+        copy_file_id: uuid("copy_file_id"),
+        /** The original, set once downloaded. */
+        file_id: uuid("file_id"),
+        /** The original's size, read when it is downloaded. */
+        width: integer("width"),
+        height: integer("height"),
+        status: SyncStatusEnum("status").notNull(),
+        last_error: text("last_error"),
+        ...sourceErrorColumns(),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("post_cover_post_unique").on(table.post_id),
+        ...sourceIndexes("post_cover", table, table.post_id),
+        // The characters an import may use, as for an inline image (lib/markdown/body.ts INLINE_IMAGE_EID).
+        check("post_cover_eid_valid", sql`${table.eid} ~ '^[A-Za-z0-9._~-]+$'`),
+        check("post_cover_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
+        check("post_cover_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),
+        check("post_cover_size_pair", sql`(${table.width} IS NULL) = (${table.height} IS NULL)`),
+        ...sourceErrorChecks("post_cover", table),
+    ],
+);
+
+/**
+ * A preview of a `post_cover` in one of the media sizes, or the final failure to render it, under the same rules as
+ * `media_preview` and with the same recipe: current while `source_file_id` and `recipe_version` match the cover's
+ * original and the current media recipe.
+ * - [Hard Delete] Replaced in place, a superseded file soft deleted; goes with its `post_cover` row.
+ */
+export const PostCoverPreview = pgTable(
+    "post_cover_preview",
+    {
+        id: uuid("id")
+            .primaryKey()
+            .notNull()
+            .$defaultFn(() => uuidv7.generate()),
+        post_cover_id: uuid("post_cover_id").notNull(),
+        size: PreviewSizeEnum("size").notNull(),
+        /** The original the preview was rendered from (or failed on). */
+        source_file_id: uuid("source_file_id").notNull(),
+        recipe_version: integer("recipe_version").notNull(),
+        file_id: uuid("file_id"),
+        width: integer("width"),
+        height: integer("height"),
+        last_error: text("last_error"),
+        create_time: temporal("create_time")
+            .default(sql`now()`)
+            .notNull(),
+        update_time: temporal("update_time")
+            .default(sql`now()`)
+            .notNull(),
+    },
+    (table) => [
+        uniqueIndex("post_cover_preview_cover_size_unique").on(table.post_cover_id, table.size),
+        index("post_cover_preview_failed_idx")
+            .on(table.post_cover_id)
+            .where(sql`${table.last_error} IS NOT NULL`),
+        check("post_cover_preview_result_or_failure", sql`(${table.file_id} IS NOT NULL) <> (${table.last_error} IS NOT NULL)`),
+        check(
+            "post_cover_preview_size_with_file",
+            sql`(${table.file_id} IS NULL) = (${table.width} IS NULL) AND (${table.file_id} IS NULL) = (${table.height} IS NULL)`,
+        ),
+    ],
+);
+
+/**
  * An original file of a media (docs/media.md "media_original"): what the user uploaded or the import fetched,
  * never modified. What it holds (an image, a video, audio only) is read from its probed content, not stored here.
  * Replacing an original deletes its row and inserts a new one, so a probe result never goes stale.

@@ -55,7 +55,7 @@ worker 运行在服务端进程里（`SERVER_ROLE=all`，默认值，也是单�
 | `features/ingest/download-pipeline.ts`                                                   | `download`：拉取和复制文件、错误分类、记录失败和重试，所有对象类型共用                                                                                                                 |
 | `features/media/preview-pipeline.ts`                                                     | `preview`：打开源文件和渲染、记录失败，所有对象类型共用                                                                                                                                |
 | `features/ingest/download-kinds.ts`、`features/media/preview-kinds.ts`                   | 一种类型交给 `download` 或 `preview` 的那部分，以及每条流水线的类型注册表（"对象类型"）                                                                                                |
-| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 类型本身，比如 `features/post/inline-image-kinds.ts` 里 `inline_image` 的两种类型                                                                                                      |
+| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 类型本身，比如 `features/post/inline-image-kinds.ts` 里 `inline_image` 的两种类型；帖子自己的图片共用 `features/post/post-image-kinds.ts`                                              |
 | `infra/queue/kinds.ts`                                                                   | 把一条流水线各类型的失败计数相加、失败列表合并                                                                                                                                         |
 | `features/author/avatar-pipeline.ts`                                                     | `avatar`                                                                                                                                                                               |
 | `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（两者共用一个文件）                                                                                                                  |
@@ -352,7 +352,7 @@ markChanged(tx, aspect, ids, priority);
 ### 测试
 
 - `bun run --cwd apps/server test:unit`：单元测试，包括 `tests/queue-pipelines.test.ts`（声明表、加锁顺序）和 `tests/queue-failures.test.ts`。
-- `bun run --cwd apps/server test:db`：再加上在真实 PostgreSQL 上的测试（认领、fence、中断、暂停、向量流水线等）。`tests/pipeline-kinds-db.test.ts` 和 `tests/inline-image-kinds-db.test.ts` 按对象类型跑真实的下载和渲染，源地址和 S3 都由本地 HTTP 服务代替。需要一个带 `vector`、`pg_trgm` 和 `unaccent` 扩展的测试库，`DB_URL` 指向它。CI 用 PostgreSQL 服务容器跑这一组。
+- `bun run --cwd apps/server test:db`：再加上在真实 PostgreSQL 上的测试（认领、fence、中断、暂停、向量流水线等）。`tests/pipeline-kinds-db.test.ts`、`tests/inline-image-kinds-db.test.ts` 和 `tests/post-cover-db.test.ts` 按对象类型跑真实的下载和渲染，源地址和 S3 都由本地 HTTP 服务代替。需要一个带 `vector`、`pg_trgm` 和 `unaccent` 扩展的测试库，`DB_URL` 指向它。CI 用 PostgreSQL 服务容器跑这一组。
 
 ## 接受的代价
 

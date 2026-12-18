@@ -8,6 +8,7 @@ import { markRestored } from "@/features/media/restored";
 import { renumberPostMedia } from "@/features/media/sort-order";
 import { deleteNotes } from "@/features/note/note-service";
 import { deleteRatings } from "@/features/rating/rating-service";
+import { deletePostCovers } from "./cover";
 import { contextReachedFrom, contextWithoutAnchor, deletePostRefs } from "./refs";
 
 export async function trashPost(postId: string) {
@@ -193,7 +194,10 @@ export async function batchDeletePost(postIds: string[]): Promise<{
     };
 }
 
-/** Deletes the posts for good with their media, tags, ratings, notes and references; the caller holds their locks. */
+/**
+ * Deletes the posts for good with their media, cover, tags, ratings, notes and references; the caller holds their
+ * locks. Files are soft deleted for the purge.
+ */
 export async function deletePostsTx(tx: Transaction, postIds: string[], deleteTime: Temporal.Instant) {
     const childMedias = await tx
         .select({ id: Media.id })
@@ -211,6 +215,7 @@ export async function deletePostsTx(tx: Transaction, postIds: string[], deleteTi
     await deleteNotes(tx, EntityType.POST, postIds);
     await deleteNotes(tx, EntityType.MEDIA, mediaIds);
     await deletePostRefs(tx, postIds);
+    await deletePostCovers(tx, postIds);
 
     const updatedPosts = await tx
         .update(Post)

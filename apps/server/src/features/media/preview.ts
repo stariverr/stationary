@@ -8,6 +8,7 @@ import {
     MediaPreview,
     MediaType,
     Post,
+    PostCoverPreview,
     PreviewSize,
     SyncStatus,
 } from "@/db/schema";
@@ -170,22 +171,28 @@ export interface PreviewImages {
 export const NO_PREVIEWS: PreviewImages = { small: null, medium: null, large: null };
 
 /** The rendered previews of each media, for responses; every media id is in the map. */
-export async function loadPreviewImages(mediaIds: readonly string[]): Promise<Map<string, PreviewImages>> {
-    const result = new Map<string, PreviewImages>(mediaIds.map((id) => [id, { ...NO_PREVIEWS }]));
-    if (mediaIds.length === 0) return result;
+export function loadPreviewImages(mediaIds: readonly string[]): Promise<Map<string, PreviewImages>> {
+    return loadSizedPreviews(MediaPreview, MediaPreview.media_id, mediaIds);
+}
+
+/**
+ * The rendered previews of each subject of a table of previews in the media sizes (a media's, or a post cover's, which
+ * shares them), for responses; every id is in the map.
+ */
+export async function loadSizedPreviews(
+    table: typeof MediaPreview | typeof PostCoverPreview,
+    subject: typeof MediaPreview.media_id | typeof PostCoverPreview.post_cover_id,
+    ids: readonly string[],
+): Promise<Map<string, PreviewImages>> {
+    const result = new Map<string, PreviewImages>(ids.map((id) => [id, { ...NO_PREVIEWS }]));
+    if (ids.length === 0) return result;
     const rows = await db
-        .select({
-            mediaId: MediaPreview.media_id,
-            size: MediaPreview.size,
-            width: MediaPreview.width,
-            height: MediaPreview.height,
-            file: DbFile,
-        })
-        .from(MediaPreview)
-        .innerJoin(DbFile, and(eq(DbFile.id, MediaPreview.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
-        .where(inArray(MediaPreview.media_id, [...mediaIds]));
+        .select({ subjectId: subject, size: table.size, width: table.width, height: table.height, file: DbFile })
+        .from(table)
+        .innerJoin(DbFile, and(eq(DbFile.id, table.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
+        .where(inArray(subject, [...ids]));
     for (const row of rows) {
-        const images = result.get(row.mediaId);
+        const images = result.get(row.subjectId);
         if (!images || row.width === null || row.height === null) continue;
         const key = row.size === PreviewSize.SMALL ? "small" : row.size === PreviewSize.MEDIUM ? "medium" : "large";
         images[key] = { url: buildCdnUrl(row.file.bucket, row.file.path), width: row.width, height: row.height };

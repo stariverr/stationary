@@ -4,6 +4,7 @@ import { loadPreviewImages, NO_PREVIEWS } from "@/features/media/preview";
 import { MediaService } from "@/features/media/queries";
 import { loadPostErrorKinds } from "@/features/media/source-rows";
 import { loadRatings } from "@/features/rating/rating-service";
+import { loadCoverPreviews } from "./cover";
 import { db } from "@/global/db";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp } from "@/lib/utils/time";
@@ -36,7 +37,12 @@ export interface PostSummary {
     rating: number | null;
     /** The first few media, in order. */
     media: PostSummaryMedia[];
-    /** For a post without media of its own, the previews of its first quoted post's cover; null otherwise. */
+    /** The previews of the post's own cover, which Board cards show first; null when it has none. */
+    cover: PreviewImages | null;
+    /**
+     * For a post with neither a cover nor media of its own, the previews of its first quoted post's first media; null
+     * otherwise (docs/content_model.zh-Hans.md "4.4 展示规则").
+     */
     quote_cover: PreviewImages | null;
     /** What the post replies to, for a post with a REPLY reference; null otherwise. */
     reply_to: PostReplyTo | null;
@@ -84,13 +90,18 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
         .leftJoin(DbFile, and(eq(Author.avatar_file_id, DbFile.id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(inArray(Post.id, ids));
 
-    const [errorKinds, ratings, mediaByPost, tagsByPost] = await Promise.all([
+    const [errorKinds, ratings, mediaByPost, tagsByPost, covers] = await Promise.all([
         loadPostErrorKinds(db, ids),
         loadRatings(userId, EntityType.POST, ids),
         loadSummaryMedia(ids),
         loadTagNames(ids),
+        loadCoverPreviews(ids),
     ]);
-    const [quoteCovers, replies] = await Promise.all([loadQuoteCovers(ids.filter((id) => !mediaByPost.has(id))), loadReplyTo(ids)]);
+    // A quoted post's media stands in only for a post that has neither a cover nor media of its own.
+    const [quoteCovers, replies] = await Promise.all([
+        loadQuoteCovers(ids.filter((id) => !covers.has(id) && !mediaByPost.has(id))),
+        loadReplyTo(ids),
+    ]);
 
     const byId = new Map(
         rows.map((post): [string, PostSummary] => {
@@ -112,6 +123,7 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
                     error_kind: errorKinds.get(post.id) ?? null,
                     rating: ratings.get(post.id) ?? null,
                     media,
+                    cover: covers.get(post.id) ?? null,
                     quote_cover: quoteCovers.get(post.id) ?? null,
                     reply_to: replies.get(post.id) ?? null,
                 },
@@ -171,9 +183,9 @@ async function loadTagNames(postIds: string[]): Promise<Map<string, string[]>> {
 }
 
 /**
- * The cover a post without media of its own borrows: the previews of the first media of its first quoted post, when
- * that post is in the library (docs/content_model.zh-Hans.md "4.4 展示规则"). References keep the order the import
- * sent them in, which their time-ordered ids follow.
+ * The cover a post with neither a cover nor media of its own borrows: the previews of the first media of its first
+ * quoted post, when that post is in the library, never that post's own cover (docs/content_model.zh-Hans.md "4.4 展示规则").
+ * References keep the order the import sent them in, which their time-ordered ids follow.
  */
 async function loadQuoteCovers(postIds: string[]) {
     const result = new Map<string, PreviewImages>();

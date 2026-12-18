@@ -14,6 +14,7 @@ import { Priority } from "@/infra/queue/policy";
 import { normalizeExternalId, assertUniqueExternalIds } from "@/lib/utils/media-identity";
 import { unedited } from "@/features/media/ownership";
 import { reconcileBodyImages } from "@/features/post/body-images";
+import { syncPostCover } from "@/features/post/cover";
 import { syncPostRefs } from "@/features/post/refs";
 import { syncImportedSources, type ImportTarget } from "./media-sources";
 import type { PostItemData, MediaItemData } from "./schema";
@@ -180,6 +181,9 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             body.offered,
         );
     }
+
+    // A partial import only fills a missing cover (docs/external_api.contract.md "Post covers").
+    await syncPostCover(tx, { id: postId, library_id: targetLibraryId }, postData.cover, partial);
 
     const tagLookup =
         postData.tags?.length || mediaItems.some((media) => media.tags?.length) ? await loadTagLookup(targetLibraryId, tx) : undefined;

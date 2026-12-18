@@ -4,7 +4,7 @@
 
 同步程序发来的帖子怎么保存，它的文件怎么下载，下载失败怎么分类、怎么显示，以及为什么同步不会撤销用户的修复。
 
-- **管辖范围**：`apps/server/src/features/ingest`（`pipeline.ts`、`persistence.ts`、`media-sources.ts`、`download-pipeline.ts`、`download-kinds.ts`、`source-errors.ts`、`tag-sync.ts`）、`features/media/source-rows.ts`、`features/media/download-kinds.ts`、`features/media/ownership.ts`、`features/post/body-images.ts`、`features/post/inline-image-kinds.ts`、`lib/markdown/body.ts`、`features/sync/retry-sync.ts`、`api/media.ts` 里媒体编辑器的修复接口，以及 `api/v1/post.ts`。
+- **管辖范围**：`apps/server/src/features/ingest`（`pipeline.ts`、`persistence.ts`、`media-sources.ts`、`download-pipeline.ts`、`download-kinds.ts`、`source-errors.ts`、`tag-sync.ts`）、`features/media/source-rows.ts`、`features/media/download-kinds.ts`、`features/media/ownership.ts`、`features/post/body-images.ts`、`features/post/cover.ts`、`features/post/post-image-kinds.ts`、`features/post/inline-image-kinds.ts`、`features/post/post-cover-kinds.ts`、`lib/markdown/body.ts`、`features/sync/retry-sync.ts`、`api/media.ts` 里媒体编辑器的修复接口，以及 `api/v1/post.ts`。
 - **什么时候读**：修改同步数据格式、导入的帖子和媒体的匹配方式、`download` 流水线、来源行的状态，或者任何写入用户改过的字段的代码之前。
 - **不包括**：数据格式本身（[external_api.contract.md](external_api.contract.zh-Hans.md)）、正文插图和封面是什么（[content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"、"3.7 Post 封面"）、媒体的表和探测（[media.md](media.zh-Hans.md)）、队列机制（[job_queue.md](job_queue.zh-Hans.md)）、通过草稿手动上传（`features/import`，先探测再写入，从不经过 `download`）。
 
@@ -15,13 +15,13 @@
     1. 锁住库准备写入，规范化每个 `external_id`；同一帖子里重复的媒体 ID 会被拒绝。
     2. 按 `(library_id, platform, eid)` upsert 作者。新的头像 URL 替换想要的头像来源；头像来源变了就报告 `author.avatar_source`。
     3. 按 `(library_id, source, eid)` 找未删除的帖子。找到就更新（`user_edited_fields` 里的字段保留，`recycle_time` 清空，也就是从回收站恢复；导入没标 `is_context` 时把它清掉）；没找到就插入一个 `PENDING` 的新帖子。已删除的帖子是历史，导入会新建一个。`kind` 按送来的写入；`format` 跟着正文走，用户改过正文时格式保持不变。
-    4. 按写入后的正文对账插图（`reconcileBodyImages`）：用网页渲染所用的同一个 comark 解析器读出 `inline:<eid>` 引用（`lib/markdown/body.ts`；代码里的引用是代码），删掉正文不再引用的 `inline_image` 行，正文引用到的每张送来的插图建行或更新地址（"来源行的状态"）。正文没引用的插图忽略；引用了却没送地址的不建行。
+    4. 按写入后的正文对账插图（`reconcileBodyImages`）：用网页渲染所用的同一个 comark 解析器读出 `inline:<eid>` 引用（`lib/markdown/body.ts`；代码里的引用是代码），删掉正文不再引用的 `inline_image` 行，正文引用到的每张送来的插图建行或更新地址（"来源行的状态"）。正文没引用的插图忽略；引用了却没送地址的不建行。接着应用导入的 `cover`（`syncPostCover`）：不送，封面不变；送 `null`，删掉帖子的 `post_cover` 行；`external_id` 相同，这一行换上新地址；不同，删掉这一行再插入一行新的。删掉的行连同预览一起删，文件软删，交给后台清理。
     5. 把帖子的标签按采集端标签同步；导入带了 `refs` 就写入帖子的引用（`syncPostRefs`）。
     6. 删除导入不再列出的媒体（评分、备注和资产一起删）。
     7. 插入新媒体，或者更新列出的媒体（保留用户改过的字段，类型以用户的为准），同步它们的标签，再调用 `syncImportedSources`，按 `source_key` 插入、刷新或跳过每个原件、字幕和封面。
     8. 重新编号帖子里的媒体，刷新媒体和帖子的 `sync_status`。
 
-    残缺导入（`partial: true`）碰到已有的帖子时，第 3–7 步换一条路：只补空字段，空正文连同格式和插图一起补上（否则三者都不动，送来的插图也忽略）；`kind`、标签、`is_context` 和回收站状态都不动；已有的媒体原样保留，只在后面追加新媒体，引用也只追加（[external_api.contract.zh-Hans.md](external_api.contract.zh-Hans.md) "残缺数据"）。
+    残缺导入（`partial: true`）碰到已有的帖子时，第 3–7 步换一条路：只补空字段，空正文连同格式和插图一起补上（否则三者都不动，送来的插图也忽略），封面只在帖子还没有时补上（送 `null` 也忽略）；`kind`、标签、`is_context` 和回收站状态都不动；已有的媒体原样保留，只在后面追加新媒体，引用也只追加（[external_api.contract.zh-Hans.md](external_api.contract.zh-Hans.md) "残缺数据"）。
 
     两次同步同时新建同一条帖子时，后一次插入会在前一次提交后撞上唯一索引；流水线把这条帖子的事务重跑一次，这次就变成更新。
 

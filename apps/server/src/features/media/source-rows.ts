@@ -1,13 +1,23 @@
 /**
  * Shared state rules of source rows, the files `download` fetches: the originals, captions and cover of a media, and
- * the inline images of a post (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
+ * the inline images and the cover of a post (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
  */
 import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { DeleteStatus, InlineImage, Media, MediaCaption, MediaCover, MediaOriginal, SourceErrorKind, SyncStatus } from "@/db/schema";
+import {
+    DeleteStatus,
+    InlineImage,
+    Media,
+    MediaCaption,
+    MediaCover,
+    MediaOriginal,
+    PostCover,
+    SourceErrorKind,
+    SyncStatus,
+} from "@/db/schema";
 import type { DbClient } from "@/global/db";
 
 /** A table holding the source row columns: one per subject kind of `download`. */
-export type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover | typeof InlineImage;
+export type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover | typeof InlineImage | typeof PostCover;
 
 /**
  * Rows the download pipeline fetches: imported ones, with URLs, and copies of another media's file (a context post copied
@@ -136,13 +146,21 @@ export async function loadMainErrorKinds(client: DbClient, mediaIds: readonly st
     return new Map([...kinds].map(([mediaId, list]) => [mediaId, mainErrorKind(list)!]));
 }
 
-/** The main error kind of each of `postIds` over its active media and its inline images, by the same rule as a media's. */
+/**
+ * The main error kind of each of `postIds` over its active media, its inline images and its cover, by the same rule as
+ * a media's.
+ */
 export async function loadPostErrorKinds(client: DbClient, postIds: readonly string[]): Promise<Map<string, SourceErrorKind>> {
     if (postIds.length === 0) return new Map();
-    const images = await client
-        .select({ postId: InlineImage.post_id, kind: InlineImage.error_kind })
-        .from(InlineImage)
-        .where(and(inArray(InlineImage.post_id, [...postIds]), isNotNull(InlineImage.error_kind)));
+    const images = [];
+    for (const table of [InlineImage, PostCover]) {
+        images.push(
+            ...(await client
+                .select({ postId: table.post_id, kind: table.error_kind })
+                .from(table)
+                .where(and(inArray(table.post_id, [...postIds]), isNotNull(table.error_kind)))),
+        );
+    }
     const medias = await client
         .select({ id: Media.id, postId: Media.post_id })
         .from(Media)

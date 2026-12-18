@@ -64,8 +64,8 @@ export function failedFileRole(failure: Pick<PipelineFailure, "subject_kind">): 
 
 /**
  * What the jobs page calls a failed subject. A title wins, with the file it is when one media has several. A media
- * without one is named by its type and place in its post, an inline image by its place in its post's description,
- * each after the post's title.
+ * without one is named by its type and place in its post, an inline image by its place in its post's description, and
+ * a post's cover as its cover, each after the post's title.
  */
 export function failureTitle(
     failure: Pick<PipelineFailure, "subject_kind" | "label" | "media" | "inline_image" | "post">,
@@ -76,6 +76,7 @@ export function failureTitle(
     const label = failure.label?.trim();
     if (label) return file ? `${label} · ${file}` : label;
     const inPost = (name: string) => (failure.post?.title ? `${failure.post.title} · ${name}` : name);
+    if (failure.subject_kind === "post_cover") return inPost(t("jobs.inspector.post_cover"));
     if (failure.inline_image) {
         const position = failure.inline_image.position;
         return inPost([position ? `#${position}` : null, t("jobs.inspector.inline_image")].filter(Boolean).join(" "));

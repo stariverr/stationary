@@ -9,6 +9,7 @@ import {
     MediaCaption,
     MediaCover,
     MediaOriginal,
+    PostCover,
 } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { Priority } from "@/infra/queue/policy";
@@ -41,11 +42,13 @@ export function insideRun<T>(fn: () => T): T {
  */
 const LIBRARY_OF: Record<
     SubjectKind,
-    { own: typeof Media | typeof Author | typeof InlineImage } | { ofMedia: typeof MediaOriginal | typeof MediaCaption | typeof MediaCover }
+    | { own: typeof Media | typeof Author | typeof InlineImage | typeof PostCover }
+    | { ofMedia: typeof MediaOriginal | typeof MediaCaption | typeof MediaCover }
 > = {
     media: { own: Media },
     author: { own: Author },
     inline_image: { own: InlineImage },
+    post_cover: { own: PostCover },
     media_original: { ofMedia: MediaOriginal },
     media_caption: { ofMedia: MediaCaption },
     media_cover: { ofMedia: MediaCover },

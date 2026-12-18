@@ -1198,6 +1198,7 @@
             "load_more": "Load more",
             "untitled_item": "Untitled media",
             "inline_image": "Inline image",
+            "post_cover": "Post cover",
             "ai_reasons": {
                 "AUTHENTICATION": "AI API key is invalid or lacks permission",
                 "INVALID_REQUEST": "The AI provider rejected this request",

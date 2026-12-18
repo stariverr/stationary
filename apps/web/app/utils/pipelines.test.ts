@@ -7,7 +7,7 @@ import { failedFileRole, failureEditMediaId, failureTitle, subjectKey } from "./
 /** A failure group as GET /jobs/pipelines/:library_id/:pipeline/failures returns it for `download`. */
 const group = v.parse(PipelineFailureGroupSchema, {
     kind: "SOURCE_UNAVAILABLE",
-    count: 3,
+    count: 5,
     retryable: false,
     item_retryable: true,
     items: [
@@ -51,6 +51,16 @@ const group = v.parse(PipelineFailureGroupSchema, {
             inline_image: { id: "image-3", position: 3 },
             post: { id: "post-2", url: null, title: "An answer" },
         },
+        {
+            subject_kind: "post_cover",
+            subject_id: "post-cover-4",
+            label: null,
+            error: "404",
+            time: null,
+            media: null,
+            inline_image: null,
+            post: { id: "post-3", url: null, title: "A column" },
+        },
     ],
 });
 
@@ -64,26 +74,29 @@ describe("failures listed on the jobs page", () => {
             "media_cover:cover-1",
             "media_caption:caption-2",
             "inline_image:image-3",
+            "post_cover:post-cover-4",
         ]);
         expect(new Set(group.items.map(subjectKey)).size).toBe(group.items.length);
-        expect(group.items.map(failedFileRole)).toEqual(["original", "cover", "caption", null]);
+        expect(group.items.map(failedFileRole)).toEqual(["original", "cover", "caption", null, null]);
     });
 
-    test("open the editor of the media the failed file belongs to; an inline image has none", () => {
-        expect(group.items.map(failureEditMediaId)).toEqual(["media-1", "media-1", "media-2", null]);
+    test("open the editor of the media the failed file belongs to; an inline image and a post cover have none", () => {
+        expect(group.items.map(failureEditMediaId)).toEqual(["media-1", "media-1", "media-2", null, null]);
     });
 
-    test("name a failed inline image by its post and its place in the post's description", () => {
+    test("name a failed inline image by its post and its place in the post's description, and a post cover by its post", () => {
         expect(group.items.map((failure) => failureTitle(failure, t))).toEqual([
             "A post · #1 common.media_type_video · media.roles.original",
             "A post · #1 common.media_type_video · media.roles.cover",
             "Clip · media.roles.caption",
             "An answer · #3 jobs.inspector.inline_image",
+            "A column · jobs.inspector.post_cover",
         ]);
         const image = group.items[3]!;
         expect(failureTitle({ ...image, inline_image: { id: "image-3", position: null }, post: null }, t)).toBe(
             "jobs.inspector.inline_image",
         );
+        expect(failureTitle({ ...group.items[4]!, post: null }, t)).toBe("jobs.inspector.post_cover");
     });
 
     test("of a subject that is no file or no media name no file, and only a media opens an editor", () => {
@@ -99,7 +112,7 @@ describe("failures listed on the jobs page", () => {
 
         expect(inspector).toContain(':key="subjectKey(failure)"');
         expect(inspector).toContain("nameFailure(failure, t)");
-        // An inline image's failure links to its post, which shows the image.
+        // An inline image's or a post cover's failure links to its post, which shows the image.
         expect(inspector).toContain(':to="`/posts/${failure.post.id}`"');
         expect(inspector).toContain('v-if="failureEditMediaId(failure)"');
         expect(inspector).toContain("@click=\"emit('edit', failureEditMediaId(failure)!)\"");

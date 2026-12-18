@@ -1136,6 +1136,7 @@
             "load_more": "載入更多",
             "untitled_item": "未命名媒體",
             "inline_image": "內文插圖",
+            "post_cover": "貼文封面",
             "ai_reasons": {
                 "AUTHENTICATION": "AI 金鑰無效或沒有權限",
                 "INVALID_REQUEST": "AI 服務商拒絕了此次請求",

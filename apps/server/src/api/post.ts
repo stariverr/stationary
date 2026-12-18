@@ -36,6 +36,7 @@ import {
     type PostConversationResponse,
 } from "./schemas/post";
 import { loadPostSummaries } from "@/features/post/summary";
+import { loadCoverDetail } from "@/features/post/cover";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp, FormTimestampSchema } from "@/lib/utils/time";
 import { validate } from "@/lib/validation/validator";
@@ -300,6 +301,8 @@ const PostMediaRemoveParamSchema = v.object({
     mediaId: v.pipe(v.string(), v.uuid("Invalid media ID format")),
 });
 
+const PreviewImageSchema = v.nullable(v.object({ url: v.string(), width: v.number(), height: v.number() }));
+
 export const PostDetailResponseBodySchema = v.object({
     id: v.optional(v.pipe(v.string(), v.uuid())),
     library_id: v.optional(v.pipe(v.string(), v.uuid())),
@@ -321,6 +324,19 @@ export const PostDetailResponseBodySchema = v.object({
     error_kind: v.nullable(v.enum(SourceErrorKind)),
     /** The caller's own rating, 1–5, or null when unrated. */
     rating: v.nullable(RatingValueSchema),
+    /**
+     * The post's own cover (docs/content_model.zh-Hans.md "3.7 Post 封面"): its download state, its original and size
+     * once downloaded, and its previews in the media sizes; null when the post has none.
+     */
+    cover: v.nullable(
+        v.object({
+            status: v.enum(SyncStatus),
+            original_url: v.nullable(v.string()),
+            width: v.nullable(v.number()),
+            height: v.nullable(v.number()),
+            previews: v.object({ small: PreviewImageSchema, medium: PreviewImageSchema, large: PreviewImageSchema }),
+        }),
+    ),
 });
 
 router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
@@ -351,7 +367,11 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
         .where(and(eq(PostTag.post_id, id), eq(Tag.status, TagStatus.ACTIVE)))
         .orderBy(asc(PostTag.id));
     const postTags = postTagsList.map((pt) => pt.name);
-    const [errorKinds, ratings] = await Promise.all([loadPostErrorKinds(db, [id]), loadRatings(user.id, EntityType.POST, [id])]);
+    const [errorKinds, ratings, cover] = await Promise.all([
+        loadPostErrorKinds(db, [id]),
+        loadRatings(user.id, EntityType.POST, [id]),
+        loadCoverDetail(id),
+    ]);
 
     const result: v.InferOutput<typeof PostDetailResponseBodySchema> = {
         id: postData.id,
@@ -372,6 +392,7 @@ router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), asy
         error_kind: errorKinds.get(id) ?? null,
         rating: ratings.get(id) ?? null,
         url: postData.url,
+        cover,
     };
 
     return c.json(success(Code.SUCCESS, result));

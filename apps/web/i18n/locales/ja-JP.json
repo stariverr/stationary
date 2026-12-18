@@ -411,7 +411,8 @@
     },
     "jobs": {
         "inspector": {
-            "inline_image": "本文の画像"
+            "inline_image": "本文の画像",
+            "post_cover": "投稿のカバー"
         }
     }
 }

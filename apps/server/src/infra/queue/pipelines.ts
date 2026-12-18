@@ -29,6 +29,10 @@ export const Aspect = {
     INLINE_IMAGE_SOURCE: "inline_image.source",
     /** An inline image's original landed. */
     INLINE_IMAGE_CONTENT: "inline_image.content",
+    /** Where the cover of a post is fetched from: its URLs or the file to copy. */
+    POST_COVER_SOURCE: "post_cover.source",
+    /** A post cover's original landed. */
+    POST_COVER_CONTENT: "post_cover.content",
     /** Where an author's avatar should come from. */
     AUTHOR_AVATAR_SOURCE: "author.avatar_source",
     /** Description model, language or prompt of a library, or a request to re-describe. */
@@ -42,7 +46,7 @@ export type Aspect = (typeof Aspect)[keyof typeof Aspect];
  * A table whose rows are the subjects of a pipeline (docs/job_queue.md "Subject kinds"). A subject aspect belongs to the
  * kind named before its dot, and the ids it is reported for are rows of that kind.
  */
-export const SUBJECT_KINDS = ["media", "author", "media_original", "media_caption", "media_cover", "inline_image"] as const;
+export const SUBJECT_KINDS = ["media", "author", "media_original", "media_caption", "media_cover", "inline_image", "post_cover"] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
 /** Embedding role whose spaces a per-space pipeline writes. */
@@ -77,16 +81,21 @@ export const PIPELINES = {
             media_caption: [Aspect.MEDIA_CAPTION_SOURCE],
             media_cover: [Aspect.MEDIA_COVER_SOURCE],
             inline_image: [Aspect.INLINE_IMAGE_SOURCE],
+            post_cover: [Aspect.POST_COVER_SOURCE],
         },
-        // Once the last original or cover of a media settles, or an inline image lands (docs/job_queue.md "Owners and
-        // sync status").
-        outputs: [Aspect.MEDIA_CONTENT, Aspect.INLINE_IMAGE_CONTENT],
+        // Once the last original or cover of a media settles, or an inline image or a post cover lands
+        // (docs/job_queue.md "Owners and sync status").
+        outputs: [Aspect.MEDIA_CONTENT, Aspect.INLINE_IMAGE_CONTENT, Aspect.POST_COVER_CONTENT],
     },
     avatar: { kinds: { author: [Aspect.AUTHOR_AVATAR_SOURCE] }, outputs: [] },
     preview: {
         queuePerKind: true,
-        kinds: { media: [Aspect.MEDIA_CONTENT, Aspect.MEDIA_COVER], inline_image: [Aspect.INLINE_IMAGE_CONTENT] },
-        // Inline image previews are read by no pipeline.
+        kinds: {
+            media: [Aspect.MEDIA_CONTENT, Aspect.MEDIA_COVER],
+            inline_image: [Aspect.INLINE_IMAGE_CONTENT],
+            post_cover: [Aspect.POST_COVER_CONTENT],
+        },
+        // Inline image and post cover previews are read by no pipeline.
         outputs: [Aspect.MEDIA_PREVIEW],
     },
     "ai.describe": {

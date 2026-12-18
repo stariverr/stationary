@@ -31,8 +31,19 @@ export const LibraryPipelinesSchema = v.object({
 });
 export type LibraryPipelines = v.InferOutput<typeof LibraryPipelinesSchema>;
 
-/** What a pipeline works on (docs/job_queue.md "Subject kinds"): a media, an author, one file of a media, or an inline image of a post. */
-export const SubjectKindSchema = v.picklist(["media", "author", "media_original", "media_caption", "media_cover", "inline_image"]);
+/**
+ * What a pipeline works on (docs/job_queue.md "Subject kinds"): a media, an author, one file of a media, or an inline
+ * image or the cover of a post.
+ */
+export const SubjectKindSchema = v.picklist([
+    "media",
+    "author",
+    "media_original",
+    "media_caption",
+    "media_cover",
+    "inline_image",
+    "post_cover",
+]);
 export type SubjectKind = v.InferOutput<typeof SubjectKindSchema>;
 
 /** A subject named by its kind and id, as POST /jobs/pipelines/:library_id/:pipeline/retry-failed takes it. */
@@ -51,7 +62,7 @@ export const PipelineFailureSchema = v.object({
     media: v.nullable(v.object({ id: v.string(), type: MediaTypeSchema, position: v.number() })),
     /** The inline image a subject is: its 1-based place among the images of its post's description, to name it. */
     inline_image: v.nullable(v.object({ id: v.string(), position: v.nullable(v.number()) })),
-    /** The post of that media or inline image. */
+    /** The post of that media, inline image or post cover. */
     post: v.nullable(v.object({ id: v.string(), url: v.nullable(v.string()), title: v.nullable(v.string()) })),
 });
 export type PipelineFailure = v.InferOutput<typeof PipelineFailureSchema>;

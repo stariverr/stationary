@@ -411,7 +411,8 @@
     },
     "jobs": {
         "inspector": {
-            "inline_image": "Image dans le texte"
+            "inline_image": "Image dans le texte",
+            "post_cover": "Couverture de la publication"
         }
     }
 }

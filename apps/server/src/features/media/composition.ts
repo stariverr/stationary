@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { RestartTransaction, type DbClient, type Transaction } from "@/global/db";
-import { DeleteStatus, InlineImage, Media, MediaCaption, MediaCover, MediaOriginal, Post, SyncStatus } from "@/db/schema";
+import { DeleteStatus, InlineImage, Media, MediaCaption, MediaCover, MediaOriginal, Post, PostCover, SyncStatus } from "@/db/schema";
 import { hasSource } from "./source-rows";
 
 /**
@@ -126,8 +126,8 @@ export async function refreshOwners(tx: Transaction, { postIds = [], mediaIds = 
 }
 
 /**
- * Derives the sync status of posts from their active media and their inline images, by the same rule as a media from
- * its sources (summarize); previews count in neither (docs/job_queue.md "Owners and sync status"). The only code that
+ * Derives the sync status of posts from their active media, their inline images and their cover, by the same rule as a
+ * media from its sources (summarize); previews count in none (docs/job_queue.md "Owners and sync status"). The only code that
  * writes a post's `sync_status`; call it in every transaction that changes any input, after lockPosts and the writes.
  *
  * It locks the posts again, which is free when the caller already holds them. The lock is what makes the result
@@ -151,11 +151,11 @@ export async function refreshPostSyncStatus(tx: Transaction, postIds: readonly s
         .select({ post_id: Media.post_id, sync_status: Media.sync_status })
         .from(Media)
         .where(and(inArray(Media.post_id, ids), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)));
-    // Every inline image row has a source: the description references it and an import offered its URLs.
-    const images = await tx
-        .select({ post_id: InlineImage.post_id, status: InlineImage.status })
-        .from(InlineImage)
-        .where(inArray(InlineImage.post_id, ids));
+    // Every inline image and cover row has a source: an import offered its URLs.
+    const images = [];
+    for (const table of [InlineImage, PostCover]) {
+        images.push(...(await tx.select({ post_id: table.post_id, status: table.status }).from(table).where(inArray(table.post_id, ids))));
+    }
 
     for (const postId of ids) {
         const status = summarize([

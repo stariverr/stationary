@@ -178,6 +178,18 @@ export const InlineImageSchema = v.pipe(
     v.transform(withUrls),
 );
 
+/**
+ * The image the platform names as the face of the post (docs/external_api.contract.md "Post covers"); its id uses the
+ * characters of an inline image's and is checked as sent.
+ */
+export const PostCoverSchema = v.pipe(
+    v.object({
+        external_id: v.pipe(v.string(), v.regex(INLINE_IMAGE_EID, "cover.external_id may only use A-Z, a-z, 0-9, '-', '.', '_' and '~'")),
+        url: SourceUrlsSchema,
+    }),
+    v.transform(withUrls),
+);
+
 /** A post has one parent, one conversation root and one question at most; quotes may be several. */
 const SINGLE_REF_KINDS = new Set<PostRefKind>([PostRefKind.REPLY, PostRefKind.REPLY_ROOT, PostRefKind.ANSWER_OF]);
 
@@ -194,6 +206,8 @@ export const PostItemSchema = v.pipe(
         format: v.optional(v.enum(PostFormat), PostFormat.TEXT),
         // Left out, the addresses of the post's inline images stay as they are; `null` is rejected.
         inline_images: v.optional(v.array(InlineImageSchema)),
+        // Left out, the post's cover stays as it is; `null` removes it.
+        cover: v.optional(v.nullable(PostCoverSchema)),
         media: v.array(MediaItemSchema),
         create_time: v.optional(TimestampSchema),
         published_time: v.optional(TimestampSchema),
@@ -283,5 +297,6 @@ export type MediaItemData = v.InferOutput<typeof MediaItemSchema>;
 export type PostItemData = v.InferOutput<typeof PostItemSchema>;
 export type PostRefData = v.InferOutput<typeof PostRefSchema>;
 export type InlineImageData = v.InferOutput<typeof InlineImageSchema>;
+export type PostCoverData = v.InferOutput<typeof PostCoverSchema>;
 export type SyncPostsPayload = v.InferOutput<typeof SyncPostsSchema>;
 export type WorkflowPayload = v.InferOutput<typeof WorkflowPayloadSchema>;

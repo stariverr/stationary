@@ -3,8 +3,9 @@
  * owns opening a source, rendering, writing preview and failure rows, scans and failure lists (preview-pipeline.ts).
  */
 import type { SQL } from "drizzle-orm";
-import type { InlineImagePreview, MediaPreview, MediaType } from "@/db/schema";
+import type { InlineImagePreview, MediaPreview, MediaType, PostCoverPreview } from "@/db/schema";
 import { inlineImagePreviewKind } from "@/features/post/inline-image-kinds";
+import { postCoverPreviewKind } from "@/features/post/post-cover-kinds";
 import type { DbClient } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { kindsOf, type Aspect, type SubjectKind } from "@/infra/queue/pipelines";
@@ -25,12 +26,12 @@ export interface PreviewSource {
  * A table of previews: one row per subject and size, holding a rendered file or the final failure to render it, both
  * for `source_file_id` at `recipe_version` (docs/job_queue.md "Adding a subject kind").
  */
-export type PreviewTable = typeof MediaPreview | typeof InlineImagePreview;
+export type PreviewTable = typeof MediaPreview | typeof InlineImagePreview | typeof PostCoverPreview;
 
 export interface PreviewKind<Size extends string = string> {
     readonly table: PreviewTable;
     /** The column of `table` that names the subject. */
-    readonly subject: typeof MediaPreview.media_id | typeof InlineImagePreview.inline_image_id;
+    readonly subject: typeof MediaPreview.media_id | typeof InlineImagePreview.inline_image_id | typeof PostCoverPreview.post_cover_id;
     /** Its sizes, in the order they are rendered, each with its profile. */
     readonly profiles: Readonly<Record<Size, PreviewProfile>>;
     /** Bumped when its output changes; a preview made with another version is rendered again. */
@@ -59,11 +60,12 @@ export interface PreviewKind<Size extends string = string> {
     listFailures(libraryId: string, limit?: number): Promise<PipelineFailure[]>;
 }
 
-export type PreviewKindName = "media" | "inline_image";
+export type PreviewKindName = "media" | "inline_image" | "post_cover";
 
 export const PREVIEW_KINDS: Record<PreviewKindName, PreviewKind> = {
     media: mediaPreviewKind,
     inline_image: inlineImagePreviewKind,
+    post_cover: postCoverPreviewKind,
 };
 
 /** The kinds in the order they are declared, the order their queues are locked in. */

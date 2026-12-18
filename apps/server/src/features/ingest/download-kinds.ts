@@ -8,6 +8,7 @@ import type { Owners } from "@/features/media/composition";
 import { mediaDownloadKinds } from "@/features/media/download-kinds";
 import type { SourceTable } from "@/features/media/source-rows";
 import { inlineImageDownloadKind } from "@/features/post/inline-image-kinds";
+import { postCoverDownloadKind } from "@/features/post/post-cover-kinds";
 import type { DbClient, Transaction } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { kindsOf, type Aspect, type SubjectKind } from "@/infra/queue/pipelines";
@@ -61,11 +62,12 @@ export interface DownloadKind<Row extends SourceRow = SourceRow, Prepared = unkn
     listFailures(libraryId: string, limit?: number): Promise<PipelineFailure[]>;
 }
 
-export type DownloadKindName = "media_original" | "media_caption" | "media_cover" | "inline_image";
+export type DownloadKindName = "media_original" | "media_caption" | "media_cover" | "inline_image" | "post_cover";
 
 export const DOWNLOAD_KINDS: Record<DownloadKindName, DownloadKind> = {
     ...mediaDownloadKinds,
     inline_image: inlineImageDownloadKind,
+    post_cover: postCoverDownloadKind,
 };
 
 /** The kinds in the order they are declared, the order their queues are locked in. */

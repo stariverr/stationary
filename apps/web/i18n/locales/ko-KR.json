@@ -411,7 +411,8 @@
     },
     "jobs": {
         "inspector": {
-            "inline_image": "본문 이미지"
+            "inline_image": "본문 이미지",
+            "post_cover": "게시물 커버"
         }
     }
 }

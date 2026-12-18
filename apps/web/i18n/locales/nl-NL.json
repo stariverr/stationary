@@ -411,7 +411,8 @@
     },
     "jobs": {
         "inspector": {
-            "inline_image": "Afbeelding in de tekst"
+            "inline_image": "Afbeelding in de tekst",
+            "post_cover": "Omslag van het bericht"
         }
     }
 }

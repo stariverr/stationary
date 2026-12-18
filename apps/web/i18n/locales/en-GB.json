@@ -427,7 +427,8 @@
     },
     "jobs": {
         "inspector": {
-            "inline_image": "Inline image"
+            "inline_image": "Inline image",
+            "post_cover": "Post cover"
         }
     }
 }
