@@ -188,6 +188,7 @@
         margin: 0;
         padding: 0;
         overscroll-behavior: none;
+        text-autospace: normal;
     }
 
     @media (min-width: 768px) {

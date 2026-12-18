@@ -48,7 +48,7 @@ Tag colors are user-picked CSS colors (hex or `oklch()`). The tag badge sets the
 
 ## Typography
 
-The font stack is set once on `html, body` in `main.css` (Inter for Latin, MiSans for CJK) so embedded content such as KaTeX and monospace blocks inherit their own fonts.
+The font stack is set once on `html, body` in `main.css` (Inter for Latin, MiSans for CJK) so embedded content such as KaTeX and monospace blocks inherit their own fonts. `text-autospace: normal` is also set there so CJK and Latin/numeric runs get automatic spacing in supporting browsers.
 
 - `text-sm` (14px) is the UI default: navigation, buttons, table cells, inputs. `text-xs` (12px) is the floor, used for metadata, labels and table headers.
 - `font-medium` for controls and labels, `font-semibold` for titles and the active navigation item.
