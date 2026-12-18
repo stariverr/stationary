@@ -171,6 +171,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("Content access control", () =
     /** Every route that names a post, media item, tag or draft instead of its library. */
     const itemRoutes = (postId: string, mediaId: string, tagId: string, draftId: string): Route[] => [
         [postRouter, `/detail/${postId}`],
+        [postRouter, `/${postId}/answers`],
         [postRouter, `/${postId}/media`],
         [mediaRouter, `/detail/${mediaId}`],
         [mediaRouter, `/${mediaId}/originals/018f0000-0000-7000-8000-000000000000/download-url`],

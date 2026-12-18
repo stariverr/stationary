@@ -421,3 +421,37 @@ export async function loadConversationTree(postId: string, page: { page: number;
     const branches = conversationBranches(root, members);
     return { branches: branches.slice((page.page - 1) * page.pageSize, page.page * page.pageSize), total: branches.length };
 }
+
+/** A page of the answers pointing to a question, in order. */
+export interface QuestionAnswersPage {
+    ids: string[];
+    total: number;
+}
+
+/**
+ * The answers saved under a question (docs/content_model.zh-Hans.md "4.1"): incoming `ANSWER_OF` edges one level
+ * deep, in the same library, live and outside the trash (context or saved). Ordered by publish time oldest first
+ * (import time when there is none).
+ */
+export async function loadQuestionAnswers(postId: string, page: { page: number; pageSize: number }): Promise<QuestionAnswersPage> {
+    const candidates = sql`
+        SELECT x.id, x.published_time, x.create_time
+        FROM post q
+        JOIN post_ref r ON r.library_id = q.library_id AND r.target_source = q.source AND r.target_eid = q.eid
+            AND r.kind = 'ANSWER_OF'
+        JOIN post x ON x.id = r.post_id
+        WHERE q.id = ${postId}
+            AND x.id <> q.id
+            AND x.library_id = q.library_id
+            AND x.delete_status = 'ACTIVE' AND x.recycle_time IS NULL
+    `;
+    const [rows, counted] = await Promise.all([
+        db.execute<{ id: string }>(sql`
+            SELECT c.id FROM (${candidates}) c
+            ORDER BY coalesce(c.published_time, c.create_time), c.id
+            LIMIT ${page.pageSize} OFFSET ${(page.page - 1) * page.pageSize}
+        `),
+        db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM (${candidates}) c`),
+    ]);
+    return { ids: rows.rows.map((row) => row.id), total: counted.rows[0]?.total ?? 0 };
+}

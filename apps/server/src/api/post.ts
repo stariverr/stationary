@@ -25,11 +25,19 @@ import { containsPattern } from "@/lib/utils/like";
 import { PostService, PostServiceError } from "@/features/post/post-service";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { assertPostAccess, PostAccessError } from "@/features/post/access";
-import { loadConversationReplies, loadConversationTree, loadPostContextRefs, type ContextTarget } from "@/features/post/refs";
 import {
+    loadConversationReplies,
+    loadConversationTree,
+    loadPostContextRefs,
+    loadQuestionAnswers,
+    type ContextTarget,
+} from "@/features/post/refs";
+import {
+    PostAnswersQuerySchema,
     PostConversationQuerySchema,
     PostConversationRepliesQuerySchema,
     PostInlineImageParamSchema,
+    type PostAnswersResponse,
     type PostContextNode,
     type PostContextResponse,
     type PostConversationRepliesResponse,
@@ -400,6 +408,28 @@ router.get(
 );
 
 /**
+ * The saved answers pointing to a question (docs/content_model.zh-Hans.md "4.1"), oldest first, as post summaries
+ * without the full text: a Zhihu answer can run to tens of thousands of characters, so the list shows excerpts and
+ * loads the full detail only when expanded or opened.
+ */
+router.get("/:id/answers", requireAuth, validate("param", PostIdParamSchema), validate("query", PostAnswersQuerySchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const { page, page_size } = c.req.valid("query");
+    const access = await checkPostAccess(c, id, true);
+    if (access.errorResponse) return access.errorResponse;
+    const user = c.get("user")!;
+
+    const answers = await loadQuestionAnswers(id, { page, pageSize: page_size });
+    const result: PostAnswersResponse = {
+        list: await loadPostSummaries(user.id, answers.ids),
+        total: answers.total,
+        page,
+        page_size,
+    };
+    return c.json(success(Code.SUCCESS, result));
+});
+
+/**
  * The whole conversation below a post opened as its root (docs/content_model.zh-Hans.md "4.1"): its branches, a page
  * at a time. Every post carries its full text, since the reading layout reads the conversation in place, and whether
  * it is context, which reads muted.
@@ -442,6 +472,28 @@ router.get(
         return c.json(success(Code.SUCCESS, result));
     },
 );
+
+/**
+ * The saved answers pointing to a question (docs/content_model.zh-Hans.md "4.1"), oldest first, as post summaries
+ * without the full text: a Zhihu answer can run to tens of thousands of characters, so the list shows excerpts and
+ * loads the full detail only when expanded or opened.
+ */
+router.get("/:id/answers", requireAuth, validate("param", PostIdParamSchema), validate("query", PostAnswersQuerySchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const { page, page_size } = c.req.valid("query");
+    const access = await checkPostAccess(c, id, true);
+    if (access.errorResponse) return access.errorResponse;
+    const user = c.get("user")!;
+
+    const answers = await loadQuestionAnswers(id, { page, pageSize: page_size });
+    const result: PostAnswersResponse = {
+        list: await loadPostSummaries(user.id, answers.ids),
+        total: answers.total,
+        page,
+        page_size,
+    };
+    return c.json(success(Code.SUCCESS, result));
+});
 
 /**
  * Where an inline image's original loads from, asked only when a reader wants more than its preview: zoomed past it in

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
 import * as v from "valibot";
 import { app } from "@/app";
-import { DeleteStatus, JobQueue, Library, Media, MediaType, Post, PostRef, PostRefKind, PostSource, User } from "@/db/schema";
+import { DeleteStatus, JobQueue, Library, Media, MediaType, Post, PostKind, PostRef, PostRefKind, PostSource, User } from "@/db/schema";
 import { IngestPipeline } from "@/features/ingest/pipeline";
 import { saveIngestMetadata } from "@/features/ingest/persistence";
 import { PostItemSchema } from "@/features/ingest/schema";
@@ -22,11 +22,14 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
     let token = "";
     let libraryId = "";
 
-    type Ref = { kind: PostRefKind; to: string; url?: string };
+    type Ref = { kind: PostRefKind; to: string; platform?: PostSource; url?: string };
     type Sent = {
         author?: string;
+        platform?: PostSource;
+        kind?: PostKind;
         title?: string;
         description?: string;
+        published_time?: string;
         media?: string[];
         tags?: string[];
         refs?: Ref[];
@@ -38,16 +41,19 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
 
     /** Imports a post as a client would. Every post of a test gets its own prefix, so tests do not see each other. */
     const send = async (eid: string, sent: Sent = {}) => {
+        const platform = sent.platform ?? PostSource.X;
         const postData = v.parse(PostItemSchema, {
             title: sent.title ?? `post ${eid}`,
             description: sent.description,
+            kind: sent.kind,
+            published_time: sent.published_time,
             external_id: eid,
             author: { external_id: sent.author ?? "alice", name: sent.author ?? "alice" },
-            platform: PostSource.X,
+            platform,
             tags: sent.tags,
             is_context: sent.is_context,
             partial: sent.partial,
-            refs: sent.refs?.map((ref) => ({ kind: ref.kind, platform: PostSource.X, external_id: ref.to, url: ref.url })),
+            refs: sent.refs?.map((ref) => ({ kind: ref.kind, platform: ref.platform ?? platform, external_id: ref.to, url: ref.url })),
             media: (sent.media ?? []).map((mediaEid) => ({
                 external_id: mediaEid,
                 type: MediaType.IMAGE,
@@ -711,6 +717,128 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("post references", () => {
             const one = await queriesFor(replies.slice(0, 1));
             expect(one).toBeGreaterThan(0);
             expect(await queriesFor(replies)).toBe(one);
+        });
+    });
+
+    describe("answers to a question", () => {
+        type AnswerSummary = Summary & { kind: string; excerpt: string | null };
+        type Page = { list: AnswerSummary[]; total: number; page: number; page_size: number };
+        const answersPage = (id: string, query = "") => getData<Page>(`/api/internal/post/${id}/answers${query}`);
+        const answerIds = async (id: string, query = "") => (await answersPage(id, query)).list.map((item) => item.id);
+
+        const zhihuAnswer = (eid: string, target: string, sent: Sent = {}) =>
+            send(eid, {
+                platform: PostSource.ZHIHU,
+                kind: PostKind.ANSWER,
+                ...sent,
+                refs: [{ kind: PostRefKind.ANSWER_OF, platform: PostSource.ZHIHU, to: target }, ...(sent.refs ?? [])],
+            });
+
+        let question = "";
+        let aOld = "";
+        let aContext = "";
+        let aFallbackTime = "";
+        let aNew = "";
+        let otherLibrary = "";
+        let strangerId = "";
+        let strangerToken = "";
+
+        beforeAll(async () => {
+            question = await send("qa-q", {
+                platform: PostSource.ZHIHU,
+                kind: PostKind.QUESTION,
+                title: "Why is the sky blue?",
+            });
+            // Imported out of publish-time order to verify sorting by published_time, falling back to create_time.
+            aNew = await zhihuAnswer("qa-a-new", "qa-q", {
+                author: "carol",
+                description: "Newest answer body.",
+                published_time: "2026-03-01T10:00:00Z",
+            });
+            aOld = await zhihuAnswer("qa-a-old", "qa-q", {
+                author: "bob",
+                description: "Oldest answer body.",
+                published_time: "2026-01-01T10:00:00Z",
+            });
+            aContext = await zhihuAnswer("qa-a-ctx", "qa-q", {
+                author: "dave",
+                is_context: true,
+                description: "Context answer saved with the question.",
+                published_time: "2026-02-01T10:00:00Z",
+            });
+            aFallbackTime = await zhihuAnswer("qa-a-no-pub", "qa-q", {
+                author: "erin",
+                description: "Answer without publish time.",
+            });
+            await db
+                .update(Post)
+                .set({ create_time: Temporal.Instant.from("2026-02-15T10:00:00Z") })
+                .where(eq(Post.id, aFallbackTime));
+
+            // One level of incoming ANSWER_OF only: an answer pointing to an answer is not listed, nor quotes/replies.
+            await zhihuAnswer("qa-nested", "qa-a-old", { author: "frank" });
+            await send("qa-quote", {
+                platform: PostSource.ZHIHU,
+                refs: [{ kind: PostRefKind.QUOTE, platform: PostSource.ZHIHU, to: "qa-q" }],
+            });
+            await send("qa-reply", {
+                platform: PostSource.ZHIHU,
+                refs: [{ kind: PostRefKind.REPLY, platform: PostSource.ZHIHU, to: "qa-q" }],
+            });
+
+            // Trashed and permanently deleted answers are excluded.
+            await trashPost(await zhihuAnswer("qa-trashed", "qa-q", { author: "gina" }));
+            const deletedId = await zhihuAnswer("qa-deleted", "qa-q", { author: "hank" });
+            await deleteForGood(deletedId);
+
+            // An answer in another library pointing to the same (source, eid) is excluded.
+            const [library] = await db.insert(Library).values({ name: "refs qa other", description: "", owner_id: userId }).returning();
+            otherLibrary = library.id;
+            libraryIds.push(otherLibrary);
+            await zhihuAnswer("qa-other-lib", "qa-q", { library: otherLibrary });
+
+            const [stranger] = await db.insert(User).values({ auth_id: crypto.randomUUID(), name: "qa-stranger" }).returning();
+            strangerId = stranger.id;
+            strangerToken = await sessionToken(strangerId);
+        });
+
+        afterAll(async () => {
+            await deleteSessions([strangerId]);
+            await db.delete(User).where(eq(User.id, strangerId));
+        });
+
+        test("lists one level of incoming ANSWER_OF edges in the same library, ordered by publish time, paginated without full bodies", async () => {
+            const full = await answersPage(question);
+            expect(full).toMatchObject({ total: 4, page: 1, page_size: 20 });
+            expect(full.list.map((item) => item.id)).toEqual([aOld, aContext, aFallbackTime, aNew]);
+            expect(full.list[0]).toMatchObject({ kind: PostKind.ANSWER, excerpt: "Oldest answer body." });
+            expect(full.list[0]).not.toHaveProperty("description");
+
+            const page1 = await answersPage(question, "?page=1&page_size=2");
+            expect(page1).toMatchObject({ total: 4, page: 1, page_size: 2 });
+            expect(page1.list.map((item) => item.id)).toEqual([aOld, aContext]);
+
+            const page2 = await answersPage(question, "?page=2&page_size=2");
+            expect(page2).toMatchObject({ total: 4, page: 2, page_size: 2 });
+            expect(page2.list.map((item) => item.id)).toEqual([aFallbackTime, aNew]);
+
+            expect(await answerIds(aNew)).toEqual([]);
+        });
+
+        test("rejects a page size beyond the bound", async () => {
+            const response = await app.request(`/api/internal/post/${question}/answers?page_size=101`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            expect(response.status).toBe(400);
+        });
+
+        test("returns the same error as post detail when the caller cannot read the question", async () => {
+            const [detailRes, answersRes] = await Promise.all([
+                app.request(`/api/internal/post/detail/${question}`, { headers: { Authorization: `Bearer ${strangerToken}` } }),
+                app.request(`/api/internal/post/${question}/answers`, { headers: { Authorization: `Bearer ${strangerToken}` } }),
+            ]);
+            expect(answersRes.status).toBe(detailRes.status);
+            expect(await answersRes.json()).toEqual(await detailRes.json());
         });
     });
 });

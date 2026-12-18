@@ -224,11 +224,12 @@
     - 成员之间只靠 `REPLY` 成环时（真实数据里没有），从根走不到它们，不显示。
     - 根没存进库里时，没有地方打开它，只在回复上显示成外链卡片，不显示整棵树。
 - 不能双向随意遍历。例如一条热帖被五条推文引用，打开其中一条时，会经由这条热帖把另外四条也带出来。对话只按 `REPLY_ROOT` 找成员、按 `REPLY` 连父子，从不走引用。
-- 接口是三个，查询都在 `apps/server/src/features/post/refs.ts`。"在库里"指同一个库里有一条未删除、不在回收站的帖子。
+- 接口是四个，查询都在 `apps/server/src/features/post/refs.ts`。"在库里"指同一个库里有一条未删除、不在回收站的帖子。
     - `GET /api/internal/post/:id/context`：返回 `quotes`、`question`（`ANSWER_OF`）、`root`、`parents`（由近及远，走到第一个不在库里的目标或第一条没有 `REPLY` 的帖子为止）和 `thread`。每个节点带 `source`、`eid`、`url`（引用里的 `target_url`）和 `post`：目标在库里时是它的帖子摘要加正文（`description`、`format`、`inline_images`，见 3.6 节"读接口"），不论是不是 context，否则为 null。`thread` 里的帖子也带正文。
     - `GET /api/internal/post/:id/conversation-replies?page=&page_size=`：其他回复。返回标准列表 `{ list, total, page, page_size }`，`list` 是帖子摘要，按发布时间从早到晚，`page_size` 默认 20、最多 100。摘要不带完整正文：这个列表只是告诉用户"这些也存了"，点开那条帖子才读全文，和 Board 一样用 `title` 和 `excerpt`。
     - `GET /api/internal/post/:id/conversation?page=&page_size=`：把这条帖子当作根，返回它下面的整棵树，按分支分页，`page_size` 默认 10、最多 50。返回标准列表 `{ list, total, page, page_size }`，`list` 是这一页的分支，从早到晚，每个分支是 `{ gap, posts }`：`gap` 是 `{ url }` 或 null；`posts` 按阅读顺序排，每条后面紧跟它下面的回复。每条帖子是帖子摘要加正文（`description`、`format`、`inline_images`）、`is_context` 和 `parent_id`（它回复的那条，分支的第一层为 null）。`total` 是分支总数。不是根的帖子返回空列表。
-    - 为什么是三个接口：回复要的父链和 thread 是一条链，长度受对话深度限制，和根下面有多少分支无关，所以放在 context 接口里一次给全；从按分支分页的树里截出来，只在分支少的时候成立。其他回复和整棵树都是扇出，一个热门根下存的回复可以有几百条，各自分页。
+    - `GET /api/internal/post/:id/answers?page=&page_size=`：指向这个问题的回答（只取一层 `ANSWER_OF` 入边，包括用户勾选保存的 context 回答和单独保存的回答，要求在库里）。返回标准列表 `{ list, total, page, page_size }`，`list` 是帖子摘要，按发布时间从早到晚（没有发布时间的用导入时间），`page_size` 默认 20、最多 100。摘要不带完整正文：一条回答可以有几万字，列表用 `title` 和 `excerpt` 展示，展开全文或点开时再按需取详情。
+    - 为什么是四个接口：回复要的父链和 thread 是一条链，长度受对话深度限制，和根下面有多少分支无关，所以放在 context 接口里一次给全；从按分支分页的树里截出来，只在分支少的时候成立。其他回复、整棵树和问题下的回答都是扇出，一个热门根下存的回复或一个问题下存的回答都可以有几百条，各自分页，其中回答列表也不带完整正文，避免把长文乘上页大小。
     - 前端先请求整棵树：不为空，当前 Post 就是有回复的根，显示树；为空就显示路径和其他回复。详情用阅读布局还是舞台布局（[DESIGN.md](../DESIGN.md) 的 Post detail），两种情况都看 context 接口的 `thread` 是否为空。
 - 缺口不由服务端算：有 `root`、`parents` 却没有停在 `root` 上时（包括 `parents` 为空），前端显示缺口；最后一个不在库里时链接到它的 `url`，否则不加链接。没有 `root` 时，只有最后一个不在库里才显示缺口。
 - 完整正文只在 context 和整棵树的接口里给：阅读布局把路径、thread 和整棵树里的帖子完整显示出来，不再逐条请求详情。Board 的帖子摘要不带正文，一条知乎回答可能有几万字，乘上一页的卡片数太重。

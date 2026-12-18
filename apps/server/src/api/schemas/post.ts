@@ -109,6 +109,20 @@ export interface PostConversationRepliesResponse {
     page_size: number;
 }
 
+/** `GET /post/:id/answers`: the saved answers pointing to a question, a page at a time. */
+export const PostAnswersQuerySchema = v.object({
+    page: positiveIntParam(1),
+    page_size: positiveIntParam(20, 100),
+});
+
+/** The response of `GET /post/:id/answers`: post summaries, oldest first. */
+export interface PostAnswersResponse {
+    list: PostSummary[];
+    total: number;
+    page: number;
+    page_size: number;
+}
+
 /** `GET /post/:id/conversation`: the branches below a root, a page of branches at a time. */
 export const PostConversationQuerySchema = v.object({
     page: positiveIntParam(1),
