@@ -5,6 +5,7 @@ import type { InlineImage, PostFormat } from "@/types/post";
 import { extractInlineImageRefs, INLINE_IMAGE_CONTEXT_KEY, parseBodyMarkdown, type InlineImageLightboxItem } from "@/utils/markdown";
 import MarkdownInlineImage from "./MarkdownInlineImage.vue";
 import MarkdownLink from "./MarkdownLink.vue";
+import MarkdownPre from "./MarkdownPre.vue";
 import MarkdownTable from "./MarkdownTable.vue";
 
 // Load KaTeX UI and stylesheet only when a rendered body contains at least one math node.
@@ -12,6 +13,9 @@ const MarkdownMath = defineAsyncComponent(async () => {
     const [{ Math }] = await Promise.all([import("@comark/plugin-katex/vue"), import("@comark/plugin-katex/katex.css")]);
     return Math;
 });
+
+// Load Pele lazily only when a rendered body contains at least one Mermaid diagram.
+const MarkdownMermaid = defineAsyncComponent(() => import("./MarkdownMermaid.vue"));
 
 const props = withDefaults(
     defineProps<{
@@ -36,6 +40,8 @@ const emit = defineEmits<{
 const markdownComponents = {
     a: MarkdownLink,
     math: MarkdownMath,
+    mermaid: MarkdownMermaid,
+    pre: MarkdownPre,
     table: MarkdownTable,
     "inline-image": MarkdownInlineImage,
 };

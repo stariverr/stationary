@@ -202,7 +202,9 @@
             "show_more": "더 보기",
             "show_less": "접기",
             "loading_answer": "답변 불러오는 중…",
-            "answer_load_error": "이 답변을 불러오지 못했습니다."
+            "answer_load_error": "이 답변을 불러오지 못했습니다.",
+            "copy_code": "복사",
+            "code_copied": "복사됨"
         },
         "download_original": "원본 다운로드",
         "media_fullscreen": "미디어 전체 화면으로 보기",

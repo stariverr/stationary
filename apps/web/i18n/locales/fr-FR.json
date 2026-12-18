@@ -202,7 +202,9 @@
             "show_more": "Afficher plus",
             "show_less": "Afficher moins",
             "loading_answer": "Chargement de la réponse…",
-            "answer_load_error": "Impossible de charger cette réponse."
+            "answer_load_error": "Impossible de charger cette réponse.",
+            "copy_code": "Copier",
+            "code_copied": "Copié"
         },
         "download_original": "Télécharger l'original",
         "media_fullscreen": "Afficher le média en plein écran",

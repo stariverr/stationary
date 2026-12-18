@@ -202,7 +202,9 @@
             "show_more": "Meer tonen",
             "show_less": "Minder tonen",
             "loading_answer": "Antwoord laden…",
-            "answer_load_error": "Kon dit antwoord niet laden."
+            "answer_load_error": "Kon dit antwoord niet laden.",
+            "copy_code": "Kopiëren",
+            "code_copied": "Gekopieerd"
         },
         "download_original": "Origineel downloaden",
         "media_fullscreen": "Media op volledig scherm bekijken",

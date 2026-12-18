@@ -317,6 +317,120 @@
         font-size: inherit;
     }
 
+    .post-prose-codeblock {
+        margin-block: 0.9em;
+        max-width: 100%;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--muted);
+    }
+
+    .post-prose-codeblock-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border-bottom: 1px solid var(--border);
+        background: color-mix(in oklab, var(--muted) 65%, var(--background));
+        padding: 0.375rem 0.75rem;
+        font-size: 0.75rem;
+        line-height: 1.25;
+        color: var(--muted-foreground);
+    }
+
+    .post-prose-codeblock-copy {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        border-radius: calc(var(--radius) - 6px);
+        padding: 0.2rem 0.45rem;
+        font-size: 0.75rem;
+        color: var(--muted-foreground);
+        transition:
+            background-color 150ms ease,
+            color 150ms ease;
+        cursor: pointer;
+    }
+
+    .post-prose-codeblock-copy:hover {
+        background: var(--accent);
+        color: var(--foreground);
+    }
+
+    .post-prose-codeblock-copy:focus-visible {
+        outline: 2px solid color-mix(in oklab, var(--ring) 50%, transparent);
+        outline-offset: 1px;
+    }
+
+    .post-prose-codeblock > pre {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        padding: 0.75rem 0;
+    }
+
+    .post-prose-codeblock > pre > code {
+        display: block;
+        min-width: max-content;
+        counter-reset: code-line;
+    }
+
+    .post-prose-codeblock > pre.shiki .line {
+        display: block;
+        padding-inline-end: 1rem;
+    }
+
+    .post-prose-codeblock > pre.shiki .line::before {
+        counter-increment: code-line;
+        content: counter(code-line);
+        display: inline-block;
+        width: 2.5em;
+        margin-inline-end: 0.875rem;
+        padding-inline-start: 0.5rem;
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted-foreground);
+        opacity: 0.65;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    /* Switch rangi dual-theme tokens to the dark palette without re-parsing. */
+    .dark .post-prose pre.shiki span[style*="--shiki-dark"] {
+        color: var(--shiki-dark) !important;
+    }
+
+    .post-prose-mermaid {
+        margin-block: 0.9em;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--card);
+        padding: 1rem;
+        --pele-bg: var(--card);
+        --pele-fg: var(--foreground);
+        --pele-muted: var(--muted-foreground);
+        --pele-line: var(--muted-foreground);
+        --pele-surface: var(--muted);
+        --pele-surface-alt: var(--secondary);
+        --pele-border: var(--border);
+        --pele-accent: var(--primary);
+        --pele-critical: var(--destructive);
+        --pele-error: var(--destructive);
+        --pele-font: ui-sans-serif, Inter Variable, Inter, Google Sans, MiSans VF, MiSans, sans-serif;
+        --pele-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --pele-radius: var(--radius-md);
+    }
+
+    .post-prose-mermaid svg {
+        display: block;
+        margin-inline: auto;
+        max-width: 100%;
+        height: auto;
+    }
+
     .post-prose hr {
         margin-block: 1.25em;
         border: 0;

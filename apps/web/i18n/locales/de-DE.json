@@ -202,7 +202,9 @@
             "show_more": "Mehr anzeigen",
             "show_less": "Weniger anzeigen",
             "loading_answer": "Antwort wird geladen…",
-            "answer_load_error": "Diese Antwort konnte nicht geladen werden."
+            "answer_load_error": "Diese Antwort konnte nicht geladen werden.",
+            "copy_code": "Kopieren",
+            "code_copied": "Kopiert"
         },
         "download_original": "Original herunterladen",
         "media_fullscreen": "Medium im Vollbild anzeigen",

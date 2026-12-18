@@ -1158,7 +1158,9 @@
             "show_more": "展开全文",
             "show_less": "收起",
             "loading_answer": "正在加载回答…",
-            "answer_load_error": "无法加载这条回答。"
+            "answer_load_error": "无法加载这条回答。",
+            "copy_code": "复制",
+            "code_copied": "已复制"
         },
         "media_fullscreen": "全屏查看媒体",
         "exit_fullscreen": "退出全屏"

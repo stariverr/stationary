@@ -79,6 +79,23 @@ describe("Markdown body parsing", () => {
             expect(tags).toContain(expected);
         }
     });
+
+    test("highlights fenced code blocks with rangi dual-theme tokens and rewrites mermaid fences", async () => {
+        const md = ["```ts", "const x = 1;", "```", "", "```mermaid", "flowchart TD", "  A[Start] --> B[End]", "```"].join("\n");
+
+        const doc = await parseBodyMarkdown(md);
+        expect(doc.nodes).toHaveLength(2);
+
+        const pre = doc.nodes[0] as [string, Record<string, unknown>, [string, Record<string, unknown>, ...unknown[]]];
+        expect(pre[0]).toBe("pre");
+        expect(String(pre[1].class)).toContain("shiki");
+        expect(String(pre[1].class)).toContain("shj-lang-ts");
+        const serializedCode = JSON.stringify(pre[2]);
+        expect(serializedCode).toContain("--shiki-dark:");
+        expect(serializedCode).toContain("const");
+
+        expect(doc.nodes[1]).toEqual(["mermaid", { content: "flowchart TD\n  A[Start] --> B[End]" }]);
+    });
 });
 
 describe("KaTeX math delimiter parsing", () => {

@@ -309,7 +309,9 @@
             "show_more": "Show more",
             "show_less": "Show less",
             "loading_answer": "Loading answer…",
-            "answer_load_error": "Couldn't load this answer."
+            "answer_load_error": "Couldn't load this answer.",
+            "copy_code": "Copy",
+            "code_copied": "Copied"
         },
         "download_original": "Download original",
         "media_fullscreen": "View media full screen",

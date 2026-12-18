@@ -1,5 +1,7 @@
+import { rangiCodeBlocks } from "@comark/plugin-rangi";
 import { createMarkdownParser, defineComarkPlugin, type MarkdownDocument, type Node } from "comark";
 import security from "comark/plugins/security";
+import { github } from "rangi/themes";
 import type { ComputedRef, InjectionKey } from "vue";
 import type { InlineImage } from "@/types/post";
 import { BODY_PARSER_OPTIONS, BODY_PARSER_PLUGINS, INLINE_IMAGE_EID, inlineImageEid } from "../../../server/src/lib/markdown/body";
@@ -86,6 +88,26 @@ const bodyPolicyPlugin = defineComarkPlugin(() => ({
     },
 }));
 
+function rewriteMermaidNode(node: Node): Node {
+    if (typeof node === "string") return node;
+    const [tag, attrs = {}, ...children] = node;
+    if (tag === null) return node;
+
+    if (
+        tag === "pre" &&
+        typeof attrs.language === "string" &&
+        attrs.language.trim().toLowerCase() === "mermaid" &&
+        children.length === 1 &&
+        Array.isArray(children[0]) &&
+        children[0][0] === "code" &&
+        typeof children[0][2] === "string"
+    ) {
+        return ["mermaid", { content: children[0][2] }];
+    }
+
+    return [tag, attrs, ...children.map(rewriteMermaidNode)];
+}
+
 const ALLOWED_TAGS = [
     "p",
     "h1",
@@ -136,14 +158,20 @@ const parseWithComark = createMarkdownParser({
 /**
  * Parses and sanitizes a post's Markdown body into a Comark document ready for `<MarkdownDocument>`.
  * Shares parser options and `@comark/plugin-katex` with `apps/server/src/lib/markdown/body.ts`.
+ * Mermaid rewriting and rangi highlighting run after `security()` so untrusted HTML/attributes stay strictly stripped.
  */
 export async function parseBodyMarkdown(markdown: string): Promise<MarkdownDocument> {
     const doc = await parseWithComark(markdown);
-    return {
-        nodes: doc.nodes,
+    const withMermaid: MarkdownDocument = {
+        nodes: doc.nodes.map(rewriteMermaidNode),
         frontmatter: {},
         meta: {},
     };
+    return await rangiCodeBlocks(withMermaid, {
+        theme: github,
+        inlineCode: false,
+        lineNumbers: true,
+    });
 }
 
 export interface InlineImageRef {

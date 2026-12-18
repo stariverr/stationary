@@ -1016,7 +1016,9 @@
             "show_more": "展開全文",
             "show_less": "收起",
             "loading_answer": "正在載入回答…",
-            "answer_load_error": "無法載入這條回答。"
+            "answer_load_error": "無法載入這條回答。",
+            "copy_code": "複製",
+            "code_copied": "已複製"
         },
         "download_original": "下載原始檔案",
         "media_fullscreen": "全螢幕檢視媒體",

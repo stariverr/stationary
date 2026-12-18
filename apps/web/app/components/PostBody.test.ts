@@ -326,6 +326,72 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
         expect(textWrapper.find("img").exists()).toBe(false);
     });
 
+    test("renders rangi-highlighted code blocks and Pele Mermaid diagrams, falling back to code on invalid diagrams", async () => {
+        const PostBody = (await import("./PostBody.vue")).default;
+
+        const md = [
+            "```ts",
+            "const answer = 42;",
+            "console.log(answer);",
+            "```",
+            "",
+            "```mermaid",
+            "flowchart TD",
+            "  A[Start] --> B[End]",
+            "```",
+            "",
+            "```mermaid",
+            "not a valid diagram %%%",
+            "```",
+        ].join("\n");
+
+        const written: string[] = [];
+        const originalClipboard = navigator.clipboard;
+        Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: {
+                writeText: async (text: string) => {
+                    written.push(text);
+                },
+            },
+        });
+
+        try {
+            const wrapper = mount(PostBody, {
+                props: { description: md, format: "MARKDOWN" satisfies PostFormat },
+                global: { mocks: globalMocks },
+            });
+            await flushPromises();
+            // Wait for Pele lazy diagram module load and mountAsync completion without a fixed delay.
+            for (let i = 0; i < 50; i++) {
+                await flushPromises();
+                if (wrapper.find(".post-prose-mermaid svg").exists() && wrapper.text().includes("not a valid diagram %%%")) break;
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+
+            expect(wrapper.find(".post-prose-codeblock-header").text()).toContain("ts");
+            expect(wrapper.find("pre.shiki.shj-lang-ts").exists()).toBe(true);
+            expect(wrapper.find("pre.shiki span[style*='--shiki-dark']").exists()).toBe(true);
+            expect(wrapper.findAll("pre.shiki .line")).toHaveLength(2);
+
+            const copyBtn = wrapper.find(".post-prose-codeblock-copy");
+            expect(copyBtn.exists()).toBe(true);
+            await copyBtn.trigger("click");
+            await flushPromises();
+            expect(written).toEqual(["const answer = 42;\nconsole.log(answer);"]);
+            expect(copyBtn.text()).toContain("post_detail.reading.code_copied");
+
+            const mermaidSvg = wrapper.find(".post-prose-mermaid svg");
+            expect(mermaidSvg.exists()).toBe(true);
+            expect(wrapper.text()).toContain("not a valid diagram %%%");
+        } finally {
+            Object.defineProperty(navigator, "clipboard", {
+                configurable: true,
+                value: originalClipboard,
+            });
+        }
+    });
+
     test("renders inline READING previews with reserved dimensions and placeholders, opening lightbox on click without fetching originals", async () => {
         const PostBody = (await import("./PostBody.vue")).default;
 
@@ -518,6 +584,8 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
             "show_less",
             "loading_answer",
             "answer_load_error",
+            "copy_code",
+            "code_copied",
         ];
 
         for (const file of files) {

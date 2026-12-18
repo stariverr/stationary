@@ -202,7 +202,9 @@
             "show_more": "続きを読む",
             "show_less": "折りたたむ",
             "loading_answer": "回答を読み込み中…",
-            "answer_load_error": "この回答を読み込めませんでした。"
+            "answer_load_error": "この回答を読み込めませんでした。",
+            "copy_code": "コピー",
+            "code_copied": "コピーしました"
         },
         "download_original": "オリジナルをダウンロード",
         "media_fullscreen": "メディアを全画面表示",

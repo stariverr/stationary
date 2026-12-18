@@ -13,6 +13,7 @@
     },
     "dependencies": {
         "@comark/plugin-katex": "0.10.1",
+        "@comark/plugin-rangi": "0.10.1",
         "@comark/vue": "0.10.1",
         "@js-temporal/polyfill": "^0.5.1",
         "@lucide/vue": "^1.69.0",
@@ -35,7 +36,9 @@
         "motion": "^15.0.2",
         "nitro": "^3.0.261211-rc",
         "nuxt": "^5.0.0-alpha.0",
+        "pele": "^1.13.0",
         "pinia": "^4.1.1",
+        "rangi": "^2.2.0",
         "reka-ui": "^2.11.0",
         "swiper": "^14.4.0",
         "tailwind-merge": "^3.7.0",
