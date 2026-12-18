@@ -1,16 +1,24 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import { DeleteStatus, File as DbFile, FileStatus, Media, MediaCover, MediaPreview, MediaType, PreviewSize, SyncStatus } from "@/db/schema";
-import { db, type DbClient, type Transaction } from "@/global/db";
-import { env } from "@/global/env";
-import { s3 } from "@/global/s3";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+    DeleteStatus,
+    File as DbFile,
+    FileStatus,
+    Media,
+    MediaCover,
+    MediaPreview,
+    MediaType,
+    Post,
+    PreviewSize,
+    SyncStatus,
+} from "@/db/schema";
+import { db } from "@/global/db";
+import { Aspect } from "@/infra/queue/pipelines";
 import { buildCdnUrl } from "@/lib/utils/cdn";
-import { renderPreview, type PreparedPreviewSource } from "@/lib/utils/preview_renderer";
-import { RECIPE_VERSION } from "@/lib/utils/preview_profiles";
+import { MEDIA_RECIPE_VERSION, PREVIEW_PROFILES } from "@/lib/utils/preview_profiles";
 import { COVER_MEDIA_TYPES } from "@/lib/validation/media-composition";
+import { failedMediaColumns, failedMediaSubject } from "./failure-subject";
 import { loadOriginalFiles, type OriginalFile } from "./originals";
-import { activateFile, softDeleteFiles, uploadNewFile } from "./storage";
-
-export const PREVIEW_SIZES = [PreviewSize.SMALL, PreviewSize.MEDIUM, PreviewSize.LARGE] as const;
+import type { PreviewKind, PreviewSource } from "./preview-kinds";
 
 /** Media types whose previews come from their content when they have no cover. Audio and PDF have no renderable content yet. */
 const CONTENT_PREVIEW_TYPES: ReadonlySet<MediaType> = new Set([MediaType.IMAGE, MediaType.LIVE_PHOTO, MediaType.VIDEO]);
@@ -18,26 +26,7 @@ const CONTENT_PREVIEW_TYPES: ReadonlySet<MediaType> = new Set([MediaType.IMAGE, 
 /** Content formats the renderer cannot decode; a media with nothing else gets no preview. */
 const UNRENDERABLE_EXTENSIONS = new Set(["jxl"]);
 
-type MediaRow = typeof Media.$inferSelect;
-type FileRow = typeof DbFile.$inferSelect;
-type StoredFile = Pick<FileRow, "id" | "path" | "bucket">;
-export type PreviewRow = typeof MediaPreview.$inferSelect;
-
-/** The file a media's previews are rendered from, and whether it is decoded as an image or as a video frame. */
-export interface PreviewSource {
-    fileId: string;
-    path: string;
-    bucket: string;
-    renderAs: MediaType.IMAGE | MediaType.VIDEO;
-}
-
-export interface PreviewState {
-    media: Pick<MediaRow, "id" | "type" | "post_id">;
-    source: PreviewSource | null;
-    previews: Pick<PreviewRow, "media_id" | "size" | "source_file_id" | "recipe_version" | "file_id">[];
-    /** Files of `previews` that are still active. */
-    activePreviewFileIds: Set<string>;
-}
+type StoredFile = Pick<typeof DbFile.$inferSelect, "id" | "path" | "bucket">;
 
 /** A content file the renderer can decode: an image or video original, completed and in a known format. */
 interface ContentFile {
@@ -72,198 +61,99 @@ export function previewSourceOf(type: MediaType, cover: StoredFile | null, conte
     return CONTENT_PREVIEW_TYPES.has(type) ? pickContentSource(contents) : null;
 }
 
-/** Loads what the preview pipeline needs, for each active media among `mediaIds`. */
-export async function loadPreviewStates(client: DbClient, mediaIds: readonly string[]): Promise<PreviewState[]> {
-    if (mediaIds.length === 0) return [];
-    const mediaRows = await client
-        .select({ id: Media.id, type: Media.type, post_id: Media.post_id })
-        .from(Media)
-        .where(and(inArray(Media.id, [...mediaIds]), eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time)));
-    if (mediaRows.length === 0) return [];
-    const ids = mediaRows.map((media) => media.id);
+/** Media that are neither deleted nor in the trash. */
+const liveMedia = and(eq(Media.delete_status, DeleteStatus.ACTIVE), isNull(Media.recycle_time))!;
 
-    const [covers, originalsByMedia, previews] = await Promise.all([
-        client
-            .select({ mediaId: MediaCover.media_id, file: { id: DbFile.id, path: DbFile.path, bucket: DbFile.bucket } })
-            .from(MediaCover)
-            .innerJoin(DbFile, and(eq(DbFile.id, MediaCover.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
-            .where(and(inArray(MediaCover.media_id, ids), eq(MediaCover.status, SyncStatus.COMPLETED))),
-        loadOriginalFiles(client, ids),
-        client
-            .select({
-                media_id: MediaPreview.media_id,
-                size: MediaPreview.size,
-                source_file_id: MediaPreview.source_file_id,
-                recipe_version: MediaPreview.recipe_version,
-                file_id: MediaPreview.file_id,
+/** Live media failing to render, by library. */
+const failedPreviews = (libraryIds: readonly string[]) =>
+    and(inArray(Media.library_id, [...libraryIds]), liveMedia, isNotNull(MediaPreview.last_error));
+
+/**
+ * The `media` kind of `preview` (docs/media.md "Previews"): three sizes of a media, rendered from its cover or its
+ * content. AI work reads the large one, so every run reports `media.preview` once it ends.
+ */
+export const mediaPreviewKind: PreviewKind<PreviewSize> = {
+    table: MediaPreview,
+    subject: MediaPreview.media_id,
+    profiles: PREVIEW_PROFILES,
+    recipeVersion: MEDIA_RECIPE_VERSION,
+    contentAspect: Aspect.MEDIA_CONTENT,
+    output: Aspect.MEDIA_PREVIEW,
+
+    async sources(client, ids) {
+        if (ids.length === 0) return new Map();
+        const mediaRows = await client
+            .select({ id: Media.id, type: Media.type })
+            .from(Media)
+            .where(and(inArray(Media.id, [...ids]), liveMedia));
+        const mediaIds = mediaRows.map((media) => media.id);
+        if (mediaIds.length === 0) return new Map();
+        const [covers, originalsByMedia] = await Promise.all([
+            client
+                .select({ mediaId: MediaCover.media_id, file: { id: DbFile.id, path: DbFile.path, bucket: DbFile.bucket } })
+                .from(MediaCover)
+                .innerJoin(DbFile, and(eq(DbFile.id, MediaCover.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
+                .where(and(inArray(MediaCover.media_id, mediaIds), eq(MediaCover.status, SyncStatus.COMPLETED))),
+            loadOriginalFiles(client, mediaIds),
+        ]);
+        return new Map(
+            mediaRows.map((media) => {
+                const cover = covers.find((row) => row.mediaId === media.id)?.file ?? null;
+                return [media.id, previewSourceOf(media.type, cover, contentFiles(originalsByMedia.get(media.id) ?? []))];
+            }),
+        );
+    },
+
+    async page(libraryId, cursor, limit) {
+        const rows = await db
+            .select({ id: Media.id })
+            .from(Media)
+            .where(and(eq(Media.library_id, libraryId), liveMedia, cursor ? gt(Media.id, cursor) : undefined))
+            .orderBy(asc(Media.id))
+            .limit(limit);
+        return rows.map((row) => row.id);
+    },
+
+    inLibrary: (client, libraryId) => sql`${client.select({ id: Media.id }).from(Media).where(eq(Media.library_id, libraryId))}`,
+
+    subjectsOf: async (_client, { mediaIds = [] }) => [...mediaIds],
+
+    async countFailures(libraryIds) {
+        if (libraryIds.length === 0) return new Map();
+        const rows = await db
+            .select({ libraryId: Media.library_id, count: sql<number>`count(DISTINCT ${Media.id})::int` })
+            .from(MediaPreview)
+            .innerJoin(Media, eq(Media.id, MediaPreview.media_id))
+            .where(failedPreviews(libraryIds))
+            .groupBy(Media.library_id);
+        return new Map(rows.map((row) => [row.libraryId, row.count]));
+    },
+
+    async listFailures(libraryId, limit) {
+        const latest = db
+            .selectDistinctOn([Media.id], {
+                subjectId: Media.id,
+                error: MediaPreview.last_error,
+                time: MediaPreview.update_time,
+                ...failedMediaColumns(),
             })
             .from(MediaPreview)
-            .where(inArray(MediaPreview.media_id, ids)),
-    ]);
-
-    const previewFileIds = previews.flatMap((row) => (row.file_id ? [row.file_id] : []));
-    const activePreviewFiles =
-        previewFileIds.length > 0
-            ? await client
-                  .select({ id: DbFile.id })
-                  .from(DbFile)
-                  .where(and(inArray(DbFile.id, previewFileIds), eq(DbFile.status, FileStatus.ACTIVE)))
-            : [];
-    const activePreviewFileIds = new Set(activePreviewFiles.map((file) => file.id));
-
-    return mediaRows.map((media) => {
-        const cover = covers.find((row) => row.mediaId === media.id)?.file ?? null;
-        const source = previewSourceOf(media.type, cover, contentFiles(originalsByMedia.get(media.id) ?? []));
-        const own = previews.filter((row) => row.media_id === media.id);
-        return {
-            media,
-            source,
-            previews: own,
-            activePreviewFileIds: new Set(
-                own.flatMap((row) => (row.file_id && activePreviewFileIds.has(row.file_id) ? [row.file_id] : [])),
-            ),
-        };
-    });
-}
-
-/**
- * The sizes to render. A size is current when its row was made from the current source with the current recipe and
- * still has its file. A failure on the current source and recipe is retried by a change or an explicit requeue, but
- * left out with `skipFailed` (library scans), so a scan does not keep retrying it.
- */
-export function planPreviews(state: PreviewState, skipFailed: boolean): PreviewSize[] {
-    const source = state.source;
-    if (!source) return [];
-    return PREVIEW_SIZES.filter((size) => {
-        const row = state.previews.find((preview) => preview.size === size);
-        if (!row || row.source_file_id !== source.fileId || row.recipe_version !== RECIPE_VERSION) return true;
-        if (row.file_id) return !state.activePreviewFileIds.has(row.file_id);
-        return !skipFailed;
-    });
-}
-
-/** Whether the pipeline has anything to do: sizes to render, or previews of a media that no longer has a source. */
-export function previewsNeedWork(state: PreviewState, skipFailed: boolean): boolean {
-    return state.source ? planPreviews(state, skipFailed).length > 0 : state.previews.length > 0;
-}
-
-/**
- * Deletes the previews of `mediaIds` and soft deletes their files; returns whether any were deleted. Used when a media
- * has no preview source any more, and by an explicit regenerate.
- */
-export async function clearPreviews(client: DbClient, mediaIds: readonly string[]): Promise<boolean> {
-    if (mediaIds.length === 0) return false;
-    const deleted = await client
-        .delete(MediaPreview)
-        .where(inArray(MediaPreview.media_id, [...mediaIds]))
-        .returning({ fileId: MediaPreview.file_id });
-    await softDeleteFiles(
-        client,
-        deleted.map((row) => row.fileId),
-    );
-    return deleted.length > 0;
-}
-
-/** Removes every preview in a library, so a scan renders them all again. */
-export async function clearLibraryPreviews(client: DbClient, libraryId: string): Promise<void> {
-    const deleted = await client
-        .delete(MediaPreview)
-        .where(inArray(MediaPreview.media_id, client.select({ id: Media.id }).from(Media).where(eq(Media.library_id, libraryId))))
-        .returning({ fileId: MediaPreview.file_id });
-    await softDeleteFiles(
-        client,
-        deleted.map((row) => row.fileId),
-    );
-}
-
-/** Writes one preview row for `size` and soft deletes the file it replaces. */
-async function upsertPreview(
-    tx: Transaction,
-    mediaId: string,
-    size: PreviewSize,
-    values: Pick<PreviewRow, "source_file_id" | "file_id" | "width" | "height" | "last_error">,
-): Promise<void> {
-    const [existing] = await tx
-        .select({ fileId: MediaPreview.file_id })
-        .from(MediaPreview)
-        .where(and(eq(MediaPreview.media_id, mediaId), eq(MediaPreview.size, size)))
-        .for("update");
-    const row = { ...values, recipe_version: RECIPE_VERSION, update_time: Temporal.Now.instant() };
-    await tx
-        .insert(MediaPreview)
-        .values({ media_id: mediaId, size, ...row })
-        .onConflictDoUpdate({ target: [MediaPreview.media_id, MediaPreview.size], set: row });
-    if (existing?.fileId && existing.fileId !== values.file_id) await softDeleteFiles(tx, [existing.fileId]);
-}
-
-export interface RenderPreviewParams {
-    state: PreviewState & { source: PreviewSource };
-    size: PreviewSize;
-    signal?: AbortSignal;
-    /** Reuses an already-opened source across sizes so one media only downloads once. */
-    preparedSource?: PreparedPreviewSource;
-    /** Runs last in the transaction that stores the preview (the queue's fence goes here). */
-    afterPersist?: (tx: Transaction) => Promise<void>;
-}
-
-/**
- * Renders one preview size from the state's source, uploads it, and stores it. Returns false without storing anything
- * when the media was recycled or deleted, or its preview source changed, meanwhile. Throws UndecodableSourceError when
- * the source cannot be decoded.
- */
-export async function renderAndStorePreview({ state, size, signal, preparedSource, afterPersist }: RenderPreviewParams): Promise<boolean> {
-    const { media, source } = state;
-    const rendered = preparedSource
-        ? await preparedSource.render(size)
-        : await renderPreview(
-              await s3.getPresignedUrl(source.path, { bucket: source.bucket, expiresInSeconds: 900 }),
-              source.renderAs,
-              size,
-              signal,
-          );
-    signal?.throwIfAborted();
-
-    const uploaded = await uploadNewFile({
-        data: rendered.buffer,
-        bucket: env.S3_BUCKET,
-        mimeType: "image/avif",
-        extension: "avif",
-        size: rendered.size,
-        signal,
-    });
-    signal?.throwIfAborted();
-
-    return db.transaction(async (tx) => {
-        const [current] = await loadPreviewStates(tx, [media.id]);
-        if (current?.source?.fileId !== source.fileId) return false;
-
-        await activateFile(tx, uploaded.id);
-        await upsertPreview(tx, media.id, size, {
-            source_file_id: source.fileId,
-            file_id: uploaded.id,
-            width: rendered.width,
-            height: rendered.height,
-            last_error: null,
-        });
-        await afterPersist?.(tx);
-        return true;
-    });
-}
-
-/** Records `error` on every size still to render, for the current source and recipe. */
-export async function storePreviewFailure(tx: Transaction, state: PreviewState, error: string): Promise<void> {
-    const source = state.source;
-    if (!source) return;
-    for (const size of planPreviews(state, false)) {
-        await upsertPreview(tx, state.media.id, size, {
-            source_file_id: source.fileId,
-            file_id: null,
-            width: null,
-            height: null,
-            last_error: error,
-        });
-    }
-}
+            .innerJoin(Media, eq(Media.id, MediaPreview.media_id))
+            .leftJoin(Post, eq(Post.id, Media.post_id))
+            .where(failedPreviews([libraryId]))
+            .orderBy(Media.id, desc(MediaPreview.update_time))
+            .as("latest");
+        const query = db.select().from(latest).orderBy(desc(latest.time), asc(latest.subjectId)).$dynamic();
+        const rows = limit === undefined ? await query : await query.limit(limit);
+        return rows.map((row) => ({
+            subjectKind: "media" as const,
+            subjectId: row.subjectId,
+            time: row.time,
+            error: row.error ?? "",
+            ...failedMediaSubject(row),
+        }));
+    },
+};
 
 export interface PreviewImage {
     url: string;

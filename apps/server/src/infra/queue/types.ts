@@ -84,6 +84,11 @@ export interface PipelineFailure extends SubjectRef {
      * which name it when it has no title. The jobs page opens its editor.
      */
     readonly media?: { readonly id: string; readonly type: string; readonly position: number } | null;
+    /**
+     * The inline image the subject is, with its 1-based place among the images its post's description shows, which
+     * names it; null when the description no longer shows it.
+     */
+    readonly inlineImage?: { readonly id: string; readonly position: number | null } | null;
     /** The post the subject belongs to, through its media or directly. */
     readonly post?: { readonly id: string; readonly url: string | null; readonly title: string | null } | null;
 }

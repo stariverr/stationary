@@ -1197,6 +1197,7 @@
             "showing_count": "已显示 {shown} / {total} 项",
             "load_more": "加载更多",
             "untitled_item": "未命名媒体",
+            "inline_image": "正文插图",
             "ai_reasons": {
                 "AUTHENTICATION": "AI 密钥无效或没有权限",
                 "INVALID_REQUEST": "AI 服务商拒绝了此次请求",

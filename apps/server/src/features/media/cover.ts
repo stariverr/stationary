@@ -5,7 +5,7 @@ import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { COVER_MEDIA_TYPES } from "@/lib/validation/media-composition";
-import { clearPreviews } from "./preview";
+import { clearPreviews } from "./preview-pipeline";
 import { NO_SOURCE_ERROR, refreshSource, sameUrls } from "./source-rows";
 import { activateFile, softDeleteFiles } from "./storage";
 
@@ -52,7 +52,7 @@ export async function deleteMediaImages(client: DbClient, mediaIds: readonly str
         client,
         covers.map((cover) => cover.fileId),
     );
-    await clearPreviews(client, mediaIds);
+    await clearPreviews(client, "media", mediaIds);
 }
 
 /**

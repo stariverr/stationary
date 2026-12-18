@@ -424,5 +424,10 @@
     },
     "auth": {
         "show_password": "Show password"
+    },
+    "jobs": {
+        "inspector": {
+            "inline_image": "Inline image"
+        }
     }
 }

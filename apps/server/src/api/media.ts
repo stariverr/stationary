@@ -27,7 +27,8 @@ import { verifyMediaSignature } from "@/lib/utils/media-signer";
 import { MediaService } from "@/features/media/queries";
 import { env } from "@/global/env";
 import { CoverService } from "@/features/media/cover";
-import { clearPreviews, loadPreviewImages, NO_PREVIEWS } from "@/features/media/preview";
+import { loadPreviewImages, NO_PREVIEWS } from "@/features/media/preview";
+import { clearPreviews } from "@/features/media/preview-pipeline";
 import { COVER_MEDIA_TYPES } from "@/lib/validation/media-composition";
 import { requeue } from "@/infra/queue/changes";
 import { FormTimestampSchema, toIsoTimestamp } from "@/lib/utils/time";
@@ -403,7 +404,7 @@ router.post("/:id/regenerate-previews", requireAuth, validate("param", MediaIdPa
     if (access.errorResponse) return access.errorResponse;
 
     await db.transaction(async (tx) => {
-        await clearPreviews(tx, [id]);
+        await clearPreviews(tx, "media", [id]);
         await requeue(tx, ["preview"], "media", [id]);
     });
     return c.json(success(Code.SUCCESS, { mediaId: id, status: "queued" }));
@@ -468,7 +469,7 @@ router.post("/regenerate-previews", requireAuth, validate("json", BatchRegenerat
 
     const mediaIds = mediaList.map((m) => m.id);
     await db.transaction(async (tx) => {
-        await clearPreviews(tx, mediaIds);
+        await clearPreviews(tx, "media", mediaIds);
         await requeue(tx, ["preview"], "media", mediaIds);
     });
 

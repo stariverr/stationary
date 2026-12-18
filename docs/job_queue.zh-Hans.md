@@ -54,7 +54,9 @@ worker 运行在服务端进程里（`SERVER_ROLE=all`，默认值，也是单�
 | `infra/queue/handlers.ts`                                                                | 流水线名到处理器的注册表                                                                                                                                                               |
 | `features/ingest/download-pipeline.ts`                                                   | `download`：拉取和复制文件、错误分类、记录失败和重试，所有对象类型共用                                                                                                                 |
 | `features/media/preview-pipeline.ts`                                                     | `preview`：打开源文件和渲染、记录失败，所有对象类型共用                                                                                                                                |
-| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 一种类型交给 `download` 或 `preview` 的那部分（"对象类型"）                                                                                                                            |
+| `features/ingest/download-kinds.ts`、`features/media/preview-kinds.ts`                   | 一种类型交给 `download` 或 `preview` 的那部分，以及每条流水线的类型注册表（"对象类型"）                                                                                                |
+| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 类型本身，比如 `features/post/inline-image-kinds.ts` 里 `inline_image` 的两种类型                                                                                                      |
+| `infra/queue/kinds.ts`                                                                   | 把一条流水线各类型的失败计数相加、失败列表合并                                                                                                                                         |
 | `features/author/avatar-pipeline.ts`                                                     | `avatar`                                                                                                                                                                               |
 | `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（两者共用一个文件）                                                                                                                  |
 | `features/ai/rate-limit.ts`                                                              | Redis 限流器和熔断器                                                                                                                                                                   |
@@ -151,12 +153,13 @@ worker 同时最多运行 8 个任务，所有流水线共用。有工作时每�
 
 机制归流水线，类型只提供不同的部分：
 
-- **`download`** 负责拉取（有 `copy_file_id` 时先复制，再按顺序试各个地址，403 再试一次）、错误分类、来源行的状态以及这些状态对地址的条件（[ingest.md](ingest.zh-Hans.md) "来源行的状态"）、`recordFailure`、重试、扫描、失败计数和列表。每种类型的表都有来源行的那些列。类型提供：
+- **`download`** 负责拉取（有 `copy_file_id` 时先复制，再按顺序试各个地址，403 再试一次）、错误分类、来源行的状态以及这些状态对地址的条件（[ingest.md](ingest.zh-Hans.md) "来源行的状态"）、`recordFailure` 和重试，并汇总各类型的失败计数和列表。每种类型的表都有来源行的那些列。类型提供：
     - `prepare`，在任何事务之外、带着这次运行的中止信号：处理拉到的文件里所有慢的事，比如探测原件并和声明的类型核对、把字幕转成 WebVTT、读图片尺寸、上传派生文件；
     - `commit`，在事务里、锁住所有者之后：写这一行和属于整个所有者的东西（流汇总、默认音轨和字幕），返回变了的方面。它自己从不报告它们；
+    - `sameSource`：拉到的文件在提交时仍属于这一行的条件。媒体的来源行在 `source_key` 没变时保留文件；正文插图一行的 `eid` 从不改变，所以这一行还在就够了；
     - 它的所有者：要锁和刷新哪些，以及从所有者 ID 找到它的行（"所有者和同步状态"）；
-    - 任务页怎样称呼一条失败的行和它的所有者（`failedSubject`）。
-- **`preview`** 负责打开源文件、渲染、写预览图行，以及和 `source_file_id`、`recipe_version` 绑定的失败行，还有扫描和失败列表。类型提供它的预览源、各档尺寸及参数、配方版本、预览图表、和 `download` 一样的所有者，以及运行时报告的方面。
+    - 对自己那张表的查询：扫描找到的行，以及任务页计数和列出的失败，每条都带上它的所有者（媒体和它的帖子；正文插图的帖子和它在正文里的位置）。
+- **`preview`** 负责打开源文件、渲染、写预览图行，以及和 `source_file_id`、`recipe_version` 绑定的失败行，并据此判断哪些尺寸要做。类型提供它的预览源、各档尺寸及参数、配方版本、预览图表、和 `download` 一样的所有者、让它入队的方面、有流水线读它的预览图时运行报告的方面（只有 `media.preview`），以及和 `download` 一样的扫描和失败查询。
 
 渲染就是 `preview` 的 `prepare`。两条流水线接下来都开一个事务：锁住所有者，`commit`，刷新所有者的 `sync_status`（`download` 才刷新，预览图不计入它），再用 `commit` 返回的方面调用 `ctx.fence(tx, changes)`，fence 成功后由 worker 报告。只有流水线把变化交给 fence，所以加锁顺序（"租约和 fence"）对每种类型都成立，不靠每种类型自己做对。
 
@@ -168,7 +171,7 @@ worker 同时最多运行 8 个任务，所有流水线共用。有工作时每�
 
 所有者在它的文件都落定后才报告方面，而不是每个文件报告一次。媒体的 `media.content` 由这样的事务报告：它最后一个还在 `PENDING` 或 `IN_PROGRESS` 的原件或封面变成 `COMPLETED` 或 `FAILED`。这样实况照片、带导入封面的视频只渲染、只描述一次，用的是它所有的文件。字幕不报告媒体的方面：没有流水线读字幕。正文插图和帖子封面不渲染它们的所有者，所以各自报告自己的 `inline_image.content` 或 `post_cover.content`。
 
-类型从所有者 ID 找到自己的行（`subjectsOf`）。每条作用于所有者的路径都经过它，而不是把所有者 ID 往下传：移到另一个库（对各类型的队列行 `relocate`）、从回收站恢复和重试同步（报告每种类型的 `.source`）、复制、永久删除。所有者已删除或在回收站里时，运行直接结束，扫描、失败计数和失败列表也跳过这样的对象；所有者恢复时重新报告它的行。
+类型从所有者 ID 找到自己的行（`subjectsOf`）。每条作用于所有者的路径都经过它，而不是把所有者 ID 往下传：移到另一个库（对各类型的队列行 `relocate`）、从回收站恢复（报告每种 `download` 类型的 `.source` 和每种 `preview` 类型的输入方面）和重试同步（报告每种类型的 `.source`）、复制、永久删除。所有者已删除或在回收站里时，运行直接结束，扫描、失败计数和失败列表也跳过这样的对象；所有者恢复时重新报告它的行。
 
 ### 声明表
 
@@ -315,7 +318,7 @@ markChanged(tx, aspect, ids, priority);
 
 - `GET pipelines?library_id=`：每条流水线的状态、暂停状态、等待和阻断时长。
 - 暂停开关，请求体 `{ paused }`。
-- `GET pipelines/:library_id/:pipeline/failures`：这条流水线所有对象类型当前的失败，按错误的 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量多的组在前。每一条带着它的 `subject_kind`、`subject_id` 和所有者（`media` 带 ID、类型和位置，`post` 带 ID、URL 和标题，没有则为 null），只有一种类型的流水线也一样，所以流水线新增类型时接口不变。`limit` 是每组的条数；`kind` 和 `offset` 取某一组的下一页。
+- `GET pipelines/:library_id/:pipeline/failures`：这条流水线所有对象类型当前的失败，按错误的 `kind` 分组，`{ groups: [{ kind, count, retryable, item_retryable, items }] }`，数量多的组在前。每一条带着它的 `subject_kind`、`subject_id` 和所有者（`media` 带 ID、类型和位置，`inline_image` 带 ID 和它在帖子正文里的位置，`post` 带 ID、URL 和标题，没有的为 null），只有一种类型的流水线也一样，所以流水线新增类型时接口不变。`limit` 是每组的条数；`kind` 和 `offset` 取某一组的下一页。
 - `POST pipelines/:library_id/:pipeline/retry-failed`，请求体为空、`{ kind }` 或 `{ subjects: [{ subject_kind, subject_id }] }`：重新排入全部、一组或点名的失败，只取重试能解决的。由流水线的 `retryable(kind, targeted)` 决定，点名时 `targeted` 为真；有 `resetFailures` 的流水线自己重置它的行。见 [ingest.md](ingest.zh-Hans.md) "修复和视图"。
 - `POST /api/internal/ai/media/process`：重试记录的失败，并为四条 AI 流水线各请求一次扫描。
 
@@ -349,7 +352,7 @@ markChanged(tx, aspect, ids, priority);
 ### 测试
 
 - `bun run --cwd apps/server test:unit`：单元测试，包括 `tests/queue-pipelines.test.ts`（声明表、加锁顺序）和 `tests/queue-failures.test.ts`。
-- `bun run --cwd apps/server test:db`：再加上在真实 PostgreSQL 上的测试（认领、fence、中断、暂停、向量流水线等）。需要一个带 `vector`、`pg_trgm` 和 `unaccent` 扩展的测试库，`DB_URL` 指向它。CI 用 PostgreSQL 服务容器跑这一组。
+- `bun run --cwd apps/server test:db`：再加上在真实 PostgreSQL 上的测试（认领、fence、中断、暂停、向量流水线等）。`tests/pipeline-kinds-db.test.ts` 和 `tests/inline-image-kinds-db.test.ts` 按对象类型跑真实的下载和渲染，源地址和 S3 都由本地 HTTP 服务代替。需要一个带 `vector`、`pg_trgm` 和 `unaccent` 扩展的测试库，`DB_URL` 指向它。CI 用 PostgreSQL 服务容器跑这一组。
 
 ## 接受的代价
 

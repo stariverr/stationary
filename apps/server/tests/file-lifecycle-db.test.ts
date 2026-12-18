@@ -27,7 +27,8 @@ import {
 import { avatarPipeline } from "@/features/author/avatar-pipeline";
 import { confirmDraftUpload, listDraftFiles, presignDraftUpload } from "@/features/import/draft-files";
 import { ImportError } from "@/features/import/errors";
-import { renderAndStorePreview, type PreviewState } from "@/features/media/preview";
+import { mediaPreviewKind } from "@/features/media/preview";
+import { renderAndStorePreview, type PreviewState } from "@/features/media/preview-pipeline";
 import { activateFile, createPendingFile, FileActivationError, fileKey, markFileUploaded } from "@/features/media/storage";
 import { db } from "@/global/db";
 import { deleteSessions, sessionToken } from "./session";
@@ -247,7 +248,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         });
 
         const state: PreviewState & { source: NonNullable<PreviewState["source"]> } = {
-            media: { id: media!.id, type: MediaType.IMAGE, post_id: null },
+            subjectId: media!.id,
             source: { fileId: sourceFile.id, path: sourceFile.path, bucket: sourceFile.bucket, renderAs: MediaType.IMAGE },
             previews: [],
             activePreviewFileIds: new Set(),
@@ -259,6 +260,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("file lifecycle and draft uplo
         const writeSpy = spyOn(s3, "write").mockResolvedValue(undefined);
         try {
             const persisted = await renderAndStorePreview({
+                kind: mediaPreviewKind,
                 state,
                 size: PreviewSize.SMALL,
                 preparedSource: {

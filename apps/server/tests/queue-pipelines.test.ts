@@ -44,6 +44,9 @@ describe("pipeline declarations", () => {
         expect(readersOf(Aspect.MEDIA_ORIGINAL_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "media_original" }]);
         expect(readersOf(Aspect.MEDIA_CAPTION_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "media_caption" }]);
         expect(readersOf(Aspect.MEDIA_COVER_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "media_cover" }]);
+        expect(readersOf(Aspect.INLINE_IMAGE_SOURCE)).toEqual([{ pipeline: "download", subjectKind: "inline_image" }]);
+        // An inline image's original is rendered by its own kind, and its preview read by no pipeline.
+        expect(readersOf(Aspect.INLINE_IMAGE_CONTENT)).toEqual([{ pipeline: "preview", subjectKind: "inline_image" }]);
         expect(pipelinesReading(Aspect.MEDIA_CONTENT)).toEqual(["preview"]);
         expect(pipelinesReading(Aspect.MEDIA_COVER)).toEqual(["preview"]);
         expect(pipelinesReading(Aspect.MEDIA_PREVIEW)).toEqual(["ai.describe", "ai.image"]);
@@ -67,8 +70,12 @@ describe("pipeline declarations", () => {
             scanQueueName("download", { subjectKind: "media_caption" }),
             queueName("download", { subjectKind: "media_caption" }),
             queueName("download", { subjectKind: "media_cover" }),
-            scanQueueName("preview"),
-            queueName("preview"),
+            scanQueueName("download", { subjectKind: "inline_image" }),
+            queueName("download", { subjectKind: "inline_image" }),
+            scanQueueName("preview", { subjectKind: "media" }),
+            queueName("preview", { subjectKind: "media" }),
+            scanQueueName("preview", { subjectKind: "inline_image" }),
+            queueName("preview", { subjectKind: "inline_image" }),
             scanQueueName("ai.text", { space: "s" }),
             queueName("ai.text", { space: "s" }),
         ];
@@ -77,7 +84,14 @@ describe("pipeline declarations", () => {
     });
 
     test("queue names round-trip", () => {
-        expect(queueName("preview")).toBe("preview:media");
+        expect(queueName("preview", { subjectKind: "media" })).toBe("preview:media");
+        expect(queueName("preview", { subjectKind: "inline_image" })).toBe("preview:inline_image");
+        expect(parseQueueName("scan:download:inline_image")).toEqual({
+            pipeline: "download",
+            subjectKind: "inline_image",
+            scan: true,
+            space: null,
+        });
         expect(queueName("download", { subjectKind: "media_cover" })).toBe("download:media_cover");
         expect(queueName("avatar")).toBe("avatar");
         expect(parseQueueName("preview:media")).toEqual({ pipeline: "preview", subjectKind: "media", scan: false, space: null });
@@ -113,6 +127,7 @@ describe("pipeline declarations", () => {
 
     test("a kind the pipeline does not have has no queue", () => {
         expect(() => queueName("download")).toThrow("no subject kind");
+        expect(() => queueName("preview")).toThrow("no subject kind");
         expect(() => queueName("preview", { subjectKind: "author" })).toThrow("no subject kind");
     });
 });

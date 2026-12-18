@@ -4,7 +4,7 @@
 
 How a post sent by a sync program is saved, how its files are downloaded, how download failures are classified and shown, and why a sync never undoes what the user fixed.
 
-- **Governs**: `apps/server/src/features/ingest` (`pipeline.ts`, `persistence.ts`, `media-sources.ts`, `download-pipeline.ts`, `download-kinds.ts`, `source-errors.ts`, `tag-sync.ts`), `features/media/source-rows.ts`, `features/media/download-kinds.ts`, `features/media/ownership.ts`, `features/post/body-images.ts`, `lib/markdown/body.ts`, `features/sync/retry-sync.ts`, the media editor's repair endpoints in `api/media.ts`, and `api/v1/post.ts`.
+- **Governs**: `apps/server/src/features/ingest` (`pipeline.ts`, `persistence.ts`, `media-sources.ts`, `download-pipeline.ts`, `download-kinds.ts`, `source-errors.ts`, `tag-sync.ts`), `features/media/source-rows.ts`, `features/media/download-kinds.ts`, `features/media/ownership.ts`, `features/post/body-images.ts`, `features/post/inline-image-kinds.ts`, `lib/markdown/body.ts`, `features/sync/retry-sync.ts`, the media editor's repair endpoints in `api/media.ts`, and `api/v1/post.ts`.
 - **Read before**: changing the sync payload, how imported posts and media are matched, the `download` pipeline, source row status, or anything that writes user-edited fields.
 - **Not covered**: the payload schema itself ([external_api.contract.md](external_api.contract.md)), what inline images are ([content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"), the media tables and probing ([media.md](media.md)), the queue mechanics ([job_queue.md](job_queue.md)), manual uploads through drafts (`features/import`, which probe before they write and never go through `download`).
 
@@ -68,13 +68,13 @@ A download tries `source_urls` in order and uses the first that works. If all fa
 
 ## Error kinds
 
-| `error_kind`         | Cause                                                       | Handling                      | What the user can do                                |
-| -------------------- | ----------------------------------------------------------- | ----------------------------- | --------------------------------------------------- |
-| `NETWORK`            | Timeouts, dropped connections, 5xx, 429                     | Back off; `FAILED` when spent | Retry                                               |
-| `SOURCE_UNAVAILABLE` | 400, 404, 410; 403 after one short retry within the run     | `FAILED` at once              | Share the post to the sync program again; retry one |
-| `KIND_MISMATCH`      | The probed content does not match the declared `kind`       | `FAILED`, file not kept       | Change the type or replace the file                 |
-| `UNREADABLE`         | Probe failed, format unsupported, caption conversion failed | `FAILED` at once              | Replace the file                                    |
-| `INTERNAL`           | Anything else: storage, bugs, run timeout                   | Back off; `FAILED` when spent | Retry; repeated means a bug                         |
+| `error_kind`         | Cause                                                                                                                                | Handling                      | What the user can do                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------- |
+| `NETWORK`            | Timeouts, dropped connections, 5xx, 429                                                                                              | Back off; `FAILED` when spent | Retry                                               |
+| `SOURCE_UNAVAILABLE` | 400, 404, 410; 403 after one short retry within the run                                                                              | `FAILED` at once              | Share the post to the sync program again; retry one |
+| `KIND_MISMATCH`      | The probed content does not match the declared `kind`                                                                                | `FAILED`, file not kept       | Change the type or replace the file                 |
+| `UNREADABLE`         | Probe failed, format unsupported, caption conversion failed, an inline image that is not a bitmap by its content (SVG, an HTML page) | `FAILED` at once              | Replace the file                                    |
+| `INTERNAL`           | Anything else: storage, bugs, run timeout                                                                                            | Back off; `FAILED` when spent | Retry; repeated means a bug                         |
 
 When unsure, an error is classed as retryable. The UI words its message from `error_kind` only; `last_error` is shown as collapsible technical detail.
 

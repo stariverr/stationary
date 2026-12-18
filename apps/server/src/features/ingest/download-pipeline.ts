@@ -4,22 +4,19 @@ import { File, FileStatus, SourceErrorKind, SyncStatus } from "@/db/schema";
 import { db, restartableTransaction, type Transaction } from "@/global/db";
 import { env } from "@/global/env";
 import { lockOwners, refreshOwners, type Owners } from "@/features/media/composition";
-import { needsDownload, resetRetryableRows, retryableKinds } from "@/features/media/source-rows";
+import { needsDownload, resetRetryableRows, retryableKinds, type SourceTable } from "@/features/media/source-rows";
 import { activateFile, copyToNewFile, createPendingFile, markFileUploaded } from "@/features/media/storage";
+import { newestFirst, sumByLibrary } from "@/infra/queue/kinds";
 import { kindsOf } from "@/infra/queue/pipelines";
-import type { PipelineFailure, ReconcileContext, SubjectPipelineHandler, SubjectRef } from "@/infra/queue/types";
+import type { ReconcileContext, SubjectPipelineHandler, SubjectRef } from "@/infra/queue/types";
 import { BlockedUrlError } from "@/infra/url-fetch-guard";
 import { DownloadStatusError, downloadStream, getBodyLength, resolveResponseFileType, uploadToS3 } from "@/lib/utils/media";
-import { downloadKind, ownersOfSubjects, type DownloadKind, type FetchedFile, type SourceRow, type SourceTable } from "./download-kinds";
+import { downloadKind, ownersOfSubjects, type DownloadKind, type FetchedFile, type SourceRow } from "./download-kinds";
 import { classifySourceError, CopySourceGoneError, SourceTransferError, type SourceError } from "./source-errors";
 
 /** Holds while a row still has the URLs a run read; a copy without URLs keeps having none. */
 const sameUrlsAs = (table: SourceTable, row: SourceRow) =>
     row.source_urls === null ? isNull(table.source_urls) : eq(table.source_urls, row.source_urls);
-
-/** Holds while a row still has the key a run read; an upload that is being copied has none. */
-const sameKeyAs = (table: SourceTable, row: SourceRow) =>
-    row.source_key === null ? isNull(table.source_key) : eq(table.source_key, row.source_key);
 
 /** How long to wait before trying a source that answered 403 once more: CDNs also refuse for a moment. */
 const FORBIDDEN_RETRY_DELAY_MS = 3_000;
@@ -179,7 +176,7 @@ async function completeSource(
         const [current] = await tx
             .select({ id: kind.table.id })
             .from(kind.table)
-            .where(and(eq(kind.table.id, row.id), sameKeyAs(kind.table, row)))
+            .where(and(eq(kind.table.id, row.id), kind.sameSource(row)))
             .for("update");
         if (!current) return;
         await activateFile(tx, file.id);
@@ -224,7 +221,7 @@ export async function retrySources(tx: Transaction, subjects: readonly SubjectRe
     for (const subjectKind of kindsOf("download")) {
         const ids = subjects.filter((subject) => subject.subjectKind === subjectKind).map((subject) => subject.subjectId);
         const reset = await resetRetryableRows(tx, downloadKind(subjectKind).table, ids, targeted);
-        retried.push(...reset.map((row) => ({ subjectKind, subjectId: row.id })));
+        retried.push(...reset.map((subjectId) => ({ subjectKind, subjectId })));
     }
     await refreshOwners(tx, owners);
     return retried;
@@ -303,22 +300,14 @@ export const downloadPipeline: SubjectPipelineHandler = {
     },
 
     async countFailures(libraryIds) {
-        const counts = new Map<string, number>();
-        for (const subjectKind of kindsOf("download")) {
-            for (const [libraryId, count] of await downloadKind(subjectKind).countFailures(libraryIds)) {
-                counts.set(libraryId, (counts.get(libraryId) ?? 0) + count);
-            }
-        }
-        return counts;
+        return sumByLibrary(
+            await Promise.all(kindsOf("download").map((subjectKind) => downloadKind(subjectKind).countFailures(libraryIds))),
+        );
     },
 
     /** Every failed row of every kind, one per file, most recent first. */
     async listFailures(libraryId, limit) {
-        const failures: PipelineFailure[] = [];
-        for (const subjectKind of kindsOf("download")) failures.push(...(await downloadKind(subjectKind).listFailures(libraryId, limit)));
-        failures.sort(
-            (a, b) => (b.time && a.time ? Temporal.Instant.compare(b.time, a.time) : 0) || a.subjectId.localeCompare(b.subjectId),
-        );
-        return limit === undefined ? failures : failures.slice(0, limit);
+        const lists = await Promise.all(kindsOf("download").map((subjectKind) => downloadKind(subjectKind).listFailures(libraryId, limit)));
+        return newestFirst(lists.flat(), limit);
     },
 };

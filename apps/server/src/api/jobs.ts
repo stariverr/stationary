@@ -136,6 +136,7 @@ jobsApp.get(
                         error: failure.error,
                         time: failure.time?.toString() ?? null,
                         media: failure.media ?? null,
+                        inline_image: failure.inlineImage ?? null,
                         post: failure.post ?? null,
                     })),
                 })),

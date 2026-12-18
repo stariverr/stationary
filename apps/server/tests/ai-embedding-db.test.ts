@@ -25,7 +25,7 @@ import { db } from "@/global/db";
 import { kv } from "@/global/kv";
 import { secretBox } from "@/global/secrets";
 import { s3, S3ObjectTooLargeError } from "@/global/s3";
-import { RECIPE_VERSION } from "@/lib/utils/preview_profiles";
+import { MEDIA_RECIPE_VERSION } from "@/lib/utils/preview_profiles";
 import { processLibraryAi } from "@/features/ai/actions";
 import { clearModelBindings, getLibraryBindings, getRolesUsingModel, saveLibraryBindings } from "@/features/ai/bindings";
 import { EMBEDDING_ROLE_FOR } from "@/features/ai/embedding-spaces";
@@ -862,7 +862,7 @@ describe("AI description (PostgreSQL + Redis)", () => {
             media_id: mediaId,
             size: PreviewSize.LARGE,
             source_file_id: fileId,
-            recipe_version: RECIPE_VERSION,
+            recipe_version: MEDIA_RECIPE_VERSION,
             file_id: previewFileId,
             width: 1440,
             height: 960,

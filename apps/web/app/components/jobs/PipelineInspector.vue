@@ -7,8 +7,8 @@ import { fetchPipelineFailureGroupPage, usePipelineFailures, type RetryFailuresO
 import type { PipelineFailure, PipelineFailureGroup, PipelineStatus } from "@/types/pipeline";
 import {
     PIPELINE_STATE_DOT,
-    failedFileRole,
     failureEditMediaId,
+    failureTitle as nameFailure,
     formatWait,
     hasWork,
     pipelineState,
@@ -108,19 +108,7 @@ const aiSettingsPath = (kind: string | null): string | null => {
     return kind === "AUTHENTICATION" ? "/settings/ai" : "/settings/library";
 };
 
-/**
- * A failed media without a title is named by its type and place in its post; a failed file of a media adds which file
- * it is, since one media can have several.
- */
-const failureTitle = (failure: PipelineFailure): string => {
-    const role = failedFileRole(failure);
-    const file = role ? t(`media.roles.${role}`) : null;
-    const label = failure.label?.trim();
-    if (label) return file ? `${label} · ${file}` : label;
-    if (!failure.media) return t("jobs.inspector.untitled_item");
-    const media = [`#${failure.media.position} ${getMediaTypeLabel(failure.media.type, t)}`, file].filter(Boolean).join(" · ");
-    return failure.post?.title ? `${failure.post.title} · ${media}` : media;
-};
+const failureTitle = (failure: PipelineFailure): string => nameFailure(failure, t);
 
 const groups = computed(() => failures.data.value ?? []);
 const showGroupHeadings = computed(() => groups.value.some((group) => group.kind !== null));

@@ -4,7 +4,7 @@
 
 同步程序发来的帖子怎么保存，它的文件怎么下载，下载失败怎么分类、怎么显示，以及为什么同步不会撤销用户的修复。
 
-- **管辖范围**：`apps/server/src/features/ingest`（`pipeline.ts`、`persistence.ts`、`media-sources.ts`、`download-pipeline.ts`、`download-kinds.ts`、`source-errors.ts`、`tag-sync.ts`）、`features/media/source-rows.ts`、`features/media/download-kinds.ts`、`features/media/ownership.ts`、`features/post/body-images.ts`、`lib/markdown/body.ts`、`features/sync/retry-sync.ts`、`api/media.ts` 里媒体编辑器的修复接口，以及 `api/v1/post.ts`。
+- **管辖范围**：`apps/server/src/features/ingest`（`pipeline.ts`、`persistence.ts`、`media-sources.ts`、`download-pipeline.ts`、`download-kinds.ts`、`source-errors.ts`、`tag-sync.ts`）、`features/media/source-rows.ts`、`features/media/download-kinds.ts`、`features/media/ownership.ts`、`features/post/body-images.ts`、`features/post/inline-image-kinds.ts`、`lib/markdown/body.ts`、`features/sync/retry-sync.ts`、`api/media.ts` 里媒体编辑器的修复接口，以及 `api/v1/post.ts`。
 - **什么时候读**：修改同步数据格式、导入的帖子和媒体的匹配方式、`download` 流水线、来源行的状态，或者任何写入用户改过的字段的代码之前。
 - **不包括**：数据格式本身（[external_api.contract.md](external_api.contract.zh-Hans.md)）、正文插图和封面是什么（[content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"、"3.7 Post 封面"）、媒体的表和探测（[media.md](media.zh-Hans.md)）、队列机制（[job_queue.md](job_queue.zh-Hans.md)）、通过草稿手动上传（`features/import`，先探测再写入，从不经过 `download`）。
 
@@ -68,13 +68,13 @@
 
 ## 错误类别
 
-| `error_kind`         | 原因                                                  | 处理                      | 用户能做什么                       |
-| -------------------- | ----------------------------------------------------- | ------------------------- | ---------------------------------- |
-| `NETWORK`            | 超时、连接断开、5xx、429                              | 退避重试；用完后 `FAILED` | 重试                               |
-| `SOURCE_UNAVAILABLE` | 400、404、410；403 在同一次运行里短重试一次后仍是 403 | 直接 `FAILED`             | 在采集端重新分享这个帖子；单个重试 |
-| `KIND_MISMATCH`      | 探测出的内容和声明的 `kind` 不符                      | `FAILED`，文件不保留      | 改类型或替换文件                   |
-| `UNREADABLE`         | 探测失败、格式不支持、字幕转换失败                    | 直接 `FAILED`             | 替换文件                           |
-| `INTERNAL`           | 其他：存储、程序 bug、运行超时                        | 退避重试；用完后 `FAILED` | 重试；反复出现说明是 bug           |
+| `error_kind`         | 原因                                                                               | 处理                      | 用户能做什么                       |
+| -------------------- | ---------------------------------------------------------------------------------- | ------------------------- | ---------------------------------- |
+| `NETWORK`            | 超时、连接断开、5xx、429                                                           | 退避重试；用完后 `FAILED` | 重试                               |
+| `SOURCE_UNAVAILABLE` | 400、404、410；403 在同一次运行里短重试一次后仍是 403                              | 直接 `FAILED`             | 在采集端重新分享这个帖子；单个重试 |
+| `KIND_MISMATCH`      | 探测出的内容和声明的 `kind` 不符                                                   | `FAILED`，文件不保留      | 改类型或替换文件                   |
+| `UNREADABLE`         | 探测失败、格式不支持、字幕转换失败、按内容判断不是位图的正文插图（SVG、HTML 页面） | 直接 `FAILED`             | 替换文件                           |
+| `INTERNAL`           | 其他：存储、程序 bug、运行超时                                                     | 退避重试；用完后 `FAILED` | 重试；反复出现说明是 bug           |
 
 拿不准的错误归为可以重试的类别。界面只按 `error_kind` 写文案；`last_error` 作为可展开的技术细节显示。
 

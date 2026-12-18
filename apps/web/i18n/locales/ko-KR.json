@@ -408,5 +408,10 @@
     },
     "auth": {
         "show_password": "비밀번호 표시"
+    },
+    "jobs": {
+        "inspector": {
+            "inline_image": "본문 이미지"
+        }
     }
 }

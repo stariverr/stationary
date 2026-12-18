@@ -91,10 +91,7 @@ export async function batchRestoreMedia(mediaIds: string[]): Promise<{ mediaUpda
                     ),
                 )
                 .returning({ id: Media.id });
-            await markRestored(
-                tx,
-                restored.map((media) => media.id),
-            );
+            await markRestored(tx, { mediaIds: restored.map((media) => media.id) });
             return restored;
         });
 

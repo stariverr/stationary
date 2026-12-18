@@ -14,9 +14,9 @@ export async function retrySync(input: RetrySyncInput, auth: LibraryAuth) {
         throw new RetrySyncError("One or more items were not found");
     }
 
-    // Retrying a post retries all of its media: their source rows that failed for a retryable reason go back to PENDING
-    // and download again. A source the platform refused or that cannot be read stays failed until it changes, so the
-    // count is of the media that actually had something to retry.
+    // Retrying a post retries all of its media and its inline images: their source rows that failed for a retryable
+    // reason go back to PENDING and download again. A source the platform refused or that cannot be read stays failed
+    // until it changes, so the count is of the media and inline images that actually had something to retry.
     return restartableTransaction(async (tx) => {
         await lockPosts(tx, { postIds: input.post_ids, mediaIds: input.media_ids });
         const mediaFilters = [
@@ -28,10 +28,11 @@ export async function retrySync(input: RetrySyncInput, auth: LibraryAuth) {
             .from(Media)
             .where(and(or(...mediaFilters), eq(Media.delete_status, DeleteStatus.ACTIVE)));
 
-        const subjects = await subjectsOf(tx, { mediaIds: media.map((row) => row.id) }, "all");
+        const subjects = await subjectsOf(tx, { postIds: input.post_ids ?? [], mediaIds: media.map((row) => row.id) }, "all");
         const retried = await retrySources(tx, subjects, false);
         await reportSubjects(tx, retried, Priority.CHANGE);
         const { mediaIds = [] } = await ownersOfSubjects(tx, retried);
-        return { retriedCount: mediaIds.length };
+        const images = retried.filter((subject) => subject.subjectKind === "inline_image");
+        return { retriedCount: mediaIds.length + images.length };
     });
 }

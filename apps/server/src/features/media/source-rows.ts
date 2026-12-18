@@ -1,12 +1,13 @@
 /**
- * Shared state rules of the imported sources of a media: originals, captions and the cover
- * (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
+ * Shared state rules of source rows, the files `download` fetches: the originals, captions and cover of a media, and
+ * the inline images of a post (docs/ingest.md "Source row state"). An error on a row belongs to the URLs it happened on.
  */
 import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, SourceErrorKind, SyncStatus } from "@/db/schema";
+import { DeleteStatus, InlineImage, Media, MediaCaption, MediaCover, MediaOriginal, SourceErrorKind, SyncStatus } from "@/db/schema";
 import type { DbClient } from "@/global/db";
 
-type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover;
+/** A table holding the source row columns: one per subject kind of `download`. */
+export type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover | typeof InlineImage;
 
 /**
  * Rows the download pipeline fetches: imported ones, with URLs, and copies of another media's file (a context post copied
@@ -82,20 +83,21 @@ export function isRetryable(
 
 /**
  * Puts the rows `ids` of a source table that failed for a retryable reason back to PENDING, for the next download.
- * Returns those rows with their media.
+ * Returns the ids of those rows.
  */
 export async function resetRetryableRows(
     client: DbClient,
     table: SourceTable,
     ids: readonly string[],
     targeted: boolean,
-): Promise<Array<{ id: string; mediaId: string }>> {
+): Promise<string[]> {
     if (ids.length === 0) return [];
-    return client
+    const rows = await client
         .update(table)
         .set({ status: SyncStatus.PENDING, ...NO_SOURCE_ERROR, update_time: Temporal.Now.instant() })
         .where(and(inArray(table.id, [...ids]), failedSource(table), inArray(table.error_kind, [...retryableKinds(targeted)])))
-        .returning({ id: table.id, mediaId: table.media_id });
+        .returning({ id: table.id });
+    return rows.map((row) => row.id);
 }
 
 /**
@@ -134,9 +136,13 @@ export async function loadMainErrorKinds(client: DbClient, mediaIds: readonly st
     return new Map([...kinds].map(([mediaId, list]) => [mediaId, mainErrorKind(list)!]));
 }
 
-/** The main error kind of each of `postIds` over its active media, by the same rule as a media's. */
+/** The main error kind of each of `postIds` over its active media and its inline images, by the same rule as a media's. */
 export async function loadPostErrorKinds(client: DbClient, postIds: readonly string[]): Promise<Map<string, SourceErrorKind>> {
     if (postIds.length === 0) return new Map();
+    const images = await client
+        .select({ postId: InlineImage.post_id, kind: InlineImage.error_kind })
+        .from(InlineImage)
+        .where(and(inArray(InlineImage.post_id, [...postIds]), isNotNull(InlineImage.error_kind)));
     const medias = await client
         .select({ id: Media.id, postId: Media.post_id })
         .from(Media)
@@ -146,9 +152,11 @@ export async function loadPostErrorKinds(client: DbClient, postIds: readonly str
         medias.map((media) => media.id),
     );
     const kinds = new Map<string, SourceErrorKind[]>();
+    const add = (postId: string, kind: SourceErrorKind) => kinds.set(postId, [...(kinds.get(postId) ?? []), kind]);
     for (const media of medias) {
         const kind = byMedia.get(media.id);
-        if (kind) kinds.set(media.postId!, [...(kinds.get(media.postId!) ?? []), kind]);
+        if (kind) add(media.postId!, kind);
     }
+    for (const image of images) add(image.postId, image.kind!);
     return new Map([...kinds].map(([postId, list]) => [postId, mainErrorKind(list)!]));
 }

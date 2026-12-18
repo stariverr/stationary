@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { MediaType, PreviewSize } from "@/db/schema";
-import { PREVIEW_PROFILES, type PreviewProfile } from "@/lib/utils/preview_profiles";
+import { MediaType } from "@/db/schema";
+import type { PreviewProfile } from "@/lib/utils/preview_profiles";
 import { readVvic } from "@/lib/utils/vvic";
 
 const DEFAULT_USER_AGENT =
@@ -97,7 +97,7 @@ export function detectFormatStrategy(sourceUrl: string, mediaType: MediaType): M
 }
 
 export interface PreparedPreviewSource {
-    render(size: PreviewSize, timeoutMs?: number): Promise<RenderedPreview>;
+    render(profile: PreviewProfile, timeoutMs?: number): Promise<RenderedPreview>;
     dispose(): Promise<void>;
 }
 
@@ -145,9 +145,8 @@ export async function openPreviewSource(sourceUrl: string, mediaType: MediaType,
     }
 
     return {
-        async render(size: PreviewSize, timeoutMs = DEFAULT_RENDER_TIMEOUT_MS): Promise<RenderedPreview> {
-            const profile = PREVIEW_PROFILES[size];
-            const tempFilePath = join(tmpdir(), `preview-${size.toLowerCase()}-${crypto.randomUUID()}.avif`);
+        async render(profile: PreviewProfile, timeoutMs = DEFAULT_RENDER_TIMEOUT_MS): Promise<RenderedPreview> {
+            const tempFilePath = join(tmpdir(), `preview-${crypto.randomUUID()}.avif`);
 
             try {
                 // 1. Direct ImageMagick rendering for static image formats (HEIC, HEIF, JPEG, PNG, WEBP, AVIF, GIF)
@@ -198,19 +197,20 @@ export async function openPreviewSource(sourceUrl: string, mediaType: MediaType,
 }
 
 /**
- * Renders an AVIF preview of an image or of a video frame, scaled to the size's longest edge with the aspect ratio
- * kept. The output carries no metadata (EXIF, GPS, XMP), so a preview never leaks what the original holds.
+ * Renders an AVIF preview of an image or of a video frame, scaled down to the profile's bound with the aspect ratio
+ * kept; an animated image gives its first frame. The output carries no metadata (EXIF, GPS, XMP), so a preview never
+ * leaks what the original holds.
  */
 export async function renderPreview(
     sourceUrl: string,
     mediaType: MediaType,
-    size: PreviewSize,
+    profile: PreviewProfile,
     signal?: AbortSignal,
     timeoutMs = DEFAULT_RENDER_TIMEOUT_MS,
 ): Promise<RenderedPreview> {
     const source = await openPreviewSource(sourceUrl, mediaType, signal);
     try {
-        return await source.render(size, timeoutMs);
+        return await source.render(profile, timeoutMs);
     } finally {
         await source.dispose();
     }
@@ -232,8 +232,10 @@ async function tryImageMagickPreview(
     timeoutMs: number,
     signal?: AbortSignal,
 ): Promise<boolean> {
-    const maxDim = `${profile.maxEdge}x${profile.maxEdge}>`;
-    const decodeSize = `${profile.maxEdge * 2}x${profile.maxEdge * 2}`;
+    // `>` only ever shrinks. A width bound leaves the height out of both the resize and the JPEG decode hint, which
+    // scales by the smaller of the two ratios: a height of 1 never limits it.
+    const maxDim = profile.fit === "edge" ? `${profile.max}x${profile.max}>` : `${profile.max}x>`;
+    const decodeSize = profile.fit === "edge" ? `${profile.max * 2}x${profile.max * 2}` : `${profile.max * 2}x1`;
     const cmd = [
         "magick",
         "-limit",
@@ -381,7 +383,7 @@ function buildFFmpegCommand(sourcePath: string, strategy: MediaFormatStrategy, p
     const inputOptions = ["-threads", "2", "-i", sourcePath];
 
     // 5. Video filter: Uses -filter_complex instead of -vf with explicit stream map for tile decoding and auto-rotation
-    const filterOptions = ["-filter_complex", `[0:v]${buildScaleFilter(profile.maxEdge)}[outv]`, "-map", "[outv]"];
+    const filterOptions = ["-filter_complex", `[0:v]${buildScaleFilter(profile)}[outv]`, "-map", "[outv]"];
 
     // 6. Encoder settings: Capture a single frame using SVT-AV1 still-picture mode
     const encoderOptions = [
@@ -406,7 +408,7 @@ function buildFFmpegCommand(sourcePath: string, strategy: MediaFormatStrategy, p
 }
 
 /**
- * Generates an FFmpeg scale filter expression for aspect-ratio-preserving scaling.
+ * Generates an FFmpeg scale filter expression for aspect-ratio-preserving scaling that never enlarges.
  * Calculates exact even pixel dimensions for both landscape and portrait orientations,
  * avoiding negative dimension macro issues inside FFmpeg filter evaluation expressions.
  *
@@ -414,7 +416,11 @@ function buildFFmpegCommand(sourcePath: string, strategy: MediaFormatStrategy, p
  * - `iw` (Input Width), `ih` (Input Height)
  * - `trunc(.../2)*2` ensures both dimensions are even numbers (required by video/image encoders)
  */
-function buildScaleFilter(maxEdge: number): string {
+function buildScaleFilter({ fit, max: maxEdge }: PreviewProfile): string {
+    if (fit === "width") {
+        const width = `min(${maxEdge},iw)`;
+        return `scale='trunc(${width}/2)*2':'trunc(ih*${width}/iw/2)*2'`;
+    }
     const isLandscape = "gt(iw,ih)";
     const targetW = `if(${isLandscape},min(${maxEdge},iw),iw*min(${maxEdge},ih)/ih)`;
     const targetH = `if(${isLandscape},ih*min(${maxEdge},iw)/iw,min(${maxEdge},ih))`;

@@ -11,6 +11,7 @@ import {
     InlineImage,
     InlineImagePreview,
     InlineImagePreviewSize,
+    JobQueue,
     PostKind,
     SourceErrorKind,
     SyncStatus,
@@ -39,6 +40,7 @@ afterEach(async () => {
     }
     await db.delete(InlineImage).where(eq(InlineImage.library_id, libraryId));
     await db.delete(Post).where(eq(Post.library_id, libraryId));
+    await db.delete(JobQueue).where(eq(JobQueue.library_id, libraryId));
     await db.delete(Library).where(eq(Library.id, libraryId));
     if (fileIds.length > 0) await db.delete(DbFile).where(inArray(DbFile.id, fileIds.splice(0)));
     libraryId = crypto.randomUUID();

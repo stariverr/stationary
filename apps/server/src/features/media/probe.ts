@@ -5,6 +5,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileTypeFromBuffer } from "file-type";
 import { AvStreamType } from "@/db/schema";
 import { s3 } from "@/global/s3";
 import { readMp4TrackCodecs } from "@/lib/utils/mp4-codec-string";
@@ -325,9 +326,14 @@ function probeVvic(bytes: Uint8Array): { width: number; height: number } {
 async function probeImage(file: ProbedFile): Promise<{ width: number; height: number }> {
     const bytes = await s3.read(file.path, { bucket: file.bucket, maxBytes: MAX_IMAGE_BYTES });
     if (isVvicFile(file)) return probeVvic(bytes);
+    return identifyImage(bytes, file.extension);
+}
+
+/** The displayed size of an image's first frame, with its EXIF orientation applied. */
+async function identifyImage(bytes: Uint8Array, extension: string | null): Promise<{ width: number; height: number }> {
     const dir = await mkdtemp(join(tmpdir(), "probe-"));
     try {
-        const path = join(dir, `image.${file.extension || "bin"}`);
+        const path = join(dir, `image.${extension || "bin"}`);
         await writeFile(path, bytes);
         const [w, h, orientation] = (await run(["magick", "identify", "-ping", "-format", "%w %h %[orientation]", `${path}[0]`], "magick"))
             .trim()
@@ -339,6 +345,37 @@ async function probeImage(file: ProbedFile): Promise<{ width: number; height: nu
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
+}
+
+/**
+ * Raster formats a bitmap may be, by what its bytes are, never by the type the server declared. SVG and HTML, which an
+ * anti-scraping page or a vector logo can be, are not: neither renders as a picture of the post.
+ */
+const BITMAP_MIME_TYPES = new Set([
+    "image/jpeg",
+    "image/png",
+    "image/apng",
+    "image/gif",
+    "image/webp",
+    "image/avif",
+    "image/heic",
+    "image/heif",
+    "image/bmp",
+    "image/tiff",
+    "image/jxl",
+]);
+
+/**
+ * Checks that a file is a bitmap and reads its displayed size; an animated one gives its first frame's. Anything else
+ * is rejected, which ends its source row FAILED (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图").
+ */
+export async function probeBitmap(file: ProbedFile): Promise<{ width: number; height: number }> {
+    const bytes = await s3.read(file.path, { bucket: file.bucket, maxBytes: MAX_IMAGE_BYTES });
+    const type = await fileTypeFromBuffer(bytes);
+    if (!type || !BITMAP_MIME_TYPES.has(type.mime)) {
+        throw new ProbeRejectedError(`The file is not a bitmap image (${type?.mime ?? file.mime_type})`);
+    }
+    return identifyImage(bytes, type.ext);
 }
 
 export async function probeOriginal(file: ProbedFile): Promise<OriginalProbe> {

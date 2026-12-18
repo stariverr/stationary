@@ -4,9 +4,13 @@
  */
 import { eq, inArray } from "drizzle-orm";
 import { InlineImage, InlineImagePreview, PostFormat, SyncStatus } from "@/db/schema";
-import type { DbClient } from "@/global/db";
+import type { DbClient, Transaction } from "@/global/db";
+import { refreshPostSyncStatus } from "@/features/media/composition";
 import { refreshSource } from "@/features/media/source-rows";
 import { softDeleteFiles } from "@/features/media/storage";
+import { markChanged } from "@/infra/queue/changes";
+import { Aspect } from "@/infra/queue/pipelines";
+import { Priority } from "@/infra/queue/policy";
 import { inlineImageRefs } from "@/lib/markdown/body";
 
 /** The `eid`s a description references; a TEXT description shows no images. */
@@ -36,10 +40,15 @@ export async function deleteInlineImages(client: DbClient, ids: readonly string[
  * references go. With `offered` (an import's `inline_images`), every offered image the description references gets its
  * row or its new addresses; one already downloaded keeps its file. Offered images it does not reference are ignored,
  * and a referenced image no import has offered has no row: clients show a placeholder.
+ *
+ * It reports `inline_image.source` for the offered rows that wait for a download after it (new ones, ones with new
+ * addresses, and ones still waiting, as when an import restores the post from the trash), and refreshes the post's sync
+ * status, which its images count in. Every writer of a description is a user action, an import or an edit, so the
+ * downloads go at `Priority.CHANGE`.
  * The caller holds the post's row lock, which every writer of a description takes.
  */
 export async function reconcileBodyImages(
-    client: DbClient,
+    client: Transaction,
     post: { id: string; library_id: string; description: string; format: PostFormat },
     offered?: readonly { external_id: string; urls: string[] }[],
 ): Promise<void> {
@@ -57,25 +66,33 @@ export async function reconcileBodyImages(
 
     const byEid = new Map(existing.map((image) => [image.eid, image]));
     const now = Temporal.Now.instant();
+    const pending: string[] = [];
     for (const image of offered ?? []) {
         if (!refs.has(image.external_id)) continue;
         const current = byEid.get(image.external_id);
         if (current) {
-            const { values } = refreshSource(current, image.urls);
-            if (Object.keys(values).length > 0) {
+            const refreshed = refreshSource(current, image.urls);
+            if (Object.keys(refreshed.values).length > 0) {
                 await client
                     .update(InlineImage)
-                    .set({ ...values, update_time: now })
+                    .set({ ...refreshed.values, update_time: now })
                     .where(eq(InlineImage.id, current.id));
             }
+            if (refreshed.pending) pending.push(current.id);
             continue;
         }
-        await client.insert(InlineImage).values({
-            library_id: post.library_id,
-            post_id: post.id,
-            eid: image.external_id,
-            source_urls: image.urls,
-            status: SyncStatus.PENDING,
-        });
+        const [inserted] = await client
+            .insert(InlineImage)
+            .values({
+                library_id: post.library_id,
+                post_id: post.id,
+                eid: image.external_id,
+                source_urls: image.urls,
+                status: SyncStatus.PENDING,
+            })
+            .returning({ id: InlineImage.id });
+        pending.push(inserted!.id);
     }
+    await markChanged(client, Aspect.INLINE_IMAGE_SOURCE, pending, Priority.CHANGE);
+    await refreshPostSyncStatus(client, [post.id], now);
 }

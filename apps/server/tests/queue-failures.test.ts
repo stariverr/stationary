@@ -5,6 +5,7 @@ import { MediaType, PreviewSize } from "@/db/schema";
 import { AiProviderError, AiThrottledError } from "@/features/ai/errors";
 import { aiErrorResult } from "@/features/ai/pipeline-result";
 import { createProviderLimiter, type RateLimitStore } from "@/features/ai/rate-limit";
+import { PREVIEW_PROFILES } from "@/lib/utils/preview_profiles";
 import { UndecodableSourceError, renderPreview } from "@/lib/utils/preview_renderer";
 import { DownloadStatusError } from "@/lib/utils/media";
 
@@ -87,7 +88,9 @@ describe("renderPreview", () => {
     test.skipIf(!Bun.which("ffmpeg"))("reports a source FFmpeg cannot decode", async () => {
         const path = join(tmpdir(), `undecodable-${crypto.randomUUID()}.mp4`);
         await Bun.write(path, crypto.getRandomValues(new Uint8Array(4096)));
-        await expect(renderPreview(path, MediaType.VIDEO, PreviewSize.SMALL)).rejects.toBeInstanceOf(UndecodableSourceError);
+        await expect(renderPreview(path, MediaType.VIDEO, PREVIEW_PROFILES[PreviewSize.SMALL])).rejects.toBeInstanceOf(
+            UndecodableSourceError,
+        );
         await Bun.file(path).delete();
     });
 
@@ -101,7 +104,7 @@ describe("renderPreview", () => {
         });
         expect(await mk.exited).toBe(0);
         try {
-            const rendered = await renderPreview(path, MediaType.IMAGE, PreviewSize.SMALL);
+            const rendered = await renderPreview(path, MediaType.IMAGE, PREVIEW_PROFILES[PreviewSize.SMALL]);
             expect(rendered.width).toBe(32);
             expect(rendered.height).toBe(32);
             await Bun.write(avifPath, rendered.buffer);

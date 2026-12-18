@@ -1,4 +1,5 @@
 import type { PipelineFailure, PipelineName, PipelineStatus, SubjectRef } from "@/types/pipeline";
+import { getMediaTypeLabel } from "@/utils/media";
 
 /** How the jobs page groups pipelines, each group in the order its work flows. */
 export const PIPELINE_GROUPS: readonly { key: "media" | "ai"; pipelines: readonly PipelineName[] }[] = [
@@ -59,6 +60,28 @@ export type FailedFileRole = (typeof FILE_ROLES)[keyof typeof FILE_ROLES];
  */
 export function failedFileRole(failure: Pick<PipelineFailure, "subject_kind">): FailedFileRole | null {
     return failure.subject_kind in FILE_ROLES ? FILE_ROLES[failure.subject_kind as keyof typeof FILE_ROLES] : null;
+}
+
+/**
+ * What the jobs page calls a failed subject. A title wins, with the file it is when one media has several. A media
+ * without one is named by its type and place in its post, an inline image by its place in its post's description,
+ * each after the post's title.
+ */
+export function failureTitle(
+    failure: Pick<PipelineFailure, "subject_kind" | "label" | "media" | "inline_image" | "post">,
+    t: (key: string) => string,
+): string {
+    const role = failedFileRole(failure);
+    const file = role ? t(`media.roles.${role}`) : null;
+    const label = failure.label?.trim();
+    if (label) return file ? `${label} · ${file}` : label;
+    const inPost = (name: string) => (failure.post?.title ? `${failure.post.title} · ${name}` : name);
+    if (failure.inline_image) {
+        const position = failure.inline_image.position;
+        return inPost([position ? `#${position}` : null, t("jobs.inspector.inline_image")].filter(Boolean).join(" "));
+    }
+    if (!failure.media) return t("jobs.inspector.untitled_item");
+    return inPost([`#${failure.media.position} ${getMediaTypeLabel(failure.media.type, t)}`, file].filter(Boolean).join(" · "));
 }
 
 /** The media whose editor fixes a failure: the media the failed subject is or belongs to; null when there is none. */

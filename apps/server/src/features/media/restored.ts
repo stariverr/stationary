@@ -1,16 +1,18 @@
 import { reportSources } from "@/features/ingest/download-kinds";
 import type { DbClient } from "@/global/db";
-import { markChanged, requeue } from "@/infra/queue/changes";
-import { Aspect } from "@/infra/queue/pipelines";
+import { requeue } from "@/infra/queue/changes";
 import { Priority } from "@/infra/queue/policy";
+import type { Owners } from "./composition";
+import { reportPreviews } from "./preview-kinds";
 
 /**
- * Media restored from the recycle bin re-enter the pipelines, which skip recycled media: the source rows still waiting
- * for a download are reported again (subjectsOf), previews are reconciled against the current cover and content, and AI results are checked against
- * the media's current data. Restoring is a user action, so all of it goes at `Priority.CHANGE`.
+ * Owners restored from the recycle bin re-enter the pipelines, which skip what is in the trash: the rows of every kind
+ * they own reach the pipelines through subjectsOf. Source rows still waiting for a download are reported again,
+ * previews are reconciled against their current source, and AI results are checked against the media's current data.
+ * Restoring is a user action, so all of it goes at `Priority.CHANGE`.
  */
-export async function markRestored(client: DbClient, mediaIds: readonly string[]): Promise<void> {
-    await reportSources(client, { mediaIds }, Priority.CHANGE);
-    await markChanged(client, Aspect.MEDIA_CONTENT, mediaIds, Priority.CHANGE);
-    await requeue(client, ["ai.index", "ai.text"], "media", mediaIds);
+export async function markRestored(client: DbClient, owners: Owners): Promise<void> {
+    await reportSources(client, owners, Priority.CHANGE);
+    await reportPreviews(client, owners, Priority.CHANGE);
+    await requeue(client, ["ai.index", "ai.text"], "media", owners.mediaIds ?? []);
 }

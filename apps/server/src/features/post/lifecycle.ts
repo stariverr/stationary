@@ -95,10 +95,7 @@ export async function batchRestorePost(postIds: string[]): Promise<{
                     and(inArray(Media.post_id, validPostIds), eq(Media.delete_status, DeleteStatus.ACTIVE), isNotNull(Media.recycle_time)),
                 )
                 .returning({ id: Media.id });
-            await markRestored(
-                tx,
-                restoredMedias.map((media) => media.id),
-            );
+            await markRestored(tx, { postIds: validPostIds, mediaIds: restoredMedias.map((media) => media.id) });
 
             // The post's media and their count are derived again from the rows it comes back with, which also
             // repairs a post whose media were changed while it was in the trash.

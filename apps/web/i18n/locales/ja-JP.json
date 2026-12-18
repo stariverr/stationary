@@ -408,5 +408,10 @@
     },
     "auth": {
         "show_password": "パスワードを表示"
+    },
+    "jobs": {
+        "inspector": {
+            "inline_image": "本文の画像"
+        }
     }
 }

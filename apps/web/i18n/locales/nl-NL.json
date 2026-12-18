@@ -408,5 +408,10 @@
     },
     "auth": {
         "show_password": "Wachtwoord tonen"
+    },
+    "jobs": {
+        "inspector": {
+            "inline_image": "Afbeelding in de tekst"
+        }
     }
 }

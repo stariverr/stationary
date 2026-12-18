@@ -408,5 +408,10 @@
     },
     "auth": {
         "show_password": "Mostrar palavra-passe"
+    },
+    "jobs": {
+        "inspector": {
+            "inline_image": "Imagem no texto"
+        }
     }
 }

@@ -2,22 +2,21 @@
  * The subject kinds of `download` (docs/job_queue.md "Subject kinds"): what each kind supplies to the pipeline, which
  * owns fetching, the source row states, failure recording, retries, scans and failure lists (download-pipeline.ts).
  */
-import type { File as DbFile, MediaCaption, MediaCover, MediaOriginal } from "@/db/schema";
+import type { SQL } from "drizzle-orm";
+import type { File as DbFile } from "@/db/schema";
 import type { Owners } from "@/features/media/composition";
 import { mediaDownloadKinds } from "@/features/media/download-kinds";
+import type { SourceTable } from "@/features/media/source-rows";
+import { inlineImageDownloadKind } from "@/features/post/inline-image-kinds";
 import type { DbClient, Transaction } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { kindsOf, type Aspect, type SubjectKind } from "@/infra/queue/pipelines";
 import type { Change, PipelineFailure, ReconcileContext, ScanPage, SubjectRef } from "@/infra/queue/types";
 
-/** A table holding the source row columns (docs/ingest.md "Source row state"). */
-export type SourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover;
-
 /** The columns of a source row a run works from. */
 export interface SourceRow {
     readonly id: string;
     readonly source_urls: string[] | null;
-    readonly source_key: string | null;
     readonly copy_file_id: string | null;
 }
 
@@ -30,6 +29,12 @@ export interface DownloadKind<Row extends SourceRow = SourceRow, Prepared = unkn
     readonly sourceAspect: Aspect;
     /** The row while it waits for its download and its owners are live (not deleted, not in the trash); null otherwise. */
     load(id: string): Promise<Row | null>;
+    /**
+     * Holds while the row is still the source the run fetched, so a fetched file is never written to a row that now
+     * stands for another: the import replaced it, or deleted it and made a new one. Its URLs may have been refreshed
+     * meanwhile, which leaves it the same source.
+     */
+    sameSource(row: Row): SQL | undefined;
     /** The owners a transaction writing the row locks first and refreshes after. */
     owners(row: Row): Owners;
     /** The owners of the rows `ids`. */
@@ -56,9 +61,12 @@ export interface DownloadKind<Row extends SourceRow = SourceRow, Prepared = unkn
     listFailures(libraryId: string, limit?: number): Promise<PipelineFailure[]>;
 }
 
-export type DownloadKindName = "media_original" | "media_caption" | "media_cover";
+export type DownloadKindName = "media_original" | "media_caption" | "media_cover" | "inline_image";
 
-export const DOWNLOAD_KINDS: Record<DownloadKindName, DownloadKind> = mediaDownloadKinds;
+export const DOWNLOAD_KINDS: Record<DownloadKindName, DownloadKind> = {
+    ...mediaDownloadKinds,
+    inline_image: inlineImageDownloadKind,
+};
 
 /** The kinds in the order they are declared, the order their queues are locked in. */
 const ORDER = kindsOf("download") as DownloadKindName[];

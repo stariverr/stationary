@@ -400,7 +400,7 @@ describe("job_queue store", () => {
         await finish(rerun);
         expect((await rowOf("avatar", id))?.interruptions).toBe(0);
 
-        const scan = scanQueueName("preview");
+        const scan = scanQueueName("preview", { subjectKind: "media" });
         await db.delete(JobQueue).where(eq(JobQueue.subject_id, id));
         await queue(scan, [libraryId]);
         await claimOurs(1);
@@ -462,7 +462,7 @@ describe("job_queue store", () => {
     });
 
     databaseTest("a library scan keeps its cursor and restarts when the input changes", async () => {
-        const name = scanQueueName("preview");
+        const name = scanQueueName("preview", { subjectKind: "media" });
         await queue(name, [libraryId]);
         const [first] = await claimOurs(1);
         expect(first?.cursor).toBeNull();
@@ -1033,7 +1033,7 @@ describe("QueueWorker", () => {
     });
 
     databaseTest("a scan never gives up: it keeps its place and retries", async () => {
-        const name = scanQueueName("preview");
+        const name = scanQueueName("preview", { subjectKind: "media" });
         await queue(name, [libraryId]);
         await db.update(JobQueue).set({ attempts: 99, cursor: "page-7" }).where(eq(JobQueue.library_id, libraryId));
         const failures: FailureRecord[] = [];

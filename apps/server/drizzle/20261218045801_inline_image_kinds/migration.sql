@@ -1,0 +1,3 @@
+CREATE INDEX "inline_image_needs_download_idx" ON "inline_image" ("post_id") WHERE ("source_urls" IS NOT NULL OR "copy_file_id" IS NOT NULL) AND "status" IN ('PENDING', 'IN_PROGRESS');--> statement-breakpoint
+CREATE INDEX "inline_image_failed_idx" ON "inline_image" ("post_id") WHERE ("source_urls" IS NOT NULL OR "copy_file_id" IS NOT NULL) AND "status" = 'FAILED';--> statement-breakpoint
+CREATE INDEX "inline_image_preview_failed_idx" ON "inline_image_preview" ("inline_image_id") WHERE "last_error" IS NOT NULL;

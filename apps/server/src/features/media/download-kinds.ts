@@ -4,7 +4,7 @@
  */
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, SyncStatus } from "@/db/schema";
-import type { DownloadKind, DownloadKindName, SourceRow, SourceTable } from "@/features/ingest/download-kinds";
+import type { DownloadKind, SourceRow } from "@/features/ingest/download-kinds";
 import { KindMismatchError } from "@/features/ingest/source-errors";
 import { db, type Transaction } from "@/global/db";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -17,10 +17,13 @@ import { probeOriginal } from "./probe";
 import { failedSource, needsDownload, NO_SOURCE_ERROR } from "./source-rows";
 import { activateFile } from "./storage";
 
-type MediaSourceTable = Extract<SourceTable, { media_id: unknown }>;
+type MediaSourceTable = typeof MediaOriginal | typeof MediaCaption | typeof MediaCover;
+type MediaKindName = "media_original" | "media_caption" | "media_cover";
 
 export interface MediaSourceRow extends SourceRow {
     readonly media_id: string;
+    /** The import's stable key for the source; null for an upload being copied. */
+    readonly source_key: string | null;
 }
 
 /** Media that are neither deleted nor in the trash; the rows of other media are left alone. */
@@ -55,7 +58,7 @@ interface Steps<Prepared> {
 
 /** What every media kind shares: the owner is the media named by `media_id`, live while the media is. */
 function mediaKind<Prepared>(
-    subjectKind: DownloadKindName,
+    subjectKind: MediaKindName,
     table: MediaSourceTable,
     steps: Steps<Prepared>,
 ): DownloadKind<MediaSourceRow, Prepared> {
@@ -81,6 +84,9 @@ function mediaKind<Prepared>(
                 .limit(1);
             return row ?? null;
         },
+
+        // A media keeps a source by its key across new URLs; a new key is another source (docs/ingest.md "Source row state").
+        sameSource: (row) => (row.source_key === null ? isNull(table.source_key) : eq(table.source_key, row.source_key)),
 
         owners: (row) => ({ mediaIds: [row.media_id] }),
 
@@ -227,7 +233,7 @@ const cover = mediaKind<null>("media_cover", MediaCover, {
     },
 });
 
-export const mediaDownloadKinds: Record<DownloadKindName, DownloadKind> = {
+export const mediaDownloadKinds: Record<MediaKindName, DownloadKind> = {
     media_original: original,
     media_caption: caption,
     media_cover: cover,

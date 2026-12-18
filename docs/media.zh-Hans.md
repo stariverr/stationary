@@ -168,7 +168,7 @@ media_lyrics  id, media_id, origin (FILE|EMBEDDED), language, label, is_default,
 | IMAGE、LIVE_PHOTO | 图片原件                   |
 
 - 媒体是 `preview` 流水线的一种对象类型；正文插图和帖子封面是另外两种：插图有自己的尺寸和配方版本，帖子封面用媒体的尺寸和配方（[job_queue.md](job_queue.zh-Hans.md) "对象类型"、[content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"）。打开源文件、渲染和记录失败是共用的；本节只讲媒体特有的部分。
-- 截哪一帧、怎么缩放和编码，写在配方代码里，由 `RECIPE_VERSION` 管理，不存进数据库。
+- 截哪一帧、怎么缩放和编码，写在配方代码里，由 `MEDIA_RECIPE_VERSION` 管理，不存进数据库。每档尺寸是 `lib/utils/preview_profiles.ts` 里的一个参数组，要么限制长边（媒体的各档），要么只限制宽度（正文插图的 READING，有自己的 `INLINE_IMAGE_RECIPE_VERSION`）；都不放大。动图渲染第一帧。
 - 预览图去掉元数据（`-map_metadata -1`），EXIF 和 GPS 不会带进去。
 - **网页端看图。** 网页端的详情舞台和全屏查看器对图片和 Live Photo 默认只加载 `LARGE` 预览图，不再自动请求原图（省流量，也避免非 Safari 浏览器在看图时触发 HEIC WASM 解码）。在预览模式下，查看器右下角提供“查看原图”胶囊按钮（加载时原地旋转提示，原图加载就绪后平滑淡出），明显放大（至少 `1.1×`）且超过预览图实际像素时也会自动切换原图，并将原图渐入替换到预览图之上；也可以在当前设备的设置里把“图片显示”改为“原图”。还没有预览图时直接回退到原图。
 - **内存。** `preview` 流水线每个进程最多同时渲染两张（`concurrency: 2`），所有类型合计，媒体和正文插图都算在内。曾经有一个 2 GiB 的容器因为同时跑好几个 `magick` 被杀掉。解码器和 SVT-AV1 按宿主机的核数开线程，不看容器的 CPU 限制，每个线程都有自己的帧缓冲，所以 FFmpeg 加了 `-threads 2` 和 `-svtav1-params lp=1`。在 2 个 CPU 下实测：8K HEVC 一帧从 1917 降到 679 MiB，4K HEVC 10-bit 从 1046 降到 398，4K H.264 从 816 降到 267，耗时不变。ImageMagick 按预览尺寸的两倍解码 JPEG（`-define jpeg:size=…`；48 MP 的 JPEG 从约 700 降到约 200 MiB，输出几乎一样），并加上 `-limit memory 256MiB -limit map 512MiB`，因为 Alpine 的 Q16-HDRI 版本按宿主机内存设上限，不加的话永远不会落盘。在 2 GiB、2 CPU 的容器里，各种格式混合，同时渲染一、二、三张的峰值是 572、864 和 918 MiB；同时渲染三张 8K HEVC 达到 1977 MiB，而在两个 CPU 上超过两张也不会提高吞吐。

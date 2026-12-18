@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MediaType, PreviewSize } from "@/db/schema";
+import { PREVIEW_PROFILES } from "@/lib/utils/preview_profiles";
 import { detectFormatStrategy, renderPreview, type MediaFormatCategory } from "@/lib/utils/preview_renderer";
 
 /**
@@ -86,7 +87,7 @@ describe("preview rendering of every media format", () => {
             const url = `http://127.0.0.1:${server!.port}/${file}?X-Amz-Signature=test&X-Amz-Expires=900`;
 
             expect(detectFormatStrategy(url, mediaType).category).toBe(category);
-            const preview = await renderPreview(url, mediaType, PreviewSize.MEDIUM);
+            const preview = await renderPreview(url, mediaType, PREVIEW_PROFILES[PreviewSize.MEDIUM]);
             expect(preview.buffer.length).toBeGreaterThan(0);
             expect(preview.width).toBeGreaterThan(0);
             expect(preview.height).toBeGreaterThan(0);

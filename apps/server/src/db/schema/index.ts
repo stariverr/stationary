@@ -194,20 +194,21 @@ function sourceErrorChecks(
 /**
  * Partial indexes on the rows a download kind works on (docs/job_queue.md "Subject kinds"): the rows that still need
  * a download, which its scan finds, and the rows whose download failed, which the jobs page counts every few seconds.
- * Both are few. The conditions are written exactly as `needsDownload` and `failedSource` in
- * `features/media/source-rows.ts`, so the planner can prove the queries match them.
+ * Both are few. They are keyed by the rows' owner. The conditions are written exactly as `needsDownload` and
+ * `failedSource` in `features/media/source-rows.ts`, so the planner can prove the queries match them.
  */
 function sourceIndexes(
     name: string,
-    table: { media_id: AnyPgColumn; status: AnyPgColumn; source_urls: AnyPgColumn; copy_file_id: AnyPgColumn },
+    table: { status: AnyPgColumn; source_urls: AnyPgColumn; copy_file_id: AnyPgColumn },
+    owner: AnyPgColumn,
 ) {
     const hasSource = sql`(${table.source_urls} IS NOT NULL OR ${table.copy_file_id} IS NOT NULL)`;
     return [
         index(`${name}_needs_download_idx`)
-            .on(table.media_id)
+            .on(owner)
             .where(sql`${hasSource} AND ${table.status} IN ('PENDING', 'IN_PROGRESS')`),
         index(`${name}_failed_idx`)
-            .on(table.media_id)
+            .on(owner)
             .where(sql`${hasSource} AND ${table.status} = 'FAILED'`),
     ];
 }
@@ -650,7 +651,7 @@ export const MediaCover = pgTable(
     },
     (table) => [
         uniqueIndex("media_cover_media_unique").on(table.media_id),
-        ...sourceIndexes("media_cover", table),
+        ...sourceIndexes("media_cover", table, table.media_id),
         ...sourceErrorChecks("media_cover", table),
         check("media_cover_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
         check(
@@ -753,6 +754,7 @@ export const InlineImage = pgTable(
     },
     (table) => [
         uniqueIndex("inline_image_post_eid_unique").on(table.post_id, table.eid),
+        ...sourceIndexes("inline_image", table, table.post_id),
         // The characters an import may use (lib/markdown/body.ts INLINE_IMAGE_EID).
         check("inline_image_eid_valid", sql`${table.eid} ~ '^[A-Za-z0-9._~-]+$'`),
         check("inline_image_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
@@ -799,6 +801,9 @@ export const InlineImagePreview = pgTable(
     },
     (table) => [
         uniqueIndex("inline_image_preview_image_size_unique").on(table.inline_image_id, table.size),
+        index("inline_image_preview_failed_idx")
+            .on(table.inline_image_id)
+            .where(sql`${table.last_error} IS NOT NULL`),
         check("inline_image_preview_result_or_failure", sql`(${table.file_id} IS NOT NULL) <> (${table.last_error} IS NOT NULL)`),
         check(
             "inline_image_preview_size_with_file",
@@ -853,7 +858,7 @@ export const MediaOriginal = pgTable(
     },
     (table) => [
         index("media_original_media_idx").on(table.media_id),
-        ...sourceIndexes("media_original", table),
+        ...sourceIndexes("media_original", table, table.media_id),
         uniqueIndex("media_original_media_source_key_unique")
             .on(table.media_id, table.source_key)
             .where(sql`${table.source_key} IS NOT NULL`),
@@ -1006,7 +1011,7 @@ export const MediaCaption = pgTable(
     },
     (table) => [
         index("media_caption_media_idx").on(table.media_id),
-        ...sourceIndexes("media_caption", table),
+        ...sourceIndexes("media_caption", table, table.media_id),
         uniqueIndex("media_caption_media_default_unique")
             .on(table.media_id)
             .where(sql`${table.is_default}`),

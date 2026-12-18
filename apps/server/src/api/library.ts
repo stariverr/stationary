@@ -9,7 +9,7 @@ import { DeleteStatus, Library, Media } from "@/db/schema";
 import { and, eq, ilike, SQL, count, sql } from "drizzle-orm";
 import { containsPattern } from "@/lib/utils/like";
 import { AuthEnv, ownedLibrary, requireAuth } from "@/lib/auth/middleware";
-import { clearLibraryPreviews } from "@/features/media/preview";
+import { clearLibraryPreviews } from "@/features/media/preview-pipeline";
 import { requestScan } from "@/infra/queue/changes";
 import { LibraryMoveItemsBodySchema } from "@/features/library/schema";
 import { LibraryDeleteError, LibraryMoveError } from "@/features/library/errors";

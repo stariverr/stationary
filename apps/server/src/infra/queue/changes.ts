@@ -1,6 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { and, eq, inArray } from "drizzle-orm";
-import { Author, LibraryEmbeddingSpace, LibraryEmbeddingSpaceStatus, Media, MediaCaption, MediaCover, MediaOriginal } from "@/db/schema";
+import {
+    Author,
+    InlineImage,
+    LibraryEmbeddingSpace,
+    LibraryEmbeddingSpaceStatus,
+    Media,
+    MediaCaption,
+    MediaCover,
+    MediaOriginal,
+} from "@/db/schema";
 import type { DbClient } from "@/global/db";
 import { Priority } from "@/infra/queue/policy";
 import { enqueue, isAnyOf, type EnqueueMode, type EnqueueRow } from "@/infra/queue/store";
@@ -26,16 +35,31 @@ export function insideRun<T>(fn: () => T): T {
     return runScope.run(true, fn);
 }
 
-const SOURCE_TABLES = { media_original: MediaOriginal, media_caption: MediaCaption, media_cover: MediaCover } as const;
+/**
+ * Where each kind's subjects find their library: a table with its own `library_id`, or a media's source table, whose
+ * rows are in the library of their media. Every kind has an entry, so a new kind cannot be queued without one.
+ */
+const LIBRARY_OF: Record<
+    SubjectKind,
+    { own: typeof Media | typeof Author | typeof InlineImage } | { ofMedia: typeof MediaOriginal | typeof MediaCaption | typeof MediaCover }
+> = {
+    media: { own: Media },
+    author: { own: Author },
+    inline_image: { own: InlineImage },
+    media_original: { ofMedia: MediaOriginal },
+    media_caption: { ofMedia: MediaCaption },
+    media_cover: { ofMedia: MediaCover },
+};
 
-/** The library of each subject of a kind; a media's source rows are in the library of their media. */
+/** The library of each subject of a kind. */
 async function librariesOf(client: DbClient, kind: SubjectKind, ids: readonly string[]): Promise<Map<string, string>> {
-    if (kind === "media" || kind === "author") {
-        const table = kind === "media" ? Media : Author;
+    const source = LIBRARY_OF[kind];
+    if ("own" in source) {
+        const table = source.own;
         const rows = await client.select({ id: table.id, libraryId: table.library_id }).from(table).where(isAnyOf(table.id, ids));
         return new Map(rows.map((row) => [row.id, row.libraryId]));
     }
-    const table = SOURCE_TABLES[kind];
+    const table = source.ofMedia;
     const rows = await client
         .select({ id: table.id, libraryId: Media.library_id })
         .from(table)

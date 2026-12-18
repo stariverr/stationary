@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { File as DbFile, FileStatus, Media, MediaPreview, MediaType, PreviewSize } from "@/db/schema";
-import { pickContentSource, planPreviews, previewSourceOf, previewsNeedWork, type PreviewState } from "@/features/media/preview";
+import { File as DbFile, FileStatus, InlineImagePreviewSize, MediaPreview, MediaType, PreviewSize } from "@/db/schema";
+import { mediaPreviewKind, pickContentSource, previewSourceOf } from "@/features/media/preview";
+import { planPreviews as planFor, previewsNeedWork as needsWorkFor, type PreviewState } from "@/features/media/preview-pipeline";
+import { inlineImagePreviewKind } from "@/features/post/inline-image-kinds";
 import { detectFormatStrategy } from "@/lib/utils/preview_renderer";
-import { PREVIEW_PROFILES, RECIPE_VERSION } from "@/lib/utils/preview_profiles";
+import { INLINE_IMAGE_PROFILES, INLINE_IMAGE_RECIPE_VERSION, MEDIA_RECIPE_VERSION, PREVIEW_PROFILES } from "@/lib/utils/preview_profiles";
+
+const planPreviews = (state: PreviewState, skipFailed: boolean) => planFor(mediaPreviewKind, state, skipFailed);
+const previewsNeedWork = (state: PreviewState, skipFailed: boolean) => needsWorkFor(mediaPreviewKind, state, skipFailed);
 import { readVvic } from "@/lib/utils/vvic";
 
 type FileRow = typeof DbFile.$inferSelect;
@@ -18,7 +23,7 @@ const preview = (size: PreviewSize, values: Partial<typeof MediaPreview.$inferSe
         media_id: "m",
         size,
         source_file_id: "src",
-        recipe_version: RECIPE_VERSION,
+        recipe_version: MEDIA_RECIPE_VERSION,
         file_id: `f-${size}`,
         width: 10,
         height: 10,
@@ -30,17 +35,57 @@ const state = (
     previews: (typeof MediaPreview.$inferSelect)[],
     activeFileIds = previews.flatMap((row) => (row.file_id ? [row.file_id] : [])),
 ): PreviewState => ({
-    media: { id: "m", type: MediaType.IMAGE } as typeof Media.$inferSelect,
+    subjectId: "m",
     source: { fileId: "src", path: "p/src.jpg", bucket: "b", renderAs: MediaType.IMAGE },
     previews,
     activePreviewFileIds: new Set(activeFileIds),
 });
 
 describe("preview profiles", () => {
-    test("three sizes by longest edge", () => {
-        expect(PREVIEW_PROFILES[PreviewSize.SMALL].maxEdge).toBe(360);
-        expect(PREVIEW_PROFILES[PreviewSize.MEDIUM].maxEdge).toBe(720);
-        expect(PREVIEW_PROFILES[PreviewSize.LARGE].maxEdge).toBe(1440);
+    test("three media sizes by longest edge", () => {
+        expect(PREVIEW_PROFILES[PreviewSize.SMALL]).toMatchObject({ fit: "edge", max: 360 });
+        expect(PREVIEW_PROFILES[PreviewSize.MEDIUM]).toMatchObject({ fit: "edge", max: 720 });
+        expect(PREVIEW_PROFILES[PreviewSize.LARGE]).toMatchObject({ fit: "edge", max: 1440 });
+    });
+
+    test("READING bounds only the width, at a higher quality than LARGE", () => {
+        const reading = INLINE_IMAGE_PROFILES[InlineImagePreviewSize.READING];
+        const large = PREVIEW_PROFILES[PreviewSize.LARGE];
+        expect(reading).toMatchObject({ fit: "width", max: 1440 });
+        expect(reading.crf).toBeLessThan(large.crf);
+        expect(reading.quality).toBeGreaterThan(large.quality);
+    });
+});
+
+describe("inline image preview planning", () => {
+    const reading = (values: Partial<PreviewState["previews"][number]>): PreviewState => ({
+        subjectId: "i",
+        source: { fileId: "src", path: "p/src.jpg", bucket: "b", renderAs: MediaType.IMAGE },
+        previews: [
+            {
+                size: InlineImagePreviewSize.READING,
+                source_file_id: "src",
+                recipe_version: INLINE_IMAGE_RECIPE_VERSION,
+                file_id: "f",
+                ...values,
+            },
+        ],
+        activePreviewFileIds: new Set(["f"]),
+    });
+
+    test("renders READING only, and again under a new recipe of its own", () => {
+        expect(planFor(inlineImagePreviewKind, { ...reading({}), previews: [] }, true)).toEqual([InlineImagePreviewSize.READING]);
+        expect(planFor(inlineImagePreviewKind, reading({}), true)).toEqual([]);
+        expect(planFor(inlineImagePreviewKind, reading({ recipe_version: INLINE_IMAGE_RECIPE_VERSION - 1 }), true)).toEqual([
+            InlineImagePreviewSize.READING,
+        ]);
+    });
+
+    test("the inline image recipe is versioned apart from the media one", () => {
+        expect(inlineImagePreviewKind.recipeVersion).toBe(INLINE_IMAGE_RECIPE_VERSION);
+        expect(mediaPreviewKind.recipeVersion).toBe(MEDIA_RECIPE_VERSION);
+        // A media preview made under the media recipe stays current whatever the inline image recipe is.
+        expect(planFor(mediaPreviewKind, reading({}), true)).toEqual([PreviewSize.SMALL, PreviewSize.MEDIUM, PreviewSize.LARGE]);
     });
 });
 
@@ -90,7 +135,7 @@ describe("preview planning", () => {
     test("another source, an older recipe or a deleted file renders the size again", () => {
         const rows = [
             preview(PreviewSize.SMALL, { source_file_id: "old" }),
-            preview(PreviewSize.MEDIUM, { recipe_version: RECIPE_VERSION - 1 }),
+            preview(PreviewSize.MEDIUM, { recipe_version: MEDIA_RECIPE_VERSION - 1 }),
             preview(PreviewSize.LARGE, {}),
         ];
         expect(planPreviews(state(rows, []), true)).toEqual([PreviewSize.SMALL, PreviewSize.MEDIUM, PreviewSize.LARGE]);
