@@ -284,7 +284,7 @@ The Markdown dialect is [CommonMark](https://spec.commonmark.org/) with these ad
 - In a partial import of a post already in the library, inline images follow the description: they are taken only when the import fills an empty description, and ignored otherwise.
 - Only raster images are kept. A URL that returns SVG or an HTML page fails the image.
 
-For Zhihu, an image's `external_id` is the `data-original-token` of its `<img>`; without one it is the Pseudo-ID of the cleaned original image URL ("Fallback Pseudo-ID Generation"). How the client converts Zhihu HTML to Markdown is in [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.5 客户端负责的清洗".
+For Zhihu, an image's `external_id` is the `data-original-token` of its `<img>`. Without a usable one, it is the image's file name without the size suffix and the extension, the same as for a column article's cover ("Post covers"), and when the URL has no such name, the Pseudo-ID of the cleaned URL ("Fallback Pseudo-ID Generation"). Zhihu serves one file under several hosts, size suffixes and `?source=` values, so a hash of the whole URL would make the same image a different one on each import. How the client converts Zhihu HTML to Markdown is in [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.5 客户端负责的清洗".
 
 A Zhihu answer with its question as context:
 

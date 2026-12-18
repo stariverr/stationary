@@ -284,7 +284,7 @@ Markdown 方言是 [CommonMark](https://spec.commonmark.org/)，加上下面的�
 - 残缺导入碰到已在库里的帖子时，插图跟着正文走：只在这次导入补写空正文时采用，否则忽略。
 - 只保留位图。地址返回 SVG 或 HTML 页面时，这张插图算失败。
 
-知乎插图的 `external_id` 用 `<img>` 的 `data-original-token`；没有时用清洗后原图 URL 的 Pseudo-ID（"无原生 ID 时的降级策略 (Pseudo-ID)"）。客户端怎样把知乎 HTML 转成 Markdown，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.5 客户端负责的清洗"。
+知乎插图的 `external_id` 用 `<img>` 的 `data-original-token`。没有可用的 token 时，用图片文件名去掉尺寸后缀和扩展名的部分，和专栏文章的封面相同（"帖子封面"）；地址里没有这样的文件名时，用清洗后地址的 Pseudo-ID（"无原生 ID 时的降级策略 (Pseudo-ID)"）。知乎同一个文件会用不同的域名、尺寸后缀和 `?source=` 给出，用整个地址的哈希，同一张图每次导入都会变成另一张。客户端怎样把知乎 HTML 转成 Markdown，见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.5 客户端负责的清洗"。
 
 一条知乎回答，带上它的问题作为 context：
 

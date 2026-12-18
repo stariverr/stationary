@@ -121,9 +121,9 @@
     - X 的 `indices` 和 `display_text_range` 按 Unicode 码点计数，要按码点切分（例如 `Array.from(text)`），不能用 UTF-16 下标。
 - 知乎的 HTML 正文转成 Markdown（3.6 节）。转换用现成的库（采集端用 markdownify），只为下面这些平台特有的写法覆盖它的转换规则，不手写解析：
     - 保留段落、标题、列表、引用、代码块、分隔线、加粗和斜体、链接。`link.zhihu.com/?target=` 的跳转链接还原成原地址。
-    - 图片写成 `![说明](inline:<eid>)`，说明取 `data-caption`。`eid` 用 `data-original-token`，没有时用清洗后原图 URL 的哈希（[external_api.contract.zh-Hans.md](./external_api.contract.zh-Hans.md) "无原生 ID 时的降级策略 (Pseudo-ID)"）。同一张图在正文里出现几次就引用几次，`<noscript>` 里的重复不另算。
+    - 图片写成 `![说明](inline:<eid>)`，说明取 `data-caption`，换行合成空格，免得图片语法被空行截断。`eid` 用 `data-original-token`，没有时用图片文件名去掉尺寸后缀和扩展名的部分，再没有才用清洗后地址的哈希（[external_api.contract.zh-Hans.md](./external_api.contract.zh-Hans.md) "富文本正文和正文插图"）。同一张图在正文里出现几次就引用几次，`<noscript>` 里的重复不另算。
     - 图片地址按 `data-original`（原图）、`data-actualsrc`、`src` 的顺序取，只要 http(s) 地址。懒加载时 `src` 是 `data:` 占位图。
-    - 公式还原成 `$…$` 或 `$$…$$`，不当图片存：`zhihu.com/equation?tex=` 的图片和 `ztext-math` 的 `data-tex` 都是公式。正文里的普通 `$` 转义成 `\$`。
+    - 公式还原成 `$…$` 或 `$$…$$`，不当图片存：`zhihu.com/equation?tex=` 的图片和 `ztext-math` 的 `data-tex` 都是公式。行内公式以数字开头时前面加 `{}`，否则按 3.6 节的规则会被当成普通文字。正文里的普通 `$` 转义成 `\$`。
     - 视频卡片和链接卡片写成普通链接。
     - 知乎的原始 HTML 在采集端长期保留，转换规则改了可以在本地重跑，不用重新抓取。原文可能已经删了。
 
