@@ -13,7 +13,7 @@ import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { normalizeExternalId, assertUniqueExternalIds } from "@/lib/utils/media-identity";
 import { unedited } from "@/features/media/ownership";
-import { reconcileBodyImages } from "@/features/post/body-images";
+import { setPostBody, type PostRowWrite } from "@/features/post/post-body";
 import { syncPostCover } from "@/features/post/cover";
 import { syncPostRefs } from "@/features/post/refs";
 import { syncImportedSources, type ImportTarget } from "./media-sources";
@@ -107,7 +107,6 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             .update(Post)
             .set({
                 ...filled,
-                ...(body ? { description: body.description, format: body.format } : {}),
                 ...(!existingPost.url ? { url: postData.url } : {}),
                 ...(existingPost.author_name === "" ? { author_name: postData.author.name } : {}),
                 ...(!existingPost.author_external_id ? { author_external_id: postData.author.external_id || "" } : {}),
@@ -124,16 +123,14 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
             ? { description: existingPost.description, format: existingPost.format, offered: postData.inline_images }
             : { description: postData.description, format: postData.format, offered: postData.inline_images };
         // Fields the user edited stay as they set them (docs/ingest.md "The sync never undoes the user's fixes").
-        const postUpdateData: Partial<typeof Post.$inferInsert> = {
+        const postUpdateData: Partial<PostRowWrite> = {
             ...unedited(
                 {
                     title: postData.title,
-                    description: postData.description,
                     ...(postData.published_time ? { published_time: postData.published_time } : {}),
                 },
                 existingPost.user_edited_fields,
             ),
-            format: body.format,
             kind: postData.kind,
             url: postData.url,
             tags: postData.tags,
@@ -150,13 +147,11 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
 
         await tx.update(Post).set(postUpdateData).where(eq(Post.id, postId));
     } else {
-        const postInsertData: typeof Post.$inferInsert = {
+        const postInsertData: PostRowWrite = {
             eid: postExternalId,
             source: postData.platform,
             title: postData.title,
-            description: postData.description,
             kind: postData.kind,
-            format: postData.format,
             published_time: postData.published_time,
             tags: postData.tags,
             author_name: postData.author.name,
@@ -174,10 +169,12 @@ export async function saveIngestMetadata(postData: PostItemData, targetLibraryId
         body = { description: postData.description, format: postData.format, offered: postData.inline_images };
     }
 
+    // The body, its excerpt and its inline images are written together, from one parse (features/post/post-body.ts).
     if (body) {
-        await reconcileBodyImages(
+        await setPostBody(
             tx,
-            { id: postId, library_id: targetLibraryId, description: body.description, format: body.format },
+            { id: postId, library_id: targetLibraryId },
+            { description: body.description, format: body.format },
             body.offered,
         );
     }

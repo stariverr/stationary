@@ -405,7 +405,17 @@ export const Post = pgTable(
         source: PostSourceEnum("source").notNull().default(PostSource.UNKNOWN),
         eid: text("eid").notNull(),
         title: text("title").notNull(),
-        description: text("description").notNull(),
+        /**
+         * The body, read as `format` says. Only `setPostBody` (features/post/post-body.ts) writes it, with `format` and
+         * `excerpt`; a new post starts empty and takes its body from there.
+         */
+        description: text("description").default("").notNull(),
+        /**
+         * The start of the description's plain text, which text cards show (docs/content_model.zh-Hans.md "4.1"),
+         * written with the description from the same parse; `''` when it has no text. Null only on a post written before
+         * the column existed, until the daily cleanup fills it.
+         */
+        excerpt: text("excerpt"),
         tags: jsonb("tags").$type<string[]>().default([]).notNull(),
         author_id: uuid("author_id"),
         author_name: text("author_name").default("").notNull(),
@@ -452,6 +462,10 @@ export const Post = pgTable(
             .on(table.library_id, table.source, table.eid)
             .where(sql`${table.delete_status} = 'ACTIVE'`),
         index("post_library_delete_time_idx").on(table.library_id, table.delete_time),
+        // The posts the daily cleanup still has to give an excerpt; empty once it has.
+        index("post_excerpt_missing_idx")
+            .on(table.id)
+            .where(sql`${table.excerpt} IS NULL`),
     ],
 );
 

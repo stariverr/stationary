@@ -23,6 +23,8 @@ describe("useApi runtime validation and error handling", () => {
                     {
                         id: "p1",
                         library_id: "lib1",
+                        kind: "POST",
+                        excerpt: null,
                         // title intentionally omitted
                         source: "XHS",
                         author_name: "Alice",

@@ -222,16 +222,38 @@ export const PostReplyToSchema = v.object({
 });
 export type PostReplyTo = v.InferOutput<typeof PostReplyToSchema>;
 
+/** What a post is on its platform, which decides its layout. */
+export const PostKindSchema = v.picklist(["POST", "QUESTION", "ANSWER", "ARTICLE"]);
+export type PostKind = v.InferOutput<typeof PostKindSchema>;
+
+/** How a post's description reads: plain text, or Markdown with `inline:<eid>` images (docs/content_model.zh-Hans.md "3.6"). */
+export const PostFormatSchema = v.picklist(["TEXT", "MARKDOWN"]);
+export type PostFormat = v.InferOutput<typeof PostFormatSchema>;
+
+/**
+ * A post's own cover, the same in its summary and its detail (docs/content_model.zh-Hans.md "3.7"): the download
+ * state, the original's size once downloaded, and the previews. The original loads only on demand, from
+ * `/post/:id/cover/original-url`.
+ */
+export const PostCoverSchema = v.object({
+    status: SyncStatusSchema,
+    width: v.nullable(v.number()),
+    height: v.nullable(v.number()),
+    previews: MediaPreviewsSchema,
+});
+export type PostCover = v.InferOutput<typeof PostCoverSchema>;
+
 export const PostListItemSchema = v.object({
     id: v.string(),
     library_id: v.string(),
-    eid: v.optional(v.string()),
+    kind: PostKindSchema,
     title: v.string(),
+    /** The start of the description as plain text, never Markdown, which a text card shows; null when it has none. */
+    excerpt: v.nullable(v.string()),
     source: v.string(),
     tags: v.nullish(v.array(v.string())),
     author_name: v.string(),
     author_avatar_url: v.optional(v.nullable(v.string())),
-    url: v.optional(v.string()),
     create_time: v.nullish(v.string()),
     published_time: v.nullish(v.string()),
     media: v.array(ApiPostListItemMediaSchema),
@@ -240,8 +262,8 @@ export const PostListItemSchema = v.object({
     /** The kind that sums up the errors of its media. */
     error_kind: v.nullable(SourceErrorKindSchema),
     rating: RatingSchema,
-    /** The previews of the post's own cover, which its card shows first; null when it has none (docs/content_model.zh-Hans.md "4.4"). */
-    cover: v.nullable(MediaPreviewsSchema),
+    /** The post's own cover, whose previews its card shows first; null when it has none (docs/content_model.zh-Hans.md "4.4"). */
+    cover: v.nullable(PostCoverSchema),
     /** For a post with neither a cover nor media of its own, the previews of its first quoted post's first media (docs/content_model.zh-Hans.md "4.4"). */
     quote_cover: v.nullable(MediaPreviewsSchema),
     /** For a post that replies to another; null otherwise. */
@@ -249,8 +271,27 @@ export const PostListItemSchema = v.object({
 });
 export type ApiPostListItem = v.InferOutput<typeof PostListItemSchema>;
 
-/** A post of a context: its summary and its full text, which the reading layout shows. */
-export const PostContextPostSchema = v.object({ ...PostListItemSchema.entries, description: v.string() });
+/**
+ * An image a Markdown description shows as `inline:<eid>`: the original's size once downloaded, and its reading preview
+ * once rendered. The original loads only on demand, from `/post/:id/inline-image/:eid/original-url`.
+ */
+export const InlineImageSchema = v.object({
+    status: SyncStatusSchema,
+    width: v.nullable(v.number()),
+    height: v.nullable(v.number()),
+    preview: v.nullable(PreviewImageSchema),
+});
+export type InlineImage = v.InferOutput<typeof InlineImageSchema>;
+
+/** A post's body: the full text, its format, and the inline images it references, by `eid`. */
+export const PostBodySchema = v.object({
+    description: v.string(),
+    format: PostFormatSchema,
+    inline_images: v.record(v.string(), InlineImageSchema),
+});
+
+/** A post of a context: its summary and its body, which the reading layout shows. */
+export const PostContextPostSchema = v.object({ ...PostListItemSchema.entries, ...PostBodySchema.entries });
 export type PostContextPost = v.InferOutput<typeof PostContextPostSchema>;
 
 /** A post the context of another names: in the library (`post`), or known only by the reference (`post` null). */
@@ -307,25 +348,13 @@ export const PostConversationPageSchema = v.object({
 });
 export type PostConversationPage = v.InferOutput<typeof PostConversationPageSchema>;
 
+/** A post's detail: its summary as it is, its body, and what only the detail shows. */
 export const PostDetailResponseBodySchema = v.object({
-    id: v.optional(v.pipe(v.string(), v.uuid())),
-    library_id: v.optional(v.pipe(v.string(), v.uuid())),
-    source: v.optional(v.string()),
-    eid: v.optional(v.string()),
-    title: v.optional(v.nullable(v.string())),
-    description: v.optional(v.nullable(v.string())),
-    tags: v.optional(v.nullable(v.array(v.string()))),
-    author_name: v.optional(v.nullable(v.string())),
-    author_avatar_url: v.optional(v.nullable(v.string())),
-    author_external_id: v.optional(v.nullable(v.string())),
-    create_time: v.optional(v.string()),
-    published_time: v.optional(v.nullable(v.string())),
-    media_count: v.optional(v.number()),
-    url: v.optional(v.nullable(v.string())),
-    type: v.picklist(["TEXT", "MULTI_MEDIA"]),
-    sync_status: v.optional(v.nullable(v.string())),
-    error_kind: v.nullable(SourceErrorKindSchema),
-    rating: RatingSchema,
+    ...PostContextPostSchema.entries,
+    eid: v.string(),
+    url: v.nullable(v.string()),
+    author_external_id: v.nullable(v.string()),
+    media_count: v.number(),
 });
 export type ApiPostDetail = v.InferOutput<typeof PostDetailResponseBodySchema>;
 
@@ -354,7 +383,9 @@ export const PostSchema = v.object({
     id: v.string(),
     library_id: v.string(),
     eid: v.string(),
+    kind: v.optional(PostKindSchema),
     title: v.string(),
+    excerpt: v.optional(v.nullable(v.string())),
     description: v.optional(v.nullable(v.string())),
     source: v.string(),
     tags: v.optional(v.array(v.string())),
@@ -370,7 +401,7 @@ export const PostSchema = v.object({
     /** The kind that sums up the errors of its media. */
     error_kind: v.optional(v.nullable(SourceErrorKindSchema)),
     rating: v.optional(RatingSchema),
-    cover: v.optional(v.nullable(MediaPreviewsSchema)),
+    cover: v.optional(v.nullable(PostCoverSchema)),
     quote_cover: v.optional(v.nullable(MediaPreviewsSchema)),
     reply_to: v.optional(v.nullable(PostReplyToSchema)),
 

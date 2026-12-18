@@ -31,23 +31,79 @@ export function inlineImageEid(src: unknown): string | null {
     return INLINE_IMAGE_EID.test(eid) ? eid : null;
 }
 
+/** What one parse of a Markdown description yields: the images it shows and the text a reader sees. */
+export interface MarkdownBody {
+    /** The `eid`s of the inline images it shows, each once, in the order they first appear. */
+    inlineImageRefs: string[];
+    /** The text without its Markdown (see `markdownPlainText`). */
+    plainText: string;
+}
+
+/** Elements that stand on lines of their own: their text is set off from what comes before and after. */
+const BLOCK_TAGS = new Set([
+    "p",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "blockquote",
+    "pre",
+    "ul",
+    "ol",
+    "li",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "hr",
+]);
+
 /**
- * The `eid`s of the inline images a description shows, each once, in the order they first appear. An image inside a
- * code span or block is code: the parser keeps that as text, so it never shows up as an `img` node.
+ * Reads a description once for everything the server takes from it. An image inside a code span or block is code: the
+ * parser keeps that as text, so it never shows up as an `img` node, and it stays in the plain text as written.
+ *
+ * The plain text is what a reader sees, without the Markdown: an image becomes its caption (its alt text), a link its
+ * text, code its source, and each block a line of its own, with blank lines dropped. Search documents and card
+ * excerpts use it, so neither shows `**`, `![` or `inline:` (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图").
+ * Math is not parsed yet (see `BODY_PARSER_OPTIONS`), so `$…$` is text and its TeX source stays as written; whoever
+ * adds the math plugin must map its nodes to their TeX source here.
  */
-export async function inlineImageRefs(markdown: string): Promise<string[]> {
-    if (!markdown.includes(INLINE_PREFIX)) return [];
+export async function readMarkdownBody(markdown: string): Promise<MarkdownBody> {
     const { nodes } = await parseBody(markdown);
     const refs = new Set<string>();
-    const visit = (node: Node) => {
-        if (typeof node === "string" || node[0] === null) return;
+    const text = (node: Node): string => {
+        if (typeof node === "string") return node;
         const [tag, attrs, ...children] = node;
+        if (tag === null) return "";
         if (tag === "img") {
             const eid = inlineImageEid(attrs.src);
             if (eid) refs.add(eid);
+            return typeof attrs.alt === "string" ? attrs.alt : "";
         }
-        children.forEach(visit);
+        if (tag === "br") return "\n";
+        // A table row's cells are siblings with nothing between them.
+        const inner = children.map(text).join(tag === "tr" ? " " : "");
+        return BLOCK_TAGS.has(tag) ? `\n${inner}\n` : inner;
     };
-    nodes.forEach(visit);
-    return [...refs];
+    const plainText = nodes
+        .map(text)
+        .join("\n")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\n");
+    return { inlineImageRefs: [...refs], plainText };
+}
+
+/** The `eid`s of the inline images a description shows, each once, in the order they first appear. */
+export async function inlineImageRefs(markdown: string): Promise<string[]> {
+    if (!markdown.includes(INLINE_PREFIX)) return [];
+    return (await readMarkdownBody(markdown)).inlineImageRefs;
+}
+
+/** The text a reader sees in a description, without its Markdown (see `readMarkdownBody`). */
+export async function markdownPlainText(markdown: string): Promise<string> {
+    return (await readMarkdownBody(markdown)).plainText;
 }

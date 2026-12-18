@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { AssetAiMetadata, DeleteStatus, EntityType, Media, MediaTag, Post, PostTag, Tag, TagStatus } from "@/db/schema";
 import { loadNoteBodies } from "@/features/note/note-service";
 import { db } from "@/global/db";
+import { bodyPlainText } from "@/features/post/body-text";
 import { computeSha256 } from "./utils";
 
 /** Searchable text of a media item: one non-empty field per line, duplicates dropped. */
@@ -30,7 +31,8 @@ export interface BuiltSearchDocument {
 }
 
 /**
- * The search documents the given media should have now: their own and their post's title, description, notes and
+ * The search documents the given media should have now: their own and their post's title, description (its plain
+ * text), notes and
  * tags, the aliases of those tags, and their stored AI description (of their current library only). Media that are deleted or in
  * the recycle bin are left out.
  */
@@ -53,7 +55,7 @@ export async function buildSearchDocuments(mediaIds: readonly string[]): Promise
     const tagColumns = { id: Tag.id, name: Tag.name, canonical_tag_id: Tag.canonical_tag_id };
     const [posts, postTags, mediaTags, descriptions, postNotes, mediaNotes] = await Promise.all([
         db
-            .select({ id: Post.id, source: Post.source, title: Post.title, description: Post.description })
+            .select({ id: Post.id, source: Post.source, title: Post.title, description: Post.description, format: Post.format })
             .from(Post)
             .where(and(inArray(Post.id, postIds), eq(Post.delete_status, DeleteStatus.ACTIVE))),
         db
@@ -89,7 +91,12 @@ export async function buildSearchDocuments(mediaIds: readonly string[]): Promise
         .from(Tag)
         .where(and(eq(Tag.status, TagStatus.ACTIVE), or(inArray(Tag.id, canonicalTagIds), inArray(Tag.canonical_tag_id, canonicalTagIds))));
 
-    const postById = new Map(posts.map((post) => [post.id, post]));
+    // A Markdown description is indexed as the text a reader sees, so its syntax neither matches nor shows in results.
+    const postById = new Map(
+        await Promise.all(
+            posts.map(async (post) => [post.id, { ...post, description: await bodyPlainText(post.description, post.format) }] as const),
+        ),
+    );
     const descriptionById = new Map(descriptions.map((description) => [description.id, description]));
     const tagsByOwner = new Map<string, typeof postTags>();
     for (const tag of [...postTags, ...mediaTags]) addTo(tagsByOwner, tag.owner, tag);

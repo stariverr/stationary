@@ -16,14 +16,11 @@ import {
     MediaType,
     PostTag,
     Tag,
-    TagStatus,
-    SourceErrorKind,
     SyncStatus,
     EntityType,
     Rating,
 } from "@/db/schema";
 import { and, eq, ilike, SQL, count, asc, desc, sql, isNull, inArray, exists, or } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { containsPattern } from "@/lib/utils/like";
 import { PostService, PostServiceError } from "@/features/post/post-service";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
@@ -32,18 +29,23 @@ import { loadConversationReplies, loadConversationTree, loadPostContextRefs, typ
 import {
     PostConversationQuerySchema,
     PostConversationRepliesQuerySchema,
+    PostInlineImageParamSchema,
+    type PostContextNode,
+    type PostContextResponse,
     type PostConversationRepliesResponse,
     type PostConversationResponse,
+    type PostDetailResponse,
+    type PostImageOriginalResponse,
 } from "./schemas/post";
+import { loadInlineImageOriginalUrl, loadPostBodies } from "@/features/post/post-body";
 import { loadPostSummaries } from "@/features/post/summary";
-import { loadCoverDetail } from "@/features/post/cover";
+import { loadCoverOriginalUrl } from "@/features/post/cover";
 import { buildCdnUrl } from "@/lib/utils/cdn";
-import { toIsoTimestamp, FormTimestampSchema } from "@/lib/utils/time";
+import { FormTimestampSchema } from "@/lib/utils/time";
 import { validate } from "@/lib/validation/validator";
 import { MediaService } from "@/features/media/queries";
 import { CreatePostSchema } from "@/features/post/schema";
 import { CreatePostError, createPost } from "@/features/post/create-post";
-import { loadPostErrorKinds } from "@/features/media/source-rows";
 import {
     clearRating,
     loadRatings,
@@ -301,100 +303,29 @@ const PostMediaRemoveParamSchema = v.object({
     mediaId: v.pipe(v.string(), v.uuid("Invalid media ID format")),
 });
 
-const PreviewImageSchema = v.nullable(v.object({ url: v.string(), width: v.number(), height: v.number() }));
-
-export const PostDetailResponseBodySchema = v.object({
-    id: v.optional(v.pipe(v.string(), v.uuid())),
-    library_id: v.optional(v.pipe(v.string(), v.uuid())),
-    source: v.optional(v.string()),
-    eid: v.optional(v.string()),
-    title: v.optional(v.nullable(v.string())),
-    description: v.optional(v.nullable(v.string())),
-    tags: v.optional(v.nullable(v.array(v.string()))),
-    author_name: v.optional(v.nullable(v.string())),
-    author_avatar_url: v.optional(v.nullable(v.string())),
-    author_external_id: v.optional(v.nullable(v.string())),
-    create_time: v.optional(v.string()),
-    published_time: v.optional(v.nullable(v.string())),
-    media_count: v.optional(v.number()),
-    type: v.optional(v.picklist(["TEXT", "MULTI_MEDIA"])),
-    url: v.optional(v.nullable(v.string())),
-    sync_status: v.optional(v.string()),
-    /** The kind that sums up the errors of its media (docs/ingest.md "Repairs and views"). */
-    error_kind: v.nullable(v.enum(SourceErrorKind)),
-    /** The caller's own rating, 1–5, or null when unrated. */
-    rating: v.nullable(RatingValueSchema),
-    /**
-     * The post's own cover (docs/content_model.zh-Hans.md "3.7 Post 封面"): its download state, its original and size
-     * once downloaded, and its previews in the media sizes; null when the post has none.
-     */
-    cover: v.nullable(
-        v.object({
-            status: v.enum(SyncStatus),
-            original_url: v.nullable(v.string()),
-            width: v.nullable(v.number()),
-            height: v.nullable(v.number()),
-            previews: v.object({ small: PreviewImageSchema, medium: PreviewImageSchema, large: PreviewImageSchema }),
-        }),
-    ),
-});
-
+/**
+ * A post's detail: its summary as it is, its body with its inline images, and what only the detail shows
+ * (docs/content_model.zh-Hans.md "3.6", "4.1").
+ */
 router.get("/detail/:id", requireAuth, validate("param", PostIdParamSchema), async (c) => {
     const id = c.req.valid("param").id;
     const access = await checkPostAccess(c, id, true);
     if (access.errorResponse) return access.errorResponse;
-    const postData = access.post!;
+    const post = access.post!;
     const user = c.get("user")!;
 
-    const authorAvatarFile = alias(DbFile, "author_avatar_file");
-    const avatarRows = await db
-        .select({
-            author_avatar_bucket: authorAvatarFile.bucket,
-            author_avatar_path: authorAvatarFile.path,
-        })
-        .from(Post)
-        .leftJoin(Author, and(eq(Post.author_id, Author.id), eq(Author.delete_status, DeleteStatus.ACTIVE)))
-        .leftJoin(authorAvatarFile, and(eq(Author.avatar_file_id, authorAvatarFile.id), eq(authorAvatarFile.status, FileStatus.ACTIVE)))
-        .where(eq(Post.id, id))
-        .limit(1);
+    const [[summary], bodies] = await Promise.all([loadPostSummaries(user.id, [id]), loadPostBodies([id])]);
+    const body = bodies.get(id);
+    if (!summary || !body) return c.json(error(Code.NOT_FOUND, "Post not found"), 404);
 
-    const avatar = avatarRows[0];
-
-    const postTagsList = await db
-        .select({ name: Tag.name })
-        .from(PostTag)
-        .innerJoin(Tag, eq(PostTag.tag_id, Tag.id))
-        .where(and(eq(PostTag.post_id, id), eq(Tag.status, TagStatus.ACTIVE)))
-        .orderBy(asc(PostTag.id));
-    const postTags = postTagsList.map((pt) => pt.name);
-    const [errorKinds, ratings, cover] = await Promise.all([
-        loadPostErrorKinds(db, [id]),
-        loadRatings(user.id, EntityType.POST, [id]),
-        loadCoverDetail(id),
-    ]);
-
-    const result: v.InferOutput<typeof PostDetailResponseBodySchema> = {
-        id: postData.id,
-        library_id: postData.library_id,
-        source: postData.source,
-        eid: postData.eid,
-        title: postData.title,
-        description: postData.description,
-        tags: postTags,
-        author_name: postData.author_name,
-        author_avatar_url: avatar ? buildCdnUrl(avatar.author_avatar_bucket, avatar.author_avatar_path) : null,
-        author_external_id: postData.author_external_id,
-        create_time: toIsoTimestamp(postData.create_time) ?? undefined,
-        published_time: toIsoTimestamp(postData.published_time),
-        media_count: postData.media_count,
-        type: (postData.media_count ?? 0) > 0 ? "MULTI_MEDIA" : "TEXT",
-        sync_status: postData.sync_status,
-        error_kind: errorKinds.get(id) ?? null,
-        rating: ratings.get(id) ?? null,
-        url: postData.url,
-        cover,
+    const result: PostDetailResponse = {
+        ...summary,
+        ...body,
+        eid: post.eid,
+        url: post.url,
+        author_external_id: post.author_external_id,
+        media_count: post.media_count,
     };
-
     return c.json(success(Code.SUCCESS, result));
 });
 
@@ -415,29 +346,29 @@ router.get("/:id/context", requireAuth, validate("param", PostIdParamSchema), as
     const refs = await loadPostContextRefs(id);
     const targets = [...refs.quotes, refs.question, refs.root, ...refs.parents].filter((target) => target !== null);
     const postIds = [...targets.flatMap((target) => target.post_id ?? []), ...refs.thread];
-    const [summaries, texts] = await Promise.all([
-        loadPostSummaries(user.id, postIds),
-        postIds.length > 0 ? db.select({ id: Post.id, description: Post.description }).from(Post).where(inArray(Post.id, postIds)) : [],
-    ]);
-    const textById = new Map(texts.map((row) => [row.id, row.description]));
-    const summaryById = new Map(summaries.map((summary) => [summary.id, { ...summary, description: textById.get(summary.id) ?? "" }]));
+    const [summaries, bodies] = await Promise.all([loadPostSummaries(user.id, postIds), loadPostBodies(postIds)]);
+    const postById = new Map(
+        summaries.flatMap((summary) => {
+            const body = bodies.get(summary.id);
+            return body ? [[summary.id, { ...summary, ...body }] as const] : [];
+        }),
+    );
 
-    const node = (target: ContextTarget) => ({
+    const node = (target: ContextTarget): PostContextNode => ({
         source: target.source,
         eid: target.eid,
         url: target.url,
-        post: (target.post_id && summaryById.get(target.post_id)) || null,
+        post: (target.post_id && postById.get(target.post_id)) || null,
     });
 
-    return c.json(
-        success(Code.SUCCESS, {
-            quotes: refs.quotes.map(node),
-            question: refs.question && node(refs.question),
-            root: refs.root && node(refs.root),
-            parents: refs.parents.map(node),
-            thread: refs.thread.flatMap((postId) => summaryById.get(postId) ?? []),
-        }),
-    );
+    const result: PostContextResponse = {
+        quotes: refs.quotes.map(node),
+        question: refs.question && node(refs.question),
+        root: refs.root && node(refs.root),
+        parents: refs.parents.map(node),
+        thread: refs.thread.flatMap((postId) => postById.get(postId) ?? []),
+    };
+    return c.json(success(Code.SUCCESS, result));
 });
 
 /**
@@ -487,14 +418,10 @@ router.get(
 
         const tree = await loadConversationTree(id, { page, pageSize: page_size });
         const postIds = tree.branches.flatMap((branch) => branch.posts.map((post) => post.id));
-        const [summaries, rows] = await Promise.all([
+        const [summaries, bodies, rows] = await Promise.all([
             loadPostSummaries(user.id, postIds),
-            postIds.length > 0
-                ? db
-                      .select({ id: Post.id, description: Post.description, is_context: Post.is_context })
-                      .from(Post)
-                      .where(inArray(Post.id, postIds))
-                : [],
+            loadPostBodies(postIds),
+            postIds.length > 0 ? db.select({ id: Post.id, is_context: Post.is_context }).from(Post).where(inArray(Post.id, postIds)) : [],
         ]);
         const rowById = new Map(rows.map((row) => [row.id, row]));
         const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
@@ -503,10 +430,9 @@ router.get(
                 gap: branch.gap,
                 posts: branch.posts.flatMap((post) => {
                     const summary = summaryById.get(post.id);
+                    const body = bodies.get(post.id);
                     const row = rowById.get(post.id);
-                    return summary && row
-                        ? [{ ...summary, description: row.description, is_context: row.is_context, parent_id: post.parent_id }]
-                        : [];
+                    return summary && body && row ? [{ ...summary, ...body, is_context: row.is_context, parent_id: post.parent_id }] : [];
                 }),
             })),
             total: tree.total,
@@ -516,6 +442,37 @@ router.get(
         return c.json(success(Code.SUCCESS, result));
     },
 );
+
+/**
+ * Where an inline image's original loads from, asked only when a reader wants more than its preview: zoomed past it in
+ * the lightbox, or the original chosen (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"). The image is the
+ * post's, so whoever may read the post may read it, and no one else.
+ */
+router.get("/:id/inline-image/:eid/original-url", requireAuth, validate("param", PostInlineImageParamSchema), async (c) => {
+    const { id, eid } = c.req.valid("param");
+    const access = await checkPostAccess(c, id, true);
+    if (access.errorResponse) return access.errorResponse;
+
+    const url = await loadInlineImageOriginalUrl(id, eid);
+    if (url === undefined) return c.json(error(Code.NOT_FOUND, "Inline image not found"), 404);
+    const result: PostImageOriginalResponse = { url };
+    return c.json(success(Code.SUCCESS, result));
+});
+
+/**
+ * Where a post cover's original loads from, asked only when a reader opens it past its preview
+ * (docs/content_model.zh-Hans.md "3.7 Post 封面"). Whoever may read the post may read it, and no one else.
+ */
+router.get("/:id/cover/original-url", requireAuth, validate("param", PostIdParamSchema), async (c) => {
+    const { id } = c.req.valid("param");
+    const access = await checkPostAccess(c, id, true);
+    if (access.errorResponse) return access.errorResponse;
+
+    const url = await loadCoverOriginalUrl(id);
+    if (url === undefined) return c.json(error(Code.NOT_FOUND, "Post has no cover"), 404);
+    const result: PostImageOriginalResponse = { url };
+    return c.json(success(Code.SUCCESS, result));
+});
 
 const PostMediaListQuerySchema = v.object({
     page: v.optional(

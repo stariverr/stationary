@@ -3,18 +3,19 @@
  * (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"). Only the images the description references have rows.
  */
 import { eq } from "drizzle-orm";
-import { InlineImage, PostFormat, SyncStatus } from "@/db/schema";
+import { InlineImage, SyncStatus } from "@/db/schema";
 import type { Transaction } from "@/global/db";
 import { refreshPostSyncStatus } from "@/features/media/composition";
 import { refreshSource } from "@/features/media/source-rows";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
-import { bodyImageRefs, inlineImages } from "./inline-image-kinds";
+import { inlineImages } from "./inline-image-kinds";
 
 /**
- * Brings a post's inline image rows in line with its description, as now saved: rows the description no longer
- * references go. With `offered` (an import's `inline_images`), every offered image the description references gets its
+ * Brings a post's inline image rows in line with its description, as now saved, given the `eid`s it references (read by
+ * `setPostBody`, the only caller, from the parse it writes the excerpt from): rows the description no longer references
+ * go. With `offered` (an import's `inline_images`), every offered image the description references gets its
  * row or its new addresses; one already downloaded keeps its file. Offered images it does not reference are ignored,
  * and a referenced image no import has offered has no row: clients show a placeholder.
  *
@@ -26,10 +27,10 @@ import { bodyImageRefs, inlineImages } from "./inline-image-kinds";
  */
 export async function reconcileBodyImages(
     client: Transaction,
-    post: { id: string; library_id: string; description: string; format: PostFormat },
+    post: { id: string; library_id: string },
+    refs: ReadonlySet<string>,
     offered?: readonly { external_id: string; urls: string[] }[],
 ): Promise<void> {
-    const refs = await bodyImageRefs(post.description, post.format);
     const existing = await client
         .select({ id: InlineImage.id, eid: InlineImage.eid, status: InlineImage.status, source_urls: InlineImage.source_urls })
         .from(InlineImage)

@@ -76,11 +76,23 @@ export async function syncPostCover(
     await refreshPostSyncStatus(tx, [post.id], now);
 }
 
-/** The previews of the cover of each of `postIds` that has one, in the media sizes; posts without a cover are missing. */
-export async function loadCoverPreviews(postIds: readonly string[]): Promise<Map<string, PreviewImages>> {
+/**
+ * A post's cover as the summary and the detail both show it (docs/content_model.zh-Hans.md "3.7 Post 封面"): its
+ * download state, the original's size once downloaded, and its previews in the media sizes. The original is not here:
+ * a reader asks for it only to show more than a preview (`loadCoverOriginalUrl`).
+ */
+export interface PostCoverView {
+    status: SyncStatus;
+    width: number | null;
+    height: number | null;
+    previews: PreviewImages;
+}
+
+/** The cover of each of `postIds` that has one; posts without a cover are missing. */
+export async function loadCovers(postIds: readonly string[]): Promise<Map<string, PostCoverView>> {
     if (postIds.length === 0) return new Map();
     const covers = await db
-        .select({ id: PostCover.id, postId: PostCover.post_id })
+        .select({ id: PostCover.id, postId: PostCover.post_id, status: PostCover.status, width: PostCover.width, height: PostCover.height })
         .from(PostCover)
         .where(inArray(PostCover.post_id, [...postIds]));
     const previews = await loadSizedPreviews(
@@ -88,38 +100,22 @@ export async function loadCoverPreviews(postIds: readonly string[]): Promise<Map
         PostCoverPreview.post_cover_id,
         covers.map((cover) => cover.id),
     );
-    return new Map(covers.map((cover) => [cover.postId, previews.get(cover.id) ?? { ...NO_PREVIEWS }]));
+    return new Map(
+        covers.map((cover) => [
+            cover.postId,
+            { status: cover.status, width: cover.width, height: cover.height, previews: previews.get(cover.id) ?? { ...NO_PREVIEWS } },
+        ]),
+    );
 }
 
-/** The cover of a post as its detail shows it: download state, original and size once downloaded, and previews. */
-export interface PostCoverDetail {
-    status: SyncStatus;
-    original_url: string | null;
-    width: number | null;
-    height: number | null;
-    previews: PreviewImages;
-}
-
-export async function loadCoverDetail(postId: string): Promise<PostCoverDetail | null> {
+/** The address of a post cover's original, null while it is not downloaded; undefined when the post has no cover. */
+export async function loadCoverOriginalUrl(postId: string): Promise<string | null | undefined> {
     const [cover] = await db
-        .select({
-            id: PostCover.id,
-            status: PostCover.status,
-            width: PostCover.width,
-            height: PostCover.height,
-            file: { bucket: DbFile.bucket, path: DbFile.path },
-        })
+        .select({ bucket: DbFile.bucket, path: DbFile.path })
         .from(PostCover)
         .leftJoin(DbFile, and(eq(DbFile.id, PostCover.file_id), eq(DbFile.status, FileStatus.ACTIVE)))
         .where(eq(PostCover.post_id, postId))
         .limit(1);
-    if (!cover) return null;
-    const previews = await loadSizedPreviews(PostCoverPreview, PostCoverPreview.post_cover_id, [cover.id]);
-    return {
-        status: cover.status,
-        original_url: cover.file ? buildCdnUrl(cover.file.bucket, cover.file.path) : null,
-        width: cover.width,
-        height: cover.height,
-        previews: previews.get(cover.id) ?? { ...NO_PREVIEWS },
-    };
+    if (!cover) return undefined;
+    return buildCdnUrl(cover.bucket, cover.path);
 }

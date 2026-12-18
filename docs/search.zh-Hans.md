@@ -48,7 +48,7 @@ Stationary 怎么找到媒体：不依赖任何 AI 的关键词搜索；库绑�
 | `asset_embedding`         | 媒体 × 向量空间 × 角色 | `halfvec` 向量、它的 `dimension`、输入的哈希（`content_hash`、`source_file_id`）、最近一次失败及 `error_kind` 和 `error_input_hash`                                              |
 | `library_embedding_space` | 库 × 角色 × 状态       | 库为 `textEmbedding` 和 `imageEmbedding` 写入和搜索哪个空间                                                                                                                      |
 
-- **搜索文档不是 AI 功能。** 不管库有没有配置 AI，`ai.index` 都会为每个媒体写搜索文档，内容来自媒体和帖子的标题和描述、帖子和媒体的标签及其别名，以及有描述时描述里的场景、caption 和 OCR 文字。只写值，每行一个，不带标签：像 `Title:` 这样的标签会让每个文档都匹配"title"。描述失败从不会让搜索文档缺失。
+- **搜索文档不是 AI 功能。** 不管库有没有配置 AI，`ai.index` 都会为每个媒体写搜索文档，内容来自媒体和帖子的标题和描述（Markdown 格式的帖子正文用它的纯文本，语法符号既不参与匹配也不会出现在结果里，见 [content_model.zh-Hans.md](content_model.zh-Hans.md) "3.6 富文本正文与正文插图"）、帖子和媒体的标签及其别名，以及有描述时描述里的场景、caption 和 OCR 文字。只写值，每行一个，不带标签：像 `Title:` 这样的标签会让每个文档都匹配"title"。描述失败从不会让搜索文档缺失。
 - **每个媒体一份描述。** 语言不同的描述会重新生成。其他模型或旧 prompt 版本生成的描述保留：换描述模型或提升 `IMAGE_METADATA_PROMPT_VERSION` 只影响新内容，直到用户选择"更新描述"，重新描述所有不是由当前模型和版本生成的。重新描述时，旧结果一直保留到被新结果替换。描述用库的 `ai_language` 写；OCR 保留原文。
 - **每个媒体、空间和角色一个向量。** 新的输入会原地替换向量。在那之前，旧向量继续服务搜索。
 - **描述的长度有上限。** `maxOutputTokens` 取模型上限和 4096 中较小的一个；生成后，caption、场景和 OCR 截断到一定长度，类似标签的列表去重并限制条数，因为严格的结构化输出模式不接受 schema 里的长度关键字。

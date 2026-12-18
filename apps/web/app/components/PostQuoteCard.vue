@@ -43,7 +43,7 @@ const cardClass =
                 />
             </div>
             <p class="line-clamp-4 whitespace-pre-line break-words text-foreground/90">
-                {{ quoted.description || quoted.title || $t("post_detail.untitled_post") }}
+                {{ quoted.excerpt || quoted.title || $t("post_detail.untitled_post") }}
             </p>
         </div>
         <img v-if="coverUrl" :src="coverUrl" alt="" class="size-16 shrink-0 rounded-md object-cover" loading="lazy" />

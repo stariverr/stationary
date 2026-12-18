@@ -4,11 +4,11 @@ import { loadPreviewImages, NO_PREVIEWS } from "@/features/media/preview";
 import { MediaService } from "@/features/media/queries";
 import { loadPostErrorKinds } from "@/features/media/source-rows";
 import { loadRatings } from "@/features/rating/rating-service";
-import { loadCoverPreviews } from "./cover";
+import { loadCovers, type PostCoverView } from "./cover";
 import { db } from "@/global/db";
 import { buildCdnUrl } from "@/lib/utils/cdn";
 import { toIsoTimestamp } from "@/lib/utils/time";
-import type { MediaType, PostSource, SourceErrorKind, SyncStatus } from "@/db/schema";
+import type { MediaType, PostKind, PostSource, SourceErrorKind, SyncStatus } from "@/db/schema";
 import type { PreviewImages } from "@/features/media/preview";
 
 export interface PostSummaryMedia {
@@ -25,7 +25,14 @@ export interface PostSummary {
     id: string;
     library_id: string;
     type: "MULTI_MEDIA" | "TEXT";
+    /** What the post is on its platform, which decides its layout (docs/external_api.contract.md "Post kinds"). */
+    kind: PostKind;
     title: string;
+    /**
+     * The start of the description as plain text, which a text card shows: never Markdown syntax
+     * (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"); null when the description has no text.
+     */
+    excerpt: string | null;
     source: PostSource;
     tags: string[];
     author_name: string;
@@ -37,8 +44,8 @@ export interface PostSummary {
     rating: number | null;
     /** The first few media, in order. */
     media: PostSummaryMedia[];
-    /** The previews of the post's own cover, which Board cards show first; null when it has none. */
-    cover: PreviewImages | null;
+    /** The post's own cover, whose previews Board cards show first; null when it has none. The detail shows the same. */
+    cover: PostCoverView | null;
     /**
      * For a post with neither a cover nor media of its own, the previews of its first quoted post's first media; null
      * otherwise (docs/content_model.zh-Hans.md "4.4 展示规则").
@@ -76,7 +83,11 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
         .select({
             id: Post.id,
             library_id: Post.library_id,
+            kind: Post.kind,
             title: Post.title,
+            // Never the description: a body can run to hundreds of thousands of characters, so lists read the excerpt
+            // written with it (docs/content_model.zh-Hans.md "4.1").
+            excerpt: Post.excerpt,
             source: Post.source,
             author_name: Post.author_name,
             create_time: Post.create_time,
@@ -95,7 +106,7 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
         loadRatings(userId, EntityType.POST, ids),
         loadSummaryMedia(ids),
         loadTagNames(ids),
-        loadCoverPreviews(ids),
+        loadCovers(ids),
     ]);
     // A quoted post's media stands in only for a post that has neither a cover nor media of its own.
     const [quoteCovers, replies] = await Promise.all([
@@ -112,7 +123,10 @@ export async function loadPostSummaries(userId: string, postIds: readonly string
                     id: post.id,
                     library_id: post.library_id,
                     type: media.length > 0 ? "MULTI_MEDIA" : "TEXT",
+                    kind: post.kind,
                     title: post.title,
+                    // Empty means no text; null means it is not filled in yet (see `fillMissingExcerpts`).
+                    excerpt: post.excerpt || null,
                     source: post.source,
                     tags: tagsByPost.get(post.id) ?? [],
                     author_name: post.author_name,

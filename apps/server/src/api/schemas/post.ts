@@ -1,5 +1,7 @@
 import * as v from "valibot";
 import { PostSource, MediaType } from "@/db/schema";
+import { INLINE_IMAGE_EID } from "@/lib/markdown/body";
+import type { PostBody } from "@/features/post/post-body";
 import type { PostSummary } from "@/features/post/summary";
 
 export const PostListRequestBodySchema = v.object({
@@ -113,8 +115,37 @@ export const PostConversationQuerySchema = v.object({
     page_size: positiveIntParam(10, 50),
 });
 
-/** A post of a conversation tree: its summary, full text, whether it is context, and the post it replies to. */
-export type ConversationPost = PostSummary & { description: string; is_context: boolean; parent_id: string | null };
+/** A post read in place: its summary and its body, which the reading layout shows (docs/content_model.zh-Hans.md "4.1"). */
+export type PostWithBody = PostSummary & PostBody;
+
+/** The response of `GET /post/detail/:id`: the summary, unchanged, with the body and what only the detail shows. */
+export type PostDetailResponse = PostWithBody & {
+    eid: string;
+    url: string | null;
+    author_external_id: string | null;
+    media_count: number;
+};
+
+/** A post the context of another names: in the library (`post`), or known only by the reference (`post` null). */
+export interface PostContextNode {
+    source: string;
+    eid: string;
+    url: string | null;
+    post: PostWithBody | null;
+}
+
+/** The response of `GET /post/:id/context`: the posts a post depends on and its same-author thread. */
+export interface PostContextResponse {
+    quotes: PostContextNode[];
+    question: PostContextNode | null;
+    root: PostContextNode | null;
+    /** Nearest first, up to the first post not in the library or the first without a parent. */
+    parents: PostContextNode[];
+    thread: PostWithBody[];
+}
+
+/** A post of a conversation tree: its summary and body, whether it is context, and the post it replies to. */
+export type ConversationPost = PostWithBody & { is_context: boolean; parent_id: string | null };
 
 /**
  * The response of `GET /post/:id/conversation`: branches oldest first, each behind a gap or not, its posts in reading
@@ -125,4 +156,18 @@ export interface PostConversationResponse {
     total: number;
     page: number;
     page_size: number;
+}
+
+export const PostInlineImageParamSchema = v.object({
+    id: v.pipe(v.string(), v.uuid()),
+    eid: v.pipe(v.string(), v.regex(INLINE_IMAGE_EID)),
+});
+
+/**
+ * The response of `GET /post/:id/inline-image/:eid/original-url` and `GET /post/:id/cover/original-url`: where an
+ * image's original loads from, null while it is not downloaded. No other response carries an original: readers ask
+ * for it only to show more than a preview (docs/content_model.zh-Hans.md "3.6", "3.7").
+ */
+export interface PostImageOriginalResponse {
+    url: string | null;
 }

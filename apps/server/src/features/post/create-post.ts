@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
-import { DeleteStatus, DraftFile, DraftFileStatus, File as DbFile, Media, Post, PostSource, SyncStatus } from "@/db/schema";
+import { DeleteStatus, DraftFile, DraftFileStatus, File as DbFile, Media, Post, PostFormat, PostSource, SyncStatus } from "@/db/schema";
 import { findOwnedLibrary, lockActiveLibraryForWrite, type LibraryAuth } from "@/features/library/access";
 import { LibraryNotFoundError } from "@/features/library/errors";
 import { db } from "@/global/db";
+import { setPostBody } from "./post-body";
 import { PostServiceError, replacePostTagsTx } from "./post-service";
 import { DraftFileUnavailableError } from "@/features/import/draft-file";
 import { refreshPostSyncStatus } from "@/features/media/composition";
@@ -71,13 +72,19 @@ export async function createPost(input: CreatePostInput, auth: LibraryAuth): Pro
                 library_id: input.library_id,
                 source: PostSource.UNKNOWN,
                 title: input.title,
-                description: input.description,
                 media_count: totalMediaCount,
                 sync_status: SyncStatus.PENDING,
                 create_time: now,
                 update_time: now,
                 delete_status: DeleteStatus.ACTIVE,
             });
+
+            // A post made here is plain text.
+            await setPostBody(
+                tx,
+                { id: postId, library_id: input.library_id },
+                { description: input.description, format: PostFormat.TEXT },
+            );
 
             if (input.tag_ids.length > 0) {
                 await replacePostTagsTx(tx, postId, input.library_id, input.tag_ids);

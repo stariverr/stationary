@@ -1,3 +1,4 @@
+import { fillMissingExcerpts } from "@/features/post/post-body";
 import { sweepOrphanPostImages } from "@/features/post/sweep-orphan-images";
 import { sweepOrphanTags } from "@/features/tag/sweep-orphan-tags";
 import { purgeExpiredFiles } from "@/features/trash/purge-expired-files";
@@ -30,6 +31,8 @@ async function runDailyCleanup(): Promise<void> {
     await runStep("Orphan post images", sweepOrphanPostImages);
     await runStep("Expired files", purgeExpiredFiles);
     await runStep("Orphan tags", sweepOrphanTags);
+    // Posts written before `post.excerpt` existed; after the first run there are none, and the scan is an empty index.
+    await runStep("Missing post excerpts", fillMissingExcerpts);
 }
 
 // Runs on start as well as daily: a restart resets the timer, so frequent deploys would otherwise starve the cleanup.

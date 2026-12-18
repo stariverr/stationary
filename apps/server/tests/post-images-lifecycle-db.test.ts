@@ -28,7 +28,7 @@ import { IngestPipeline } from "@/features/ingest/pipeline";
 import { PostItemSchema } from "@/features/ingest/schema";
 import { moveLibraryItems } from "@/features/library/move-items";
 import { previewPipeline } from "@/features/media/preview-pipeline";
-import { loadCoverDetail } from "@/features/post/cover";
+import { loadCoverOriginalUrl } from "@/features/post/cover";
 import { deletePost, trashPost } from "@/features/post/lifecycle";
 import { POST_IMAGES } from "@/features/post/post-images";
 import { sweepOrphanPostImages } from "@/features/post/sweep-orphan-images";
@@ -252,8 +252,7 @@ async function expectShown(postId: string) {
     expect(images.coverPreviews.map((row) => row.size).toSorted()).toEqual([PreviewSize.LARGE, PreviewSize.MEDIUM, PreviewSize.SMALL]);
     expect([...images.inlinePreviews, ...images.coverPreviews].every((row) => row.file_id !== null)).toBe(true);
     expect(await fileStatuses(images.files)).toEqual(new Set([FileStatus.ACTIVE]));
-    const cover = await loadCoverDetail(postId);
-    expect(cover?.original_url).not.toBeNull();
+    expect(await loadCoverOriginalUrl(postId)).toEqual(expect.any(String));
     return images;
 }
 

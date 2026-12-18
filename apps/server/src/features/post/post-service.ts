@@ -5,7 +5,7 @@ import { lockPosts, refreshPostSyncStatus } from "@/features/media/composition";
 import { markMediaMetaChanged, markPostMetaChanged } from "@/features/media/meta-changes";
 import { renumberPostMedia } from "@/features/media/sort-order";
 import { changedFields, withValues } from "@/features/media/ownership";
-import { reconcileBodyImages } from "./body-images";
+import { setPostBody, type PostRowWrite } from "./post-body";
 
 export type PostServiceErrorKind = "NOT_FOUND" | "INVALID_PARAMETER";
 
@@ -96,11 +96,10 @@ export const PostService = {
             url?: string | null;
         },
     ) {
-        const updateFields: Partial<typeof Post.$inferSelect> = {
+        const updateFields: Partial<PostRowWrite> = {
             update_time: Temporal.Now.instant(),
         };
         if (fields.title !== undefined) updateFields.title = fields.title;
-        if (fields.description !== undefined) updateFields.description = fields.description;
         if (fields.published_time !== undefined) updateFields.published_time = fields.published_time;
         if (fields.url !== undefined) updateFields.url = fields.url;
 
@@ -112,15 +111,17 @@ export const PostService = {
             }
             // What the edit changes is the user's from now on: imports leave it (docs/ingest.md "The sync never undoes the user's fixes").
             const edited = changedFields(current, fields, POST_EDITABLE_FIELDS);
-            const [updated] = await tx
+            await tx
                 .update(Post)
                 .set({ ...updateFields, user_edited_fields: withValues(Post.user_edited_fields, edited) })
-                .where(active)
-                .returning();
-            // An image the edit stops referencing is dropped: the user removed it on purpose.
-            if (edited.includes("description")) await reconcileBodyImages(tx, updated);
+                .where(active);
+            // The body keeps its format. An image the edit stops referencing is dropped: the user removed it on purpose.
+            if (edited.includes("description")) {
+                await setPostBody(tx, current, { description: fields.description!, format: current.format });
+            }
             await markPostMetaChanged(tx, [id]);
-            return updated;
+            const [saved] = await tx.select().from(Post).where(eq(Post.id, id));
+            return saved!;
         });
     },
 

@@ -4,18 +4,13 @@
  * What they share with the post's cover is in post-image-kinds.ts.
  */
 import { inArray } from "drizzle-orm";
-import { InlineImage, InlineImagePreview, Post, PostFormat } from "@/db/schema";
+import { InlineImage, InlineImagePreview, Post } from "@/db/schema";
 import { db } from "@/global/db";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { PipelineFailure } from "@/infra/queue/types";
-import { inlineImageRefs } from "@/lib/markdown/body";
 import { INLINE_IMAGE_PROFILES, INLINE_IMAGE_RECIPE_VERSION } from "@/lib/utils/preview_profiles";
+import { readPostBody } from "./body-text";
 import { postImageKinds, type FailedPostImage } from "./post-image-kinds";
-
-/** The `eid`s a description references; a TEXT description shows no images. */
-export async function bodyImageRefs(description: string, format: PostFormat): Promise<Set<string>> {
-    return new Set(format === PostFormat.MARKDOWN ? await inlineImageRefs(description) : []);
-}
 
 /**
  * Names failed images for the jobs page by their post and their place in its description, read from the description
@@ -31,7 +26,7 @@ async function nameFailedImages(rows: readonly FailedPostImage[]): Promise<Pipel
                   .from(Post)
                   .where(inArray(Post.id, postIds));
     const order = new Map<string, string[]>();
-    for (const post of posts) order.set(post.id, [...(await bodyImageRefs(post.description, post.format))]);
+    for (const post of posts) order.set(post.id, (await readPostBody(post.description, post.format)).inlineImageRefs);
     return rows.map((row) => {
         const position = (order.get(row.postId) ?? []).indexOf(row.eid) + 1;
         return {

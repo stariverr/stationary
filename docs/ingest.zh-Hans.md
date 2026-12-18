@@ -15,7 +15,7 @@
     1. 锁住库准备写入，规范化每个 `external_id`；同一帖子里重复的媒体 ID 会被拒绝。
     2. 按 `(library_id, platform, eid)` upsert 作者。新的头像 URL 替换想要的头像来源；头像来源变了就报告 `author.avatar_source`。
     3. 按 `(library_id, source, eid)` 找未删除的帖子。找到就更新（`user_edited_fields` 里的字段保留，`recycle_time` 清空，也就是从回收站恢复；导入没标 `is_context` 时把它清掉）；没找到就插入一个 `PENDING` 的新帖子。已删除的帖子是历史，导入会新建一个。`kind` 按送来的写入；`format` 跟着正文走，用户改过正文时格式保持不变。
-    4. 按写入后的正文对账插图（`reconcileBodyImages`）：用网页渲染所用的同一个 comark 解析器读出 `inline:<eid>` 引用（`lib/markdown/body.ts`；代码里的引用是代码），删掉正文不再引用的 `inline_image` 行，正文引用到的每张送来的插图建行或更新地址（"来源行的状态"）。正文没引用的插图忽略；引用了却没送地址的不建行。接着应用导入的 `cover`（`syncPostCover`）：不送，封面不变；送 `null`，删掉帖子的 `post_cover` 行；`external_id` 相同，这一行换上新地址；不同，删掉这一行再插入一行新的。删掉的行连同预览一起删，文件软删，交给后台清理。
+    4. 通过 `setPostBody`（`features/post/post-body.ts`）写正文，它是帖子 `description`、`format` 和 `excerpt` 唯一的写入口，并按写入后的正文对账插图（`reconcileBodyImages`）。用网页渲染所用的同一个 comark 解析器解析一次（`lib/markdown/body.ts`），同时得到卡片摘要和 `inline:<eid>` 引用（代码里的引用是代码）。对账时删掉正文不再引用的 `inline_image` 行，正文引用到的每张送来的插图建行或更新地址（"来源行的状态"）。正文没引用的插图忽略；引用了却没送地址的不建行。接着应用导入的 `cover`（`syncPostCover`）：不送，封面不变；送 `null`，删掉帖子的 `post_cover` 行；`external_id` 相同，这一行换上新地址；不同，删掉这一行再插入一行新的。删掉的行连同预览一起删，文件软删，交给后台清理。
     5. 把帖子的标签按采集端标签同步；导入带了 `refs` 就写入帖子的引用（`syncPostRefs`）。
     6. 删除导入不再列出的媒体（评分、备注和资产一起删）。
     7. 插入新媒体，或者更新列出的媒体（保留用户改过的字段，类型以用户的为准），同步它们的标签，再调用 `syncImportedSources`，按 `source_key` 插入、刷新或跳过每个原件、字幕和封面。

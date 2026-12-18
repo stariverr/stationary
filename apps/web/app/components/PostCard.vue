@@ -37,7 +37,7 @@ const { mutateAsync: queueAi, isPending: isQueueingAi } = useQueuePostAi();
 const { postItemAspectRatio, postLayoutMode } = useAppLayout();
 const { t } = useI18n();
 
-const coverUrl = computed(() => previewThumbnailUrl(post.cover));
+const coverUrl = computed(() => previewThumbnailUrl(post.cover?.previews));
 const quoteCoverUrl = computed(() => previewThumbnailUrl(post.quote_cover));
 const replyLabel = computed(() => replyLine(post.reply_to, t));
 
@@ -212,7 +212,7 @@ const getPlatformBadgeClass = (platform: string) => {
                     <img
                         v-if="coverUrl"
                         :src="coverUrl"
-                        :srcset="previewSrcset(post.cover) ?? undefined"
+                        :srcset="previewSrcset(post.cover?.previews) ?? undefined"
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                         :alt="post.title"
                         class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -239,7 +239,7 @@ const getPlatformBadgeClass = (platform: string) => {
                             class="whitespace-pre-line break-words text-foreground/80"
                             :class="postLayoutMode === 'list' ? 'text-xs line-clamp-4' : 'text-sm leading-relaxed line-clamp-[10]'"
                         >
-                            {{ post.description || post.title || $t("post_detail.untitled_post") }}
+                            {{ post.excerpt || post.title || $t("post_detail.untitled_post") }}
                         </p>
                     </div>
 

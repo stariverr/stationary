@@ -28,7 +28,7 @@ import { saveIngestMetadata } from "@/features/ingest/persistence";
 import { PostItemSchema } from "@/features/ingest/schema";
 import { previewPipeline } from "@/features/media/preview-pipeline";
 import { loadPostErrorKinds } from "@/features/media/source-rows";
-import { loadCoverDetail } from "@/features/post/cover";
+import { loadCoverOriginalUrl } from "@/features/post/cover";
 import { deletePost, restorePost, trashPost } from "@/features/post/lifecycle";
 import { PostService } from "@/features/post/post-service";
 import { loadPostSummaries } from "@/features/post/summary";
@@ -227,7 +227,13 @@ describe.skipIf(!runDbTests)("post covers (DB)", () => {
         expect(await queuedFor([pending.id])).toEqual(["download:post_cover"]);
         // The cover counts in the post's sync status.
         expect(await postSyncStatus(postId)).toBe(SyncStatus.PENDING);
-        expect((await summaryOf(postId)).cover).toEqual({ small: null, medium: null, large: null });
+        expect((await summaryOf(postId)).cover).toEqual({
+            status: SyncStatus.PENDING,
+            width: null,
+            height: null,
+            previews: { small: null, medium: null, large: null },
+        });
+        expect(await loadCoverOriginalUrl(postId)).toBeNull();
 
         await runUntilIdle();
 
@@ -245,16 +251,13 @@ describe.skipIf(!runDbTests)("post covers (DB)", () => {
         const summary = await summaryOf(postId);
         expect(summary.type).toBe("TEXT");
         expect(summary.media).toEqual([]);
-        expect([summary.cover?.small?.width, summary.cover?.medium?.width, summary.cover?.large?.width]).toEqual([360, 720, 1440]);
+        expect(summary.cover).toMatchObject({ status: SyncStatus.COMPLETED, width: 2000, height: 1000 });
+        const coverPreviews = summary.cover!.previews;
+        expect([coverPreviews.small?.width, coverPreviews.medium?.width, coverPreviews.large?.width]).toEqual([360, 720, 1440]);
         expect(summary.quote_cover).toBeNull();
 
-        expect(await loadCoverDetail(postId)).toEqual({
-            status: SyncStatus.COMPLETED,
-            original_url: expect.any(String),
-            width: 2000,
-            height: 1000,
-            previews: summary.cover!,
-        });
+        // The original is in no response; a reader asks for it on its own.
+        expect(await loadCoverOriginalUrl(postId)).toEqual(expect.any(String));
 
         // Rendered with the media recipe: up to date, so a scan finds nothing.
         expect((await previewPipeline.scanPage(libraryId, null, 100, { subjectKind: "post_cover", space: null })).subjectIds).toEqual([]);
@@ -273,7 +276,7 @@ describe.skipIf(!runDbTests)("post covers (DB)", () => {
         const { postId: plain } = await importArticle(libraryId, { external_id: "article:2" });
         expect(await coversOf(plain)).toEqual([]);
         expect((await summaryOf(plain)).cover).toBeNull();
-        expect(await loadCoverDetail(plain)).toBeNull();
+        expect(await loadCoverOriginalUrl(plain)).toBeUndefined();
         expect(await postSyncStatus(plain)).toBe(SyncStatus.COMPLETED);
     }, 60_000);
 
