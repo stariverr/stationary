@@ -41,29 +41,29 @@ worker 运行在服务端进程里（`SERVER_ROLE=all`，默认值，也是单�
 
 ## 代码地图
 
-| 路径                                                                                     | 内容                                                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/server/src/infra/queue/pipelines.ts`                                               | 声明表：每条流水线读哪些方面、产出哪些方面，队列名格式，加锁顺序，启动时的环检查                                                                                                       |
-| `infra/queue/changes.ts`                                                                 | `markChanged`、`requeue`（"重试失败"用）、`requestScan`                                                                                                                                |
-| `infra/queue/store.ts`                                                                   | `job_queue` 上的全部 SQL：`enqueue`、`claim`、`claimBatch`、`fence`、`finish`、`defer`、`postpone`、`giveUp`、`advance`（扫描翻页）、暂停开关、计数；`queue_patrol` 上的 `claimPatrol` |
-| `infra/queue/worker.ts`                                                                  | `QueueWorker`：轮询、槽位、心跳、超时和中止、卡死检测、扫描、巡检、排空                                                                                                                |
-| `infra/queue/runtime.ts`                                                                 | 在任一种进程里启动 worker 和每日清理                                                                                                                                                   |
-| `infra/queue/types.ts`                                                                   | 处理器接口：`reconcile` / `reconcileBatch` 的结果、`recordFailure`、`scanPage` 等                                                                                                      |
-| `infra/queue/policy.ts`                                                                  | 常量：租约、心跳、重试次数和退避、超时、扫描页大小、巡检间隔、优先级                                                                                                                   |
-| `infra/queue/status.ts`                                                                  | 任务页用的状态、失败列表和"重试失败"                                                                                                                                                   |
-| `infra/queue/handlers.ts`                                                                | 流水线名到处理器的注册表                                                                                                                                                               |
-| `features/ingest/download-pipeline.ts`                                                   | `download`：拉取和复制文件、错误分类、记录失败和重试，所有对象类型共用                                                                                                                 |
-| `features/media/preview-pipeline.ts`                                                     | `preview`：打开源文件和渲染、记录失败，所有对象类型共用                                                                                                                                |
-| `features/ingest/download-kinds.ts`、`features/media/preview-kinds.ts`                   | 一种类型交给 `download` 或 `preview` 的那部分，以及每条流水线的类型注册表（"对象类型"）                                                                                                |
-| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 类型本身，比如 `features/post/inline-image-kinds.ts` 里 `inline_image` 的两种类型；帖子自己的图片共用 `features/post/post-image-kinds.ts`                                              |
-| `infra/queue/kinds.ts`                                                                   | 把一条流水线各类型的失败计数相加、失败列表合并                                                                                                                                         |
-| `features/author/avatar-pipeline.ts`                                                     | `avatar`                                                                                                                                                                               |
-| `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（两者共用一个文件）                                                                                                                  |
-| `features/ai/rate-limit.ts`                                                              | Redis 限流器和熔断器                                                                                                                                                                   |
-| `features/ai/embedding-spaces.ts`                                                        | 向量空间的提升和删除                                                                                                                                                                   |
-| `api/jobs.ts`                                                                            | 流水线状态、暂停开关、失败列表、"重试失败"                                                                                                                                             |
-| `apps/web/app/pages/jobs.vue`、`components/jobs/`、`components/GlobalProviderNotice.vue` | 任务页和供应商被阻断的横幅                                                                                                                                                             |
-| `docker/entrypoint.ts`                                                                   | 单镜像的 PID 1：把关停信号转给服务端并等待它退出                                                                                                                                       |
+| 路径                                                                                     | 内容                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server/src/infra/queue/pipelines.ts`                                               | 声明表：每条流水线读哪些方面、产出哪些方面，队列名格式，加锁顺序，启动时的环检查                                                                                                        |
+| `infra/queue/changes.ts`                                                                 | `markChanged`、`requeue`（"重试失败"用）、`requestScan`                                                                                                                                 |
+| `infra/queue/store.ts`                                                                   | `job_queue` 上的全部 SQL：`enqueue`、`claim`、`claimBatch`、`fence`、`finish`、`defer`、`postpone`、`giveUp`、`advance`（扫描翻页）、暂停开关、计数；`queue_patrol` 上的 `claimPatrol`  |
+| `infra/queue/worker.ts`                                                                  | `QueueWorker`：轮询、槽位、心跳、超时和中止、卡死检测、扫描、巡检、排空                                                                                                                 |
+| `infra/queue/runtime.ts`                                                                 | 在任一种进程里启动 worker 和每日清理                                                                                                                                                    |
+| `infra/queue/types.ts`                                                                   | 处理器接口：`reconcile` / `reconcileBatch` 的结果、`recordFailure`、`scanPage` 等                                                                                                       |
+| `infra/queue/policy.ts`                                                                  | 常量：租约、心跳、重试次数和退避、超时、扫描页大小、巡检间隔、优先级                                                                                                                    |
+| `infra/queue/status.ts`                                                                  | 任务页用的状态、失败列表和"重试失败"                                                                                                                                                    |
+| `infra/queue/handlers.ts`                                                                | 流水线名到处理器的注册表                                                                                                                                                                |
+| `features/ingest/download-pipeline.ts`                                                   | `download`：拉取和复制文件、错误分类、记录失败和重试，所有对象类型共用                                                                                                                  |
+| `features/media/preview-pipeline.ts`                                                     | `preview`：打开源文件和渲染、记录失败，所有对象类型共用                                                                                                                                 |
+| `features/ingest/download-kinds.ts`、`features/media/preview-kinds.ts`                   | 一种类型交给 `download` 或 `preview` 的那部分，以及每条流水线的类型注册表（"对象类型"）                                                                                                 |
+| 各对象类型的适配，放在各自的表旁边（`features/media/`、`features/post/`）                | 类型本身，比如 `features/post/inline-image-kinds.ts` 里 `inline_image` 的两种类型；帖子自己的图片共用 `features/post/post-image-kinds.ts`，在 `features/post/post-images.ts` 里统一列出 |
+| `infra/queue/kinds.ts`                                                                   | 把一条流水线各类型的失败计数相加、失败列表合并                                                                                                                                          |
+| `features/author/avatar-pipeline.ts`                                                     | `avatar`                                                                                                                                                                                |
+| `features/ai/describe-pipeline.ts`、`index-pipeline.ts`、`embed-pipeline.ts`             | `ai.describe`、`ai.index`、`ai.text` / `ai.image`（两者共用一个文件）                                                                                                                   |
+| `features/ai/rate-limit.ts`                                                              | Redis 限流器和熔断器                                                                                                                                                                    |
+| `features/ai/embedding-spaces.ts`                                                        | 向量空间的提升和删除                                                                                                                                                                    |
+| `api/jobs.ts`                                                                            | 流水线状态、暂停开关、失败列表、"重试失败"                                                                                                                                              |
+| `apps/web/app/pages/jobs.vue`、`components/jobs/`、`components/GlobalProviderNotice.vue` | 任务页和供应商被阻断的横幅                                                                                                                                                              |
+| `docker/entrypoint.ts`                                                                   | 单镜像的 PID 1：把关停信号转给服务端并等待它退出                                                                                                                                        |
 
 ## 队列
 
@@ -171,7 +171,9 @@ worker 同时最多运行 8 个任务，所有流水线共用。有工作时每�
 
 所有者在它的文件都落定后才报告方面，而不是每个文件报告一次。媒体的 `media.content` 由这样的事务报告：它最后一个还在 `PENDING` 或 `IN_PROGRESS` 的原件或封面变成 `COMPLETED` 或 `FAILED`。这样实况照片、带导入封面的视频只渲染、只描述一次，用的是它所有的文件。字幕不报告媒体的方面：没有流水线读字幕。正文插图和帖子封面不渲染它们的所有者，所以各自报告自己的 `inline_image.content` 或 `post_cover.content`。
 
-类型从所有者 ID 找到自己的行（`subjectsOf`）。每条作用于所有者的路径都经过它，而不是把所有者 ID 往下传：移到另一个库（对各类型的队列行 `relocate`）、从回收站恢复（报告每种 `download` 类型的 `.source` 和每种 `preview` 类型的输入方面）和重试同步（报告每种类型的 `.source`）、复制、永久删除。所有者已删除或在回收站里时，运行直接结束，扫描、失败计数和失败列表也跳过这样的对象；所有者恢复时重新报告它的行。
+类型从所有者 ID 找到自己的行（`subjectsOf`）。每条作用于所有者的路径都经过它，而不是把所有者 ID 往下传：移到另一个库（对被移动的帖子和媒体拥有的每种 `download`、`preview` 类型的队列行 `relocate`）、从回收站恢复（报告每种 `download` 类型的 `.source` 和每种 `preview` 类型的输入方面）和重试同步（报告每种类型的 `.source`）、复制（为副本报告每种类型的 `.source`）。所有者已删除或在回收站里时，运行直接结束，扫描、失败计数和失败列表也跳过这样的对象；所有者恢复时重新报告它的行。
+
+帖子自己拥有的图片表只在 `POST_IMAGES`（`features/post/post-images.ts`）里列一次。它们的 `download` 和 `preview` 类型从这份列表来，每张表为帖子的生命周期提供的操作也从这里来：帖子永久删除时删掉它的行和预览，帖子移库时把行改到新库，复制帖子时带着 `copy_file_id` 复制行，以及每日清理帖子已经不在的行。没有哪个生命周期自己点这些表的名，所以加进列表的表，每个生命周期都会处理到。
 
 ### 声明表
 
@@ -330,7 +332,7 @@ markChanged(tx, aspect, ids, priority);
 2. 在 `PIPELINES` 里这条流水线下声明这种类型，写明它读的方面（`download` 是 `<类型>.source`）和产出。
 3. 在它的表旁边写它的适配（"对象类型"）：`prepare`、`commit`、它的所有者和 `subjectsOf`，以及任务页怎样称呼它的失败。
 4. 按扫描和计数过滤的条件给它的表建部分索引，以所有者为键：需要处理的行和失败的行。媒体的来源表没有 `library_id`，它们的扫描和计数 join `media` 取库和是否在用。
-5. 让每个写它来源的地方对写过的行报告 `<类型>.source`。所有者的生命周期操作（永久删除、跨库移动、恢复、重试、复制）通过 `subjectsOf` 找到它的行（[delete_engine.zh-Hans.md](delete_engine.zh-Hans.md)）。
+5. 让每个写它来源的地方对写过的行报告 `<类型>.source`。所有者的生命周期操作（永久删除、跨库移动、恢复、重试、复制）通过 `subjectsOf` 找到它的行（[delete_engine.zh-Hans.md](delete_engine.zh-Hans.md)）。帖子自己拥有的图片表，就是在 `POST_IMAGES` 里多加一个 `postImageKinds` 的配置（"所有者和同步状态"），类型和生命周期操作一起就有了；再把表登记到删除注册表（`infra/delete/registry.ts`）。
 6. 发布要改名或拆分队列时，在发布的迁移里转换旧行：`job_queue` 只存键，所以改名是一条 `UPDATE`，拆分把每行展开成新的对象，保留优先级和 `enqueued_at`。没有任何版本认识的队列名永远不会被认领，会一直留着。
 
 ### 新增流水线

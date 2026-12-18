@@ -2,38 +2,15 @@
  * The inline images of a post's description: its `inline_image` rows, which follow the description
  * (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"). Only the images the description references have rows.
  */
-import { eq, inArray } from "drizzle-orm";
-import { InlineImage, InlineImagePreview, PostFormat, SyncStatus } from "@/db/schema";
-import type { DbClient, Transaction } from "@/global/db";
+import { eq } from "drizzle-orm";
+import { InlineImage, PostFormat, SyncStatus } from "@/db/schema";
+import type { Transaction } from "@/global/db";
 import { refreshPostSyncStatus } from "@/features/media/composition";
 import { refreshSource } from "@/features/media/source-rows";
-import { softDeleteFiles } from "@/features/media/storage";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
-import { inlineImageRefs } from "@/lib/markdown/body";
-
-/** The `eid`s a description references; a TEXT description shows no images. */
-export async function bodyImageRefs(description: string, format: PostFormat): Promise<Set<string>> {
-    return new Set(format === PostFormat.MARKDOWN ? await inlineImageRefs(description) : []);
-}
-
-/** Deletes `inline_image` rows with their previews; their files are soft deleted for the purge to remove later. */
-export async function deleteInlineImages(client: DbClient, ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
-    const previews = await client
-        .delete(InlineImagePreview)
-        .where(inArray(InlineImagePreview.inline_image_id, [...ids]))
-        .returning({ fileId: InlineImagePreview.file_id });
-    const images = await client
-        .delete(InlineImage)
-        .where(inArray(InlineImage.id, [...ids]))
-        .returning({ fileId: InlineImage.file_id });
-    await softDeleteFiles(
-        client,
-        [...previews, ...images].map((row) => row.fileId),
-    );
-}
+import { bodyImageRefs, inlineImages } from "./inline-image-kinds";
 
 /**
  * Brings a post's inline image rows in line with its description, as now saved: rows the description no longer
@@ -59,7 +36,7 @@ export async function reconcileBodyImages(
         .where(eq(InlineImage.post_id, post.id))
         .for("update");
 
-    await deleteInlineImages(
+    await inlineImages.deleteRows(
         client,
         existing.filter((image) => !refs.has(image.eid)).map((image) => image.id),
     );

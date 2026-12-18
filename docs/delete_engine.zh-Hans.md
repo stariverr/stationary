@@ -25,6 +25,18 @@ Stationary 数据库不声明物理外键（见 [architecture.zh-Hans.md](./arch
 
 所有支持删除或级联清理的实体，均在唯一元数据文件 `apps/server/src/infra/delete/registry.ts` 中声明，禁止在业务代码中散落手写级联 `DELETE`。
 
+**现状**：`registry.ts` 已经登记了 schema 里的每张表，以及每张表每个 `*_id` 列对删除意味着什么，取值有七种：
+
+- `cascade`：它指向的行删除时，这一行跟着删。多态引用（`rating`、`note` 的 `target_id`，AI 衍生表的 `entity_id`）列出可能的几张父表。
+- `follows`：所有者某一列的冗余副本，例如帖子拥有的行上的 `library_id`。所有者移库时一起改，不单独决定删除。
+- `nullify`：它指向的行删除时置空，这一行保留，例如 `post.author_id`、`tag.canonical_tag_id`。
+- `owns_file`：这一行独占的文件，行删除或不再使用时软删。
+- `reads_file`：别的行拥有、这一行只读不释放的文件，例如复制来源 `copy_file_id`、预览的 `source_file_id`。
+- `describes_file`：以文件为键、描述别的行所拥有文件的事实（`av_file`），随那个文件的所有者删除。
+- `external`：不是本库的行，例如外部账号 ID、内置列表的键、队列的对象键。
+
+注册表目前只声明关系。真正的删除仍由各表所属的生命周期完成（帖子、媒体、库、作者、标签）；下面的 `guard`、`immediate`、`steps` 随删除引擎一起实现。
+
 每个注册节点描述以下属性：
 
 - **`entity`**：实体标识（如 `library`、`post`、`media`、`author`、`tag`、`embedding_space`、`ai_provider`、`ai_model`）。
@@ -66,6 +78,8 @@ flowchart TD
     Post --> Media
     Post --> InlineImage["InlineImage"]
     InlineImage --> InlineImagePreview["InlineImagePreview"]
+    Post --> PostCover["PostCover"]
+    PostCover --> PostCoverPreview["PostCoverPreview"]
 
     Media --> MediaTag
     Media --> Rating
@@ -89,6 +103,8 @@ flowchart TD
     MediaLyrics --> FileUsage
     InlineImage --> FileUsage
     InlineImagePreview --> FileUsage
+    PostCover --> FileUsage
+    PostCoverPreview --> FileUsage
     DraftFile --> FileUsage
     Library --> FileUsage
 
@@ -112,17 +128,28 @@ flowchart TD
 - 两张表都硬删，不走状态机，行没有 `delete_status`。删 `inline_image` 行时先删它的 `inline_image_preview` 行，原图和预览的文件在同一事务里软删，交给后台清理 S3。
 - **随正文删除**：写入正文（导入或用户编辑）时，正文不再引用的行在写正文的同一个事务里删除。删除范围只是一条帖子的插图，边界明确，不进队列。
 - **随帖子删除**：帖子进回收站时两张表都不动；帖子永久删除时，它的全部 `inline_image` 行和预览行随帖子分块删除（上表 `post` 一行）。
+- **帖子图片的统一入口**：帖子自己拥有的图片表（`inline_image`、`post_cover`）只在 `features/post/post-images.ts` 的 `POST_IMAGES` 里列一次，每张表的删除、移库、复制和孤儿清理都由 `postImageKinds` 生成，帖子的各个生命周期遍历这份列表，不点表名。删除引擎接入前，`deletePostsTx` 在永久删除帖子的事务里经由它删这些行、软删文件，帖子和移库、清理孤儿 context 走的是同一个函数。
+- **移库与复制**：帖子移到别的库时，行的 `library_id` 随帖子改，队列里的下载和预览行用 `relocate` 一起迁过去。共享的 context 帖子被复制时，行跟着复制，带上 `copy_file_id`，由下载流水线在 S3 内复制成副本自己的文件；预览不复制，从副本的原图重新渲染。两边各有各的文件，删掉一边不影响另一边。
+- **每日清理**：`features/post/sweep-orphan-images.ts` 每天找出帖子已经不在或已永久删除的行、以及插图行已经不在的预览行，按批删除，文件照样软删。正常的生命周期不会留下这样的行；它清理的是漏掉的路径留下的，例如在永久删除处理插图之前就删掉的帖子的插图。没有任何行引用的 `ACTIVE` 文件要等 `file_usage`（"6. `file_usage` 映射表设计与文件生命周期"）才能一次查出，在那之前不做全库文件扫描。
 
 **`post_cover` 与 `post_cover_preview` 的删除策略**（规则见 [content_model.zh-Hans.md](./content_model.zh-Hans.md) "3.7 Post 封面"）：
 
 - 两张表都硬删，不走状态机，行没有 `delete_status`。删 `post_cover` 行时先删它的 `post_cover_preview` 行，原图和预览的文件在同一事务里软删，交给后台清理 S3。谁删：导入（换封面、去掉封面）和帖子的永久删除，没有别的入口，用户暂时不能单独删封面。
 - **随导入删除**：导入送来不同的 `external_id`（换一张）或 `null`（去掉）时，旧行在写入导入的同一个事务里删除；换封面是删旧行、插新行，不在原行上改，在途的下载发现原来那一行已经不在，就不会把旧图写回来。一条帖子最多一张封面，删除范围有上界，不进队列。残缺导入不删封面。
-- **随帖子删除**：帖子进回收站时两张表都不动，恢复后封面照常显示；帖子永久删除时，它的 `post_cover` 行和预览行随帖子删除（上表 `post` 一行）。删除引擎接入前，`deletePostsTx` 在永久删除帖子的事务里删这些行、软删文件；每条帖子最多四行（原图一行、预览三行），量有上界。
+- **随帖子删除**：帖子进回收站时两张表都不动，恢复后封面照常显示；帖子永久删除时，它的 `post_cover` 行和预览行随帖子删除（上表 `post` 一行）。每条帖子最多四行（原图一行、预览三行），量有上界。
+- **统一入口、移库、复制和每日清理**：和正文插图相同，都经过 `POST_IMAGES`（见上）。
 - **和正文插图分开**：封面的 `eid` 和某张插图相同也是两行，正文不再引用那张插图时只删插图的行，封面不受影响。
 
 ### 2.3 防漏守卫（契约测试）
 
 测试套件通过反射遍历 `apps/server/src/db/schema/index.ts` 中所有业务表，扫描包含外键语义的关联列（如 `library_id`、`owner_id`、`user_id`、`post_id`、`media_id`、`author_id`、`tag_id`、`file_id`、`provider_id`、`model_id`、`group_id`）。任何关联列若未在 `registry.ts` 中显式注册清理策略（级联删除、软删、置空或明确标为保留），测试直接失败，从源头上防止新表上线后遗漏删除逻辑。
+
+测试在 `apps/server/tests/delete-registry.test.ts`，属于单元测试，不连数据库：
+
+- schema 里的每张表都登记且只登记一次；
+- 每张表名字以 `_id` 结尾的列都有关系，注册表里也没有不存在的列；
+- 关系指向的父表和所有者都已登记；
+- 随帖子级联删除、又自己拥有文件的表，必须正好是 `POST_IMAGES` 里的表，而随这些表级联删除的只有各自的预览表。新加一张帖子拥有的图片表却没放进 `POST_IMAGES`，生命周期就碰不到它，这一条会失败。
 
 ---
 

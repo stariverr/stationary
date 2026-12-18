@@ -4,12 +4,11 @@
  */
 import type { SQL } from "drizzle-orm";
 import type { InlineImagePreview, MediaPreview, MediaType, PostCoverPreview } from "@/db/schema";
-import { inlineImagePreviewKind } from "@/features/post/inline-image-kinds";
-import { postCoverPreviewKind } from "@/features/post/post-cover-kinds";
+import { postImageKindsOf } from "@/features/post/post-images";
 import type { DbClient } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { kindsOf, type Aspect, type SubjectKind } from "@/infra/queue/pipelines";
-import type { PipelineFailure } from "@/infra/queue/types";
+import type { PipelineFailure, SubjectRef } from "@/infra/queue/types";
 import type { PreviewProfile } from "@/lib/utils/preview_profiles";
 import type { Owners } from "./composition";
 import { mediaPreviewKind } from "./preview";
@@ -64,8 +63,7 @@ export type PreviewKindName = "media" | "inline_image" | "post_cover";
 
 export const PREVIEW_KINDS: Record<PreviewKindName, PreviewKind> = {
     media: mediaPreviewKind,
-    inline_image: inlineImagePreviewKind,
-    post_cover: postCoverPreviewKind,
+    ...postImageKindsOf("preview"),
 };
 
 /** The kinds in the order they are declared, the order their queues are locked in. */
@@ -86,4 +84,14 @@ export async function reportPreviews(client: DbClient, owners: Owners, priority:
         const kind = PREVIEW_KINDS[subjectKind];
         await markChanged(client, kind.contentAspect, await kind.subjectsOf(client, owners), priority);
     }
+}
+
+/** The subjects of every kind that `owners` own, kind by kind in lock order, as download's subjectsOf finds its own. */
+export async function previewSubjectsOf(client: DbClient, owners: Owners): Promise<SubjectRef[]> {
+    const subjects: SubjectRef[] = [];
+    for (const subjectKind of ORDER) {
+        const ids = await PREVIEW_KINDS[subjectKind].subjectsOf(client, owners);
+        subjects.push(...ids.map((subjectId) => ({ subjectKind, subjectId })));
+    }
+    return subjects;
 }

@@ -1,4 +1,6 @@
+import { sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { env } from "@/global/env";
 import { relations } from "@/db/schema/relations";
 import { Pool } from "pg";
@@ -43,6 +45,11 @@ export type DB = typeof db;
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Transaction = Tx;
 export type DbClient = DB | Tx;
+
+/** `column = ANY(ids)` with the ids bound as one array, so a request is not limited to 65,535 bind parameters. */
+export function isAnyOf(column: PgColumn, ids: readonly string[]): SQL {
+    return sql`${column} = ANY(${sql.param([...ids])}::${sql.raw(column.getSQLType())}[])`;
+}
 
 /**
  * Thrown inside a transaction that cannot go on with the locks it holds, such as a writer that finds a row it locked

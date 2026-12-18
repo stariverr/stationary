@@ -20,6 +20,7 @@ describe("daily cleanup", () => {
         await Bun.sleep(0);
 
         expect(errorSpy.mock.calls.map(([message]) => message)).toEqual([
+            "[Cleanup] Orphan post images failed: database is down",
             "[Cleanup] Expired files failed: database is down",
             "[Cleanup] Orphan tags failed: database is down",
         ]);

@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { File as DbFile, FileStatus } from "@/db/schema";
-import { db, type DbClient } from "@/global/db";
+import { db, isAnyOf, type DbClient } from "@/global/db";
 import { s3 } from "@/global/s3";
 import { normalizeFileExtension } from "@/lib/utils/file";
 
@@ -92,7 +92,7 @@ export async function softDeleteFiles(
     await client
         .update(DbFile)
         .set({ status: FileStatus.DELETED, delete_time: deleteTime })
-        .where(and(inArray(DbFile.id, ids), eq(DbFile.status, FileStatus.ACTIVE)));
+        .where(and(isAnyOf(DbFile.id, ids), eq(DbFile.status, FileStatus.ACTIVE)));
 }
 
 /**

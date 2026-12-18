@@ -1,7 +1,6 @@
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
 import { JobQueue, Library, QueuePatrol } from "@/db/schema";
-import { db, restartableTransaction, type DbClient, type Transaction } from "@/global/db";
+import { db, isAnyOf, restartableTransaction, type DbClient, type Transaction } from "@/global/db";
 import { KNOWN_QUEUES, queueLockOrder, queuesOf, type PipelineName } from "@/infra/queue/pipelines";
 import { LEASE_SECONDS } from "@/infra/queue/policy";
 
@@ -37,11 +36,6 @@ export class LeaseLostError extends Error {
 }
 
 const leased = sql`(${JobQueue.lease_token} IS NOT NULL AND ${JobQueue.lease_expires_at} > now())`;
-
-/** `column = ANY(ids)` with the ids bound as one array, so a request is not limited to 65,535 bind parameters. */
-export function isAnyOf(column: PgColumn, ids: readonly string[]): SQL {
-    return sql`${column} = ANY(${sql.param([...ids])}::${sql.raw(column.getSQLType())}[])`;
-}
 
 function holds(lease: Lease) {
     return and(eq(JobQueue.pipeline, lease.pipeline), eq(JobQueue.subject_id, lease.subjectId), eq(JobQueue.lease_token, lease.leaseToken));

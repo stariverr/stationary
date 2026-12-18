@@ -1,5 +1,5 @@
 /**
- * The `post_cover` kinds of `download` and `preview` (docs/job_queue.md "Subject kinds"): the cover an import names for
+ * The `post_cover` table (docs/job_queue.md "Subject kinds"): the cover an import names for
  * a post (docs/content_model.zh-Hans.md "3.7 Post 封面"), rendered at the media sizes with the media recipe, so Board
  * cards and the detail header show it as they show a media. What it shares with inline images is in
  * post-image-kinds.ts.
@@ -21,7 +21,8 @@ const nameFailedCovers = async (rows: readonly FailedPostImage[]) =>
         post: { id: row.postId, url: row.postUrl || null, title: row.postTitle || null },
     }));
 
-export const { download: postCoverDownloadKind, preview: postCoverPreviewKind } = postImageKinds({
+export const postCovers = postImageKinds({
+    subjectKind: "post_cover",
     table: PostCover,
     previewTable: PostCoverPreview,
     previewSubject: PostCoverPreview.post_cover_id,

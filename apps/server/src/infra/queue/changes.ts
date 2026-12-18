@@ -11,9 +11,9 @@ import {
     MediaOriginal,
     PostCover,
 } from "@/db/schema";
-import type { DbClient } from "@/global/db";
+import { isAnyOf, type DbClient } from "@/global/db";
 import { Priority } from "@/infra/queue/policy";
-import { enqueue, isAnyOf, type EnqueueMode, type EnqueueRow } from "@/infra/queue/store";
+import { enqueue, type EnqueueMode, type EnqueueRow } from "@/infra/queue/store";
 import {
     isLibraryAspect,
     kindOfAspect,

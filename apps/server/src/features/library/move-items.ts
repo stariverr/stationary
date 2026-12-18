@@ -2,7 +2,9 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { Author, DeleteStatus, Library, Media, MediaTag, Post, PostRef, PostTag, Tag, type PostSource } from "@/db/schema";
 import { db, type Transaction } from "@/global/db";
 import { lockPosts, refreshMediaSyncStatus, refreshPostSyncStatus } from "@/features/media/composition";
+import { previewSubjectsOf } from "@/features/media/preview-kinds";
 import { deletePostsTx } from "@/features/post/lifecycle";
+import { movePostImages } from "@/features/post/post-images";
 import { contextReachedFrom, contextWithoutAnchor } from "@/features/post/refs";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
@@ -171,6 +173,7 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
             }
             posts = selectedPosts.length;
             await tx.update(PostRef).set({ library_id: input.target_library_id }).where(inArray(PostRef.post_id, movedPostIds));
+            await movePostImages(tx, movedPostIds, input.target_library_id);
 
             const updatedPostMedia = await tx
                 .update(Media)
@@ -215,16 +218,18 @@ export async function moveLibraryItems(input: LibraryMoveItemsInput, auth: Libra
         });
         if (newMediaTags.length > 0) await tx.insert(MediaTag).values(newMediaTags);
 
-        // Queued work follows its subjects into the target library.
-        const movedSources = await subjectsOf(tx, { mediaIds: movedMediaIds }, "all");
-        await relocate(tx, [...movedMediaIds, ...movedSources.map((subject) => subject.subjectId)], input.target_library_id);
+        // Queued work follows its subjects into the target library: the media themselves (their previews and AI work)
+        // and every row of every kind the moved posts and media own.
+        const movedOwners = { postIds: movedPostIds, mediaIds: movedMediaIds };
+        const movedSubjects = [...(await subjectsOf(tx, movedOwners, "all")), ...(await previewSubjectsOf(tx, movedOwners))];
+        await relocate(tx, uniqueIds([...movedMediaIds, ...movedSubjects.map((subject) => subject.subjectId)]), input.target_library_id);
         await markChanged(tx, Aspect.MEDIA_LIBRARY, movedMediaIds, Priority.CHANGE);
 
         // The copies' files are copied by the download pipeline once this commits.
         const copiedMediaIds = [...copies.media.values()];
         await refreshMediaSyncStatus(tx, copiedMediaIds, now);
         await refreshPostSyncStatus(tx, [...copies.posts.values()], now);
-        await reportSources(tx, { mediaIds: copiedMediaIds }, Priority.CHANGE);
+        await reportSources(tx, { postIds: [...copies.posts.values()], mediaIds: copiedMediaIds }, Priority.CHANGE);
 
         // Neither library keeps a context post nothing reaches any more: in the source, those that could not go
         // because the target already had them; in the target, those that only a replaced post or a skipped one led to.

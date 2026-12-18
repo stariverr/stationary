@@ -7,47 +7,17 @@ import { File as DbFile, FileStatus, PostCover, PostCoverPreview, SyncStatus } f
 import { refreshPostSyncStatus } from "@/features/media/composition";
 import { loadSizedPreviews, NO_PREVIEWS, type PreviewImages } from "@/features/media/preview";
 import { refreshSource } from "@/features/media/source-rows";
-import { softDeleteFiles } from "@/features/media/storage";
-import { db, type DbClient, type Transaction } from "@/global/db";
+import { db, type Transaction } from "@/global/db";
 import { markChanged } from "@/infra/queue/changes";
 import { Aspect } from "@/infra/queue/pipelines";
 import { Priority } from "@/infra/queue/policy";
 import { buildCdnUrl } from "@/lib/utils/cdn";
+import { postCovers } from "./post-cover-kinds";
 
 /** A cover as an import offers it: its id within the post and its addresses in order of preference. */
 export interface OfferedCover {
     external_id: string;
     urls: string[];
-}
-
-/** Deletes `post_cover` rows with their previews; their files are soft deleted for the purge to remove later. */
-async function deleteCovers(client: DbClient, ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
-    const previews = await client
-        .delete(PostCoverPreview)
-        .where(inArray(PostCoverPreview.post_cover_id, [...ids]))
-        .returning({ fileId: PostCoverPreview.file_id });
-    const covers = await client
-        .delete(PostCover)
-        .where(inArray(PostCover.id, [...ids]))
-        .returning({ fileId: PostCover.file_id });
-    await softDeleteFiles(
-        client,
-        [...previews, ...covers].map((row) => row.fileId),
-    );
-}
-
-/** Deletes the covers of posts deleted for good, with their previews and files; the caller holds the posts' locks. */
-export async function deletePostCovers(client: DbClient, postIds: readonly string[]): Promise<void> {
-    if (postIds.length === 0) return;
-    const covers = await client
-        .select({ id: PostCover.id })
-        .from(PostCover)
-        .where(inArray(PostCover.post_id, [...postIds]));
-    await deleteCovers(
-        client,
-        covers.map((cover) => cover.id),
-    );
 }
 
 /**
@@ -87,7 +57,7 @@ export async function syncPostCover(
         }
         if (refreshed.pending) pending = current.id;
     } else {
-        if (current) await deleteCovers(tx, [current.id]);
+        if (current) await postCovers.deleteRows(tx, [current.id]);
         if (offered) {
             const [inserted] = await tx
                 .insert(PostCover)

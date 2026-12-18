@@ -1,16 +1,21 @@
 /**
- * The `inline_image` kinds of `download` and `preview` (docs/job_queue.md "Subject kinds"): the images a post's
- * Markdown description shows inline (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"), rendered at the
- * READING size with their own recipe. What they share with the post's cover is in post-image-kinds.ts.
+ * The `inline_image` table (docs/job_queue.md "Subject kinds"): the images a post's Markdown description shows inline
+ * (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"), rendered at the READING size with their own recipe.
+ * What they share with the post's cover is in post-image-kinds.ts.
  */
 import { inArray } from "drizzle-orm";
-import { InlineImage, InlineImagePreview, Post } from "@/db/schema";
+import { InlineImage, InlineImagePreview, Post, PostFormat } from "@/db/schema";
 import { db } from "@/global/db";
 import { Aspect } from "@/infra/queue/pipelines";
 import type { PipelineFailure } from "@/infra/queue/types";
+import { inlineImageRefs } from "@/lib/markdown/body";
 import { INLINE_IMAGE_PROFILES, INLINE_IMAGE_RECIPE_VERSION } from "@/lib/utils/preview_profiles";
-import { bodyImageRefs } from "./body-images";
 import { postImageKinds, type FailedPostImage } from "./post-image-kinds";
+
+/** The `eid`s a description references; a TEXT description shows no images. */
+export async function bodyImageRefs(description: string, format: PostFormat): Promise<Set<string>> {
+    return new Set(format === PostFormat.MARKDOWN ? await inlineImageRefs(description) : []);
+}
 
 /**
  * Names failed images for the jobs page by their post and their place in its description, read from the description
@@ -42,7 +47,8 @@ async function nameFailedImages(rows: readonly FailedPostImage[]): Promise<Pipel
     });
 }
 
-export const { download: inlineImageDownloadKind, preview: inlineImagePreviewKind } = postImageKinds({
+export const inlineImages = postImageKinds({
+    subjectKind: "inline_image",
     table: InlineImage,
     previewTable: InlineImagePreview,
     previewSubject: InlineImagePreview.inline_image_id,

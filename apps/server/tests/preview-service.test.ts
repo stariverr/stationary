@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { File as DbFile, FileStatus, InlineImagePreviewSize, MediaPreview, MediaType, PreviewSize } from "@/db/schema";
 import { mediaPreviewKind, pickContentSource, previewSourceOf } from "@/features/media/preview";
 import { planPreviews as planFor, previewsNeedWork as needsWorkFor, type PreviewState } from "@/features/media/preview-pipeline";
-import { inlineImagePreviewKind } from "@/features/post/inline-image-kinds";
+import { inlineImages } from "@/features/post/inline-image-kinds";
 import { detectFormatStrategy } from "@/lib/utils/preview_renderer";
 import { INLINE_IMAGE_PROFILES, INLINE_IMAGE_RECIPE_VERSION, MEDIA_RECIPE_VERSION, PREVIEW_PROFILES } from "@/lib/utils/preview_profiles";
 
@@ -74,15 +74,15 @@ describe("inline image preview planning", () => {
     });
 
     test("renders READING only, and again under a new recipe of its own", () => {
-        expect(planFor(inlineImagePreviewKind, { ...reading({}), previews: [] }, true)).toEqual([InlineImagePreviewSize.READING]);
-        expect(planFor(inlineImagePreviewKind, reading({}), true)).toEqual([]);
-        expect(planFor(inlineImagePreviewKind, reading({ recipe_version: INLINE_IMAGE_RECIPE_VERSION - 1 }), true)).toEqual([
+        expect(planFor(inlineImages.preview, { ...reading({}), previews: [] }, true)).toEqual([InlineImagePreviewSize.READING]);
+        expect(planFor(inlineImages.preview, reading({}), true)).toEqual([]);
+        expect(planFor(inlineImages.preview, reading({ recipe_version: INLINE_IMAGE_RECIPE_VERSION - 1 }), true)).toEqual([
             InlineImagePreviewSize.READING,
         ]);
     });
 
     test("the inline image recipe is versioned apart from the media one", () => {
-        expect(inlineImagePreviewKind.recipeVersion).toBe(INLINE_IMAGE_RECIPE_VERSION);
+        expect(inlineImages.preview.recipeVersion).toBe(INLINE_IMAGE_RECIPE_VERSION);
         expect(mediaPreviewKind.recipeVersion).toBe(MEDIA_RECIPE_VERSION);
         // A media preview made under the media recipe stays current whatever the inline image recipe is.
         expect(planFor(mediaPreviewKind, reading({}), true)).toEqual([PreviewSize.SMALL, PreviewSize.MEDIUM, PreviewSize.LARGE]);

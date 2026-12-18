@@ -1,3 +1,4 @@
+import { sweepOrphanPostImages } from "@/features/post/sweep-orphan-images";
 import { sweepOrphanTags } from "@/features/tag/sweep-orphan-tags";
 import { purgeExpiredFiles } from "@/features/trash/purge-expired-files";
 import { getErrorMessage } from "@/lib/utils/error";
@@ -25,6 +26,8 @@ async function runStep(name: string, step: () => Promise<object>) {
  * a row another replica already deleted is simply not found again.
  */
 async function runDailyCleanup(): Promise<void> {
+    // Orphan rows go first: their files are soft deleted, for a later purge to remove.
+    await runStep("Orphan post images", sweepOrphanPostImages);
     await runStep("Expired files", purgeExpiredFiles);
     await runStep("Orphan tags", sweepOrphanTags);
 }

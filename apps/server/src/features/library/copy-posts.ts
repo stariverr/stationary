@@ -2,14 +2,16 @@ import { and, eq, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { AssetOrigin, DeleteStatus, Media, MediaCaption, MediaCover, MediaOriginal, Post, PostRef, SyncStatus } from "@/db/schema";
 import type { Transaction } from "@/global/db";
+import { copyPostImages } from "@/features/post/post-images";
 
 type PostRow = typeof Post.$inferSelect;
 
 /**
- * Copies posts into another library with their references and live media (docs/content_model.zh-Hans.md "4.5
- * 跨库移动"). Only rows are written: every source of a copied media starts PENDING with the file it is copied from in
- * `copy_file_id`, and the download pipeline copies the files once the caller reports `media.source`. Previews, probes
- * and what is extracted from an original (embedded captions and lyrics) are derived again from the copies.
+ * Copies posts into another library with their references, their images (POST_IMAGES: inline images and cover) and
+ * live media (docs/content_model.zh-Hans.md "4.5 跨库移动"). Only rows are written: every source row of a copy starts
+ * PENDING with the file it is copied from in `copy_file_id`, and the download pipeline copies the files once the caller
+ * reports each kind's `.source` (reportSources with the copied posts and media). Previews, probes and what is extracted
+ * from an original (embedded captions and lyrics) are derived again from the copies.
  *
  * Returns the id of each copy by the id of its post or media.
  */
@@ -47,6 +49,8 @@ export async function copyPostsTx(
             })),
         );
     }
+
+    await copyPostImages(tx, postIds, targetLibraryId);
 
     // Deleted media are history and stay with the post they were deleted from, as when a post moves.
     const media = await tx

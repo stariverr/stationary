@@ -33,7 +33,7 @@ docker compose up -d
 Then open `http://localhost:4000`. Run the migration command again after every upgrade, before `up -d`; the server does not migrate on its own.
 
 - The entrypoint forwards stop signals to its children and exits with the server's code; `stop_grace_period: 30s` leaves room for the queue to drain.
-- The worker's daily cleanup deletes expired files, stale uploads and unused candidate tags; no external scheduler is needed.
+- The worker's daily cleanup deletes expired files, stale uploads, unused candidate tags, and the images of posts left without a live post; no external scheduler is needed.
 
 ## Kubernetes
 
