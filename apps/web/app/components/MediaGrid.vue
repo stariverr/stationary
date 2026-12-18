@@ -185,6 +185,7 @@ const platforms: Array<{ label: string; value: Platform | undefined }> = [
     { label: "TikTok", value: Platform.TIKTOK },
     { label: "Instagram", value: Platform.INSTAGRAM },
     { label: "Youtube", value: Platform.YOUTUBE },
+    { label: "Zhihu", value: Platform.ZHIHU },
 ];
 
 const scrollContainer = ref<HTMLElement | null>(null);

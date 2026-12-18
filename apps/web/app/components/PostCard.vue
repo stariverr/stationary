@@ -160,6 +160,8 @@ const getPlatformBadgeClass = (platform: string) => {
             return "tone-rose-500 bg-tone/12 border-tone/27";
         case "INSTAGRAM":
             return "tone-purple-500 bg-tone/12 border-tone/27";
+        case "ZHIHU":
+            return "tone-blue-500 bg-tone/12 border-tone/27";
         case "X":
             return "bg-foreground text-background border-foreground";
         default:

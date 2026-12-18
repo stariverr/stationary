@@ -200,6 +200,8 @@ const getPlatformStyle = (platform: string) => {
             return "tone-purple-500 bg-tone/12 border border-tone/27";
         case "YOUTUBE":
             return "tone-rose-500 bg-tone/12 border border-tone/27";
+        case "ZHIHU":
+            return "tone-blue-500 bg-tone/12 border border-tone/27";
         default:
             return "bg-muted text-muted-foreground border border-border";
     }
@@ -281,6 +283,7 @@ const platforms: Array<{ label: string; value: Platform | undefined }> = [
     { label: "TikTok", value: Platform.TIKTOK },
     { label: "Instagram", value: Platform.INSTAGRAM },
     { label: "Youtube", value: Platform.YOUTUBE },
+    { label: "Zhihu", value: Platform.ZHIHU },
 ];
 
 const scrollContainer = ref<HTMLElement | null>(null);
