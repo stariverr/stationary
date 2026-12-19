@@ -1,4 +1,3 @@
-import { NotFound } from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { File as DbFile, FileStatus } from "@/db/schema";
@@ -6,6 +5,10 @@ import { activateFile, FileActivationError } from "@/features/media/storage";
 import { purgeExpiredFiles } from "@/features/trash/purge-expired-files";
 import { db } from "@/global/db";
 import { s3 } from "@/global/s3";
+
+function s3NotFoundError(code: "NotFound" | "NoSuchKey" = "NoSuchKey"): Error {
+    return Object.assign(new Error(code), { name: "S3Error", code });
+}
 
 const databaseTest = process.env.RUN_DB_TESTS === "1" ? test : test.skip;
 const file = { id: "018f0000-0000-7000-8000-000000000001", path: "expired.png", bucket: "test-bucket" };
@@ -39,7 +42,7 @@ describe("purgeExpiredFiles (unit)", () => {
 
     test("treats S3 404 NotFound / NoSuchKey as already deleted and deletes the File row", async () => {
         const updateSpy = mockClaimSequence([[file]]);
-        const s3Spy = spyOn(s3, "delete").mockRejectedValue(new NotFound({ message: "NotFound", $metadata: { httpStatusCode: 404 } }));
+        const s3Spy = spyOn(s3, "delete").mockRejectedValue(s3NotFoundError("NotFound"));
         const dbDeleteSpy = spyOn(db, "delete").mockImplementation((() => ({
             where: () => ({
                 returning: async () => [{ id: file.id }],
@@ -172,7 +175,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("purgeExpiredFiles (DB)", () =
         let failTarget = true;
         const s3Spy = spyOn(s3, "delete").mockImplementation(async (key) => {
             if (key === notFoundRow.path) {
-                throw new NotFound({ message: "NotFound", $metadata: { httpStatusCode: 404 } });
+                throw s3NotFoundError("NotFound");
             }
             if (key === failingRow.path && failTarget) {
                 throw new Error("temporary S3 outage");
@@ -218,7 +221,7 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("purgeExpiredFiles (DB)", () =
 
         const s3Spy = spyOn(s3, "delete").mockImplementation(async (key) => {
             if (key === oldPending.path) {
-                throw new NotFound({ message: "NoSuchKey", $metadata: { httpStatusCode: 404 } });
+                throw s3NotFoundError("NoSuchKey");
             }
         });
         try {

@@ -1,8 +1,7 @@
-import { NoSuchKey, NotFound } from "@aws-sdk/client-s3";
 import { and, asc, eq, inArray, lt, or } from "drizzle-orm";
 import { File as DbFile, FileStatus } from "@/db/schema";
 import { db } from "@/global/db";
-import { s3 } from "@/global/s3";
+import { isS3NotFoundError, s3 } from "@/global/s3";
 import { getErrorMessage } from "@/lib/utils/error";
 
 const RETENTION_HOURS = 30 * 24;
@@ -15,15 +14,6 @@ export interface PurgeExpiredFilesResult {
     purgedCount: number;
     failedCount: number;
     errors: Array<{ fileId: string; error: string }>;
-}
-
-function isNotFoundS3Error(err: unknown): boolean {
-    if (err instanceof NotFound || err instanceof NoSuchKey) return true;
-    if (typeof err !== "object" || err === null) return false;
-    const record = err as { name?: unknown; Code?: unknown; $metadata?: { httpStatusCode?: unknown } };
-    return (
-        record.name === "NotFound" || record.name === "NoSuchKey" || record.Code === "NoSuchKey" || record.$metadata?.httpStatusCode === 404
-    );
 }
 
 /**
@@ -73,7 +63,7 @@ export async function purgeExpiredFiles(): Promise<PurgeExpiredFilesResult> {
                         try {
                             await s3.delete(file.path, { bucket: file.bucket });
                         } catch (s3Err: unknown) {
-                            if (!isNotFoundS3Error(s3Err)) {
+                            if (!isS3NotFoundError(s3Err)) {
                                 throw s3Err;
                             }
                         }
