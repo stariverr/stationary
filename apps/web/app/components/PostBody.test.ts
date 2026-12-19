@@ -84,19 +84,19 @@ async function ensureSfcPlugin() {
     plugin({
         name: "vue-sfc-loader",
         setup(build) {
-            build.onResolve({ filter: /^@\/stores\/layout$/ }, () => ({ path: "virtual:layout-store", namespace: "test-stub" }));
-            build.onResolve({ filter: /^@\/composables\/useMediaFilters$/ }, () => ({
-                path: "virtual:media-filters",
-                namespace: "test-stub",
-            }));
-            build.onResolve({ filter: /^@\/queries\/(media|ratings)$/ }, (args) => ({
-                path: `virtual:${args.path}`,
-                namespace: "test-stub",
-            }));
-            build.onResolve({ filter: /^@\/queries\/posts$/ }, () => ({ path: "virtual:queries-posts", namespace: "test-stub" }));
+            /*
+             * Bun runs every test file in one process and a plugin cannot be removed, so a stub resolved for any importer
+             * would replace the real module in test files that run later. Stub only what the components under test import.
+             */
+            const stubForSfc = (path: string) => (args: { importer: string }) =>
+                args.importer.endsWith(".vue") ? { path, namespace: "test-stub" } : undefined;
+            build.onResolve({ filter: /^@\/stores\/layout$/ }, stubForSfc("virtual:layout-store"));
+            build.onResolve({ filter: /^@\/composables\/useMediaFilters$/ }, stubForSfc("virtual:media-filters"));
+            build.onResolve({ filter: /^@\/queries\/(media|ratings)$/ }, (args) => stubForSfc(`virtual:${args.path}`)(args));
+            build.onResolve({ filter: /^@\/queries\/posts$/ }, stubForSfc("virtual:queries-posts"));
             build.onResolve(
                 { filter: /^@\/components\/(MediaInspector|MediaContextMenu|LivePhotoPlayer|MediaVideoPlayer)\.vue$/ },
-                (args) => ({ path: `virtual:${args.path}`, namespace: "test-stub" }),
+                (args) => stubForSfc(`virtual:${args.path}`)(args),
             );
 
             build.onLoad({ filter: /.*/, namespace: "test-stub" }, (args) => {
