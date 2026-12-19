@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 import { MediaType, ORIGINAL_KINDS, PostFormat, PostKind, PostRefKind, PostSource } from "@/db/schema";
-import { INLINE_IMAGE_EID } from "@/lib/markdown/body";
+import { INLINE_IMAGE_EID } from "@stationary/markdown";
 import { compositionError } from "@/lib/validation/media-composition";
 
 const isHttpUrl = (value: string) => {

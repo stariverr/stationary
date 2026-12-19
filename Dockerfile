@@ -6,12 +6,13 @@ WORKDIR /app
 COPY package.json bun.lock bunfig.toml .npmrc ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY packages/markdown/package.json packages/markdown/package.json
 
 RUN --mount=type=cache,id=stationary-bun,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 
-# 1. Build Web (shares markdown parser constants from apps/server/src/lib/markdown)
-COPY apps/server/src/lib/markdown apps/server/src/lib/markdown
+# 1. Build Web
+COPY packages/markdown packages/markdown
 COPY apps/web/package.json apps/web/tsconfig.json apps/web/components.json apps/web/nuxt.config.ts ./apps/web/
 COPY apps/web/app ./apps/web/app
 COPY apps/web/public ./apps/web/public
@@ -42,10 +43,12 @@ WORKDIR /app
 COPY package.json bun.lock bunfig.toml .npmrc ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY packages/markdown/package.json packages/markdown/package.json
 
 RUN --mount=type=cache,id=stationary-bun,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 
+COPY packages/markdown packages/markdown
 COPY apps/server/tsconfig.json apps/server/tsconfig.json
 COPY apps/server/src apps/server/src
 WORKDIR /app/apps/server

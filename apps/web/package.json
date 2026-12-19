@@ -20,6 +20,7 @@
         "@nuxtjs/color-mode": "^4.2.0",
         "@nuxtjs/i18n": "^10.8.0",
         "@pinia/nuxt": "^1.0.4",
+        "@stationary/markdown": "workspace:*",
         "@tailwindcss/vite": "^4.3.4",
         "@tanstack/vue-query": "^5.106.1",
         "@use-gesture/vanilla": "^10.3.1",

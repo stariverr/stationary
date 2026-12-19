@@ -4,7 +4,7 @@ import security from "comark/plugins/security";
 import { github } from "rangi/themes";
 import type { ComputedRef, InjectionKey } from "vue";
 import type { InlineImage } from "@/types/post";
-import { BODY_PARSER_OPTIONS, BODY_PARSER_PLUGINS, INLINE_IMAGE_EID, inlineImageEid } from "../../../server/src/lib/markdown/body";
+import { BODY_PARSER_OPTIONS, BODY_PARSER_PLUGINS, INLINE_IMAGE_EID, inlineImageEid } from "@stationary/markdown";
 
 export { INLINE_IMAGE_EID, inlineImageEid };
 
@@ -157,7 +157,7 @@ const parseWithComark = createMarkdownParser({
 
 /**
  * Parses and sanitizes a post's Markdown body into a Comark document ready for `<MarkdownDocument>`.
- * Shares parser options and `@comark/plugin-katex` with `apps/server/src/lib/markdown/body.ts`.
+ * Shares parser options and `@comark/plugin-katex` with `@stationary/markdown` (`packages/markdown`).
  * Mermaid rewriting and rangi highlighting run after `security()` so untrusted HTML/attributes stay strictly stripped.
  */
 export async function parseBodyMarkdown(markdown: string): Promise<MarkdownDocument> {

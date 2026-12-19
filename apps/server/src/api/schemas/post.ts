@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { PostSource, MediaType } from "@/db/schema";
-import { INLINE_IMAGE_EID } from "@/lib/markdown/body";
+import { INLINE_IMAGE_EID } from "@stationary/markdown";
 import type { PostBody } from "@/features/post/post-body";
 import type { PostSummary } from "@/features/post/summary";
 

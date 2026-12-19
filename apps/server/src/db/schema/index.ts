@@ -769,7 +769,7 @@ export const InlineImage = pgTable(
     (table) => [
         uniqueIndex("inline_image_post_eid_unique").on(table.post_id, table.eid),
         ...sourceIndexes("inline_image", table, table.post_id),
-        // The characters an import may use (lib/markdown/body.ts INLINE_IMAGE_EID).
+        // The characters an import may use (@stationary/markdown INLINE_IMAGE_EID).
         check("inline_image_eid_valid", sql`${table.eid} ~ '^[A-Za-z0-9._~-]+$'`),
         check("inline_image_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
         check("inline_image_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),
@@ -870,7 +870,7 @@ export const PostCover = pgTable(
     (table) => [
         uniqueIndex("post_cover_post_unique").on(table.post_id),
         ...sourceIndexes("post_cover", table, table.post_id),
-        // The characters an import may use, as for an inline image (lib/markdown/body.ts INLINE_IMAGE_EID).
+        // The characters an import may use, as for an inline image (@stationary/markdown INLINE_IMAGE_EID).
         check("post_cover_eid_valid", sql`${table.eid} ~ '^[A-Za-z0-9._~-]+$'`),
         check("post_cover_file_when_completed", sql`(${table.status} = 'COMPLETED') = (${table.file_id} IS NOT NULL)`),
         check("post_cover_no_copy_when_completed", sql`${table.status} <> 'COMPLETED' OR ${table.copy_file_id} IS NULL`),

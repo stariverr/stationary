@@ -4,7 +4,7 @@
  * never the Markdown source.
  */
 import { PostFormat } from "@/db/schema";
-import { readMarkdownBody, type MarkdownBody } from "@/lib/markdown/body";
+import { readMarkdownBody, type MarkdownBody } from "@stationary/markdown";
 
 /** A TEXT description is plain text and shows no images; a MARKDOWN one is parsed once for both. */
 export async function readPostBody(description: string, format: PostFormat): Promise<MarkdownBody> {

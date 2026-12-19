@@ -42,16 +42,17 @@ flowchart LR
     F -.->|文件，签名 URL| O
 ```
 
-| 部分           | 作用                                                                                                                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/server`  | Bun + Hono + Drizzle。给客户端用的内部 API（`/api/internal`）、给同步程序用的公开 API（`/api/v1`，见 [external_api.contract.md](external_api.contract.zh-Hans.md)）、登录（Better Auth） |
-| 队列 worker    | 下载、头像、预览图、AI 描述、搜索文档和向量，以及每日清理。运行在服务端进程里（`SERVER_ROLE=all`），或者单独运行（`src/worker.ts`）                                                      |
-| `apps/web`     | Nuxt（服务端渲染）、Vue 3、Tailwind CSS v4。设计系统见 [DESIGN.md](../DESIGN.md)                                                                                                         |
-| `apps/flutter` | iOS、Android、macOS、Windows 和 Linux。功能跟随网页端；通过系统浏览器登录                                                                                                                |
-| `apps/apple`   | 原生 SwiftUI 客户端。已暂停：不跟随服务端的变化                                                                                                                                          |
-| PostgreSQL     | 唯一的持久存储：所有记录、任务队列、搜索文档和向量                                                                                                                                       |
-| Redis          | 丢了也没关系的状态：AI 供应商的限流和熔断、登录限流、短期缓存（查询向量、rerank 分数、打包索引）                                                                                         |
-| S3             | 所有文件。客户端通过签名 URL 直接从存储或 CDN 读取文件；只有即时打包的视频分片经过服务端（[media.md](media.zh-Hans.md) "即时打包"）                                                      |
+| 部分                | 作用                                                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server`       | Bun + Hono + Drizzle。给客户端用的内部 API（`/api/internal`）、给同步程序用的公开 API（`/api/v1`，见 [external_api.contract.md](external_api.contract.zh-Hans.md)）、登录（Better Auth） |
+| 队列 worker         | 下载、头像、预览图、AI 描述、搜索文档和向量，以及每日清理。运行在服务端进程里（`SERVER_ROLE=all`），或者单独运行（`src/worker.ts`）                                                      |
+| `apps/web`          | Nuxt（服务端渲染）、Vue 3、Tailwind CSS v4。设计系统见 [DESIGN.md](../DESIGN.md)                                                                                                         |
+| `apps/flutter`      | iOS、Android、macOS、Windows 和 Linux。功能跟随网页端；通过系统浏览器登录                                                                                                                |
+| `apps/apple`        | 原生 SwiftUI 客户端。已暂停：不跟随服务端的变化                                                                                                                                          |
+| `packages/markdown` | `@stationary/markdown`：Markdown 正文的 comark 选项、公式插件和 `inline:` 规则，服务端和网页共用，两边对同一段文字的解读一致                                                             |
+| PostgreSQL          | 唯一的持久存储：所有记录、任务队列、搜索文档和向量                                                                                                                                       |
+| Redis               | 丢了也没关系的状态：AI 供应商的限流和熔断、登录限流、短期缓存（查询向量、rerank 分数、打包索引）                                                                                         |
+| S3                  | 所有文件。客户端通过签名 URL 直接从存储或 CDN 读取文件；只有即时打包的视频分片经过服务端（[media.md](media.zh-Hans.md) "即时打包"）                                                      |
 
 单镜像在一个容器里运行 Caddy、Nuxt 和服务端（含 worker）；Helm chart 把 web、server、worker 拆成独立的 Deployment。两种方式见 [deployment.md](deployment.zh-Hans.md)。
 

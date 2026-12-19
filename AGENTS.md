@@ -4,16 +4,17 @@ Stationary is a self-hostable media library: it imports the posts and media (ima
 
 ## Repository
 
-| Path           | Contents                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `apps/server`  | Bun + Hono + Drizzle. HTTP API (`src/api`), domain logic (`src/features`), job queue (`src/infra/queue`) |
-| `apps/web`     | Nuxt + Vue 3 + Tailwind CSS v4 web client                                                                |
-| `apps/flutter` | Flutter client for iOS, Android, macOS, Windows and Linux                                                |
-| `apps/apple`   | Native SwiftUI client. Paused: it does not follow server changes                                         |
-| `charts`       | Helm chart                                                                                               |
-| `docker`       | Entry point and Caddy config for the single-image deployment                                             |
-| `docs`         | Design rules, contracts and guides, indexed in [docs/README.md](docs/README.md)                          |
-| `DESIGN.md`    | Design system of the web client                                                                          |
+| Path                | Contents                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `apps/server`       | Bun + Hono + Drizzle. HTTP API (`src/api`), domain logic (`src/features`), job queue (`src/infra/queue`) |
+| `apps/web`          | Nuxt + Vue 3 + Tailwind CSS v4 web client                                                                |
+| `apps/flutter`      | Flutter client for iOS, Android, macOS, Windows and Linux                                                |
+| `apps/apple`        | Native SwiftUI client. Paused: it does not follow server changes                                         |
+| `packages/markdown` | `@stationary/markdown`: the Markdown body parser that the server and the web share                       |
+| `charts`            | Helm chart                                                                                               |
+| `docker`            | Entry point and Caddy config for the single-image deployment                                             |
+| `docs`              | Design rules, contracts and guides, indexed in [docs/README.md](docs/README.md)                          |
+| `DESIGN.md`         | Design system of the web client                                                                          |
 
 ## Commands
 

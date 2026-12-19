@@ -3,7 +3,7 @@ import * as v from "valibot";
 import postRouter from "@/api/v1/post";
 import { PostFormat, PostKind } from "@/db/schema";
 import { PostItemSchema } from "@/features/ingest/schema";
-import { inlineImageEid, inlineImageRefs } from "@/lib/markdown/body";
+import { inlineImageEid, inlineImageRefs } from "@stationary/markdown";
 
 const post = (extra: Record<string, unknown> = {}) => ({
     title: "answer",

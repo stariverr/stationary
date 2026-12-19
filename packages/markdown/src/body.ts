@@ -1,7 +1,7 @@
 /**
  * How a post's Markdown description is parsed (docs/external_api.contract.md "Rich-text bodies and inline images").
- * The web renders descriptions with the same comark options, so both read the same images out of the same text: keep
- * this module free of server imports so the web can import it as it is.
+ * The server and the web both import this package, so they parse a description with the same comark options and read
+ * the same images out of the same text.
  */
 import math from "@comark/plugin-katex";
 import { createMarkdownParser, type ComarkPlugin, type Node, type ParserOptions } from "comark";

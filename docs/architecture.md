@@ -42,16 +42,17 @@ flowchart LR
     F -.->|files, signed URLs| O
 ```
 
-| Part           | What it does                                                                                                                                                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/server`  | Bun + Hono + Drizzle. The internal API for the clients (`/api/internal`), the public API for sync programs (`/api/v1`, [external_api.contract.md](external_api.contract.md)), auth (Better Auth)     |
-| Queue worker   | Downloads, avatars, previews, AI descriptions, search documents and embeddings, plus the daily cleanup. Runs inside the server process (`SERVER_ROLE=all`) or on its own (`src/worker.ts`)           |
-| `apps/web`     | Nuxt with server-side rendering, Vue 3, Tailwind CSS v4. Its design system is in [DESIGN.md](../DESIGN.md)                                                                                           |
-| `apps/flutter` | iOS, Android, macOS, Windows and Linux. Follows the web client's features; signs in through the system browser                                                                                       |
-| `apps/apple`   | Native SwiftUI client. Paused: it does not follow server changes                                                                                                                                     |
-| PostgreSQL     | The one durable store: all records, the job queue, search documents and vectors                                                                                                                      |
-| Redis          | State that may be lost: AI provider rate limits and circuit breakers, sign-in rate limits, short-lived caches (query vectors, rerank scores, packaging indexes)                                      |
-| S3             | Every file. Clients read files straight from storage or a CDN through signed URLs; only just-in-time packaged video segments pass through the server ([media.md](media.md) "Just-in-time packaging") |
+| Part                | What it does                                                                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server`       | Bun + Hono + Drizzle. The internal API for the clients (`/api/internal`), the public API for sync programs (`/api/v1`, [external_api.contract.md](external_api.contract.md)), auth (Better Auth)     |
+| Queue worker        | Downloads, avatars, previews, AI descriptions, search documents and embeddings, plus the daily cleanup. Runs inside the server process (`SERVER_ROLE=all`) or on its own (`src/worker.ts`)           |
+| `apps/web`          | Nuxt with server-side rendering, Vue 3, Tailwind CSS v4. Its design system is in [DESIGN.md](../DESIGN.md)                                                                                           |
+| `apps/flutter`      | iOS, Android, macOS, Windows and Linux. Follows the web client's features; signs in through the system browser                                                                                       |
+| `apps/apple`        | Native SwiftUI client. Paused: it does not follow server changes                                                                                                                                     |
+| `packages/markdown` | `@stationary/markdown`: the comark options, math plugin and `inline:` rule for Markdown descriptions, shared by the server and the web so both read the same text the same way                       |
+| PostgreSQL          | The one durable store: all records, the job queue, search documents and vectors                                                                                                                      |
+| Redis               | State that may be lost: AI provider rate limits and circuit breakers, sign-in rate limits, short-lived caches (query vectors, rerank scores, packaging indexes)                                      |
+| S3                  | Every file. Clients read files straight from storage or a CDN through signed URLs; only just-in-time packaged video segments pass through the server ([media.md](media.md) "Just-in-time packaging") |
 
 The single Docker image runs Caddy, Nuxt and the server (with its worker) in one container; the Helm chart runs web, server and worker as separate Deployments. [deployment.md](deployment.md) covers both.
 

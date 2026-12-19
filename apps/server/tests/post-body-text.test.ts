@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PostFormat } from "@/db/schema";
 import { bodyPlainText, EXCERPT_LENGTH, excerptOf, readPostBody } from "@/features/post/body-text";
-import { inlineImageRefs, markdownPlainText } from "@/lib/markdown/body";
+import { inlineImageRefs, markdownPlainText } from "@stationary/markdown";
 
 /**
  * The plain text of a description (docs/content_model.zh-Hans.md "3.6 富文本正文与正文插图"), which search documents
