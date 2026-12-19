@@ -28,10 +28,11 @@ spec:
           imagePullPolicy: {{ .Values.migration.image.pullPolicy }}
           command:
             - bun
-            - run
-            - --bun
-            - /app/server/db/migrate.js
+            - --aot-program-file
+            - /app/server/db/migrate.aot
           env:
+            - name: DRIZZLE_MIGRATIONS_DIR
+              value: /app/server/drizzle
             - name: DB_POOL_MAX
               value: {{ .Values.migration.dbPoolMax | quote }}
             - name: DB_URL

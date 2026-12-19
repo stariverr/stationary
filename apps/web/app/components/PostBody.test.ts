@@ -308,7 +308,12 @@ describe("PostBody and reading components (Vue Test Utils)", () => {
             props: { description: "Energy $E = mc^2$\n\n$$\n\\frac{a}{b}\n$$", format: "MARKDOWN" satisfies PostFormat },
             global: { mocks: globalMocks },
         });
-        await flushPromises();
+        // Wait for the lazy @comark/plugin-katex/vue component and stylesheet imports to finish resolving.
+        for (let i = 0; i < 50; i++) {
+            await flushPromises();
+            if (mdWrapper.findAll(".katex").length >= 2) break;
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
 
         expect(mdWrapper.findAll(".katex").length).toBeGreaterThanOrEqual(2);
         expect(mdWrapper.find(".math.inline").exists()).toBe(true);

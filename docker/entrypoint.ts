@@ -2,7 +2,7 @@ import { spawn } from "bun";
 
 console.log("[Stationary] Starting Server (API on 9400), Web (Nuxt on 3000), and Caddy Gateway on 4000...");
 
-const serverProc = spawn(["bun", "run", "--bun", "/app/server/index.js"], {
+const serverProc = spawn(["bun", "--aot-program-file", "/app/server/index.aot"], {
     stdout: "inherit",
     stderr: "inherit",
     env: {
@@ -11,7 +11,7 @@ const serverProc = spawn(["bun", "run", "--bun", "/app/server/index.js"], {
     },
 });
 
-const webProc = spawn(["node", "/app/web/.output/server/index.mjs"], {
+const webProc = spawn(["bun", "--aot-program-file", "/app/web/.output/server/index.aot"], {
     stdout: "inherit",
     stderr: "inherit",
     env: {

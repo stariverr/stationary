@@ -73,7 +73,7 @@ git clone https://github.com/stariverr/stationary.git
 cd stationary
 cp .env.example .env    # 填写 DB_URL、REDIS_URL、AUTH_SECRET、SECRETS_ENCRYPTION_KEY、S3_*、RESEND_*
 docker compose build
-docker compose run --rm --entrypoint bun stationary run --bun /app/server/db/migrate.js
+docker compose run --rm --entrypoint bun stationary --aot-program-file /app/server/db/migrate.aot
 docker compose up -d
 ```
 

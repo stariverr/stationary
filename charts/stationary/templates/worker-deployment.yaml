@@ -26,9 +26,8 @@ spec:
           imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
           command:
             - bun
-            - run
-            - --bun
-            - /app/server/worker.js
+            - --aot-program-file
+            - /app/server/worker.aot
           env:
             - name: DB_POOL_MAX
               value: {{ .Values.worker.dbPoolMax | quote }}

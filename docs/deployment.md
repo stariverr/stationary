@@ -26,7 +26,7 @@ The image runs three processes under `docker/entrypoint.ts` (PID 1): Caddy on po
 ```bash
 cp .env.example .env    # fill in DB_URL, REDIS_URL, AUTH_SECRET, SECRETS_ENCRYPTION_KEY, S3_*, RESEND_*
 docker compose build
-docker compose run --rm --entrypoint bun stationary run --bun /app/server/db/migrate.js
+docker compose run --rm --entrypoint bun stationary --aot-program-file /app/server/db/migrate.aot
 docker compose up -d
 ```
 
