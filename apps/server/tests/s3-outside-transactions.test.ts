@@ -5,109 +5,109 @@
  * of the server until they reach `S3.write` or `S3.copy`.
  */
 import { describe, expect, test } from "bun:test";
-import { join, relative } from "node:path";
-import ts from "typescript";
+import { join } from "node:path";
+import { SymbolFlags, type Program } from "typescript/async";
+import {
+    isArrowFunction,
+    isCallExpression,
+    isFunctionDeclaration,
+    isFunctionExpression,
+    isGetAccessorDeclaration,
+    isMethodDeclaration,
+    isPropertyAccessExpression,
+    isPropertyAssignment,
+    isVariableDeclaration,
+    type Expression,
+    type FunctionLikeDeclaration,
+    type Node,
+} from "typescript/ast";
+import { descendants, serverSourceFiles, srcDir, where, withSourceProgram } from "./source-program";
 
-const root = join(import.meta.dir, "..");
-const srcDir = join(root, "src");
+type FunctionNode = FunctionLikeDeclaration & { body?: Node };
 
-function loadProgram() {
-    const configPath = join(root, "tsconfig.json");
-    const config = ts.readConfigFile(configPath, ts.sys.readFile);
-    const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
-    const fileNames = parsed.fileNames.filter((file) => file.startsWith(srcDir));
-    return ts.createProgram(fileNames, parsed.options);
-}
+const isFunctionNode = (node: Node): node is FunctionNode =>
+    isFunctionDeclaration(node) ||
+    isMethodDeclaration(node) ||
+    isArrowFunction(node) ||
+    isFunctionExpression(node) ||
+    isGetAccessorDeclaration(node);
 
-type FunctionNode = ts.FunctionLikeDeclaration & { body?: ts.Node };
-
-const isFunctionNode = (node: ts.Node): node is FunctionNode =>
-    ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isArrowFunction(node) ||
-    ts.isFunctionExpression(node) ||
-    ts.isGetAccessorDeclaration(node);
-
-function findS3Writes(program: ts.Program): string[] {
-    const checker = program.getTypeChecker();
-    const sourceFiles = program.getSourceFiles().filter((file) => file.fileName.startsWith(srcDir) && !file.isDeclarationFile);
-    const where = (node: ts.Node) => {
-        const file = node.getSourceFile();
-        const { line } = file.getLineAndCharacterOfPosition(node.getStart());
-        return `${relative(root, file.fileName)}:${line + 1}`;
-    };
+async function findS3Writes(program: Program): Promise<string[]> {
+    const checker = program.getProject().checker;
+    const sourceFiles = await serverSourceFiles(program);
 
     const s3File = sourceFiles.find((file) => file.fileName === join(srcDir, "global/s3.ts"))!;
-    const writeMethods = new Set<ts.Node>();
-    ts.forEachChild(s3File, function visit(node) {
-        if (ts.isMethodDeclaration(node) && ["write", "copy"].includes(node.name.getText())) writeMethods.add(node);
-        ts.forEachChild(node, visit);
-    });
+    const writeMethods = new Set<Node>(
+        descendants(s3File).filter((node) => isMethodDeclaration(node) && ["write", "copy"].includes(node.name.getText())),
+    );
     expect(writeMethods.size).toBe(2);
 
     const dbFile = sourceFiles.find((file) => file.fileName === join(srcDir, "global/db.ts"))!;
-    const txSymbol = checker.getExportsOfModule(checker.getSymbolAtLocation(dbFile)!).find((symbol) => symbol.name === "Transaction")!;
-    const txType = checker.getDeclaredTypeOfSymbol(txSymbol);
+    const dbExports = await checker.getExportsOfModule((await checker.getSymbolAtLocation(dbFile))!);
+    const txType = await checker.getDeclaredTypeOfSymbol(dbExports.find((symbol) => symbol.name === "Transaction")!);
 
     /** The function a callee resolves to within the server source, if any. */
-    function resolve(callee: ts.Expression): FunctionNode[] {
-        const target = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
-        let symbol = checker.getSymbolAtLocation(target);
+    async function resolve(callee: Expression): Promise<FunctionNode[]> {
+        let symbol = await checker.getSymbolAtLocation(isPropertyAccessExpression(callee) ? callee.name : callee);
         if (!symbol) return [];
-        if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-        return (symbol.declarations ?? []).flatMap((declaration) => {
-            if (!declaration.getSourceFile().fileName.startsWith(srcDir)) return [];
-            if (isFunctionNode(declaration)) return [declaration];
-            if ((ts.isVariableDeclaration(declaration) || ts.isPropertyAssignment(declaration)) && declaration.initializer) {
-                const initializer = declaration.initializer;
-                if (isFunctionNode(initializer)) return [initializer];
+        if (symbol.flags & SymbolFlags.Alias) symbol = await checker.getAliasedSymbol(symbol);
+        const functions: FunctionNode[] = [];
+        for (const handle of symbol.declarations) {
+            const declaration = await handle.resolve();
+            if (!declaration?.getSourceFile().fileName.startsWith(srcDir)) continue;
+            if (isFunctionNode(declaration)) functions.push(declaration);
+            else if ((isVariableDeclaration(declaration) || isPropertyAssignment(declaration)) && declaration.initializer) {
+                if (isFunctionNode(declaration.initializer)) functions.push(declaration.initializer);
             }
-            return [];
-        });
+        }
+        return functions;
     }
 
     /** The call chain from `fn` to an S3 write, or null when it never writes. */
-    const memo = new Map<ts.Node, string[] | null>();
-    function writes(fn: ts.Node): string[] | null {
+    const memo = new Map<Node, string[] | null>();
+    async function writes(fn: Node): Promise<string[] | null> {
         if (writeMethods.has(fn)) return [];
         if (memo.has(fn)) return memo.get(fn)!;
         memo.set(fn, null);
         let chain: string[] | null = null;
-        ts.forEachChild(fn, function visit(node) {
-            if (chain) return;
-            if (ts.isCallExpression(node)) {
-                for (const callee of resolve(node.expression)) {
-                    const inner = writes(callee);
-                    if (inner) {
-                        chain = [`${node.expression.getText()} (${where(node)})`, ...inner];
-                        return;
-                    }
+        calls: for (const node of descendants(fn)) {
+            if (!isCallExpression(node)) continue;
+            for (const callee of await resolve(node.expression)) {
+                const inner = await writes(callee);
+                if (inner) {
+                    chain = [`${node.expression.getText()} (${where(node)})`, ...inner];
+                    break calls;
                 }
             }
-            ts.forEachChild(node, visit);
-        });
+        }
         memo.set(fn, chain);
         return chain;
     }
 
-    const isTransactionScope = (node: FunctionNode) =>
-        (ts.isCallExpression(node.parent) &&
-            ts.isPropertyAccessExpression(node.parent.expression) &&
-            node.parent.expression.name.text === "transaction" &&
-            node.parent.arguments.includes(node as ts.Expression)) ||
-        node.parameters.some((parameter) => checker.getTypeAtLocation(parameter) === txType);
+    async function isTransactionScope(node: FunctionNode): Promise<boolean> {
+        const parent = node.parent;
+        if (
+            isCallExpression(parent) &&
+            isPropertyAccessExpression(parent.expression) &&
+            parent.expression.name.text === "transaction" &&
+            parent.arguments.includes(node as Expression)
+        ) {
+            return true;
+        }
+        if (node.parameters.length === 0) return false;
+        const types = await checker.getTypeAtLocation(node.parameters);
+        return types.some((type) => type.id === txType.id);
+    }
 
     const violations: string[] = [];
     let scopes = 0;
     for (const file of sourceFiles) {
-        ts.forEachChild(file, function visit(node) {
-            if (isFunctionNode(node) && node.body && isTransactionScope(node)) {
-                scopes++;
-                const chain = writes(node.body);
-                if (chain) violations.push(`${where(node)} → ${chain.join(" → ")}`);
-            }
-            ts.forEachChild(node, visit);
-        });
+        for (const node of descendants(file)) {
+            if (!isFunctionNode(node) || !node.body || !(await isTransactionScope(node))) continue;
+            scopes++;
+            const chain = await writes(node.body);
+            if (chain) violations.push(`${where(node)} → ${chain.join(" → ")}`);
+        }
     }
     // Guards against the check silently finding no transactions to inspect.
     expect(scopes).toBeGreaterThan(50);
@@ -115,7 +115,7 @@ function findS3Writes(program: ts.Program): string[] {
 }
 
 describe("S3 writes outside database transactions", () => {
-    test("no transaction scope reaches S3.write or S3.copy", () => {
-        expect(findS3Writes(loadProgram())).toEqual([]);
+    test("no transaction scope reaches S3.write or S3.copy", async () => {
+        expect(await withSourceProgram(findS3Writes)).toEqual([]);
     }, 60_000);
 });

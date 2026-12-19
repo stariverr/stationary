@@ -42,6 +42,6 @@
         "@types/uuid": "^11.0.0",
         "@valibot/to-json-schema": "^1.8.0",
         "drizzle-kit": "^1.0.0-rc.5-ab785fc",
-        "typescript": "^6.0.3"
+        "typescript": "^7.1.2"
     }
 }
